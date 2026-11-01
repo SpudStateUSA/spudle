@@ -2,16 +2,40 @@
   {
     "id": "grubhollow",
     "name": "Grubhollow",
-    "implemented": false
+    "blurb": "Scarecrows on payroll. They are bad at it.",
+    "implemented": true,
+    "requires": "",
+    "cooldown_seconds": 300,
+    "rewards": {"brains": 24, "coins": 36},
+    "consolation": {"brains": 3, "coins": 4},
+    "defenders": [
+      {"type": "grub_scarecrow", "count": 4}
+    ]
   },
   {
     "id": "marrow_crossing",
     "name": "Marrow Crossing",
-    "implemented": false
+    "blurb": "Gardeners who take the root war personally.",
+    "implemented": true,
+    "requires": "grubhollow",
+    "cooldown_seconds": 300,
+    "rewards": {"brains": 48, "coins": 70},
+    "consolation": {"brains": 4, "coins": 6},
+    "defenders": [
+      {"type": "marrow_gardener", "count": 5}
+    ]
   },
   {
     "id": "bilge_orchard",
     "name": "Bilge Orchard",
-    "implemented": false
+    "blurb": "Beekeepers. The bees stayed home. Awkward.",
+    "implemented": true,
+    "requires": "marrow_crossing",
+    "cooldown_seconds": 300,
+    "rewards": {"brains": 80, "coins": 110},
+    "consolation": {"brains": 6, "coins": 8},
+    "defenders": [
+      {"type": "bilge_beekeeper", "count": 6}
+    ]
   }
 ]

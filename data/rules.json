@@ -5,5 +5,27 @@
   "autosave_seconds": 15,
   "starting_brains": 0,
   "starting_coins": 0,
-  "plot_crop_pattern": ["shambler_russet", "red_rot", "sweet_ghoul"]
+  "plot_crop_pattern": ["shambler_russet", "red_rot", "sweet_ghoul"],
+  "battle": {
+    "stock_cap": 24,
+    "squad_size": 6,
+    "unlock_grown": 4,
+    "tick_seconds": 0.25,
+    "max_seconds": 40,
+    "lane_length": 640,
+    "melee_range": 56,
+    "sprite_layout": 200,
+    "speeds": [1, 2, 4],
+    "rally": {
+      "name": "Spud huddle",
+      "cooldown": 8,
+      "duration": 3,
+      "atk_mult": 1.5
+    },
+    "cheer": {
+      "name": "Compost cheer",
+      "cooldown": 12,
+      "heal_fraction": 0.2
+    }
+  }
 }

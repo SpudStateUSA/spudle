@@ -28,6 +28,7 @@ func _run() -> void:
 	_test_keybinds()
 	_test_scale_and_palette()
 	_test_animations()
+	_test_battles()
 
 
 func expect(cond: bool, name: String) -> void:
@@ -398,6 +399,213 @@ func _test_animations() -> void:
 		expect(int(anim.get("frame_size", 0)) >= 256, "frames are at least 256 so 4K stays sharp")
 		if bool(row.get("playable", false)):
 			expect(crop_ids.has(str(row.get("id", ""))), "playable type has a crop")
+
+
+func _battle_catalog(max_seconds: float) -> Catalog:
+	var rules := {
+		"starting_plots": 2,
+		"max_plots": 6,
+		"base_offline_seconds": 100.0,
+		"autosave_seconds": 15.0,
+		"starting_brains": 0.0,
+		"starting_coins": 0.0,
+		"plot_crop_pattern": ["spud_a", "spud_b"],
+		"battle": {
+			"stock_cap": 4,
+			"squad_size": 2,
+			"unlock_grown": 2,
+			"tick_seconds": 1.0,
+			"max_seconds": max_seconds,
+			"lane_length": 200.0,
+			"melee_range": 20.0,
+			"sprite_layout": 200.0,
+			"speeds": [1, 2, 4],
+			"rally": {"name": "Spud huddle", "cooldown": 5.0, "duration": 2.0, "atk_mult": 2.0},
+			"cheer": {"name": "Compost cheer", "cooldown": 4.0, "heal_fraction": 0.5},
+		},
+	}
+	var crops: Array = [
+		{"id": "spud_a", "name": "A", "grow_seconds": 10.0, "brains": 2.0, "coins": 1.0},
+		{"id": "spud_b", "name": "B", "grow_seconds": 5.0, "brains": 1.0, "coins": 4.0},
+	]
+	var upgrades: Array = [
+		{"id": "ok", "name": "Ok", "description": "", "currency": "coins", "base_cost": 10.0, "cost_growth": 2.0, "max_level": 0, "effect": "coin_flat", "per_level": 1.0},
+	]
+	var types: Array = [
+		{"id": "spud_a", "name": "A", "playable": true, "combat": {"hp": 10, "atk": 5, "interval": 2, "speed": 30}},
+		{"id": "spud_b", "name": "B", "playable": true, "combat": {"hp": 8, "atk": 4, "interval": 2, "speed": 30}},
+		{"id": "dummy", "name": "Dummy", "playable": false, "combat": {"hp": 10, "atk": 3, "interval": 2, "speed": 0}},
+	]
+	var towns: Array = [
+		{"id": "alpha", "name": "Alpha", "blurb": "A small town.", "requires": "", "cooldown_seconds": 10, "rewards": {"brains": 10, "coins": 7}, "consolation": {"brains": 1, "coins": 1}, "defenders": [{"type": "dummy", "count": 1}]},
+		{"id": "beta", "name": "Beta", "blurb": "The next town.", "requires": "alpha", "cooldown_seconds": 10, "rewards": {"brains": 20, "coins": 20}, "consolation": {"brains": 0, "coins": 0}, "defenders": [{"type": "dummy", "count": 1}]},
+	]
+	return Catalog.from_parts(rules, crops, upgrades, [], towns, types)
+
+
+func _farm_unit(sim: Dictionary) -> Dictionary:
+	for unit in sim.units:
+		if str(unit.side) == "farm":
+			return unit
+	return {}
+
+
+func _test_battles() -> void:
+	var long := _battle_catalog(12.0)
+	expect(long.error == "", "battle fixture loads " + long.error)
+	var town: Dictionary = long.towns[0]
+	var plain := BattleSim.build(long, {"spud_a": 1}, town)
+	expect_near(float(plain.units[0].x), 28.0, "farm spud starts one spacing in")
+	expect_near(float(plain.units[1].x), 172.0, "dummy starts one spacing in from the far end")
+	BattleSim.resolve(plain)
+	expect(str(plain.outcome) == "win", "one spud beats the dummy")
+	expect_near(float(plain.time), 8.0, "the walk and two swings take 8 seconds")
+	expect_near(float(_farm_unit(plain).hp), 7.0, "the dummy lands one hit before it falls")
+	var rallied := BattleSim.build(long, {"spud_a": 1}, town)
+	BattleSim.resolve(rallied, [{"time": 5.0, "rally": true}])
+	expect(str(rallied.outcome) == "win", "rally still wins")
+	expect_near(float(rallied.time), 6.0, "rally drops the dummy on the first swing")
+	expect_near(float(_farm_unit(rallied).hp), 10.0, "rally kills before the dummy swings")
+	var cheered := BattleSim.build(long, {"spud_a": 1}, town)
+	BattleSim.resolve(cheered, [{"time": 6.0, "cheer": true}])
+	expect(str(cheered.outcome) == "win", "cheer still wins")
+	expect_near(float(_farm_unit(cheered).hp), 10.0, "cheer tops the spud back up")
+	var short := _battle_catalog(6.0)
+	var timed := BattleSim.build(short, {"spud_a": 1}, short.towns[0])
+	BattleSim.resolve(timed)
+	expect(str(timed.outcome) == "lose", "a short clock is a loss")
+	expect_near(float(timed.time), 6.0, "timeout stamps the clock")
+	expect_near(float(_farm_unit(timed).hp), 7.0, "the spud is still standing at the timeout")
+
+	var state := Farm.new_game(long)
+	Farm.advance(long, state, 10.0)
+	var paid := Farm.collect_plot(long, state, 0)
+	expect(bool(paid.ok), "battle fixture can harvest")
+	expect(state.grown == 1, "a scoop counts as grown")
+	expect(int(state.army.get("spud_a", 0)) == 1, "a scoop joins the pile")
+	expect(not bool(Farm.collect_plot(long, state, 0).ok), "a second scoop without growth pays nothing")
+	expect(state.grown == 1, "a missed scoop does not grow the pile")
+	state.army["spud_a"] = 4
+	var brains := state.brains
+	Farm.advance(long, state, 10.0)
+	var capped := Farm.collect_plot(long, state, 0)
+	expect(bool(capped.ok), "a full pile still pays")
+	expect(state.brains > brains, "a full pile still receives brains")
+	expect(state.grown == 2, "a full pile still counts as grown")
+	expect(Raid.army_total(state) == 4, "a full pile does not grow past the cap")
+
+	var early := Farm.new_game(long)
+	early.grown = 1
+	early.army = {"spud_a": 1}
+	expect(not bool(Raid.begin_raid(long, early, "alpha", {"spud_a": 1}).ok), "a raid before the grown mark is refused")
+	early.grown = 2
+	expect(not bool(Raid.begin_raid(long, early, "alpha", {"spud_a": 2}).ok), "a raid over the pile is refused")
+	expect(int(early.army.spud_a) == 1, "a refused raid keeps the pile")
+	expect(not bool(Raid.begin_raid(long, early, "beta", {"spud_a": 1}).ok), "the second town stays shut")
+	var begun := Raid.begin_raid(long, early, "alpha", {"spud_a": 1})
+	expect(bool(begun.ok), "an unlocked raid leaves")
+	expect(int(early.army.get("spud_a", 0)) == 0, "the marching spud leaves the pile")
+	var fight := BattleSim.build(long, {"spud_a": 1}, long.towns[0])
+	BattleSim.resolve(fight)
+	var before_brains := early.brains
+	var before_coins := early.coins
+	var receipt := Raid.settle_raid(long, early, fight)
+	expect(bool(receipt.ok), "a finished raid pays")
+	expect_near(early.brains, before_brains + 10.0, "a win pays the town brains")
+	expect_near(early.coins, before_coins + 7.0, "a win pays the town coins")
+	expect(int(early.battle_wins.get("alpha", 0)) == 1, "a win is recorded")
+	expect_near(early.raid_wait, 10.0, "a win starts the walk home")
+	expect(int(early.army.get("spud_a", 0)) == 1, "the survivor comes home")
+	expect(str(receipt.unlocked) == "beta", "the next town opens")
+	var paid_brains := early.brains
+	expect(not bool(Raid.settle_raid(long, early, fight).ok), "paying twice is refused")
+	expect_near(early.brains, paid_brains, "a second pay does not change brains")
+
+	var loss_state := Farm.new_game(short)
+	loss_state.grown = 2
+	loss_state.army = {"spud_a": 1}
+	expect(bool(Raid.begin_raid(short, loss_state, "alpha", {"spud_a": 1}).ok), "a doomed raid can still leave")
+	var doom := BattleSim.build(short, {"spud_a": 1}, short.towns[0])
+	BattleSim.resolve(doom)
+	var loss := Raid.settle_raid(short, loss_state, doom)
+	expect(str(loss.outcome) == "lose", "timeout settles as a loss")
+	expect(int(loss.get("survivors", {}).get("spud_a", 0)) == 1, "a timeout still sends the spud home")
+	expect_near(loss_state.brains, 1.0, "a loss pays the consolation once")
+	expect(int(loss_state.battle_wins.get("alpha", 0)) == 0, "a loss does not open the next town")
+	expect(not bool(Raid.settle_raid(short, loss_state, doom).ok), "consolation is not paid twice")
+	Raid.tick_wait(loss_state, 10.0)
+	loss_state.army = {"spud_a": 1}
+	expect(bool(Raid.begin_raid(short, loss_state, "alpha", {"spud_a": 1}).ok), "the walk home ends and another raid can leave")
+
+	var saved := Farm.new_game(long)
+	saved.grown = 3
+	saved.army = {"spud_b": 2}
+	saved.battle_wins = {"alpha": 1}
+	saved.raid_wait = 4.5
+	saved.active_raid = {"town_id": "beta", "squad": {"spud_b": 1}}
+	var path := "/tmp/spudpocalypse-battle-save.json"
+	expect(SaveGame.write(saved, path), "battle save writes")
+	var loaded := SaveGame.load_or_new(long, path)
+	expect(loaded.grown == 3, "save keeps grown")
+	expect(int(loaded.army.get("spud_b", 0)) == 2, "save keeps the pile")
+	expect(int(loaded.battle_wins.get("alpha", 0)) == 1, "save keeps wins")
+	expect_near(loaded.raid_wait, 4.5, "save keeps the walk home")
+	expect(str(loaded.active_raid.town_id) == "beta", "save keeps the raid in progress")
+	var legacy := Farm.from_dict(long, {"version": 1, "brains": 3, "coins": 1, "upgrade_levels": {}, "plots": []})
+	expect(legacy != null, "a version 1 farm still loads")
+	expect(legacy.grown == 0, "a version 1 farm has not grown a pile")
+	expect(legacy.army.is_empty(), "a version 1 farm has an empty pile")
+	expect(legacy.active_raid == null, "a version 1 farm has no raid")
+	DirAccess.remove_absolute(path)
+
+	var pending := Farm.new_game(long)
+	pending.grown = 2
+	pending.army = {"spud_a": 1}
+	pending.brains = 0.0
+	expect(bool(Raid.begin_raid(long, pending, "alpha", {"spud_a": 1}).ok), "a pending raid leaves")
+	var finished := Raid.finish_pending(long, pending)
+	expect(bool(finished.ok) and str(finished.outcome) == "win", "coming back settles the raid")
+	expect(pending.active_raid == null, "a settled raid is no longer pending")
+	var settled_brains := pending.brains
+	expect(not bool(Raid.finish_pending(long, pending).ok), "settling again does nothing")
+	expect_near(pending.brains, settled_brains, "settling again keeps the wallet")
+
+	var shy := Farm.new_game(short)
+	shy.grown = 2
+	shy.army = {"spud_a": 1}
+	expect(not bool(Raid.auto_raid(short, shy).ok), "the idle policy skips a raid it would lose")
+	expect(int(shy.army.get("spud_a", 0)) == 1, "a skipped raid keeps the pile")
+	var bold := Farm.new_game(long)
+	bold.grown = 2
+	bold.army = {"spud_a": 1}
+	var auto := Raid.auto_raid(long, bold)
+	expect(bool(auto.ok) and str(auto.outcome) == "win", "the idle policy takes a raid it can win")
+	expect_near(bold.brains, 10.0, "the idle raid pays the reward")
+	expect(int(bold.army.get("spud_a", 0)) == 1, "the idle raid brings the survivor home")
+
+	var shipped := Catalog.load_dir("res://data")
+	expect(shipped.error == "", "shipped battle catalog loads " + shipped.error)
+	if shipped.error != "":
+		return
+	var fighters := 0
+	for row in shipped.zombie_types:
+		expect(typeof(row.get("combat", null)) == TYPE_DICTIONARY, "combat row for " + str(row.get("id", "?")))
+		fighters += 1
+	expect(fighters >= 6, "playable spuds and town defenders are both in the catalog")
+	var defended := 0
+	for town_row in shipped.towns:
+		if typeof(town_row.get("defenders", null)) == TYPE_ARRAY:
+			defended += 1
+	expect(defended == 3, "three towns can be raided")
+	var farm := Farm.new_game(shipped)
+	Farm.apply_offline(shipped, farm, 300.0)
+	var brains_before := farm.brains
+	var coins_before := farm.coins
+	var first := Raid.auto_raid(shipped, farm)
+	expect(bool(first.ok) and str(first.outcome) == "win", "a five minute nap can win Grubhollow")
+	var reward: Dictionary = shipped.towns[0].rewards
+	expect_near(farm.brains, brains_before + float(reward.brains), "Grubhollow brains match the catalog")
+	expect_near(farm.coins, coins_before + float(reward.coins), "Grubhollow coins match the catalog")
 
 
 func _has_size(rows: Array[Vector2i], x: int, y: int) -> bool:

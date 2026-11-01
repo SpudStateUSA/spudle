@@ -1,0 +1,31 @@
+# Shop
+
+The shop lists questionable improvements. The player buys one when the wallet can pay. The level on that row goes up, and the wallet goes down.
+
+## Sub-features
+
+- `shop-see` shows a price on every upgrade row.
+- `shop-buy` buys the first row the wallet can afford.
+- `shop-persist` keeps that level in the save.
+
+## How to get to it (user POV)
+
+- Look at the right-hand list titled `Questionable improvements`.
+- Click a button whose text starts with `Buy`.
+
+## Driving it with drive.sh
+
+Preconditions:
+
+- A harvest has already changed the wallet in this same window.
+- No confirm dialog is expected. The first prices are under the large-spend line.
+
+- **Wait until a price is payable.** Keep scooping ripe plots with `ScoopButton`. Stop when some `Buy_<id>` button is enabled and its text starts with `Buy`. Fail if none enable within 4 minutes.
+- **Buy it.** Click that button. Do not pause first. A pause key on the same beat replaces the status line and hides the purchase.
+- **Proof.** `save.json` records that upgrade above level zero, and the `Wallet` label is lower than it was the moment before the click.
+
+## Gotchas
+
+- The cheapest rows cost 30. One scoop is not enough. Waiting on the clock is the player path. Do not add currency from a script.
+- A maxed row says `Maxed` and is disabled. Do not click it.
+- Hold-to-confirm is off in a fresh settings file. A short click is enough.

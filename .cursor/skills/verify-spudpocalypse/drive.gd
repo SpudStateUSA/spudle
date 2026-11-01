@@ -1,0 +1,542 @@
+extends SceneTree
+
+var journey := "harvest"
+var size := Vector2i(1280, 720)
+var out := ""
+var main: Node
+var phase := "boot"
+var frames := 0
+var phase_started := 0
+var wallet_before := Vector2(-1, -1)
+var wallet_at_buy := Vector2(-1, -1)
+var wallet_at_march := Vector2(-1, -1)
+var buy_name := ""
+var dead := false
+var next_scoop_ms := 0
+var next_raid_ms := 0
+var town_picked := false
+
+
+func _init() -> void:
+	journey = OS.get_environment("SPUD_VERIFY_JOURNEY")
+	if journey == "":
+		journey = "harvest"
+	out = OS.get_environment("SPUD_VERIFY_OUT")
+	if out == "":
+		out = "/tmp/spud-verify-evidence"
+	var size_text := OS.get_environment("SPUD_VERIFY_SIZE")
+	if size_text == "":
+		size_text = "1280x720"
+	var parts := size_text.split("x")
+	if parts.size() == 2:
+		size = Vector2i(int(parts[0]), int(parts[1]))
+	DirAccess.make_dir_recursive_absolute(out)
+	if OS.get_environment("SPUD_CAPTURE") == "1":
+		die("SPUD_CAPTURE is set. This drive is not a player session.")
+
+
+func _process(_delta: float) -> bool:
+	if dead:
+		return true
+	frames += 1
+	if phase == "boot":
+		if frames < 2:
+			return false
+		var packed := load("res://scenes/main.tscn") as PackedScene
+		if packed == null:
+			die("main scene failed to load")
+		main = packed.instantiate()
+		root.add_child(main)
+		go("wait_ready")
+		return false
+	if phase == "wait_ready":
+		if _wallet() != null and str((root as Window).title) == "Spudpocalypse":
+			print("VERIFY ready")
+			_write_doctor()
+			if journey == "doctor":
+				print("VERIFY doctor OK")
+				quit(0)
+				return true
+			go("open_settings")
+			return false
+		if _age() > 8.0:
+			die("window never became ready")
+		return false
+	if phase == "open_settings":
+		click(_must("SettingsButton"), "settings")
+		go("wait_settings")
+		return false
+	if phase == "wait_settings":
+		if shown("SettingsMenu"):
+			go("open_video")
+			return false
+		if _age() > 3.0:
+			die("settings card did not open")
+		return false
+	if phase == "open_video":
+		click(_must("Tab_video"), "video tab")
+		go("pick_resolution")
+		return false
+	if phase == "pick_resolution":
+		if not shown("Resolution"):
+			if _age() > 3.0:
+				die("resolution list did not appear")
+			return false
+		_pick_resolution()
+		go("wait_size")
+		return false
+	if phase == "wait_size":
+		var image := root.get_texture().get_image()
+		var got := Vector2i.ZERO
+		if image != null:
+			got = Vector2i(image.get_width(), image.get_height())
+		if got == size:
+			click(_must("SettingsClose"), "close settings")
+			go("wait_settings_closed")
+			return false
+		if _age() > 4.0:
+			die("viewport is %s, wanted %s" % [str(got), str(size)])
+		return false
+	if phase == "wait_settings_closed":
+		if not shown("SettingsMenu"):
+			go("press_speed")
+			return false
+		if _age() > 3.0:
+			die("settings card stayed open")
+		return false
+	if phase == "press_speed":
+		_tap(KEY_T, "double time")
+		go("wait_speed")
+		return false
+	if phase == "wait_speed":
+		if status_text().find("2x") >= 0:
+			wallet_before = _amounts(wallet_text())
+			_write_text("wallet-before.txt", wallet_text())
+			go("wait_ripe")
+			return false
+		if _age() > 3.0:
+			die("double time did not stick. status=" + status_text())
+		return false
+	if phase == "wait_ripe":
+		var plot := _ripe_plot()
+		if plot != null:
+			click(plot, "ripe plot")
+			go("wait_harvest")
+			return false
+		if _age() > 90.0:
+			die("no plot became ready")
+		return false
+	if phase == "wait_harvest":
+		var now := _amounts(wallet_text())
+		if now.x > wallet_before.x or now.y > wallet_before.y:
+			if not status_text().begins_with("Scooped"):
+				die("wallet moved but status was " + status_text())
+			_write_text("wallet-after.txt", wallet_text())
+			_shot("farm-%dx%d" % [size.x, size.y])
+			_copy_save()
+			var saved := _save_dict()
+			if float(saved.get("brains", 0)) <= 0.0 and float(saved.get("coins", 0)) <= 0.0:
+				die("save wallet is still empty")
+			print("VERIFY harvest ok ", wallet_text())
+			if journey == "harvest":
+				print("VERIFY OK harvest")
+				quit(0)
+				return true
+			go("wait_buy")
+			return false
+		if _age() > 3.0:
+			die("ripe click did not pay. status=" + status_text())
+		return false
+	if phase == "wait_buy":
+		var offer := _affordable_buy()
+		if offer != null:
+			buy_name = str(offer.name)
+			wallet_at_buy = _amounts(wallet_text())
+			click(offer, "buy")
+			go("wait_bought")
+			return false
+		var now_ms := Time.get_ticks_msec()
+		if _ripe_plot() != null and now_ms >= next_scoop_ms:
+			click(_must("ScoopButton"), "scoop")
+			next_scoop_ms = now_ms + 700
+		if _age() > 300.0:
+			die("nothing became affordable. wallet=" + wallet_text())
+		return false
+	if phase == "wait_bought":
+		if shown("ConfirmSpend"):
+			die("a small buy opened the confirm card")
+		var saved := _save_dict()
+		var levels = saved.get("upgrade_levels", {})
+		var level_id := buy_name.trim_prefix("Buy_")
+		var recorded := typeof(levels) == TYPE_DICTIONARY and int(levels.get(level_id, 0)) >= 1
+		var after := _amounts(wallet_text())
+		var spent := after.x + after.y < wallet_at_buy.x + wallet_at_buy.y - 0.01
+		if recorded and spent:
+			print("VERIFY buy ok ", buy_name)
+			go("open_controls")
+			return false
+		if _age() > 3.0:
+			die("buy did not land. status=" + status_text() + " wallet=" + wallet_text())
+		return false
+	if phase == "open_controls":
+		click(_must("SettingsButton"), "settings for controls")
+		go("wait_controls_open")
+		return false
+	if phase == "wait_controls_open":
+		if shown("SettingsMenu"):
+			click(_must("Tab_controls"), "controls tab")
+			go("prove_controls")
+			return false
+		if _age() > 3.0:
+			die("settings did not reopen")
+		return false
+	if phase == "prove_controls":
+		if not shown("Bind_start_or_skip_battle"):
+			if _age() > 3.0:
+				die("battle bindings are not on the controls tab")
+			return false
+		if not _label_visible("Start or skip battle") or not _label_visible("Battle rally") or not _label_visible("Battle cheer"):
+			die("battle key labels are missing")
+		_shot("settings-controls-%dx%d" % [size.x, size.y])
+		click(_must("SettingsClose"), "close controls")
+		go("wait_controls_closed")
+		return false
+	if phase == "wait_controls_closed":
+		if not shown("SettingsMenu"):
+			go("open_raid")
+			return false
+		if _age() > 3.0:
+			die("settings stayed open before the raid")
+		return false
+	if phase == "open_raid":
+		if shown("RaidPicker"):
+			go("fill_squad")
+			return false
+		if shown("LaterNotice"):
+			die("raid is still a later notice. " + _notice_text())
+		var now_ms := Time.get_ticks_msec()
+		if now_ms >= next_raid_ms:
+			if _ripe_plot() != null:
+				click(_must("ScoopButton"), "scoop")
+			click(_must("RaidButton"), "raid")
+			next_raid_ms = now_ms + 1500
+		if _age() > 120.0:
+			die("raid picker never opened. status=" + status_text())
+		return false
+	if phase == "fill_squad":
+		if not shown("RaidPicker"):
+			die("raid picker closed early. status=" + status_text())
+		if not town_picked:
+			click(_must("Town_grubhollow"), "grubhollow")
+			town_picked = true
+			return false
+		var plus := _next_plus()
+		if plus != null:
+			click(plus, "add spud")
+			if _age() > 10.0:
+				die("squad plus buttons did not fill")
+			return false
+		var march := _must("MarchButton")
+		if march.disabled:
+			die("squad never became marchable")
+		wallet_at_march = _amounts(wallet_text())
+		click(march, "march")
+		go("wait_battle")
+		return false
+	if phase == "wait_battle":
+		if _battle_motion():
+			_shot("battle-%dx%d" % [size.x, size.y])
+			go("rally")
+			return false
+		if shown("ResultsCard"):
+			die("the fight ended before a battle screenshot")
+		if _age() > 20.0:
+			die("no walker or attacker appeared")
+		return false
+	if phase == "rally":
+		var rally := _must("RallyButton")
+		if rally.disabled:
+			die("rally was disabled at the start of the fight")
+		click(rally, "rally")
+		go("skip")
+		return false
+	if phase == "skip":
+		click(_must("SkipButton"), "skip")
+		go("wait_results")
+		return false
+	if phase == "wait_results":
+		if shown("ResultsCard"):
+			if _results_blob().find("snacks") >= 0:
+				die("the raid lost. " + _results_blob())
+			if _results_blob().find("Grubhollow") < 0 or _results_blob().find("yields") < 0:
+				die("results card did not record a Grubhollow yield. " + _results_blob())
+			_shot("results-%dx%d" % [size.x, size.y])
+			var after := _amounts(wallet_text())
+			if after.x <= wallet_at_march.x or after.y <= wallet_at_march.y:
+				die("raid pay did not raise both currencies. before=%s after=%s" % [str(wallet_at_march), str(after)])
+			var wins = _save_dict().get("battle_wins", {})
+			if typeof(wins) != TYPE_DICTIONARY or int(wins.get("grubhollow", 0)) < 1:
+				die("save has no Grubhollow win")
+			_copy_save()
+			click(_must("ResultsDismiss"), "back to the dirt")
+			print("VERIFY OK milestone")
+			quit(0)
+			return true
+		if _age() > 15.0:
+			die("results card did not appear. status=" + status_text())
+		return false
+	return false
+
+
+func go(next: String) -> void:
+	phase = next
+	phase_started = Time.get_ticks_msec()
+
+
+func _age() -> float:
+	return float(Time.get_ticks_msec() - phase_started) / 1000.0
+
+
+func _write_doctor() -> void:
+	var window := root as Window
+	var data := OS.get_user_data_dir()
+	var xdg := OS.get_environment("XDG_DATA_HOME")
+	var lines := PackedStringArray()
+	lines.append("version=" + str(Engine.get_version_info().string))
+	lines.append("title=" + str(window.title))
+	lines.append("user_data=" + data)
+	lines.append("xdg=" + xdg)
+	lines.append("window=" + str(DisplayServer.window_get_size()))
+	lines.append("root=" + str(window.size))
+	if xdg == "" or not data.begins_with(xdg):
+		die("user data dir is " + data + " outside " + xdg)
+	if _must("ScoopButton") == null:
+		die("scoop button missing")
+	_write_text("doctor.txt", "\n".join(lines) + "\n")
+
+
+func _pick_resolution() -> void:
+	var resolution := main.find_child("Resolution", true, false) as OptionButton
+	if resolution == null:
+		die("Resolution is missing")
+	var wanted := "%d x %d" % [size.x, size.y]
+	var idx := -1
+	var listed := PackedStringArray()
+	for i in resolution.item_count:
+		listed.append(resolution.get_item_text(i))
+		if resolution.get_item_text(i) == wanted:
+			idx = i
+	if idx < 0:
+		die("resolution list has no %s (%s)" % [wanted, ", ".join(listed)])
+		return
+	resolution.select(idx)
+	resolution.item_selected.emit(idx)
+	print("VERIFY resolution ", wanted)
+
+
+func _ripe_plot() -> Button:
+	var field := main.find_child("IsoField", true, false)
+	if field == null:
+		return null
+	for child in field.get_children():
+		var sprite := child.find_child("PotatoSprite", true, false) as AnimatedSprite2D
+		if sprite != null and sprite.animation == "ready":
+			return child as Button
+	return null
+
+
+func _affordable_buy() -> Button:
+	for node in main.find_children("*", "Button", true, false):
+		var button := node as Button
+		if button == null:
+			continue
+		if not str(button.name).begins_with("Buy_"):
+			continue
+		if button.disabled or not button.is_visible_in_tree():
+			continue
+		if button.text.begins_with("Buy"):
+			return button
+	return null
+
+
+func _next_plus() -> Button:
+	for node in main.find_children("*", "Button", true, false):
+		var button := node as Button
+		if button == null:
+			continue
+		if not str(button.name).begins_with("SquadPlus_"):
+			continue
+		if button.disabled or not button.is_visible_in_tree():
+			continue
+		return button
+	return null
+
+
+func _battle_motion() -> bool:
+	var view := main.find_child("BattleView", true, false) as CanvasItem
+	if view == null or not view.is_visible_in_tree():
+		return false
+	for node in view.find_children("*", "AnimatedSprite2D", true, false):
+		var sprite := node as AnimatedSprite2D
+		if sprite.animation == "walk" or sprite.animation == "attack" or sprite.animation == "hit":
+			return true
+	return false
+
+
+func _results_blob() -> String:
+	var card := main.find_child("ResultsCard", true, false)
+	if card == null:
+		return ""
+	var blob := ""
+	for node in card.find_children("*", "Label", true, false):
+		var label := node as Label
+		if label != null:
+			blob += label.text + "\n"
+	return blob
+
+
+func _notice_text() -> String:
+	var label := main.find_child("LaterNotice", true, false)
+	if label == null:
+		return ""
+	var blob := ""
+	for node in label.find_children("*", "Label", true, false):
+		blob += (node as Label).text
+	return blob
+
+
+func _label_visible(text: String) -> bool:
+	for node in main.find_children("*", "Label", true, false):
+		var label := node as Label
+		if label != null and label.visible and label.text == text:
+			return true
+	return false
+
+
+func _must(node_name: String) -> Button:
+	var button := main.find_child(node_name, true, false) as Button
+	if button == null:
+		die("missing " + node_name)
+	return button
+
+
+func shown(node_name: String) -> bool:
+	var node := main.find_child(node_name, true, false) as CanvasItem
+	return node != null and node.is_visible_in_tree()
+
+
+func click(button: Button, why: String) -> void:
+	if button == null:
+		die("missing button for " + why)
+	if button.disabled or not button.is_visible_in_tree():
+		die(why + " is not clickable (" + str(button.name) + ")")
+	print("VERIFY click ", button.name, " ", button.text)
+	button.pressed.emit()
+
+
+func _tap(keycode: Key, why: String) -> void:
+	print("VERIFY key ", why)
+	var press := InputEventKey.new()
+	press.keycode = keycode
+	press.physical_keycode = keycode
+	press.pressed = true
+	press.echo = false
+	Input.parse_input_event(press)
+	var release := press.duplicate() as InputEventKey
+	release.pressed = false
+	Input.parse_input_event(release)
+
+
+func _wallet() -> Label:
+	return main.find_child("Wallet", true, false) as Label
+
+
+func wallet_text() -> String:
+	var label := _wallet()
+	if label == null:
+		return ""
+	return label.text
+
+
+func status_text() -> String:
+	var label := main.find_child("Status", true, false) as Label
+	if label == null:
+		return ""
+	return label.text
+
+
+func _amounts(text: String) -> Vector2:
+	return Vector2(_amount_after(text, "Brains"), _amount_after(text, "Coins"))
+
+
+func _amount_after(text: String, key: String) -> float:
+	var at := text.find(key)
+	if at < 0:
+		return -1.0
+	var rest := text.substr(at + key.length()).strip_edges()
+	if rest == "":
+		return -1.0
+	return _parse_short(rest.split(" ")[0])
+
+
+func _parse_short(token: String) -> float:
+	var mult := 1.0
+	if token.ends_with("K"):
+		mult = 1000.0
+		token = token.left(token.length() - 1)
+	elif token.ends_with("M"):
+		mult = 1000000.0
+		token = token.left(token.length() - 1)
+	return float(token) * mult
+
+
+func _shot(name: String) -> void:
+	var image := root.get_texture().get_image()
+	if image == null:
+		die("screenshot " + name + " had no image")
+	if image.get_width() != size.x or image.get_height() != size.y:
+		die("screenshot %s is %dx%d wanted %dx%d" % [name, image.get_width(), image.get_height(), size.x, size.y])
+	var path := out.path_join(name + ".png")
+	var err := image.save_png(path)
+	if err != OK:
+		die("screenshot save failed " + str(err))
+	print("VERIFY shot ", path, " ", image.get_width(), "x", image.get_height())
+
+
+func _save_path() -> String:
+	return OS.get_user_data_dir().path_join("spudpocalypse_save.json")
+
+
+func _save_dict() -> Dictionary:
+	var text := FileAccess.get_file_as_string(_save_path())
+	var parsed = JSON.parse_string(text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		die("save is not an object")
+	return parsed
+
+
+func _copy_save() -> void:
+	var text := FileAccess.get_file_as_string(_save_path())
+	if text == "":
+		die("save file missing")
+	var file := FileAccess.open(out.path_join("save.json"), FileAccess.WRITE)
+	file.store_string(text)
+
+
+func _write_text(name: String, text: String) -> void:
+	var file := FileAccess.open(out.path_join(name), FileAccess.WRITE)
+	file.store_string(text)
+
+
+func die(reason: String) -> void:
+	if dead:
+		return
+	dead = true
+	print("VERIFY FAIL ", reason)
+	if main != null:
+		for node in main.find_children("*", "Button", true, false):
+			var button := node as Button
+			if button == null:
+				continue
+			print("BUTTON ", button.name, " visible=", button.is_visible_in_tree(), " disabled=", button.disabled, " text=", button.text)
+	quit(1)

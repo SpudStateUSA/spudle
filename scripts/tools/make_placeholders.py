@@ -48,6 +48,36 @@ TYPES = [
         "spot": (150, 112, 148),
         "leaf": (112, 96, 150),
     },
+    {
+        "id": "grub_scarecrow",
+        "name": "Payroll Scarecrow",
+        "family": "scarecrow",
+        "playable": False,
+        "prop": "hat",
+        "body": (196, 176, 96),
+        "spot": (140, 116, 62),
+        "leaf": (92, 64, 48),
+    },
+    {
+        "id": "marrow_gardener",
+        "name": "Cross Gardener",
+        "family": "gardener",
+        "playable": False,
+        "prop": "hat",
+        "body": (96, 122, 78),
+        "spot": (64, 86, 52),
+        "leaf": (48, 72, 40),
+    },
+    {
+        "id": "bilge_beekeeper",
+        "name": "Orchard Keeper",
+        "family": "keeper",
+        "playable": False,
+        "prop": "veil",
+        "body": (214, 184, 96),
+        "spot": (72, 64, 48),
+        "leaf": (90, 78, 40),
+    },
 ]
 
 OUTLINE = (42, 32, 28)
@@ -123,7 +153,7 @@ def disc(img, cx, cy, r, color) -> None:
     ellipse(img, cx, cy, r, r, color, 1.4)
 
 
-def potato(body, spot, leaf, scale=1.0, lift=0.0, lean=0.0, squash=1.0, fade=1.0, flash=False):
+def potato(body, spot, leaf, scale=1.0, lift=0.0, lean=0.0, squash=1.0, fade=1.0, flash=False, prop="none"):
     img = blank(FRAME, FRAME)
     fill = HIGHLIGHT if flash else body
     alpha = int(255 * clamp(fade))
@@ -152,27 +182,33 @@ def potato(body, spot, leaf, scale=1.0, lift=0.0, lean=0.0, squash=1.0, fade=1.0
         disc(img, cx + 22 * scale, eye_y + 3, 4 * scale, pupil)
         ellipse(img, cx + 2, cy + ry * 0.28, 16 * scale, 7 * scale, outline)
         ellipse(img, cx + 2, cy + ry * 0.26, 12 * scale, 4 * scale, (120, 64, 58, alpha))
+    if prop == "hat":
+        ellipse(img, cx, cy - ry - 6 * scale, 30 * scale, 8 * scale, outline)
+        ellipse(img, cx, cy - ry - 12 * scale, 18 * scale, 10 * scale, (92, 64, 48, alpha))
+    elif prop == "veil":
+        ellipse(img, cx, cy - ry * 0.15, rx * 0.95, ry * 0.5, (244, 236, 214, int(alpha * 0.45)))
     return img
 
 
 def frame_for(kind, index, spec):
     t = index / 5.0
     body, spot, leaf = spec["body"], spec["spot"], spec["leaf"]
+    prop = spec.get("prop", "none")
     if kind == "idle":
-        return potato(body, spot, leaf, squash=1.0 + (0.04 if index % 2 else -0.03), lean=(index - 2.5) * 1.2)
+        return potato(body, spot, leaf, squash=1.0 + (0.04 if index % 2 else -0.03), lean=(index - 2.5) * 1.2, prop=prop)
     if kind == "grow":
-        return potato(body, spot, leaf, scale=0.35 + 0.65 * t)
+        return potato(body, spot, leaf, scale=0.35 + 0.65 * t, prop=prop)
     if kind == "ready":
-        return potato(body, spot, leaf, lift=abs(index - 2.5) * 6.0)
+        return potato(body, spot, leaf, lift=abs(index - 2.5) * 6.0, prop=prop)
     if kind == "harvest":
-        return potato(body, spot, leaf, lift=index * 10.0, fade=1.0 - t * 0.75)
+        return potato(body, spot, leaf, lift=index * 10.0, fade=1.0 - t * 0.75, prop=prop)
     if kind == "walk":
-        return potato(body, spot, leaf, lean=-10 if index < 3 else 10, lift=(index % 2) * 4)
+        return potato(body, spot, leaf, lean=-10 if index < 3 else 10, lift=(index % 2) * 4, prop=prop)
     if kind == "attack":
-        return potato(body, spot, leaf, lean=8 + t * 16, scale=1.0 + t * 0.06)
+        return potato(body, spot, leaf, lean=8 + t * 16, scale=1.0 + t * 0.06, prop=prop)
     if kind == "hit":
-        return potato(body, spot, leaf, lean=-index * 4, flash=index % 2 == 0)
-    return potato(body, spot, leaf, scale=1.0 - t * 0.45, lift=-t * 10, squash=1.0 - t * 0.35, fade=1.0 - t * 0.7)
+        return potato(body, spot, leaf, lean=-index * 4, flash=index % 2 == 0, prop=prop)
+    return potato(body, spot, leaf, scale=1.0 - t * 0.45, lift=-t * 10, squash=1.0 - t * 0.35, fade=1.0 - t * 0.7, prop=prop)
 
 
 def strip(kind, spec, count):
@@ -241,13 +277,24 @@ def downscale(img, factor):
     return out
 
 
+def _blank_row(spec, states):
+    return {
+        "id": spec["id"],
+        "name": spec["name"],
+        "family": spec["family"],
+        "playable": spec.get("playable", True),
+        "parents": [],
+        "animations": {"frame_size": FRAME, "pivot": [FRAME // 2, FRAME], "states": states},
+    }
+
+
 def main() -> None:
     ICONS.mkdir(parents=True, exist_ok=True)
     ANIMS.mkdir(parents=True, exist_ok=True)
     write_png(ICONS / "soil.png", diamond(512, 256))
     write_png(ICONS / "brain.png", brain())
     write_png(ICONS / "coin.png", coin())
-    catalog = []
+    drawn = {}
     sheet = None
     for spec in TYPES:
         icon = frame_for("idle", 0, spec)
@@ -270,15 +317,28 @@ def main() -> None:
                 row_i = [name for name, *_ in STATES].index(state_name)
                 for y, row in enumerate(small):
                     sheet[row_i * len(small) + y] = row
-        catalog.append({
-            "id": spec["id"],
-            "name": spec["name"],
-            "family": spec["family"],
-            "playable": True,
-            "parents": [],
-            "animations": {"frame_size": FRAME, "pivot": [FRAME // 2, FRAME], "states": states},
-        })
-    (ROOT / "data" / "zombie_types.json").write_text(json.dumps(catalog, indent=2) + "\n")
+        drawn[spec["id"]] = states
+    catalog_path = ROOT / "data" / "zombie_types.json"
+    existing = []
+    if catalog_path.exists():
+        existing = json.loads(catalog_path.read_text())
+    catalog = []
+    seen = set()
+    for row in existing:
+        spec = next((item for item in TYPES if item["id"] == row["id"]), None)
+        if spec is not None:
+            row["animations"] = {
+                "frame_size": FRAME,
+                "pivot": [FRAME // 2, FRAME],
+                "states": drawn[spec["id"]],
+            }
+        catalog.append(row)
+        seen.add(row["id"])
+    for spec in TYPES:
+        if spec["id"] in seen:
+            continue
+        catalog.append(_blank_row(spec, drawn[spec["id"]]))
+    catalog_path.write_text(json.dumps(catalog, indent=2) + "\n")
     if sheet is not None:
         DOCS.mkdir(parents=True, exist_ok=True)
         write_png(DOCS / "anim_preview_strip.png", sheet)

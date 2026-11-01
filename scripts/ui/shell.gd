@@ -5,6 +5,8 @@ var state: FarmState
 var settings: GameSettings
 var view: FarmView
 var menu: SettingsMenu
+var picker: RaidPicker
+var battle: BattleView
 var away: Panel
 var away_body: Label
 var confirm: Panel
@@ -39,6 +41,7 @@ func _ready() -> void:
 	state = SaveGame.load_or_new(catalog)
 	var now := int(Time.get_unix_time_from_system())
 	var report := Farm.resume(catalog, state, now)
+	var pending := Raid.finish_pending(catalog, state)
 	if not capture:
 		SaveGame.write(state)
 	view = FarmView.new()
@@ -49,6 +52,7 @@ func _ready() -> void:
 	view.collect_plot.connect(_on_collect)
 	view.buy_upgrade.connect(_on_buy)
 	view.scoop_requested.connect(_on_scoop)
+	view.raid_requested.connect(_on_raid_button)
 	view.settings_requested.connect(_toggle_settings)
 	var overlay := CanvasLayer.new()
 	overlay.name = "Overlay"
@@ -65,6 +69,25 @@ func _ready() -> void:
 	menu.setup(settings, DisplayServer.screen_get_size())
 	menu.closed.connect(func() -> void: menu.visible = false)
 	menu.changed.connect(_on_settings_changed)
+	picker = RaidPicker.new()
+	picker.name = "RaidPicker"
+	picker.visible = false
+	picker.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(picker)
+	picker.march.connect(_on_march)
+	picker.closed.connect(func() -> void: picker.visible = false)
+	battle = BattleView.new()
+	battle.name = "BattleView"
+	battle.visible = false
+	battle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(battle)
+	battle.finished.connect(_on_battle_finished)
+	battle.dismissed.connect(func() -> void: battle.visible = false)
+	if bool(pending.get("ok", false)) and not capture:
+		view.refresh()
+		battle.catalog = catalog
+		battle.settings = settings
+		battle.show_results(pending)
 	if settings.show_offline_popup and int(report.cycles) > 0 and not capture:
 		_show_away(report)
 	if capture:
@@ -95,6 +118,8 @@ func _process(delta: float) -> void:
 		return
 	if not paused:
 		Farm.advance(catalog, state, delta * sim_scale)
+	if battle != null and battle.visible:
+		battle.paused = paused
 	if view != null:
 		view.refresh()
 	if capture:
@@ -126,7 +151,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("settings_back"):
-		if notice.visible:
+		if battle != null and battle.showing_results():
+			battle.visible = false
+		elif picker != null and picker.visible:
+			picker.visible = false
+		elif _battle_running():
+			paused = not paused
+			view.set_status("The dirt is paused." if paused else "The dirt is moving again.")
+		elif notice.visible:
 			notice.visible = false
 		elif confirm.visible:
 			confirm.visible = false
@@ -150,16 +182,128 @@ func _unhandled_input(event: InputEvent) -> void:
 			paused = not paused
 			view.set_status("The dirt is paused." if paused else "The dirt is moving again.")
 		elif event.is_action_pressed("toggle_speed"):
-			sim_scale = 1.0 if sim_scale > 1.5 else 2.0
-			view.set_status("Time is %sx." % str(int(sim_scale)))
+			if _battle_running():
+				battle.cycle_speed()
+			else:
+				sim_scale = 1.0 if sim_scale > 1.5 else 2.0
+				view.set_status("Time is %sx." % str(int(sim_scale)))
 		elif event.is_action_pressed("start_or_skip_battle"):
-			_show_notice("Nothing is attacking. Yet.")
+			_on_battle_key()
 		elif event.is_action_pressed("screenshot"):
 			_save_screenshot()
-		elif event.is_action_pressed("ability_1") or event.is_action_pressed("ability_2"):
-			view.set_status("No battle abilities in this field.")
+		elif event.is_action_pressed("ability_1"):
+			if _battle_running():
+				battle.press_rally()
+		elif event.is_action_pressed("ability_2"):
+			if _battle_running():
+				battle.press_cheer()
 	elif event.is_action_pressed("cycle_tabs"):
 		menu.cycle_tab()
+
+
+func _battle_running() -> bool:
+	return battle != null and battle.visible and not battle.showing_results()
+
+
+func _on_raid_button() -> void:
+	if catalog == null or not catalog.rules.has("battle"):
+		_show_notice("Nothing is attacking. Yet.")
+		return
+	var rules: Dictionary = catalog.rules.battle
+	if state.grown < int(rules.unlock_grown):
+		view.set_status("Grow a few more spuds before they march.")
+		return
+	if state.raid_wait > 0.0:
+		view.set_status("The squad is still walking home.")
+		return
+	if Raid.army_total(state) < 1:
+		view.set_status("The pile is empty. Scoop a few more.")
+		return
+	if menu.visible:
+		menu.visible = false
+	battle.visible = false
+	picker.open(catalog, state)
+
+
+func _on_battle_key() -> void:
+	if battle != null and battle.showing_results():
+		battle.visible = false
+		return
+	if _battle_running():
+		battle.skip()
+		return
+	if picker != null and picker.visible:
+		picker.try_march()
+		return
+	_on_raid_button()
+
+
+func _on_march(town_id: String, squad: Dictionary) -> void:
+	var begun := Raid.begin_raid(catalog, state, town_id, squad)
+	if not bool(begun.ok):
+		view.set_status(str(begun.reason))
+		return
+	var town := Raid.town_by_id(catalog, town_id)
+	var sim := BattleSim.build(catalog, squad, town)
+	_stamp_and_save()
+	battle.begin(catalog, settings, sim, str(town.get("name", town_id)))
+
+
+func pose_battle_shot() -> void:
+	if catalog == null or state == null or not catalog.rules.has("battle"):
+		return
+	Raid.finish_pending(catalog, state)
+	var rules: Dictionary = catalog.rules.battle
+	state.grown = max(state.grown, int(rules.unlock_grown))
+	state.raid_wait = 0.0
+	var size := int(rules.squad_size)
+	for row in catalog.zombie_types:
+		if typeof(row) != TYPE_DICTIONARY or not bool(row.get("playable", false)):
+			continue
+		var id := str(row.get("id", ""))
+		if int(state.army.get(id, 0)) < size:
+			state.army[id] = size
+	var squad: Dictionary = Raid._auto_squad(catalog, state)
+	var begun := Raid.begin_raid(catalog, state, "grubhollow", squad)
+	if not bool(begun.ok):
+		return
+	_stamp_and_save()
+	away.visible = false
+	notice.visible = false
+	confirm.visible = false
+	menu.visible = false
+	picker.visible = false
+	var town := Raid.town_by_id(catalog, "grubhollow")
+	var sim := BattleSim.build(catalog, squad, town)
+	battle.begin(catalog, settings, sim, str(town.get("name", "Grubhollow")))
+	var guard := 0
+	while guard < 400:
+		guard += 1
+		var attacking := false
+		for unit in battle.sim.units:
+			if str(unit.get("side", "")) == "farm" and str(unit.get("state", "")) == "attack":
+				attacking = true
+		if attacking or float(battle.sim.time) > 4.0 or str(battle.sim.outcome) != "":
+			break
+		battle.step_for_pose()
+	battle.hold = true
+
+
+func pose_results_shot() -> void:
+	if battle == null or battle.sim.is_empty():
+		return
+	battle.hold = false
+	if str(battle.sim.get("outcome", "")) == "" or state.active_raid != null:
+		battle.skip()
+
+
+func _on_battle_finished(sim: Dictionary) -> void:
+	var receipt := Raid.settle_raid(catalog, state, sim)
+	if not bool(receipt.ok):
+		return
+	_stamp_and_save()
+	view.refresh()
+	battle.show_results(receipt)
 
 
 func _on_collect(index: int) -> void:

@@ -1,7 +1,7 @@
 extends RefCounted
 class_name Farm
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 
 
 static func new_game(catalog: Catalog) -> FarmState:
@@ -72,6 +72,7 @@ static func is_ready(catalog: Catalog, state: FarmState, index: int) -> bool:
 static func advance(catalog: Catalog, state: FarmState, seconds: float) -> void:
 	if seconds <= 0.0:
 		return
+	Raid.tick_wait(state, seconds)
 	_ensure_plots(catalog, state)
 	var n := plot_count(catalog, state)
 	for i in n:
@@ -90,6 +91,7 @@ static func collect_plot(catalog: Catalog, state: FarmState, index: int) -> Dict
 	state.brains += float(pay.brains)
 	state.coins += float(pay.coins)
 	plot.elapsed = 0.0
+	Raid.note_harvest(catalog, state, crop_id, 1)
 	return {"ok": true, "brains": pay.brains, "coins": pay.coins, "crop_id": crop_id}
 
 
@@ -171,6 +173,8 @@ static func apply_offline(catalog: Catalog, state: FarmState, seconds: float) ->
 		state.brains += float(pay.brains) * float(gained)
 		state.coins += float(pay.coins) * float(gained)
 		cycles += gained
+		Raid.note_harvest(catalog, state, str(plot.crop_id), gained)
+	Raid.tick_wait(state, applied)
 	return {
 		"applied_seconds": applied,
 		"capped": capped,
@@ -197,16 +201,34 @@ static func to_dict(state: FarmState) -> Dictionary:
 		"coins": state.coins,
 		"upgrade_levels": state.upgrade_levels.duplicate(true),
 		"plots": state.plots.duplicate(true),
+		"grown": state.grown,
+		"army": state.army.duplicate(true),
+		"battle_wins": state.battle_wins.duplicate(true),
+		"raid_wait": state.raid_wait,
+		"active_raid": null if state.active_raid == null else (state.active_raid as Dictionary).duplicate(true),
 	}
 
 
 static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
-	if int(data.get("version", 0)) != SAVE_VERSION:
+	var version := int(data.get("version", 0))
+	if version != 1 and version != SAVE_VERSION:
 		return null
 	var state := FarmState.new()
 	state.brains = max(0.0, float(data.get("brains", 0)))
 	state.coins = max(0.0, float(data.get("coins", 0)))
 	state.saved_at = int(data.get("saved_at", 0))
+	state.grown = max(0, int(data.get("grown", 0)))
+	state.raid_wait = max(0.0, float(data.get("raid_wait", 0)))
+	state.army = _count_map(data.get("army", {}))
+	state.battle_wins = _count_map(data.get("battle_wins", {}))
+	var raid = data.get("active_raid", null)
+	if typeof(raid) == TYPE_DICTIONARY:
+		state.active_raid = {
+			"town_id": str(raid.get("town_id", "")),
+			"squad": _count_map(raid.get("squad", {})),
+		}
+	else:
+		state.active_raid = null
 	var levels = data.get("upgrade_levels", {})
 	if typeof(levels) == TYPE_DICTIONARY:
 		for key in levels.keys():
@@ -225,6 +247,15 @@ static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 			})
 	_ensure_plots(catalog, state)
 	return state
+
+
+static func _count_map(raw) -> Dictionary:
+	var out := {}
+	if typeof(raw) != TYPE_DICTIONARY:
+		return out
+	for key in raw.keys():
+		out[str(key)] = max(0, int(raw[key]))
+	return out
 
 
 static func _ensure_plots(catalog: Catalog, state: FarmState) -> void:

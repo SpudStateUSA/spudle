@@ -36,14 +36,33 @@ func _checkins(cat: Catalog, hours: int) -> void:
 	var step := 300
 	var limit := hours * 3600
 	var t := 0
+	var raids_won := 0
+	var raids_lost := 0
 	print("hour\tbrains\tcoins\tplots\tlevels")
 	_print_row(cat, state, 0)
 	while t < limit:
 		Farm.apply_offline(cat, state, float(step))
 		_buy_one(cat, state)
+		var raid := Raid.auto_raid(cat, state)
+		if bool(raid.get("ok", false)):
+			if str(raid.outcome) == "win":
+				raids_won += 1
+			else:
+				raids_lost += 1
+			print(
+				"raid t=%d town=%s outcome=%s brains=%s coins=%s"
+				% [
+					t + step,
+					str(raid.town_id),
+					str(raid.outcome),
+					BigNumber.format(float(raid.brains)),
+					BigNumber.format(float(raid.coins)),
+				]
+			)
 		t += step
 		if t % 3600 == 0:
 			_print_row(cat, state, t / 3600)
+	print("raids_won=%d raids_lost=%d" % [raids_won, raids_lost])
 
 
 func _closed(cat: Catalog, hours: int) -> void:

@@ -1,0 +1,36 @@
+# Settings
+
+Settings is a full-window card with five tabs. Video changes the window size. Controls lists the battle keys and can rebind them.
+
+## Sub-features
+
+- `settings-open` opens the card from the Settings button and from Esc.
+- `settings-resolution` picks 1280x720 or 3840x2160 from the Video list.
+- `settings-controls` shows the three battle bindings.
+- `settings-close` returns to the farm.
+
+## How to get to it (user POV)
+
+- Click `Settings`.
+- Press `Esc` when no other card is open.
+- Click `Video`, `Controls`, or another tab.
+- Click `Close`.
+
+## Driving it with drive.sh
+
+Preconditions:
+
+- The window was started by this drive.
+- The virtual screen is 3840x2160, so both resolutions are in the list.
+
+- **Open.** Click `SettingsButton`. `SettingsMenu` is visible.
+- **Choose the size.** Click `Tab_video`. On `Resolution`, choose `1280 x 720` or `3840 x 2160` to match the journey argument. The next screenshot is exactly that many pixels.
+- **Read the battle keys.** Click `Tab_controls`. The labels `Start or skip battle`, `Battle rally`, and `Battle cheer` are visible, with `Bind_start_or_skip_battle`, `Bind_ability_1`, and `Bind_ability_2`.
+- **Close.** Click `SettingsClose`. `SettingsMenu` is hidden and the field is usable.
+- **Proof.** `settings-controls-<width>x<height>.png` shows the Controls tab at the requested size.
+
+## Gotchas
+
+- Esc during a raid pauses the fight instead of opening settings. Close the picker and the results card first.
+- A resolution the screen cannot fit is absent from the list. That is a failed precondition, not a pass.
+- Rebinding is listed so a later run can press a key and cancel with Esc. The milestone journey checks that the rows are present. It does not change the bindings.

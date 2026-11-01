@@ -228,7 +228,7 @@ func _fill_controls() -> void:
 	for action in GameSettings.DEFAULT_BINDS.keys():
 		var row := HBoxContainer.new()
 		var label := Label.new()
-		label.text = str(action).replace("_", " ")
+		label.text = _bind_label(str(action))
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.add_theme_color_override("font_color", Color("f0e2c8"))
 		row.add_child(label)
@@ -276,6 +276,18 @@ func _fill_accessibility() -> void:
 	_check("Colorblind palette", settings.colorblind, func(v: bool) -> void: settings.colorblind = v)
 	_check("Hold to confirm", settings.hold_to_confirm, func(v: bool) -> void: settings.hold_to_confirm = v)
 	_reset("Reset accessibility", func() -> void: GameSettings.reset_accessibility(settings))
+
+
+func _bind_label(action: String) -> String:
+	match action:
+		"start_or_skip_battle":
+			return "Start or skip battle"
+		"ability_1":
+			return "Battle rally"
+		"ability_2":
+			return "Battle cheer"
+		_:
+			return action.replace("_", " ")
 
 
 func _listen(action: String) -> void:

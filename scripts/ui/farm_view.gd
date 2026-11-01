@@ -4,6 +4,7 @@ class_name FarmView
 signal collect_plot(index: int)
 signal buy_upgrade(id: String)
 signal scoop_requested
+signal raid_requested
 signal settings_requested
 
 const PLOT_SCENE := preload("res://scenes/plot.tscn")
@@ -228,6 +229,11 @@ func _build() -> void:
 	scoop.text = "Scoop the ripe ones"
 	scoop.pressed.connect(func() -> void: scoop_requested.emit())
 	bottom.add_child(scoop)
+	var raid := Button.new()
+	raid.name = "RaidButton"
+	raid.text = "Raid the towns"
+	raid.pressed.connect(func() -> void: raid_requested.emit())
+	bottom.add_child(raid)
 	status_label = Label.new()
 	status_label.name = "Status"
 	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL

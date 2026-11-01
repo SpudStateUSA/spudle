@@ -61,6 +61,12 @@
           "loop": false
         }
       }
+    },
+    "combat": {
+      "hp": 48,
+      "atk": 7,
+      "interval": 1.4,
+      "speed": 70
     }
   },
   {
@@ -125,6 +131,12 @@
           "loop": false
         }
       }
+    },
+    "combat": {
+      "hp": 30,
+      "atk": 9,
+      "interval": 1.0,
+      "speed": 110
     }
   },
   {
@@ -189,6 +201,222 @@
           "loop": false
         }
       }
+    },
+    "combat": {
+      "hp": 36,
+      "atk": 11,
+      "interval": 1.2,
+      "speed": 90
+    }
+  },
+  {
+    "id": "grub_scarecrow",
+    "name": "Payroll Scarecrow",
+    "family": "scarecrow",
+    "playable": false,
+    "parents": [],
+    "animations": {
+      "frame_size": 256,
+      "pivot": [
+        128,
+        256
+      ],
+      "states": {
+        "idle": {
+          "strip": "res://assets/placeholders/anim/grub_scarecrow_idle.png",
+          "frames": 6,
+          "fps": 6,
+          "loop": true
+        },
+        "grow": {
+          "strip": "res://assets/placeholders/anim/grub_scarecrow_grow.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": false
+        },
+        "ready": {
+          "strip": "res://assets/placeholders/anim/grub_scarecrow_ready.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": true
+        },
+        "harvest": {
+          "strip": "res://assets/placeholders/anim/grub_scarecrow_harvest.png",
+          "frames": 6,
+          "fps": 12,
+          "loop": false
+        },
+        "walk": {
+          "strip": "res://assets/placeholders/anim/grub_scarecrow_walk.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": true
+        },
+        "attack": {
+          "strip": "res://assets/placeholders/anim/grub_scarecrow_attack.png",
+          "frames": 6,
+          "fps": 10,
+          "loop": false
+        },
+        "hit": {
+          "strip": "res://assets/placeholders/anim/grub_scarecrow_hit.png",
+          "frames": 6,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "strip": "res://assets/placeholders/anim/grub_scarecrow_death.png",
+          "frames": 6,
+          "fps": 6,
+          "loop": false
+        }
+      }
+    },
+    "combat": {
+      "hp": 20,
+      "atk": 4,
+      "interval": 1.6,
+      "speed": 45
+    }
+  },
+  {
+    "id": "marrow_gardener",
+    "name": "Cross Gardener",
+    "family": "gardener",
+    "playable": false,
+    "parents": [],
+    "animations": {
+      "frame_size": 256,
+      "pivot": [
+        128,
+        256
+      ],
+      "states": {
+        "idle": {
+          "strip": "res://assets/placeholders/anim/marrow_gardener_idle.png",
+          "frames": 6,
+          "fps": 6,
+          "loop": true
+        },
+        "grow": {
+          "strip": "res://assets/placeholders/anim/marrow_gardener_grow.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": false
+        },
+        "ready": {
+          "strip": "res://assets/placeholders/anim/marrow_gardener_ready.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": true
+        },
+        "harvest": {
+          "strip": "res://assets/placeholders/anim/marrow_gardener_harvest.png",
+          "frames": 6,
+          "fps": 12,
+          "loop": false
+        },
+        "walk": {
+          "strip": "res://assets/placeholders/anim/marrow_gardener_walk.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": true
+        },
+        "attack": {
+          "strip": "res://assets/placeholders/anim/marrow_gardener_attack.png",
+          "frames": 6,
+          "fps": 10,
+          "loop": false
+        },
+        "hit": {
+          "strip": "res://assets/placeholders/anim/marrow_gardener_hit.png",
+          "frames": 6,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "strip": "res://assets/placeholders/anim/marrow_gardener_death.png",
+          "frames": 6,
+          "fps": 6,
+          "loop": false
+        }
+      }
+    },
+    "combat": {
+      "hp": 32,
+      "atk": 8,
+      "interval": 1.2,
+      "speed": 70
+    }
+  },
+  {
+    "id": "bilge_beekeeper",
+    "name": "Orchard Keeper",
+    "family": "keeper",
+    "playable": false,
+    "parents": [],
+    "animations": {
+      "frame_size": 256,
+      "pivot": [
+        128,
+        256
+      ],
+      "states": {
+        "idle": {
+          "strip": "res://assets/placeholders/anim/bilge_beekeeper_idle.png",
+          "frames": 6,
+          "fps": 6,
+          "loop": true
+        },
+        "grow": {
+          "strip": "res://assets/placeholders/anim/bilge_beekeeper_grow.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": false
+        },
+        "ready": {
+          "strip": "res://assets/placeholders/anim/bilge_beekeeper_ready.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": true
+        },
+        "harvest": {
+          "strip": "res://assets/placeholders/anim/bilge_beekeeper_harvest.png",
+          "frames": 6,
+          "fps": 12,
+          "loop": false
+        },
+        "walk": {
+          "strip": "res://assets/placeholders/anim/bilge_beekeeper_walk.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": true
+        },
+        "attack": {
+          "strip": "res://assets/placeholders/anim/bilge_beekeeper_attack.png",
+          "frames": 6,
+          "fps": 10,
+          "loop": false
+        },
+        "hit": {
+          "strip": "res://assets/placeholders/anim/bilge_beekeeper_hit.png",
+          "frames": 6,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "strip": "res://assets/placeholders/anim/bilge_beekeeper_death.png",
+          "frames": 6,
+          "fps": 6,
+          "loop": false
+        }
+      }
+    },
+    "combat": {
+      "hp": 40,
+      "atk": 9,
+      "interval": 1.15,
+      "speed": 60
     }
   }
 ]

@@ -1,0 +1,16 @@
+ts	phase	decision	why	evidence	result
+2026-11-01T03:10:49Z	design	Raids are a short fight that plays itself after the player picks a squad.	The farm already grows the army. Steering every hit would fight the idle loop.	data/towns.json data/zombie_types.json	open
+2026-11-01T03:10:49Z	design	The window and the 8 hour sim share one tick function.	A second damage formula would drift from the screen the player watches.	scripts/sim/balance_sim.gd	open
+2026-11-01T03:10:49Z	design	Save version 2 still loads a version 1 farm.	A player who already has a field should not lose it when raids arrive.	scripts/economy/farm.gd	open
+2026-11-01T03:10:49Z	delegation	The feature model is writing the battle code after the stronger model was blocked.	The tool returned a usage error for Claude Opus, so the run fell back to the feature default.	agent bc-4de8b910-8726-5fa9-bf34-e072a732354e	in progress
+2026-11-01T03:10:49Z	verify	The checker clicks the real window and keeps a private data folder.	Calling the farm functions directly would not show the screen a player sees.	.cursor/skills/verify-spudpocalypse/SKILL.md	open
+2026-11-01T03:10:49Z	trail	The decision log lives at docs/decisions.tsv.	Spud asked for that path so a later review can find the trail.	docs/decisions.tsv	open
+2026-11-01T03:35:30Z	delegation	The lead wrote the battle code after the feature model produced no files.	A coder was started, and the tree still had no battle scripts when the harvest check finished.	scripts/battle/battle_sim.gd	landed in this branch
+2026-11-01T03:35:30Z	battle	Units read the lane at the start of a tick, then move, then swing.	A walker who steps into range was handing the defender a free hit on the same tick. The tests wanted both sides to see the same distance.	scripts/battle/battle_sim.gd	tests green
+2026-11-01T03:35:30Z	sim	The 8 hour run only marches a town the preview can win.	Throwing the pile at a loss would delete the army. After the early orchard wins, the pile stays on Marrow Crossing.	scripts/sim/balance_sim.gd	raids_won=96 raids_lost=0
+2026-11-01T03:35:30Z	verify	A player-driven harvest passed, and the proof files survived cleanup.	The checker has to click the window, not call the farm functions.	/tmp/spud-verify-evidence-4370/farm-1280x720.png	VERIFY OK harvest
+2026-11-01T03:35:30Z	verify	The full raid passed at 1280x720 and at 3840x2160.	Spud asked for both sizes, including the fight and the results card.	/opt/cursor/artifacts/spudpocalypse/battle-1280x720.png	VERIFY OK milestone
+2026-11-01T03:36:24Z	design	The raid window, the pile, and the results card are in this branch.	The idle fight is no longer only a design note.	scripts/ui/battle_view.gd	landed
+2026-11-01T03:36:24Z	design	Headless tests and the balance sim both call the same tick.	That was the point of sharing one function.	scripts/tests/run_tests.gd	OK 236 tests
+2026-11-01T03:36:24Z	design	A version 1 farm save still loads, with an empty pile.	Old fields should open after this milestone.	scripts/tests/run_tests.gd	tests green
+2026-11-01T03:36:24Z	trail	Proof images were copied into the repo.	The /tmp shots will not be there for a later reader of this log.	docs/proof/battle-1280x720.png	copied

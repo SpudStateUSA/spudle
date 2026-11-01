@@ -1,0 +1,44 @@
+# Spudpocalypse verification map
+
+This directory is the maintained source for verifying what a player can do in Spudpocalypse. Read the index, then follow the feature file.
+
+## Baseline preconditions
+
+- Launch with `.cursor/skills/verify-spudpocalypse/drive.sh`.
+- Each run has its own `XDG_DATA_HOME` and holds `/tmp/spud-verify.lock`.
+- The virtual screen is 3840x2160 so Video can offer 1280x720 and 3840x2160.
+- `SPUD_CAPTURE` is unset.
+- Do not drive a window this run did not start.
+
+## Driving conventions
+
+- Start each recipe from a fresh data dir.
+- Click buttons by the node names in the skill. Do not click by screen position.
+- Send gameplay hotkeys as key events at their default bindings.
+- Treat a disabled button as a wait, until the recipe's timeout. Then fail.
+- Keep the evidence directory after cleanup.
+
+## Proof and skip reporting
+
+- Capture the action and the state it caused.
+- A wallet change is proved from the `Wallet` label and from `user://spudpocalypse_save.json`.
+- A screenshot must be the requested window size in pixels.
+- Record the feature id and the size in the artifact name.
+- An unreachable path reports the control that was missing and the precondition that failed.
+- Do not mark a path verified because a different path reached the same screen.
+
+## Feature entry contract
+
+Each feature file starts with an H1 and one paragraph. Then four H2 sections, in order.
+
+1. `Sub-features`
+2. `How to get to it (user POV)`
+3. `Driving it with drive.sh`
+4. `Gotchas`
+
+## Features
+
+- [Farm and harvest](./farm.md) covers a ripe plot, the scoop button, and the save.
+- [Shop](./shop.md) covers buying one affordable improvement.
+- [Settings](./settings.md) covers the tabs, the battle key labels, and resolution.
+- [Town raid](./battle.md) covers the squad, the fight, rally, skip, and the results card.

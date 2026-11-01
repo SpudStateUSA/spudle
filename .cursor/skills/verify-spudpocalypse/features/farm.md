@@ -1,0 +1,36 @@
+# Farm and harvest
+
+The farm shows the potato plots and the wallet. A ripe potato can be scooped. The wallet and the save both gain brains and coins.
+
+## Sub-features
+
+- `farm-open` shows the field, the wallet, and the scoop button on a new game.
+- `farm-harvest-one` scoops one ripe plot from the plot itself.
+- `farm-scoop-rest` scoops every other ripe plot from the scoop button.
+- `farm-save` writes the new wallet into the save file.
+
+## How to get to it (user POV)
+
+- Launch the game. The field is the first screen.
+- Click a potato that is bouncing on a finished plot.
+- Click `Scoop the ripe ones`.
+
+## Driving it with drive.sh
+
+Preconditions:
+
+- `drive.sh doctor` has printed `VERIFY doctor OK` for this data dir, or this journey is about to.
+- The wallet starts at zero brains and zero coins.
+- Double time is on after `T`. The status line says `Time is 2x.`
+
+- **Set the window.** Launch `drive.sh harvest 1280x720`. Click `Settings`, open `Video`, and choose `1280 x 720`. Close the card. The `Wallet` label reads `Brains 0    Coins 0` before the first scoop.
+- **Wait for a ripe plot.** Leave the window running. A `PotatoSprite` under `IsoField` switches to the `ready` animation. The journey fails if none do within 90 seconds.
+- **Scoop one plot.** Click that plot button. The status line starts with `Scooped a`. The wallet shows more brains or more coins than zero.
+- **Proof.** Save `farm-1280x720.png`, `wallet-before.txt`, `wallet-after.txt`, and `save.json`. The png is 1280 by 720. The save's brains or coins match the wallet and are not both zero.
+
+## Gotchas
+
+- Online growth finishes one cycle and waits. It does not bank extra cycles until the player scoops.
+- Sweet Ghoul finishes first. The journey clicks whichever plot is ready, not a fixed index.
+- `SPUD_CAPTURE=1` paints a posed field and does not write a save. That run proves nothing about harvest.
+- A plot that is still growing ignores the click. The wallet staying at zero is a failure, not a retry hint.
