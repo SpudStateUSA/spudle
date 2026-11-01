@@ -3,11 +3,11 @@ class_name Lab
 
 
 static func can_research(catalog: Catalog, state: FarmState, recipe_id: String) -> bool:
-	return _block(catalog, state, recipe_id) == ""
+	return block(catalog, state, recipe_id) == ""
 
 
 static func research(catalog: Catalog, state: FarmState, recipe_id: String) -> Dictionary:
-	var reason := _block(catalog, state, recipe_id)
+	var reason := block(catalog, state, recipe_id)
 	if reason != "":
 		return {"ok": false, "reason": reason}
 	var recipe: Dictionary = catalog.mutations[recipe_id]
@@ -17,7 +17,7 @@ static func research(catalog: Catalog, state: FarmState, recipe_id: String) -> D
 	return {"ok": true, "reason": ""}
 
 
-static func _block(catalog: Catalog, state: FarmState, recipe_id: String) -> String:
+static func block(catalog: Catalog, state: FarmState, recipe_id: String) -> String:
 	if not catalog.mutations.has(recipe_id):
 		return "No such recipe."
 	if bool(state.unlocked.get(recipe_id, false)):

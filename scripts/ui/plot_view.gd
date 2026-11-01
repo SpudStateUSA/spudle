@@ -18,6 +18,7 @@ var _time := 0.0
 var _motion := true
 var _base := Vector2.ZERO
 var _particles: CPUParticles2D
+var _band_shift := 0.0
 
 
 func _ready() -> void:
@@ -55,6 +56,35 @@ func _ready() -> void:
 
 func set_phase(phase: float) -> void:
 	_phase = phase
+
+
+func apply_font(font_px: int, sample: String) -> void:
+	var box := ShellLayout.name_box(font_px, sample)
+	var plot := ShellLayout.plot_size(box)
+	custom_minimum_size = plot
+	size = plot
+	crop_name.offset_left = 8.0
+	crop_name.offset_top = 4.0
+	crop_name.offset_right = 8.0 + box.x
+	crop_name.offset_bottom = 4.0 + box.y
+	crop_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	crop_name.clip_text = false
+	crop_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var extra := maxf(0.0, box.y - 36.0)
+	var delta := extra - _band_shift
+	_band_shift = extra
+	if is_zero_approx(delta):
+		return
+	soil.offset_top += delta
+	soil.offset_bottom += delta
+	potato.position.y += delta
+	_base.y += delta
+	rarity.offset_top += delta
+	rarity.offset_bottom += delta
+	growth.offset_top += delta
+	growth.offset_bottom += delta
+	if _particles != null:
+		_particles.position.y += delta
 
 
 func show_plot(

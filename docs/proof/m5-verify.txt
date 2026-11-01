@@ -1,0 +1,16 @@
+=== DOCTOR 2026-11-01T07:28:31Z ===
+VERIFY ready
+VERIFY doctor OK
+DOCTOR_EXIT:0
+=== M720 2026-11-01T07:28:33Z ===
+VERIFY ready
+VERIFY harvest ok Brains 4    Coins 2    Eyes 0
+VERIFY OK milestone
+M720_EXIT:0
+=== M4K 2026-11-01T07:30:05Z ===
+VERIFY ready
+VERIFY harvest ok Brains 4    Coins 2    Eyes 0
+VERIFY OK milestone
+M4K_EXIT:0
+=== DONE 2026-11-01T07:31:41Z ===
+EXIT:0

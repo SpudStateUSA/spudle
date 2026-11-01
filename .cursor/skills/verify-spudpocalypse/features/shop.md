@@ -29,3 +29,4 @@ Preconditions:
 - The cheapest rows cost 30. One scoop is not enough. Waiting on the clock is the player path. Do not add currency from a script.
 - A maxed row says `Maxed` and is disabled. Do not click it.
 - Hold-to-confirm is off in a fresh settings file. A short click is enough.
+- A buy punches the wallet and plays the buy sound. The proof is still the saved level and the lower wallet. A row the wallet cannot pay says `Short` on the description. With tooltips on, the row and the button repeat that description.

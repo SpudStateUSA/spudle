@@ -1,0 +1,67 @@
+[gd_resource type="Resource" script_class="SoundTable" format=3]
+
+[ext_resource type="Script" path="res://scripts/audio/sound_cue.gd" id="1_q02dy"]
+[ext_resource type="AudioStream" path="res://assets/audio/harvest.wav" id="2_644gb"]
+[ext_resource type="AudioStream" path="res://assets/audio/buy.wav" id="3_tm58k"]
+[ext_resource type="AudioStream" path="res://assets/audio/hit.wav" id="4_xcxa3"]
+[ext_resource type="AudioStream" path="res://assets/audio/rebirth.wav" id="5_nwlly"]
+[ext_resource type="AudioStream" path="res://assets/audio/press.wav" id="6_5b1gt"]
+[ext_resource type="AudioStream" path="res://assets/audio/panel.wav" id="7_gslgd"]
+[ext_resource type="AudioStream" path="res://assets/audio/music.wav" id="8_kam72"]
+[ext_resource type="AudioStream" path="res://assets/audio/ambience.wav" id="9_m36pm"]
+[ext_resource type="Script" path="res://scripts/audio/sound_table.gd" id="10_wjin5"]
+
+[sub_resource type="Resource" id="Resource_ag6px"]
+script = ExtResource("1_q02dy")
+event = &"harvest"
+bus = &"SFX"
+stream = ExtResource("2_644gb")
+
+[sub_resource type="Resource" id="Resource_pmjfw"]
+script = ExtResource("1_q02dy")
+event = &"buy"
+bus = &"SFX"
+stream = ExtResource("3_tm58k")
+
+[sub_resource type="Resource" id="Resource_k2tko"]
+script = ExtResource("1_q02dy")
+event = &"hit"
+bus = &"SFX"
+stream = ExtResource("4_xcxa3")
+gap = 0.08
+
+[sub_resource type="Resource" id="Resource_jet84"]
+script = ExtResource("1_q02dy")
+event = &"rebirth"
+bus = &"SFX"
+stream = ExtResource("5_nwlly")
+
+[sub_resource type="Resource" id="Resource_oe2pt"]
+script = ExtResource("1_q02dy")
+event = &"press"
+bus = &"UI"
+stream = ExtResource("6_5b1gt")
+
+[sub_resource type="Resource" id="Resource_y6ds4"]
+script = ExtResource("1_q02dy")
+event = &"panel"
+bus = &"UI"
+stream = ExtResource("7_gslgd")
+
+[sub_resource type="Resource" id="Resource_oh4jh"]
+script = ExtResource("1_q02dy")
+event = &"music"
+bus = &"Music"
+stream = ExtResource("8_kam72")
+loop = true
+
+[sub_resource type="Resource" id="Resource_mebom"]
+script = ExtResource("1_q02dy")
+event = &"ambience"
+bus = &"Ambience"
+stream = ExtResource("9_m36pm")
+loop = true
+
+[resource]
+script = ExtResource("10_wjin5")
+cues = Array[ExtResource("1_q02dy")]([SubResource("Resource_ag6px"), SubResource("Resource_pmjfw"), SubResource("Resource_k2tko"), SubResource("Resource_jet84"), SubResource("Resource_oe2pt"), SubResource("Resource_y6ds4"), SubResource("Resource_oh4jh"), SubResource("Resource_mebom")])

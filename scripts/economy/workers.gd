@@ -5,6 +5,15 @@ const HAUL_BONUS := 4
 const GUARD_STEP := 0.08
 
 
+static func job_full(catalog: Catalog, state: FarmState, job_id: String) -> String:
+	if not catalog.jobs.has(job_id):
+		return ""
+	var job: Dictionary = catalog.jobs[job_id]
+	if count(state, job_id) >= int(job.max):
+		return "The crew is full."
+	return ""
+
+
 static func count(state: FarmState, job_id: String) -> int:
 	var row = state.crew.get(job_id, null)
 	if typeof(row) != TYPE_DICTIONARY:
@@ -20,11 +29,10 @@ static func assign(catalog: Catalog, state: FarmState, job_id: String, crop_id: 
 		return {"ok": false, "reason": "Move one spud at a time."}
 	if not catalog.jobs.has(job_id):
 		return {"ok": false, "reason": "No such job."}
-	var job: Dictionary = catalog.jobs[job_id]
-	var max_n := int(job.max)
 	if delta > 0:
-		if count(state, job_id) >= max_n:
-			return {"ok": false, "reason": "The crew is full."}
+		var full := job_full(catalog, state, job_id)
+		if full != "":
+			return {"ok": false, "reason": full}
 		if int(state.army.get(crop_id, 0)) < 1:
 			return {"ok": false, "reason": "The pile does not have that spud."}
 		_move_army(state, crop_id, -1)

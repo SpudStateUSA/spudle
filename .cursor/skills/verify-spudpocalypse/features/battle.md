@@ -42,5 +42,6 @@ Preconditions:
 - A loss card says the town kept its snacks. For this journey that is a failure. Do not change the assertion into "either outcome".
 - The skip key and the raid button share `N`. Pressing `N` on the results card closes it. The journey clicks `Skip` so the card stays up for the screenshot.
 - Cooldown after a raid is five minutes. Prove a second raid in a new data dir, not by waiting in the same one.
-- Reduced flashing is off in a fresh settings file. The hit flash may show. Do not cover it with a scripted mute of the effect.
+- Reduced flashing is off in a fresh settings file. The hit flash may show. Do not cover it with a scripted mute of the effect. A landed hit also plays the hit sound on the SFX bus, and that sound still plays when reduced flashing removes the pink tint.
+- The town list and the results card ease open unless reduced flashing is on. A huddle shakes the field when screen shake is on and reduced flashing is off. The drive steps do not click those effects.
 - `pose_battle_shot` is a capture hook. It is not a player path, and this journey must not call it.

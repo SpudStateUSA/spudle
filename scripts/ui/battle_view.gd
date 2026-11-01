@@ -3,6 +3,7 @@ class_name BattleView
 
 signal finished(sim: Dictionary)
 signal dismissed
+signal hit_landed
 
 var catalog: Catalog
 var settings: GameSettings
@@ -109,6 +110,12 @@ func show_results(receipt: Dictionary) -> void:
 		var next := Raid.town_by_id(catalog, unlocked)
 		lines.append(str(next.get("name", unlocked)) + " left a gate open.")
 	_results_body.text = "\n".join(lines)
+	var font_px := get_theme_default_font_size()
+	if font_px < 1:
+		font_px = 28
+	_wrap_result_labels(ShellLayout.reading_width(font_px))
+	ShellLayout.center_on(_results, ShellLayout.reading_width(font_px))
+	PanelMotion.reveal(_results, settings)
 
 
 func _process(delta: float) -> void:
@@ -223,26 +230,34 @@ func _build() -> void:
 	card.border_color = Color("c6d36a")
 	_results.add_theme_stylebox_override("panel", card)
 	add_child(_results)
+	var results_margin := MarginContainer.new()
+	results_margin.set_anchors_preset(PRESET_FULL_RECT)
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		results_margin.add_theme_constant_override(side, 16)
+	_results.add_child(results_margin)
+	var results_column := VBoxContainer.new()
+	results_column.size_flags_horizontal = SIZE_EXPAND_FILL
+	results_column.size_flags_vertical = SIZE_EXPAND_FILL
+	results_column.add_theme_constant_override("separation", 8)
+	results_margin.add_child(results_column)
 	_results_title = Label.new()
-	_results_title.position = Vector2(20, 16)
-	_results_title.size = Vector2(520, 36)
+	_results_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_results_title.clip_text = false
 	_results_title.add_theme_color_override("font_color", Color("f0e2c8"))
-	_results.add_child(_results_title)
+	results_column.add_child(_results_title)
 	_results_body = Label.new()
-	_results_body.position = Vector2(20, 56)
-	_results_body.size = Vector2(520, 200)
 	_results_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_results_body.clip_text = false
 	_results_body.add_theme_color_override("font_color", Color("f0e2c8"))
-	_results.add_child(_results_body)
+	results_column.add_child(_results_body)
 	var dismiss := Button.new()
 	dismiss.name = "ResultsDismiss"
 	dismiss.text = "Back to the dirt"
-	dismiss.position = Vector2(20, 300)
 	dismiss.pressed.connect(func() -> void:
 		visible = false
 		dismissed.emit()
 	)
-	_results.add_child(dismiss)
+	results_column.add_child(dismiss)
 
 
 func _set_results_visible(show_card: bool) -> void:
@@ -319,7 +334,10 @@ func _sync(from_tick: bool) -> void:
 		sprite.scale = Vector2(facing * s, s)
 		sprite.position = feet + Vector2((frame_size * 0.5 - float(pivot[0])) * s, (frame_size * 0.5 - float(pivot[1])) * s)
 		sprite.z_index = int(float(unit.x) / 40.0)
-		_play_state(sprite, str(unit.state), from_tick, flash)
+		var logical := str(unit.state)
+		if logical == "hit" and from_tick:
+			hit_landed.emit()
+		_play_state(sprite, logical, from_tick, flash)
 	var hero := _field.get_node_or_null("HeroRig") as CutoutRig
 	if hero != null:
 		hero.scale = Vector2.ONE * (layout / 380.0)
@@ -378,8 +396,17 @@ func _emit_finished() -> void:
 	finished.emit(sim)
 
 
+func _wrap_result_labels(width: float) -> void:
+	for label in [_results_title, _results_body]:
+		if label == null:
+			continue
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.clip_text = false
+		label.custom_minimum_size.x = maxf(0.0, width - 32.0)
+
+
 func _shake() -> void:
-	if settings == null or not settings.screen_shake or settings.reduced_flashing or _field == null:
+	if not GameSettings.allows_shake(settings) or _field == null:
 		return
 	var tween := create_tween()
 	tween.tween_property(_field, "position", Vector2(4, -2), 0.04)

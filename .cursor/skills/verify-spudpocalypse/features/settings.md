@@ -34,3 +34,4 @@ Preconditions:
 - Esc during a raid pauses the fight instead of opening settings. Close the picker and the results card first.
 - A resolution the screen cannot fit is absent from the list. That is a failed precondition, not a pass.
 - Rebinding is listed so a later run can press a key and cancel with Esc. The milestone journey checks that the rows are present. It does not change the bindings.
+- The Audio sliders drive Master, Music, SFX, UI, and Ambience. Music, SFX, UI, and Ambience each have a cue. The field starts the music bed and the ambience bed. The Settings button eases the card and plays the panel sound. Esc opens the same card without that ease. Reduced flashing is off in a fresh file. When it is on, it blocks that ease, the hover and press scale, the harvest motion, the hit flash, and screen shake even if Screen shake stays checked. This journey does not flip that checkbox.

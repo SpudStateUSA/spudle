@@ -29,5 +29,5 @@ Preconditions:
 ## Gotchas
 
 - The button's enabled state follows the wallet while the card is open.
-- Parents of later recipes stay locked until those parents are unlocked. Sleepy Russet's parent is a starter, so it is the one this journey can buy.
+- Parents of later recipes stay locked until those parents are unlocked. The row shows `The parent spuds are still locked.` while that is true. Sleepy Russet's parent is a starter, so it is the one this journey can buy.
 - A locked spud is refused if you try to march it. This journey does not march it.

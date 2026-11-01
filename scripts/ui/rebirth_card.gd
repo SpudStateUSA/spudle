@@ -3,9 +3,11 @@ class_name RebirthCard
 
 signal closed
 signal changed
+signal reborn(eyes: int)
 
 var catalog: Catalog
 var state: FarmState
+var settings: GameSettings
 var _card: Panel
 var _list: VBoxContainer
 var _note: Label
@@ -13,13 +15,16 @@ var _gain: Label
 var _do: Button
 
 
-func open(next_catalog: Catalog, next_state: FarmState) -> void:
+func open(next_catalog: Catalog, next_state: FarmState, next_settings: GameSettings) -> void:
 	catalog = next_catalog
 	state = next_state
+	settings = next_settings
 	if _card == null:
 		_build()
 	visible = true
 	_fill()
+	_fit_card()
+	PanelMotion.reveal(_card, settings)
 
 
 func _build() -> void:
@@ -101,28 +106,28 @@ func _fill() -> void:
 	_do.text = "Rebirth for %d eyes" % gain
 	_do.disabled = gain < 1
 	_note.text = "The field, the crew, the lab, and the town wins reset. Eyes and these upgrades stay."
+	var tips := settings != null and settings.tooltips
 	for id in catalog.rebirth_order:
-		var row: Dictionary = catalog.rebirth[id]
+		var offer := RowCopy.rebirth(catalog, state, id, tips)
 		var block := VBoxContainer.new()
 		block.name = "RebirthUpgrade_" + id
+		block.mouse_filter = Control.MOUSE_FILTER_STOP
+		block.tooltip_text = offer.tip
 		var header := Label.new()
-		header.text = "%s  lv %d" % [str(row.name), Rebirth.level(state, id)]
+		header.text = offer.title
 		header.add_theme_color_override("font_color", Color("f0e2c8"))
 		block.add_child(header)
 		var blurb := Label.new()
-		blurb.text = str(row.description)
+		blurb.text = offer.body
 		blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		blurb.clip_text = false
 		blurb.add_theme_color_override("font_color", Color("b3a18c"))
 		block.add_child(blurb)
 		var button := Button.new()
 		button.name = "RebirthBuy_" + id
-		var price := Rebirth.cost(catalog, state, id)
-		if price < 0:
-			button.text = "Maxed"
-			button.disabled = true
-		else:
-			button.text = "Spend %d eyes" % price
-			button.disabled = not Rebirth.can_buy(catalog, state, id)
+		button.text = offer.button
+		button.disabled = offer.disabled
+		button.tooltip_text = offer.tip
 		button.pressed.connect(_on_buy.bind(id))
 		block.add_child(button)
 		_list.add_child(block)
@@ -143,6 +148,52 @@ func _on_rebirth() -> void:
 	if not bool(result.ok):
 		_note.text = "This life has not earned an eye yet."
 		return
-	_note.text = "Banked %d eyes. The field is new." % int(result.eyes)
+	var eyes := int(result.eyes)
+	_note.text = "Banked %d eyes. The field is new." % eyes
 	_fill()
+	_celebrate(eyes)
 	changed.emit()
+	reborn.emit(eyes)
+
+
+func _fit_card() -> void:
+	var font_px := get_theme_default_font_size()
+	if font_px < 1:
+		font_px = 28
+	var box := ShellLayout.big_card(font_px)
+	_card.anchor_left = 0.5
+	_card.anchor_right = 0.5
+	_card.anchor_top = 0.5
+	_card.anchor_bottom = 0.5
+	_card.offset_left = -box.x * 0.5
+	_card.offset_right = box.x * 0.5
+	_card.offset_top = -box.y * 0.5
+	_card.offset_bottom = box.y * 0.5
+	_card.custom_minimum_size = box
+
+
+func _celebrate(eyes: int) -> void:
+	if _card.has_meta("reveal"):
+		var old: Variant = _card.get_meta("reveal")
+		if old is Tween and (old as Tween).is_valid():
+			(old as Tween).kill()
+	var label := Label.new()
+	label.text = "+%d eyes" % eyes
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_color_override("font_color", Color("f0e2c8"))
+	label.position = Vector2(24, 48)
+	_card.add_child(label)
+	if not GameSettings.allows_motion(settings):
+		get_tree().create_timer(0.9).timeout.connect(func() -> void:
+			if is_instance_valid(label):
+				label.queue_free()
+		)
+		return
+	_card.pivot_offset = _card.size * 0.5
+	_card.scale = Vector2.ONE
+	var tween := create_tween()
+	tween.tween_property(_card, "scale", Vector2(1.04, 1.04), 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(_card, "scale", Vector2.ONE, 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	var rise := create_tween()
+	rise.tween_property(label, "position", label.position + Vector2(0, -28), 0.9)
+	rise.tween_callback(label.queue_free)

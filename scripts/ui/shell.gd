@@ -22,6 +22,12 @@ var sim_scale := 1.0
 var paused := false
 var focused := true
 var capture := false
+var board: SoundBoard
+var away_card: Panel
+var confirm_card: Panel
+var notice_card: Panel
+var _hover: BaseButton
+var _pressed: BaseButton
 
 
 func _ready() -> void:
@@ -38,6 +44,12 @@ func _ready() -> void:
 	settings = GameSettings.load_from()
 	SettingsApply.ensure_buses()
 	SettingsApply.apply_audio(settings, true)
+	board = SoundBoard.new()
+	board.name = "SoundBoard"
+	add_child(board)
+	board.setup(load("res://assets/audio/sounds.tres") as SoundTable)
+	_cue(SoundTable.MUSIC)
+	_cue(SoundTable.AMBIENCE)
 	SettingsApply.apply_binds(settings)
 	SettingsApply.apply_display(settings, get_window())
 	_apply_theme()
@@ -102,18 +114,21 @@ func _ready() -> void:
 	overlay.add_child(rebirth_card)
 	rebirth_card.closed.connect(func() -> void: rebirth_card.visible = false)
 	rebirth_card.changed.connect(_on_crew_changed)
+	rebirth_card.reborn.connect(func(_eyes: int) -> void: _cue(SoundTable.REBIRTH))
 	battle = BattleView.new()
 	battle.name = "BattleView"
 	battle.visible = false
 	battle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(battle)
 	battle.finished.connect(_on_battle_finished)
+	battle.hit_landed.connect(func() -> void: _cue(SoundTable.HIT))
 	battle.dismissed.connect(func() -> void: battle.visible = false)
 	if bool(pending.get("ok", false)) and not capture:
 		view.refresh()
 		battle.catalog = catalog
 		battle.settings = settings
 		battle.show_results(pending)
+		_cue(SoundTable.PANEL)
 	if settings.show_offline_popup and int(report.cycles) > 0 and not capture:
 		_show_away(report)
 	if capture:
@@ -128,6 +143,7 @@ func open_settings_tab(tab_name: String) -> void:
 	notice.visible = false
 	menu.visible = true
 	menu.show_tab(tab_name)
+	_reveal_settings()
 
 
 func apply_window_size(size: Vector2i) -> void:
@@ -148,6 +164,7 @@ func _process(delta: float) -> void:
 		battle.paused = paused
 	if view != null:
 		view.refresh()
+	_track_pointer()
 	if capture:
 		return
 	autosave_accum += delta
@@ -262,7 +279,8 @@ func _on_raid_button() -> void:
 		lab_card.visible = false
 	if rebirth_card != null:
 		rebirth_card.visible = false
-	picker.open(catalog, state)
+	picker.open(catalog, state, settings)
+	_cue(SoundTable.PANEL)
 
 
 func _on_battle_key() -> void:
@@ -360,7 +378,8 @@ func _open_crew() -> void:
 		rebirth_card.visible = false
 	if battle != null and battle.showing_results():
 		battle.visible = false
-	crew_card.open(catalog, state)
+	crew_card.open(catalog, state, settings)
+	_cue(SoundTable.PANEL)
 
 
 func _open_rebirth() -> void:
@@ -374,7 +393,8 @@ func _open_rebirth() -> void:
 		lab_card.visible = false
 	if battle != null and battle.showing_results():
 		battle.visible = false
-	rebirth_card.open(catalog, state)
+	rebirth_card.open(catalog, state, settings)
+	_cue(SoundTable.PANEL)
 
 
 func _open_lab() -> void:
@@ -388,7 +408,8 @@ func _open_lab() -> void:
 		rebirth_card.visible = false
 	if battle != null and battle.showing_results():
 		battle.visible = false
-	lab_card.open(catalog, state)
+	lab_card.open(catalog, state, settings)
+	_cue(SoundTable.PANEL)
 
 
 func _on_battle_finished(sim: Dictionary) -> void:
@@ -398,6 +419,7 @@ func _on_battle_finished(sim: Dictionary) -> void:
 	_stamp_and_save()
 	view.refresh()
 	battle.show_results(receipt)
+	_cue(SoundTable.PANEL)
 
 
 func _on_collect(index: int) -> void:
@@ -405,28 +427,24 @@ func _on_collect(index: int) -> void:
 	if not bool(result.ok):
 		view.set_status("Still cooking. The dirt is not rushed.")
 		return
-	var motion := settings.screen_shake and not settings.reduced_flashing
-	var juice := not settings.reduced_flashing
-	view.play_harvest(index, juice)
-	view.shake(motion)
+	view.show_scoop([{
+		"index": index,
+		"brains": float(result.brains),
+		"coins": float(result.coins),
+		"crop_id": str(result.crop_id),
+	}], settings)
+	_cue(SoundTable.HARVEST)
 	view.set_status("Scooped a %s." % str(catalog.crops[str(result.crop_id)].name))
 	_stamp_and_save()
 
 
 func _on_scoop() -> void:
-	var ready: Array[int] = []
-	var n := Farm.plot_count(catalog, state)
-	for i in n:
-		if Farm.is_ready(catalog, state, i):
-			ready.append(i)
 	var result := Farm.collect_ready(catalog, state)
 	if not bool(result.ok):
 		view.set_status("Nothing is ripe.")
 		return
-	var juice := not settings.reduced_flashing
-	for index in ready:
-		view.play_harvest(index, juice)
-	view.shake(settings.screen_shake and juice)
+	view.show_scoop(result.plots, settings)
+	_cue(SoundTable.HARVEST)
 	view.set_status("Scooped %d. The eyes were decorative. Probably." % int(result.count))
 	_stamp_and_save()
 
@@ -442,6 +460,7 @@ func _on_buy(id: String) -> void:
 			str(upgrade.name),
 		]
 		confirm.visible = true
+		_present_dialog(confirm_card)
 		return
 	_commit_buy(id)
 
@@ -452,6 +471,8 @@ func _commit_buy(id: String) -> void:
 	if not bool(result.ok):
 		view.set_status("That costs more than the dirt has coughed up.")
 		return
+	_cue(SoundTable.BUY)
+	view.punch_wallet()
 	view.set_status("%s is now level %d." % [str(catalog.upgrades[id].name), before + 1])
 	_stamp_and_save()
 
@@ -470,6 +491,7 @@ func _on_settings_changed() -> void:
 	_apply_theme()
 	if not capture:
 		GameSettings.save_to(settings)
+	_snap_press()
 	view.refresh()
 
 
@@ -477,12 +499,12 @@ func _toggle_settings() -> void:
 	menu.visible = not menu.visible
 	if menu.visible:
 		menu.show_tab(menu.tab)
+		_reveal_settings()
 
 
 func _apply_theme() -> void:
-	var theme := Theme.new()
-	theme.default_font_size = DisplayScale.font_size(settings.ui_scale, settings.text_size, DisplayServer.screen_get_scale())
-	self.theme = theme
+	var px := DisplayScale.font_size(settings.ui_scale, settings.text_size, DisplayServer.screen_get_scale())
+	self.theme = ShellTheme.build(px)
 
 
 func _show_away(report: Dictionary) -> void:
@@ -498,82 +520,53 @@ func _show_away(report: Dictionary) -> void:
 		str(report.cycles),
 	]
 	away.visible = true
+	_present_dialog(away_card)
 
 
 func _build_away(overlay: CanvasLayer) -> void:
-	away = Panel.new()
-	away.name = "AwayPopup"
-	away.visible = false
-	away.set_anchors_preset(PRESET_FULL_RECT)
-	var dim := StyleBoxFlat.new()
-	dim.bg_color = Color(0, 0, 0, 0.55)
-	away.add_theme_stylebox_override("panel", dim)
+	away = _dimmer("AwayPopup")
 	overlay.add_child(away)
-	var card := Panel.new()
-	card.name = "AwayCard"
-	card.set_anchors_preset(PRESET_CENTER)
-	card.custom_minimum_size = Vector2(300, 150)
-	card.offset_left = -150
-	card.offset_top = -80
-	card.offset_right = 150
-	card.offset_bottom = 80
-	var card_style := StyleBoxFlat.new()
-	card_style.bg_color = Color("241c16")
-	card_style.set_border_width_all(1)
-	card_style.border_color = Color("c6d36a")
-	card.add_theme_stylebox_override("panel", card_style)
-	away.add_child(card)
+	away_card = _dialog_card(Color("c6d36a"))
+	away_card.name = "AwayCard"
+	away.add_child(away_card)
+	var box := _dialog_box(away_card)
 	var title := Label.new()
 	title.name = "AwayTitle"
 	title.text = "While you were away"
-	title.position = Vector2(16, 12)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.clip_text = false
 	title.add_theme_color_override("font_color", Color("f0e2c8"))
-	card.add_child(title)
+	box.add_child(title)
 	away_body = Label.new()
 	away_body.name = "AwayBody"
-	away_body.position = Vector2(16, 36)
-	away_body.size = Vector2(270, 70)
+	away_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	away_body.clip_text = false
 	away_body.add_theme_color_override("font_color", Color("f0e2c8"))
-	card.add_child(away_body)
+	box.add_child(away_body)
 	var dismiss := Button.new()
 	dismiss.name = "AwayDismiss"
 	dismiss.text = "Back to the dirt"
-	dismiss.position = Vector2(16, 112)
 	dismiss.pressed.connect(func() -> void: away.visible = false)
-	card.add_child(dismiss)
+	box.add_child(dismiss)
 
 
 func _build_confirm(overlay: CanvasLayer) -> void:
-	confirm = Panel.new()
-	confirm.name = "ConfirmSpend"
-	confirm.visible = false
-	confirm.set_anchors_preset(PRESET_FULL_RECT)
-	var dim := StyleBoxFlat.new()
-	dim.bg_color = Color(0, 0, 0, 0.55)
-	confirm.add_theme_stylebox_override("panel", dim)
+	confirm = _dimmer("ConfirmSpend")
 	overlay.add_child(confirm)
-	var card := Panel.new()
-	card.set_anchors_preset(PRESET_CENTER)
-	card.offset_left = -150
-	card.offset_top = -55
-	card.offset_right = 150
-	card.offset_bottom = 55
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("241c16")
-	style.set_border_width_all(1)
-	style.border_color = Color("d4b15a")
-	card.add_theme_stylebox_override("panel", style)
-	confirm.add_child(card)
+	confirm_card = _dialog_card(Color("d4b15a"))
+	confirm.add_child(confirm_card)
+	var box := _dialog_box(confirm_card)
 	confirm_body = Label.new()
-	confirm_body.position = Vector2(12, 12)
-	confirm_body.size = Vector2(276, 48)
 	confirm_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	confirm_body.clip_text = false
 	confirm_body.add_theme_color_override("font_color", Color("f0e2c8"))
-	card.add_child(confirm_body)
+	box.add_child(confirm_body)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	box.add_child(row)
 	var yes := Button.new()
 	yes.name = "ConfirmYes"
 	yes.text = "Spend it"
-	yes.position = Vector2(12, 70)
 	yes.pressed.connect(func() -> void:
 		var id := pending_buy
 		pending_buy = ""
@@ -581,55 +574,172 @@ func _build_confirm(overlay: CanvasLayer) -> void:
 		if id != "":
 			_commit_buy(id)
 	)
-	card.add_child(yes)
+	row.add_child(yes)
 	var no := Button.new()
 	no.name = "ConfirmNo"
 	no.text = "Keep it"
-	no.position = Vector2(120, 70)
 	no.pressed.connect(func() -> void:
 		pending_buy = ""
 		confirm.visible = false
 	)
-	card.add_child(no)
+	row.add_child(no)
 
 
 func _build_notice(overlay: CanvasLayer) -> void:
-	notice = Panel.new()
-	notice.name = "LaterNotice"
-	notice.visible = false
-	notice.set_anchors_preset(PRESET_FULL_RECT)
-	var dim := StyleBoxFlat.new()
-	dim.bg_color = Color(0, 0, 0, 0.55)
-	notice.add_theme_stylebox_override("panel", dim)
+	notice = _dimmer("LaterNotice")
 	overlay.add_child(notice)
-	var card := Panel.new()
-	card.set_anchors_preset(PRESET_CENTER)
-	card.offset_left = -170
-	card.offset_top = -45
-	card.offset_right = 170
-	card.offset_bottom = 45
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("241c16")
-	style.set_border_width_all(1)
-	style.border_color = Color("3d342c")
-	card.add_theme_stylebox_override("panel", style)
-	notice.add_child(card)
+	notice_card = _dialog_card(Color("3d342c"))
+	notice.add_child(notice_card)
+	var box := _dialog_box(notice_card)
 	notice_body = Label.new()
-	notice_body.position = Vector2(12, 12)
-	notice_body.size = Vector2(316, 36)
 	notice_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	notice_body.clip_text = false
 	notice_body.add_theme_color_override("font_color", Color("f0e2c8"))
-	card.add_child(notice_body)
+	box.add_child(notice_body)
 	var close := Button.new()
 	close.text = "Fine"
-	close.position = Vector2(12, 52)
 	close.pressed.connect(func() -> void: notice.visible = false)
-	card.add_child(close)
+	box.add_child(close)
 
 
 func _show_notice(text: String) -> void:
 	notice_body.text = text
 	notice.visible = true
+	_present_dialog(notice_card)
+
+
+func _dimmer(node_name: String) -> Panel:
+	var dimmer := Panel.new()
+	dimmer.name = node_name
+	dimmer.visible = false
+	dimmer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var dim := StyleBoxFlat.new()
+	dim.bg_color = Color(0, 0, 0, 0.55)
+	dimmer.add_theme_stylebox_override("panel", dim)
+	return dimmer
+
+
+func _dialog_card(border: Color) -> Panel:
+	var card := Panel.new()
+	card.set_anchors_preset(Control.PRESET_CENTER)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("241c16")
+	style.set_border_width_all(1)
+	style.border_color = border
+	card.add_theme_stylebox_override("panel", style)
+	return card
+
+
+func _dialog_box(card: Panel) -> VBoxContainer:
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 16)
+	card.add_child(margin)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 8)
+	margin.add_child(box)
+	return box
+
+
+func _present_dialog(card: Control) -> void:
+	if card == null:
+		return
+	var width := ShellLayout.reading_width(_font_px())
+	_size_labels(card, width - 40.0)
+	ShellLayout.center_on(card, width)
+	PanelMotion.reveal(card, settings)
+	_cue(SoundTable.PANEL)
+
+
+func _size_labels(node: Node, width: float) -> void:
+	for child in node.get_children():
+		if child is Label:
+			var label := child as Label
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			label.clip_text = false
+			label.custom_minimum_size.x = width
+		_size_labels(child, width)
+
+
+func _reveal_settings() -> void:
+	if menu == null:
+		return
+	var card := menu.find_child("SettingsCard", true, false) as Control
+	PanelMotion.reveal(card, settings)
+	_cue(SoundTable.PANEL)
+
+
+func _font_px() -> int:
+	if theme == null or theme.default_font_size < 1:
+		return 28
+	return theme.default_font_size
+
+
+func _cue(event: StringName) -> void:
+	if capture or board == null:
+		return
+	board.play(event)
+
+
+func _track_pointer() -> void:
+	if _hover != null and not is_instance_valid(_hover):
+		_hover = null
+	if _pressed != null and not is_instance_valid(_pressed):
+		_pressed = null
+	var under := get_viewport().gui_get_hovered_control() as BaseButton
+	if under == _hover:
+		return
+	if _hover != null and _hover != _pressed:
+		_hover.scale = Vector2.ONE
+	_hover = under
+	_apply_hover()
+
+
+func _apply_hover() -> void:
+	if _hover == null or _hover == _pressed:
+		return
+	if _can_scale(_hover):
+		_hover.pivot_offset = _hover.size * 0.5
+		_hover.scale = Vector2(1.03, 1.03)
+	else:
+		_hover.scale = Vector2.ONE
+
+
+func _can_scale(button: BaseButton) -> bool:
+	return button != null and not button.disabled and not (button is PlotView) and GameSettings.allows_motion(settings)
+
+
+func _snap_press() -> void:
+	if _hover != null and is_instance_valid(_hover):
+		_hover.scale = Vector2.ONE
+	if _pressed != null and is_instance_valid(_pressed):
+		_pressed.scale = Vector2.ONE
+	_pressed = null
+
+
+func _input(event: InputEvent) -> void:
+	if not event is InputEventMouseButton:
+		return
+	var mouse := event as InputEventMouseButton
+	if mouse.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if mouse.pressed:
+		var under := get_viewport().gui_get_hovered_control() as BaseButton
+		if under == null or under.disabled:
+			return
+		_pressed = under
+		_cue(SoundTable.PRESS)
+		if _can_scale(under):
+			under.pivot_offset = under.size * 0.5
+			under.scale = Vector2(0.97, 0.97)
+		return
+	if _pressed != null and is_instance_valid(_pressed):
+		_pressed.scale = Vector2.ONE
+	_pressed = null
+	_apply_hover()
 
 
 func _save_screenshot() -> void:

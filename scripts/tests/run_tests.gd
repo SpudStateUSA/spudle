@@ -31,6 +31,7 @@ func _run() -> void:
 	_test_battles()
 	_test_crew_and_lab()
 	_test_rebirth_and_regions()
+	_test_juice()
 
 
 func expect(cond: bool, name: String) -> void:
@@ -981,6 +982,104 @@ func _combat_of(cat: Catalog, id: String) -> Dictionary:
 		if typeof(combat) == TYPE_DICTIONARY:
 			return combat
 	return {}
+
+
+func _test_juice() -> void:
+	var table := load("res://assets/audio/sounds.tres") as SoundTable
+	expect(table != null, "shipped sound table loads")
+	if table == null:
+		return
+	var shipped := table.missing()
+	expect(shipped.is_empty(), "shipped sounds missing " + " | ".join(shipped))
+	var buses := {
+		SoundTable.HARVEST: "SFX",
+		SoundTable.BUY: "SFX",
+		SoundTable.HIT: "SFX",
+		SoundTable.REBIRTH: "SFX",
+		SoundTable.PRESS: "UI",
+		SoundTable.PANEL: "UI",
+		SoundTable.MUSIC: "Music",
+		SoundTable.AMBIENCE: "Ambience",
+	}
+	for event_name in buses.keys():
+		var cue := table.get_cue(event_name)
+		expect(cue != null and String(cue.bus) == str(buses[event_name]), "bus for " + str(event_name))
+	var music := table.get_cue(SoundTable.MUSIC)
+	expect(music != null and music.loop and music.stream != null and music.stream.get_length() >= 8.0, "music bed is a loop of at least eight seconds")
+	var ambience := table.get_cue(SoundTable.AMBIENCE)
+	expect(ambience != null and ambience.loop and String(ambience.bus) == "Ambience" and ambience.stream != null and ambience.stream.get_length() >= 8.0, "ambience bed is a loop of at least eight seconds")
+	var broken := SoundTable.new()
+	var harvest := SoundCue.new()
+	harvest.event = SoundTable.HARVEST
+	harvest.bus = &"SFX"
+	harvest.stream = load("res://assets/audio/harvest.wav")
+	var again := SoundCue.new()
+	again.event = SoundTable.HARVEST
+	again.bus = &"Master"
+	again.stream = harvest.stream
+	broken.cues = [harvest, again]
+	var problems := " ".join(broken.missing())
+	expect(problems.contains("duplicate"), "a duplicate event shows up in missing")
+	expect(problems.contains("Master"), "a bad bus shows up in missing")
+	SettingsApply.ensure_buses()
+	var board := SoundBoard.new()
+	board.name = "SoundBoard"
+	root.add_child(board)
+	board.setup(table)
+	board.play(SoundTable.HARVEST)
+	var heard := false
+	for child in board.get_children():
+		var player := child as AudioStreamPlayer
+		if player == null or player.stream != harvest.stream:
+			continue
+		heard = true
+		expect(player.bus == "SFX", "harvest player uses the SFX bus")
+		expect(is_equal_approx(player.volume_db, 0.0), "harvest player leaves volume_db at 0")
+	expect(heard, "harvest play reaches a board player")
+	board.free()
+	var fresh := FarmState.new()
+	expect(FarmHint.line(fresh) == "Click a ripe potato. The eyes are decorative. Probably.", "fresh state hint is the ripe-potato sentence")
+	var lived := FarmState.new()
+	lived.rebirths = 1
+	lived.grown = 0
+	expect(FarmHint.line(lived) != FarmHint.LINE, "a rebirth hides the ripe-potato sentence")
+	var cat := Catalog.load_dir("res://data")
+	expect(cat.error == "", "juice catalog loads")
+	if cat.error == "":
+		var blocked := Farm.new_game(cat)
+		blocked.unlocked.erase("sweet_ghoul")
+		expect(Lab.block(cat, blocked, "night_yam") == "The parent spuds are still locked.", "a locked parent is the parent sentence")
+	var plots_cat := fixture()
+	var ripe := Farm.new_game(plots_cat)
+	Farm.advance(plots_cat, ripe, 10.0)
+	var scooped := Farm.collect_ready(plots_cat, ripe)
+	var rows: Array = scooped.plots
+	expect(rows.size() == 2, "two ripe plots return two plot entries")
+	var summed := float(rows[0].brains) + float(rows[1].brains)
+	expect_near(summed, float(scooped.brains), "plot entries sum to the collected brains")
+	expect(Farm.SAVE_VERSION == 4, "save version stays 4")
+	for version in [1, 2, 3, 4]:
+		var loaded := Farm.from_dict(plots_cat, {"version": version, "brains": 4, "coins": 1, "plots": []})
+		expect(loaded != null, "version %d fixture loads" % version)
+		expect_near(loaded.brains, 4.0, "version %d keeps brains" % version)
+	var band := ShellLayout.name_box(28, "Shambler Russet")
+	expect(is_equal_approx(band.y, 36.0), "font 28 name band is 36")
+	var plot := ShellLayout.plot_size(band)
+	expect(plot == Vector2(280, 230), "font 28 plot is 280 by 230")
+	var wrapped := ShellLayout.name_box(64, "Shambler Russet")
+	expect(wrapped.y > 36.0, "a wrapping font grows the name band")
+	expect(is_equal_approx(ShellLayout.plot_size(wrapped).y - 230.0, wrapped.y - 36.0), "the plot grows by only the extra band")
+	var home := ShellLayout.hero(Vector2(1920, 1080), Vector2(1200, 800))
+	expect(is_equal_approx(home.x, 48.0) and is_equal_approx(home.y, 764.0), "the 16:9 hero stays at x 48 and the bottom offset")
+	var wide := ShellLayout.hero(Vector2(2560, 1080), Vector2(1840, 800))
+	expect(is_equal_approx(wide.x, 48.0 + 320.0), "extra width moves the hero with the plots")
+	var tall := ShellLayout.hero(Vector2(1920, 1200), Vector2(1200, 920))
+	expect(is_equal_approx(tall.x, 48.0) and is_equal_approx(tall.y, 764.0), "extra height does not drop the hero")
+	var quiet := GameSettings.defaults()
+	quiet.reduced_flashing = true
+	quiet.screen_shake = true
+	expect(not GameSettings.allows_motion(quiet), "reduced flashing closes the motion gate")
+	expect(not GameSettings.allows_shake(quiet), "reduced flashing closes the shake gate")
 
 
 func _has_size(rows: Array[Vector2i], x: int, y: int) -> bool:

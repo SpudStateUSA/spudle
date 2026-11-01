@@ -34,3 +34,5 @@ Preconditions:
 - Sweet Ghoul finishes first. The journey clicks whichever plot is ready, not a fixed index.
 - `SPUD_CAPTURE=1` paints a posed field and does not write a save. That run proves nothing about harvest.
 - A plot that is still growing accepts the click. The status line says `Still cooking. The dirt is not rushed.` The wallet stays at zero. That is a failure for a harvest proof, not a retry hint.
+- A fresh game starts with the status line `Click a ripe potato. The eyes are decorative. Probably.` A scoop replaces it. The hint stays gone once the save has grown spuds, counted brains, eyes, or a rebirth.
+- A scoop shows a floating number and flies brains and coins toward the wallet when reduced flashing is off. The wallet and the save still change when that motion is off. Launch starts the music bed, and a scoop plays the harvest sound. This journey does not assert the sound.

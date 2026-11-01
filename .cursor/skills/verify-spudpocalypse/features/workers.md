@@ -34,3 +34,4 @@ Preconditions:
 - A spud on the crew is not in the raid pile.
 - Scoop duty does not pay again during away time. Away time already banks finished cycles inside the cap.
 - The plus button exists only for a crop that is in the pile or already on that job.
+- An empty pile still lists the four jobs at 0 / 4 and says `Nothing is in the pile yet. Scoop a ripe spud and it will wait here.`

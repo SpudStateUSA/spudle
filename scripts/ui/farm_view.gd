@@ -10,6 +10,8 @@ signal rebirth_requested
 signal settings_requested
 
 const PLOT_SCENE := preload("res://scenes/plot.tscn")
+const BRAIN_TEX := preload("res://assets/placeholders/brain.png")
+const COIN_TEX := preload("res://assets/placeholders/coin.png")
 
 var catalog: Catalog
 var state: FarmState
@@ -20,11 +22,11 @@ var status_label: Label
 var shop_box: VBoxContainer
 var field: Control
 var shake_inner: Control
+var brain_icon: TextureRect
+var _numbers: Array[Label] = []
+var _flights := 0
 
-const TILE_W := 250.0
-const TILE_H := 130.0
 const COLS := 4
-const FOOT := Vector2(140, 160)
 var _shop_sig := ""
 var _plot_sig := -1
 var _frames: Dictionary = {}
@@ -75,6 +77,45 @@ func shake(motion: bool) -> void:
 	tween.tween_property(shake_inner, "position", Vector2.ZERO, 0.05)
 
 
+func show_scoop(plots: Array, scoop_settings: GameSettings) -> void:
+	var motion := GameSettings.allows_motion(scoop_settings)
+	var mode := "short"
+	if scoop_settings != null:
+		mode = scoop_settings.number_format
+	_flights = 0
+	for plot in plots:
+		if typeof(plot) != TYPE_DICTIONARY:
+			continue
+		var row: Dictionary = plot
+		var index := int(row.get("index", -1))
+		play_harvest(index, motion)
+		_spawn_number(index, Gain.parsed(row).line(mode), motion)
+		if not motion:
+			continue
+		if float(row.get("brains", 0.0)) > 0.0:
+			_fly(index, BRAIN_TEX, brain_icon)
+		if float(row.get("coins", 0.0)) > 0.0:
+			_fly(index, COIN_TEX, money_label)
+	shake(GameSettings.allows_shake(scoop_settings))
+	if motion and _flights == 0:
+		punch_wallet()
+
+
+func punch_wallet() -> void:
+	if money_label == null or not GameSettings.allows_motion(settings):
+		return
+	if money_label.has_meta("punch"):
+		var old: Variant = money_label.get_meta("punch")
+		if old is Tween and (old as Tween).is_valid():
+			(old as Tween).kill()
+	money_label.pivot_offset = money_label.size * 0.5
+	money_label.scale = Vector2.ONE
+	var tween := create_tween()
+	money_label.set_meta("punch", tween)
+	tween.tween_property(money_label, "scale", Vector2(1.08, 1.08), 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(money_label, "scale", Vector2.ONE, 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
 func refresh() -> void:
 	if catalog == null or state == null or settings == null:
 		return
@@ -101,6 +142,8 @@ func refresh() -> void:
 			RarityColors.color_for(str(crop.get("rarity", "common")), settings.colorblind),
 			motion,
 		)
+		node.apply_font(_font_px(), _longest_name())
+	_layout_iso()
 	var sig := _shop_signature()
 	if sig != _shop_sig:
 		_shop_sig = sig
@@ -153,7 +196,7 @@ func _build() -> void:
 	flavor.text = "The soil kept the potatoes. It did not keep them still."
 	flavor.add_theme_color_override("font_color", Color("b3a18c"))
 	titles.add_child(flavor)
-	var brain_icon := TextureRect.new()
+	brain_icon = TextureRect.new()
 	brain_icon.name = "BrainIcon"
 	brain_icon.texture = load("res://assets/placeholders/brain.png")
 	brain_icon.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -163,8 +206,10 @@ func _build() -> void:
 	top.add_child(brain_icon)
 	money_label = Label.new()
 	money_label.name = "Wallet"
-	money_label.custom_minimum_size = Vector2(560, 0)
 	money_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	money_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	money_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	money_label.clip_text = false
 	money_label.add_theme_color_override("font_color", Color("f0e2c8"))
 	top.add_child(money_label)
 	var settings_button := Button.new()
@@ -252,7 +297,7 @@ func _build() -> void:
 	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.add_theme_color_override("font_color", Color("b3a18c"))
-	status_label.text = "Click a ripe potato. The eyes are decorative. Probably."
+	status_label.text = FarmHint.line(state)
 	bottom.add_child(status_label)
 
 	_hold = Timer.new()
@@ -262,15 +307,22 @@ func _build() -> void:
 
 
 func _layout_iso() -> void:
-	if field == null or plot_nodes.is_empty():
+	if field == null or plot_nodes.is_empty() or catalog == null:
 		return
+	if field.size.x < 1.0 or field.size.y < 1.0:
+		return
+	var box := ShellLayout.name_box(_font_px(), _longest_name())
+	var step := ShellLayout.pitch(box)
+	var plot_size := ShellLayout.plot_size(box)
+	var extra := maxf(0.0, box.y - 36.0)
+	var foot := Vector2(140.0, 160.0 + extra)
 	var min_p := Vector2(INF, INF)
 	var max_p := Vector2(-INF, -INF)
 	var spots: Array[Vector2] = []
 	for i in plot_nodes.size():
 		var col := i % COLS
 		var row := int(float(i) / float(COLS))
-		var spot := Vector2((col - row) * TILE_W * 0.5, (col + row) * TILE_H * 0.5)
+		var spot := Vector2((col - row) * step.x * 0.5, (col + row) * step.y * 0.5)
 		spots.append(spot)
 		min_p.x = minf(min_p.x, spot.x)
 		min_p.y = minf(min_p.y, spot.y)
@@ -282,14 +334,17 @@ func _layout_iso() -> void:
 		origin.x = (field.size.x - span.x) * 0.5
 	for i in plot_nodes.size():
 		var node := plot_nodes[i] as Control
+		node.custom_minimum_size = plot_size
+		node.size = plot_size
 		var col := i % COLS
 		var row := int(float(i) / float(COLS))
-		node.position = spots[i] - min_p + origin - FOOT
+		node.position = spots[i] - min_p + origin - foot
 		node.z_index = row * 10 + col
 	var hero := field.get_node_or_null("HeroRig") as Node2D
 	if hero != null:
 		hero.scale = Vector2(0.42, 0.42)
-		hero.position = Vector2(48.0, maxf(field.size.y - 36.0, origin.y + span.y + 20.0))
+		var canvas := get_viewport().get_visible_rect().size
+		hero.position = ShellLayout.hero(canvas, field.size)
 		hero.z_index = 40
 
 
@@ -321,33 +376,118 @@ func _on_plot(index: int) -> void:
 	collect_plot.emit(index)
 
 
+func _font_px() -> int:
+	var px := get_theme_default_font_size()
+	if px < 1:
+		return 28
+	return px
+
+
+func _longest_name() -> String:
+	var best := ""
+	if catalog == null:
+		return best
+	for crop_id in catalog.crop_order:
+		var crop_name := str(catalog.crops[crop_id].name)
+		if crop_name.length() > best.length():
+			best = crop_name
+	return best
+
+
+func _to_local(point: Vector2) -> Vector2:
+	return get_global_transform().affine_inverse() * point
+
+
+func _spawn_number(index: int, text: String, motion: bool) -> void:
+	if text == "" or index < 0 or index >= plot_nodes.size():
+		return
+	var plot := plot_nodes[index] as Control
+	var label := Label.new()
+	label.text = text
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.z_index = 70
+	label.add_theme_color_override("font_color", Color("f0e2c8"))
+	label.position = _to_local(plot.get_global_rect().get_center()) + Vector2(-48, -36)
+	add_child(label)
+	_numbers.append(label)
+	while _numbers.size() > 4:
+		_retire_number(_numbers[0])
+	if not motion:
+		get_tree().create_timer(0.8).timeout.connect(func() -> void:
+			_retire_number(label)
+		)
+		return
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(label, "position", label.position + Vector2(0, -28), 0.45)
+	tween.tween_property(label, "modulate:a", 0.0, 0.45)
+	tween.chain().tween_callback(func() -> void:
+		_retire_number(label)
+	)
+
+
+func _retire_number(label: Label) -> void:
+	if not is_instance_valid(label):
+		return
+	var at := _numbers.find(label)
+	if at >= 0:
+		_numbers.remove_at(at)
+	label.queue_free()
+
+
+func _fly(index: int, texture: Texture2D, target: Control) -> void:
+	if target == null or index < 0 or index >= plot_nodes.size():
+		return
+	var plot := plot_nodes[index] as Control
+	var sprite := TextureRect.new()
+	sprite.texture = texture
+	sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sprite.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sprite.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	sprite.custom_minimum_size = Vector2(36, 36)
+	sprite.size = Vector2(36, 36)
+	sprite.z_index = 80
+	sprite.position = _to_local(plot.get_global_rect().get_center()) - sprite.size * 0.5
+	add_child(sprite)
+	var goal: Vector2 = _to_local(target.get_global_rect().get_center()) - sprite.size * 0.5
+	_flights += 1
+	var tween := create_tween()
+	tween.tween_property(sprite, "position", goal, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.finished.connect(func() -> void:
+		if is_instance_valid(sprite):
+			sprite.queue_free()
+		_flights -= 1
+		if _flights <= 0:
+			_flights = 0
+			punch_wallet()
+	)
+
+
 func _rebuild_shop() -> void:
 	for child in shop_box.get_children():
 		child.queue_free()
 	for id in catalog.upgrade_order:
-		var upgrade: Dictionary = catalog.upgrades[id]
+		var offer := RowCopy.shop(catalog, state, id, settings.tooltips, settings.number_format)
 		var row := VBoxContainer.new()
 		row.name = "Upgrade_%s" % id
+		row.mouse_filter = Control.MOUSE_FILTER_STOP
+		row.tooltip_text = offer.tip
 		var header := Label.new()
-		header.text = "%s  lv %d" % [str(upgrade.name), Farm.level(state, id)]
+		header.text = offer.title
 		header.add_theme_color_override("font_color", Color("f0e2c8"))
 		row.add_child(header)
 		var blurb := Label.new()
-		blurb.text = str(upgrade.description)
+		blurb.text = offer.body
 		blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		blurb.clip_text = false
 		blurb.add_theme_color_override("font_color", Color("b3a18c"))
 		row.add_child(blurb)
 		var button := Button.new()
 		button.name = "Buy_%s" % id
-		var price := Farm.cost(catalog, state, id)
-		if price < 0.0:
-			button.text = "Maxed"
-			button.disabled = true
-		else:
-			button.text = "Buy  %s %s" % [BigNumber.format(price, settings.number_format), str(upgrade.currency)]
-			button.disabled = not Farm.can_buy(catalog, state, id)
-		if settings.tooltips:
-			button.tooltip_text = str(upgrade.description)
+		button.text = offer.button
+		button.disabled = offer.disabled
+		button.tooltip_text = offer.tip
 		if settings.hold_to_confirm:
 			button.button_down.connect(_hold_start.bind(id))
 			button.button_up.connect(_hold_cancel)

@@ -5,7 +5,7 @@ Rebirth banks eyes from the brains this life has counted, then resets the field.
 ## Sub-features
 
 - `rebirth-open` opens the card from the farm bar.
-- `rebirth-empty` keeps `DoRebirth` disabled when the counted brains are still zero.
+- `rebirth-empty` keeps `DoRebirth` disabled until this life would bank at least one eye. That takes 32000 counted brains. A fresh game is still at zero, so the button is shut.
 - `rebirth-copy` tells the player the field, the crew, the lab, and the town wins reset.
 
 ## How to get to it (user POV)
@@ -28,4 +28,5 @@ Preconditions:
 ## Gotchas
 
 - The live window does not grind out 32000 counted brains. The sim in `scripts/sim/balance_sim.gd` is the proof that later lives reach 2000 brains sooner.
+- With tooltips on, each upgrade row and its button repeat the catalog description. A shortfall is also written on the row. A successful rebirth shows `Banked N eyes. The field is new.` and a `+N eyes` label. Reduced flashing keeps that label still. The fresh-game drive does not confirm a rebirth.
 - Buying an upgrade and confirming a rebirth are headless tests in `scripts/tests/run_tests.gd`. The window proves the card a new player sees.

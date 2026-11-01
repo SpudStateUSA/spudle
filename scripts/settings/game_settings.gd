@@ -63,6 +63,14 @@ static func needs_confirm(settings: GameSettings, cost: float) -> bool:
 	return settings.confirm_large_spend and cost >= settings.large_spend_threshold
 
 
+static func allows_motion(settings: GameSettings) -> bool:
+	return settings != null and not settings.reduced_flashing
+
+
+static func allows_shake(settings: GameSettings) -> bool:
+	return allows_motion(settings) and settings.screen_shake
+
+
 static func effective_mute(settings: GameSettings, focused: bool) -> bool:
 	if settings.muted:
 		return true

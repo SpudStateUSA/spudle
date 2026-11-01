@@ -121,6 +121,7 @@ static func collect_ready(catalog: Catalog, state: FarmState) -> Dictionary:
 	var brains := 0.0
 	var coins := 0.0
 	var count := 0
+	var plots: Array = []
 	var n := plot_count(catalog, state)
 	for i in n:
 		var result := collect_plot(catalog, state, i)
@@ -129,7 +130,13 @@ static func collect_ready(catalog: Catalog, state: FarmState) -> Dictionary:
 		brains += float(result.brains)
 		coins += float(result.coins)
 		count += 1
-	return {"ok": count > 0, "brains": brains, "coins": coins, "count": count}
+		plots.append({
+			"index": i,
+			"brains": float(result.brains),
+			"coins": float(result.coins),
+			"crop_id": str(result.crop_id),
+		})
+	return {"ok": count > 0, "brains": brains, "coins": coins, "count": count, "plots": plots}
 
 
 static func cost(catalog: Catalog, state: FarmState, id: String) -> float:

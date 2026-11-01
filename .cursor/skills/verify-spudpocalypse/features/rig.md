@@ -26,4 +26,5 @@ Preconditions:
 ## Gotchas
 
 - Swapping `body.png` on disk is enough. The loader reads the path from `rig.json`. No frame strip is baked from the body.
+- 1280x720 and 3840x2160 share the 1920 by 1080 layout, so the farm hero stays at x 48. A wider logical canvas, such as 3440x1440, moves the hero with the plots. Extra logical height does not drop it further.
 - The crop plots still use the strip animations. The rig is only the hero.

@@ -1,0 +1,22 @@
+=== IMPORT 2026-11-01T06:04:31Z ===
+=== TESTS 2026-11-01T06:04:41Z ===
+OK 428 tests
+TESTS_EXIT:0
+=== DOCTOR 2026-11-01T06:04:41Z ===
+VERIFY evidence /tmp/spud-verify-evidence-3553
+VERIFY ready
+VERIFY doctor OK
+DOCTOR_EXIT:0
+=== M720 2026-11-01T06:04:43Z ===
+VERIFY evidence /tmp/spud-baseline/m720
+VERIFY ready
+VERIFY harvest ok Brains 4    Coins 2    Eyes 0
+VERIFY OK milestone
+M720_EXIT:0
+=== M4K 2026-11-01T06:06:16Z ===
+VERIFY evidence /tmp/spud-baseline/m4k
+VERIFY ready
+VERIFY harvest ok Brains 4    Coins 2    Eyes 0
+VERIFY OK milestone
+M4K_EXIT:0
+=== DONE 2026-11-01T06:07:51Z ===

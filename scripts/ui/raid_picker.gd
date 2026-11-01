@@ -6,6 +6,7 @@ signal closed
 
 var catalog: Catalog
 var state: FarmState
+var settings: GameSettings
 var _town := ""
 var _squad: Dictionary = {}
 var _card: Panel
@@ -13,11 +14,13 @@ var _towns: VBoxContainer
 var _detail: VBoxContainer
 var _squad_box: VBoxContainer
 var _march: Button
+var _town_column: VBoxContainer
 
 
-func open(next_catalog: Catalog, next_state: FarmState) -> void:
+func open(next_catalog: Catalog, next_state: FarmState, next_settings: GameSettings) -> void:
 	catalog = next_catalog
 	state = next_state
+	settings = next_settings
 	_squad = {}
 	_town = ""
 	for town in catalog.towns:
@@ -28,6 +31,8 @@ func open(next_catalog: Catalog, next_state: FarmState) -> void:
 		_build()
 	visible = true
 	_fill()
+	_fit_card()
+	PanelMotion.reveal(_card, settings)
 
 
 func try_march() -> void:
@@ -65,9 +70,10 @@ func _build() -> void:
 	columns.add_theme_constant_override("separation", 16)
 	_card.add_child(columns)
 	var left := VBoxContainer.new()
-	left.custom_minimum_size = Vector2(280, 0)
+	left.custom_minimum_size = Vector2(320, 0)
 	left.size_flags_vertical = SIZE_EXPAND_FILL
 	columns.add_child(left)
+	_town_column = left
 	var title := Label.new()
 	title.text = "Nearby towns"
 	title.add_theme_color_override("font_color", Color("f0e2c8"))
@@ -134,17 +140,19 @@ func _fill() -> void:
 			var id := str(town.get("id", ""))
 			var button := Button.new()
 			button.name = "Town_" + id
+			var town_name := str(town.get("name", id))
 			var open_town := Raid.town_unlocked(catalog, state, town)
-			button.text = str(town.get("name", id))
+			button.text = town_name if open_town else "Locked. " + town_name
 			button.disabled = not open_town
 			button.pressed.connect(_select_town.bind(id))
 			_towns.add_child(button)
 			if not open_town:
 				var lock := Label.new()
 				lock.name = "Lock_" + id
-				lock.text = str(town.get("blurb", "")) + " " + Regions.lock_text(catalog, state, town)
+				lock.theme_type_variation = "LockLine"
+				lock.text = Regions.lock_text(catalog, state, town)
 				lock.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				lock.add_theme_color_override("font_color", Color("b3a18c"))
+				lock.clip_text = false
 				_towns.add_child(lock)
 	var town := Raid.town_by_id(catalog, _town)
 	if town.is_empty():
@@ -208,6 +216,24 @@ func _fill() -> void:
 		line.add_child(plus)
 		_squad_box.add_child(line)
 	_march.disabled = _squad_total() < 1 or not Raid.town_unlocked(catalog, state, town)
+
+
+func _fit_card() -> void:
+	var font_px := get_theme_default_font_size()
+	if font_px < 1:
+		font_px = 28
+	var box := ShellLayout.big_card(font_px)
+	_card.anchor_left = 0.5
+	_card.anchor_right = 0.5
+	_card.anchor_top = 0.5
+	_card.anchor_bottom = 0.5
+	_card.offset_left = -box.x * 0.5
+	_card.offset_right = box.x * 0.5
+	_card.offset_top = -box.y * 0.5
+	_card.offset_bottom = box.y * 0.5
+	_card.custom_minimum_size = box
+	if _town_column != null:
+		_town_column.custom_minimum_size.x = ShellLayout.town_column(font_px)
 
 
 func _select_town(id: String) -> void:

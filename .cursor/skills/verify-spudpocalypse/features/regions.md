@@ -11,7 +11,7 @@ The raid list is three regions. The Heartland is the three original towns. The S
 ## How to get to it (user POV)
 
 - Scoop until the raid button opens the town list.
-- Read the region headings and the lock lines under the towns that are still shut.
+- Read the region headings and the lock lines under the towns that are still shut. A shut town button reads `Locked.` plus the town name and stays disabled. Salt Fen's heading includes the brains multiplier. Cinder Terrace's heading includes the toughness multiplier.
 
 ## Driving it with drive.sh
 

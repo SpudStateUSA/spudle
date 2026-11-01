@@ -6,19 +6,23 @@ signal changed
 
 var catalog: Catalog
 var state: FarmState
+var settings: GameSettings
 var _card: Panel
 var _list: VBoxContainer
 var _note: Label
 
 
-func open(next_catalog: Catalog, next_state: FarmState) -> void:
+func open(next_catalog: Catalog, next_state: FarmState, next_settings: GameSettings) -> void:
 	catalog = next_catalog
 	state = next_state
+	settings = next_settings
 	if _card == null:
 		_build()
 	visible = true
 	_note.text = ""
 	_fill()
+	_fit_card()
+	PanelMotion.reveal(_card, settings)
 
 
 func _build() -> void:
@@ -81,14 +85,43 @@ func _build() -> void:
 func _fill() -> void:
 	for child in _list.get_children():
 		child.queue_free()
+	var crop_rows := 0
+	for job_id in catalog.job_order:
+		crop_rows += _crops_for(str(job_id)).size()
+	if crop_rows == 0:
+		var empty := Label.new()
+		empty.theme_type_variation = "LockLine"
+		empty.text = "Nothing is in the pile yet. Scoop a ripe spud and it will wait here."
+		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty.clip_text = false
+		_list.add_child(empty)
 	for job_id in catalog.job_order:
 		var job: Dictionary = catalog.jobs[job_id]
 		var heading := Label.new()
 		heading.text = "%s. %d / %d." % [str(job.name), Workers.count(state, job_id), int(job.max)]
+		var full := Workers.job_full(catalog, state, str(job_id))
+		if full != "":
+			heading.text += " " + full
 		heading.add_theme_color_override("font_color", Color("f0e2c8"))
 		_list.add_child(heading)
 		for crop_id in _crops_for(str(job_id)):
 			_list.add_child(_crop_row(str(job_id), crop_id))
+
+
+func _fit_card() -> void:
+	var font_px := get_theme_default_font_size()
+	if font_px < 1:
+		font_px = 28
+	var box := ShellLayout.big_card(font_px)
+	_card.anchor_left = 0.5
+	_card.anchor_right = 0.5
+	_card.anchor_top = 0.5
+	_card.anchor_bottom = 0.5
+	_card.offset_left = -box.x * 0.5
+	_card.offset_right = box.x * 0.5
+	_card.offset_top = -box.y * 0.5
+	_card.offset_bottom = box.y * 0.5
+	_card.custom_minimum_size = box
 
 
 func _crops_for(job_id: String) -> PackedStringArray:
