@@ -1,0 +1,55 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/plot_view.gd" id="1_plot"]
+
+[node name="Plot" type="Button"]
+custom_minimum_size = Vector2(280, 230)
+flat = true
+script = ExtResource("1_plot")
+
+[node name="SoilPatch" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 20.0
+offset_top = 96.0
+offset_right = 260.0
+offset_bottom = 216.0
+mouse_filter = 2
+texture_filter = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="PotatoSprite" type="AnimatedSprite2D" parent="."]
+position = Vector2(140, 108)
+scale = Vector2(0.5, 0.5)
+texture_filter = 4
+
+[node name="RarityStripe" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 128.0
+offset_top = 148.0
+offset_right = 152.0
+offset_bottom = 160.0
+mouse_filter = 2
+color = Color(0.55, 0.48, 0.28, 1)
+
+[node name="GrowthBar" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 50.0
+offset_top = 206.0
+offset_right = 50.0
+offset_bottom = 214.0
+mouse_filter = 2
+color = Color(0.55, 0.48, 0.28, 1)
+
+[node name="CropName" type="Label" parent="."]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 4.0
+offset_right = 272.0
+offset_bottom = 40.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.93, 0.88, 0.78, 1)
+text = "Potato"
+horizontal_alignment = 1
+clip_text = true
+text_overrun_behavior = 3

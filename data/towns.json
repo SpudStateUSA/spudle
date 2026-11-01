@@ -1,0 +1,17 @@
+[
+  {
+    "id": "grubhollow",
+    "name": "Grubhollow",
+    "implemented": false
+  },
+  {
+    "id": "marrow_crossing",
+    "name": "Marrow Crossing",
+    "implemented": false
+  },
+  {
+    "id": "bilge_orchard",
+    "name": "Bilge Orchard",
+    "implemented": false
+  }
+]

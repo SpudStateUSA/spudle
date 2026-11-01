@@ -1,0 +1,22 @@
+[
+  {
+    "id": "mausoleum",
+    "name": "Mausoleum",
+    "implemented": false
+  },
+  {
+    "id": "brain_silo",
+    "name": "Brain Silo",
+    "implemented": false
+  },
+  {
+    "id": "mutation_lab",
+    "name": "Mutation Lab",
+    "implemented": false
+  },
+  {
+    "id": "graveyard",
+    "name": "Graveyard",
+    "implemented": false
+  }
+]

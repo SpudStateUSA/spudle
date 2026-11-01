@@ -1,0 +1,9 @@
+{
+  "starting_plots": 4,
+  "max_plots": 12,
+  "base_offline_seconds": 7200,
+  "autosave_seconds": 15,
+  "starting_brains": 0,
+  "starting_coins": 0,
+  "plot_crop_pattern": ["shambler_russet", "red_rot", "sweet_ghoul"]
+}

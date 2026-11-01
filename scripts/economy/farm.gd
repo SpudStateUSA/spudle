@@ -1,0 +1,235 @@
+extends RefCounted
+class_name Farm
+
+const SAVE_VERSION := 1
+
+
+static func new_game(catalog: Catalog) -> FarmState:
+	var state := FarmState.new()
+	state.brains = float(catalog.rules.starting_brains)
+	state.coins = float(catalog.rules.starting_coins)
+	_ensure_plots(catalog, state)
+	return state
+
+
+static func level(state: FarmState, id: String) -> int:
+	return int(state.upgrade_levels.get(id, 0))
+
+
+static func effect_total(catalog: Catalog, state: FarmState, effect: String) -> float:
+	var total := 0.0
+	for id in catalog.upgrade_order:
+		var upgrade: Dictionary = catalog.upgrades[id]
+		if str(upgrade.effect) != effect:
+			continue
+		total += float(level(state, id)) * float(upgrade.per_level)
+	return total
+
+
+static func plot_count(catalog: Catalog, state: FarmState) -> int:
+	var count := int(catalog.rules.starting_plots) + int(effect_total(catalog, state, "plot_slots"))
+	var cap := int(catalog.rules.max_plots)
+	if count > cap:
+		return cap
+	if count < 1:
+		return 1
+	return count
+
+
+static func grow_multiplier(catalog: Catalog, state: FarmState) -> float:
+	return max(0.05, 1.0 + effect_total(catalog, state, "grow_speed"))
+
+
+static func yield_multiplier(catalog: Catalog, state: FarmState) -> float:
+	return max(0.0, 1.0 + effect_total(catalog, state, "yield_mult"))
+
+
+static func offline_cap(catalog: Catalog, state: FarmState) -> float:
+	return max(0.0, float(catalog.rules.base_offline_seconds) + effect_total(catalog, state, "offline_seconds"))
+
+
+static func grow_duration(catalog: Catalog, state: FarmState, crop_id: String) -> float:
+	var crop: Dictionary = catalog.crops[crop_id]
+	return float(crop.grow_seconds) / grow_multiplier(catalog, state)
+
+
+static func payout(catalog: Catalog, state: FarmState, crop_id: String) -> Dictionary:
+	var crop: Dictionary = catalog.crops[crop_id]
+	var mult := yield_multiplier(catalog, state)
+	var brains: float = maxf(0.0, (float(crop.brains) + effect_total(catalog, state, "brain_flat")) * mult)
+	var coins: float = maxf(0.0, (float(crop.coins) + effect_total(catalog, state, "coin_flat")) * mult)
+	return {"brains": brains, "coins": coins}
+
+
+static func is_ready(catalog: Catalog, state: FarmState, index: int) -> bool:
+	if index < 0 or index >= plot_count(catalog, state):
+		return false
+	var plot: Dictionary = state.plots[index]
+	var grow := grow_duration(catalog, state, str(plot.crop_id))
+	return float(plot.elapsed) + 0.0001 >= grow
+
+
+static func advance(catalog: Catalog, state: FarmState, seconds: float) -> void:
+	if seconds <= 0.0:
+		return
+	_ensure_plots(catalog, state)
+	var n := plot_count(catalog, state)
+	for i in n:
+		var plot: Dictionary = state.plots[i]
+		var grow := grow_duration(catalog, state, str(plot.crop_id))
+		plot.elapsed = min(float(plot.elapsed) + seconds, grow)
+
+
+static func collect_plot(catalog: Catalog, state: FarmState, index: int) -> Dictionary:
+	_ensure_plots(catalog, state)
+	if not is_ready(catalog, state, index):
+		return {"ok": false, "brains": 0.0, "coins": 0.0, "crop_id": ""}
+	var plot: Dictionary = state.plots[index]
+	var crop_id := str(plot.crop_id)
+	var pay := payout(catalog, state, crop_id)
+	state.brains += float(pay.brains)
+	state.coins += float(pay.coins)
+	plot.elapsed = 0.0
+	return {"ok": true, "brains": pay.brains, "coins": pay.coins, "crop_id": crop_id}
+
+
+static func collect_ready(catalog: Catalog, state: FarmState) -> Dictionary:
+	var brains := 0.0
+	var coins := 0.0
+	var count := 0
+	var n := plot_count(catalog, state)
+	for i in n:
+		var result := collect_plot(catalog, state, i)
+		if not bool(result.ok):
+			continue
+		brains += float(result.brains)
+		coins += float(result.coins)
+		count += 1
+	return {"ok": count > 0, "brains": brains, "coins": coins, "count": count}
+
+
+static func cost(catalog: Catalog, state: FarmState, id: String) -> float:
+	if not catalog.upgrades.has(id):
+		return -1.0
+	var upgrade: Dictionary = catalog.upgrades[id]
+	var current := level(state, id)
+	var max_level := int(upgrade.max_level)
+	if max_level > 0 and current >= max_level:
+		return -1.0
+	return float(upgrade.base_cost) * pow(float(upgrade.cost_growth), float(current))
+
+
+static func can_buy(catalog: Catalog, state: FarmState, id: String) -> bool:
+	var price := cost(catalog, state, id)
+	if price < 0.0:
+		return false
+	var upgrade: Dictionary = catalog.upgrades[id]
+	if str(upgrade.currency) == "brains":
+		return state.brains + 0.0001 >= price
+	return state.coins + 0.0001 >= price
+
+
+static func buy(catalog: Catalog, state: FarmState, id: String) -> Dictionary:
+	if not can_buy(catalog, state, id):
+		return {"ok": false, "cost": 0.0}
+	var price := cost(catalog, state, id)
+	var upgrade: Dictionary = catalog.upgrades[id]
+	if str(upgrade.currency) == "brains":
+		state.brains -= price
+	else:
+		state.coins -= price
+	state.upgrade_levels[id] = level(state, id) + 1
+	_ensure_plots(catalog, state)
+	return {"ok": true, "cost": price}
+
+
+static func apply_offline(catalog: Catalog, state: FarmState, seconds: float) -> Dictionary:
+	var cap := offline_cap(catalog, state)
+	var applied := seconds
+	var capped := false
+	if applied < 0.0:
+		applied = 0.0
+	if applied > cap:
+		applied = cap
+		capped = true
+	var brains_before := state.brains
+	var coins_before := state.coins
+	var cycles := 0
+	_ensure_plots(catalog, state)
+	var n := plot_count(catalog, state)
+	for i in n:
+		var plot: Dictionary = state.plots[i]
+		var grow := grow_duration(catalog, state, str(plot.crop_id))
+		if grow <= 0.0:
+			continue
+		var total := float(plot.elapsed) + applied
+		var gained := int(floor(total / grow))
+		plot.elapsed = total - float(gained) * grow
+		if gained <= 0:
+			continue
+		var pay := payout(catalog, state, str(plot.crop_id))
+		state.brains += float(pay.brains) * float(gained)
+		state.coins += float(pay.coins) * float(gained)
+		cycles += gained
+	return {
+		"applied_seconds": applied,
+		"capped": capped,
+		"brains": state.brains - brains_before,
+		"coins": state.coins - coins_before,
+		"cycles": cycles,
+	}
+
+
+static func resume(catalog: Catalog, state: FarmState, now_unix: int) -> Dictionary:
+	var gap := 0
+	if state.saved_at > 0 and now_unix > state.saved_at:
+		gap = now_unix - state.saved_at
+	var report := apply_offline(catalog, state, float(gap))
+	state.saved_at = now_unix
+	return report
+
+
+static func to_dict(state: FarmState) -> Dictionary:
+	return {
+		"version": SAVE_VERSION,
+		"saved_at": state.saved_at,
+		"brains": state.brains,
+		"coins": state.coins,
+		"upgrade_levels": state.upgrade_levels.duplicate(true),
+		"plots": state.plots.duplicate(true),
+	}
+
+
+static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
+	if int(data.get("version", 0)) != SAVE_VERSION:
+		return null
+	var state := FarmState.new()
+	state.brains = max(0.0, float(data.get("brains", 0)))
+	state.coins = max(0.0, float(data.get("coins", 0)))
+	state.saved_at = int(data.get("saved_at", 0))
+	var levels = data.get("upgrade_levels", {})
+	if typeof(levels) == TYPE_DICTIONARY:
+		for key in levels.keys():
+			state.upgrade_levels[str(key)] = max(0, int(levels[key]))
+	var rows = data.get("plots", [])
+	if typeof(rows) == TYPE_ARRAY:
+		for row in rows:
+			if typeof(row) != TYPE_DICTIONARY:
+				continue
+			var crop_id := str(row.get("crop_id", ""))
+			if not catalog.crops.has(crop_id):
+				continue
+			state.plots.append({
+				"crop_id": crop_id,
+				"elapsed": max(0.0, float(row.get("elapsed", 0))),
+			})
+	_ensure_plots(catalog, state)
+	return state
+
+
+static func _ensure_plots(catalog: Catalog, state: FarmState) -> void:
+	var pattern: Array = catalog.rules.plot_crop_pattern
+	var n := plot_count(catalog, state)
+	while state.plots.size() < n:
+		var crop_id := str(pattern[state.plots.size() % pattern.size()])
+		state.plots.append({"crop_id": crop_id, "elapsed": 0.0})

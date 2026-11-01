@@ -1,0 +1,167 @@
+extends RefCounted
+class_name Catalog
+
+const EFFECTS: PackedStringArray = [
+	"plot_slots",
+	"grow_speed",
+	"yield_mult",
+	"offline_seconds",
+	"brain_flat",
+	"coin_flat",
+]
+
+var rules: Dictionary = {}
+var crops: Dictionary = {}
+var crop_order: PackedStringArray = PackedStringArray()
+var upgrades: Dictionary = {}
+var upgrade_order: PackedStringArray = PackedStringArray()
+var buildings: Array = []
+var towns: Array = []
+var zombie_types: Array = []
+var error: String = ""
+
+
+static func load_dir(dir: String) -> Catalog:
+	var rules_data = _read_json(dir.path_join("rules.json"))
+	var crops_data = _read_json(dir.path_join("crops.json"))
+	var upgrades_data = _read_json(dir.path_join("upgrades.json"))
+	var buildings_data = _read_json(dir.path_join("buildings.json"))
+	var towns_data = _read_json(dir.path_join("towns.json"))
+	var types_data = _read_json(dir.path_join("zombie_types.json"))
+	if rules_data == null or crops_data == null or upgrades_data == null:
+		var broken := Catalog.new()
+		broken.error = "missing catalog file in " + dir
+		return broken
+	if typeof(rules_data) != TYPE_DICTIONARY:
+		var broken := Catalog.new()
+		broken.error = "rules.json must be an object"
+		return broken
+	if typeof(crops_data) != TYPE_ARRAY or typeof(upgrades_data) != TYPE_ARRAY:
+		var broken := Catalog.new()
+		broken.error = "crops.json and upgrades.json must be arrays"
+		return broken
+	if typeof(buildings_data) != TYPE_ARRAY or typeof(towns_data) != TYPE_ARRAY or typeof(types_data) != TYPE_ARRAY:
+		var broken := Catalog.new()
+		broken.error = "buildings, towns, and zombie_types must be arrays"
+		return broken
+	return from_parts(rules_data, crops_data, upgrades_data, buildings_data, towns_data, types_data)
+
+
+static func from_parts(
+	rules_in: Dictionary,
+	crop_rows: Array,
+	upgrade_rows: Array,
+	buildings_in: Array,
+	towns_in: Array,
+	types_in: Array,
+) -> Catalog:
+	var cat := Catalog.new()
+	cat.buildings = buildings_in.duplicate(true)
+	cat.towns = towns_in.duplicate(true)
+	cat.zombie_types = types_in.duplicate(true)
+	var err := _validate_rules(rules_in)
+	if err != "":
+		cat.error = err
+		return cat
+	cat.rules = rules_in.duplicate(true)
+	err = _take_crops(cat, crop_rows)
+	if err != "":
+		cat.error = err
+		return cat
+	err = _take_upgrades(cat, upgrade_rows)
+	if err != "":
+		cat.error = err
+		return cat
+	var pattern: Array = cat.rules.plot_crop_pattern
+	if pattern.is_empty():
+		cat.error = "plot_crop_pattern is empty"
+		return cat
+	for crop_id in pattern:
+		if not cat.crops.has(str(crop_id)):
+			cat.error = "plot pattern names unknown crop " + str(crop_id)
+			return cat
+	return cat
+
+
+static func _validate_rules(rules_in: Dictionary) -> String:
+	for key in ["starting_plots", "max_plots", "base_offline_seconds", "autosave_seconds", "starting_brains", "starting_coins", "plot_crop_pattern"]:
+		if not rules_in.has(key):
+			return "rules missing " + key
+	if typeof(rules_in.plot_crop_pattern) != TYPE_ARRAY:
+		return "plot_crop_pattern must be an array"
+	if int(rules_in.starting_plots) < 1:
+		return "starting_plots must be at least 1"
+	if int(rules_in.max_plots) < int(rules_in.starting_plots):
+		return "max_plots is below starting_plots"
+	if float(rules_in.base_offline_seconds) < 0.0:
+		return "base_offline_seconds is negative"
+	return ""
+
+
+static func _take_crops(cat: Catalog, rows: Array) -> String:
+	if rows.is_empty():
+		return "crops catalog is empty"
+	for row in rows:
+		if typeof(row) != TYPE_DICTIONARY:
+			return "crop row is not an object"
+		var id := str(row.get("id", ""))
+		if id == "":
+			return "crop is missing an id"
+		if cat.crops.has(id):
+			return "duplicate crop id " + id
+		var grow := float(row.get("grow_seconds", 0))
+		if grow <= 0.0:
+			return "crop " + id + " has no grow time"
+		cat.crops[id] = {
+			"id": id,
+			"name": str(row.get("name", id)),
+			"grow_seconds": grow,
+			"brains": float(row.get("brains", 0)),
+			"coins": float(row.get("coins", 0)),
+		}
+		cat.crop_order.append(id)
+	return ""
+
+
+static func _take_upgrades(cat: Catalog, rows: Array) -> String:
+	if rows.is_empty():
+		return "upgrades catalog is empty"
+	for row in rows:
+		if typeof(row) != TYPE_DICTIONARY:
+			return "upgrade row is not an object"
+		var id := str(row.get("id", ""))
+		if id == "":
+			return "upgrade is missing an id"
+		if cat.upgrades.has(id):
+			return "duplicate upgrade id " + id
+		var effect := str(row.get("effect", ""))
+		if not EFFECTS.has(effect):
+			return "unknown effect " + effect
+		var currency := str(row.get("currency", ""))
+		if currency != "brains" and currency != "coins":
+			return "upgrade " + id + " has a bad currency"
+		var growth := float(row.get("cost_growth", 0))
+		if growth <= 0.0:
+			return "upgrade " + id + " has a bad cost growth"
+		cat.upgrades[id] = {
+			"id": id,
+			"name": str(row.get("name", id)),
+			"description": str(row.get("description", "")),
+			"currency": currency,
+			"base_cost": float(row.get("base_cost", 0)),
+			"cost_growth": growth,
+			"max_level": int(row.get("max_level", 0)),
+			"effect": effect,
+			"per_level": float(row.get("per_level", 0)),
+		}
+		cat.upgrade_order.append(id)
+	return ""
+
+
+static func _read_json(path: String):
+	if not FileAccess.file_exists(path):
+		return null
+	var text := FileAccess.get_file_as_string(path)
+	if text == "":
+		return null
+	return JSON.parse_string(text)
