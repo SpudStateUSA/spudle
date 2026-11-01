@@ -38,11 +38,13 @@ func _checkins(cat: Catalog, hours: int) -> void:
 	var t := 0
 	var raids_won := 0
 	var raids_lost := 0
-	print("hour\tbrains\tcoins\tplots\tlevels")
+	print("hour\tbrains\tcoins\tplots\tlevels\tcrew\tunlocked")
 	_print_row(cat, state, 0)
 	while t < limit:
 		Farm.apply_offline(cat, state, float(step))
 		_buy_one(cat, state)
+		_research_one(cat, state)
+		_assign_surplus(cat, state)
 		var raid := Raid.auto_raid(cat, state)
 		if bool(raid.get("ok", false)):
 			if str(raid.outcome) == "win":
@@ -81,6 +83,77 @@ func _closed(cat: Catalog, hours: int) -> void:
 	)
 
 
+func _research_one(cat: Catalog, state: FarmState) -> void:
+	var chosen := ""
+	var brains := INF
+	var coins := INF
+	for id in cat.mutation_order:
+		if not Lab.can_research(cat, state, id):
+			continue
+		var recipe: Dictionary = cat.mutations[id]
+		var next_brains := float(recipe.brains)
+		var next_coins := float(recipe.coins)
+		var cheaper := next_brains < brains - 0.0001
+		var tie := is_equal_approx(next_brains, brains) and next_coins < coins - 0.0001
+		if cheaper or tie:
+			chosen = id
+			brains = next_brains
+			coins = next_coins
+	if chosen != "":
+		Lab.research(cat, state, chosen)
+
+
+func _assign_surplus(cat: Catalog, state: FarmState) -> void:
+	if not cat.rules.has("battle"):
+		return
+	var keep := int(cat.rules.battle.squad_size)
+	var order: PackedStringArray = ["harvest", "replant", "guard", "haul"]
+	var guard := 0
+	while Raid.army_total(state) > keep and guard < 1000:
+		guard += 1
+		var crop_id := _surplus_crop(cat, state)
+		if crop_id == "":
+			return
+		var moved := false
+		for job_id in order:
+			if not cat.jobs.has(job_id):
+				continue
+			var job: Dictionary = cat.jobs[job_id]
+			if Workers.count(state, job_id) >= int(job.max):
+				continue
+			var result := Workers.assign(cat, state, job_id, crop_id, 1)
+			if bool(result.ok):
+				moved = true
+				break
+		if not moved:
+			return
+
+
+func _surplus_crop(cat: Catalog, state: FarmState) -> String:
+	var chosen := ""
+	var atk := INF
+	for key in state.army.keys():
+		var id := str(key)
+		if int(state.army[id]) <= 0:
+			continue
+		var row_atk := _type_atk(cat, id)
+		if chosen == "" or row_atk < atk - 0.0001 or (is_equal_approx(row_atk, atk) and id < chosen):
+			atk = row_atk
+			chosen = id
+	return chosen
+
+
+func _type_atk(cat: Catalog, id: String) -> float:
+	for row in cat.zombie_types:
+		if str(row.get("id", "")) != id:
+			continue
+		var combat = row.get("combat", null)
+		if typeof(combat) != TYPE_DICTIONARY:
+			return 0.0
+		return float(combat.get("atk", 0))
+	return 0.0
+
+
 func _buy_one(cat: Catalog, state: FarmState) -> void:
 	for id in BUY_ORDER:
 		if not cat.upgrades.has(id):
@@ -94,13 +167,22 @@ func _print_row(cat: Catalog, state: FarmState, hour: int) -> void:
 	var bits: PackedStringArray = PackedStringArray()
 	for id in cat.upgrade_order:
 		bits.append(id + ":" + str(Farm.level(state, id)))
+	var crew_bits: PackedStringArray = PackedStringArray()
+	for job_id in cat.job_order:
+		crew_bits.append(str(job_id) + ":" + str(Workers.count(state, str(job_id))))
+	var unlocked: PackedStringArray = PackedStringArray()
+	for crop_id in cat.crop_order:
+		if bool(state.unlocked.get(crop_id, false)):
+			unlocked.append(str(crop_id))
 	print(
-		"%d\t%s\t%s\t%d\t%s"
+		"%d\t%s\t%s\t%d\t%s\t%s\t%s"
 		% [
 			hour,
 			BigNumber.format(state.brains),
 			BigNumber.format(state.coins),
 			Farm.plot_count(cat, state),
 			",".join(bits),
+			",".join(crew_bits),
+			",".join(unlocked),
 		]
 	)

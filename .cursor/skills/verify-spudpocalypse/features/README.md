@@ -42,3 +42,5 @@ Each feature file starts with an H1 and one paragraph. Then four H2 sections, in
 - [Shop](./shop.md) covers buying one affordable improvement.
 - [Settings](./settings.md) covers the tabs, the battle key labels, and resolution.
 - [Town raid](./battle.md) covers the squad, the fight, rally, skip, and the results card.
+- [Crew](./workers.md) covers assigning a pile spud to scoop duty, and the crew key.
+- [Mutation lab](./lab.md) covers researching Sleepy Russet from the lab card.

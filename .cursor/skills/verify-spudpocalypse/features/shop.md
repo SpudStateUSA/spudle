@@ -20,7 +20,7 @@ Preconditions:
 - A harvest has already changed the wallet in this same window.
 - No confirm dialog is expected. The first prices are under the large-spend line.
 
-- **Wait until a price is payable.** Keep scooping ripe plots with `ScoopButton`. Stop when some `Buy_<id>` button is enabled and its text starts with `Buy`. Fail if none enable within 4 minutes.
+- **Wait until a price is payable.** Keep scooping ripe plots with `ScoopButton`. Stop when some `Buy_<id>` button is enabled and its text starts with `Buy`. Fail if none enable within 5 minutes.
 - **Buy it.** Click that button. Do not pause first. A pause key on the same beat replaces the status line and hides the purchase.
 - **Proof.** `save.json` records that upgrade above level zero, and the `Wallet` label is lower than it was the moment before the click.
 

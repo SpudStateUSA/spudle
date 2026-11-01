@@ -4,7 +4,7 @@ class_name BattleSim
 const SPACING := 28.0
 
 
-static func build(catalog: Catalog, squad: Dictionary, town: Dictionary) -> Dictionary:
+static func build(catalog: Catalog, squad: Dictionary, town: Dictionary, guard_mult: float = 1.0) -> Dictionary:
 	var rules: Dictionary = catalog.rules.battle
 	var types := _types(catalog)
 	var sim := {
@@ -29,7 +29,7 @@ static func build(catalog: Catalog, squad: Dictionary, town: Dictionary) -> Dict
 	for type_id in ids:
 		var count := int(squad[type_id])
 		for _n in count:
-			units.append(_unit(uid, "farm", str(type_id), types[str(type_id)], SPACING * float(farm_i + 1)))
+			units.append(_unit(uid, "farm", str(type_id), types[str(type_id)], SPACING * float(farm_i + 1), guard_mult))
 			uid += 1
 			farm_i += 1
 	var town_i := 0
@@ -37,7 +37,7 @@ static func build(catalog: Catalog, squad: Dictionary, town: Dictionary) -> Dict
 		var type_id := str(row.type)
 		for _n in int(row.count):
 			var x := float(sim.lane_length) - SPACING * float(town_i + 1)
-			units.append(_unit(uid, "town", type_id, types[type_id], x))
+			units.append(_unit(uid, "town", type_id, types[type_id], x, 1.0))
 			uid += 1
 			town_i += 1
 	return sim
@@ -170,16 +170,17 @@ static func snapshot(sim: Dictionary) -> Dictionary:
 	}
 
 
-static func _unit(uid: int, side: String, type_id: String, row: Dictionary, x: float) -> Dictionary:
+static func _unit(uid: int, side: String, type_id: String, row: Dictionary, x: float, guard_mult: float) -> Dictionary:
 	var combat: Dictionary = row.combat
-	var hp := float(combat.hp)
+	var mult := guard_mult if side == "farm" else 1.0
+	var hp := float(combat.hp) * mult
 	return {
 		"uid": uid,
 		"side": side,
 		"type_id": type_id,
 		"hp": hp,
 		"max_hp": hp,
-		"atk": float(combat.atk),
+		"atk": float(combat.atk) * mult,
 		"interval": float(combat.interval),
 		"speed": float(combat.speed),
 		"x": x,

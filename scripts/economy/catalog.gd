@@ -9,6 +9,7 @@ const EFFECTS: PackedStringArray = [
 	"brain_flat",
 	"coin_flat",
 ]
+const RARITIES: PackedStringArray = ["common", "uncommon", "rare"]
 
 var rules: Dictionary = {}
 var crops: Dictionary = {}
@@ -18,6 +19,10 @@ var upgrade_order: PackedStringArray = PackedStringArray()
 var buildings: Array = []
 var towns: Array = []
 var zombie_types: Array = []
+var jobs: Dictionary = {}
+var job_order: PackedStringArray = PackedStringArray()
+var mutations: Dictionary = {}
+var mutation_order: PackedStringArray = PackedStringArray()
 var error: String = ""
 
 
@@ -28,7 +33,9 @@ static func load_dir(dir: String) -> Catalog:
 	var buildings_data = _read_json(dir.path_join("buildings.json"))
 	var towns_data = _read_json(dir.path_join("towns.json"))
 	var types_data = _read_json(dir.path_join("zombie_types.json"))
-	if rules_data == null or crops_data == null or upgrades_data == null:
+	var jobs_data = _read_json(dir.path_join("jobs.json"))
+	var mutations_data = _read_json(dir.path_join("mutations.json"))
+	if rules_data == null or crops_data == null or upgrades_data == null or jobs_data == null or mutations_data == null:
 		var broken := Catalog.new()
 		broken.error = "missing catalog file in " + dir
 		return broken
@@ -44,7 +51,11 @@ static func load_dir(dir: String) -> Catalog:
 		var broken := Catalog.new()
 		broken.error = "buildings, towns, and zombie_types must be arrays"
 		return broken
-	return from_parts(rules_data, crops_data, upgrades_data, buildings_data, towns_data, types_data)
+	if typeof(jobs_data) != TYPE_ARRAY or typeof(mutations_data) != TYPE_ARRAY:
+		var broken := Catalog.new()
+		broken.error = "jobs and mutations must be arrays"
+		return broken
+	return from_parts(rules_data, crops_data, upgrades_data, buildings_data, towns_data, types_data, jobs_data, mutations_data)
 
 
 static func from_parts(
@@ -54,6 +65,8 @@ static func from_parts(
 	buildings_in: Array,
 	towns_in: Array,
 	types_in: Array,
+	jobs_in: Array,
+	mutations_in: Array,
 ) -> Catalog:
 	var cat := Catalog.new()
 	cat.buildings = buildings_in.duplicate(true)
@@ -65,6 +78,14 @@ static func from_parts(
 		return cat
 	cat.rules = rules_in.duplicate(true)
 	err = _take_crops(cat, crop_rows)
+	if err != "":
+		cat.error = err
+		return cat
+	err = _take_jobs(cat, jobs_in)
+	if err != "":
+		cat.error = err
+		return cat
+	err = _take_mutations(cat, mutations_in)
 	if err != "":
 		cat.error = err
 		return cat
@@ -117,14 +138,96 @@ static func _take_crops(cat: Catalog, rows: Array) -> String:
 		var grow := float(row.get("grow_seconds", 0))
 		if grow <= 0.0:
 			return "crop " + id + " has no grow time"
+		var rarity := str(row.get("rarity", "common"))
+		if not RARITIES.has(rarity):
+			return "crop " + id + " has a bad rarity"
 		cat.crops[id] = {
 			"id": id,
 			"name": str(row.get("name", id)),
 			"grow_seconds": grow,
 			"brains": float(row.get("brains", 0)),
 			"coins": float(row.get("coins", 0)),
+			"rarity": rarity,
 		}
 		cat.crop_order.append(id)
+	return ""
+
+
+static func _take_jobs(cat: Catalog, rows: Array) -> String:
+	for row in rows:
+		if typeof(row) != TYPE_DICTIONARY:
+			return "job row is not an object"
+		var id := str(row.get("id", ""))
+		if id == "":
+			return "job is missing an id"
+		if cat.jobs.has(id):
+			return "duplicate job id " + id
+		var max_n := int(row.get("max", 0))
+		if max_n < 1:
+			return "job " + id + " has a bad max"
+		if str(row.get("name", "")) == "":
+			return "job " + id + " needs a name"
+		cat.jobs[id] = {
+			"id": id,
+			"name": str(row.get("name", id)),
+			"max": max_n,
+		}
+		cat.job_order.append(id)
+	return ""
+
+
+static func _take_mutations(cat: Catalog, rows: Array) -> String:
+	for row in rows:
+		if typeof(row) != TYPE_DICTIONARY:
+			return "recipe row is not an object"
+		var id := str(row.get("id", ""))
+		if id == "":
+			return "recipe is missing an id"
+		if cat.mutations.has(id):
+			return "duplicate recipe id " + id
+		if not cat.crops.has(id):
+			return "recipe " + id + " has no crop"
+		var verb := str(row.get("verb", ""))
+		if verb != "mutate" and verb != "splice":
+			return "recipe " + id + " has a bad verb"
+		var parents_raw = row.get("parents", [])
+		if typeof(parents_raw) != TYPE_ARRAY or parents_raw.is_empty():
+			return "recipe " + id + " has no parents"
+		var parents: Array = []
+		for parent_id in parents_raw:
+			var pid := str(parent_id)
+			if not cat.crops.has(pid):
+				return "recipe " + id + " has an unknown parent"
+			parents.append(pid)
+		if verb == "mutate" and parents.size() != 1:
+			return "recipe " + id + " mutate needs one parent"
+		if verb == "splice" and parents.size() < 2:
+			return "recipe " + id + " splice needs two parents"
+		var cost = row.get("cost", null)
+		if typeof(cost) != TYPE_DICTIONARY:
+			return "recipe " + id + " has a bad cost"
+		var brains := float(cost.get("brains", -1))
+		var coins := float(cost.get("coins", -1))
+		if brains < 0.0 or coins < 0.0:
+			return "recipe " + id + " has a bad cost"
+		var rarity := str(row.get("rarity", ""))
+		if not RARITIES.has(rarity):
+			return "recipe " + id + " has a bad rarity"
+		var trait_name := str(row.get("trait", ""))
+		var blurb := str(row.get("blurb", ""))
+		if trait_name == "" or blurb == "":
+			return "recipe " + id + " needs a trait and a blurb"
+		cat.mutations[id] = {
+			"id": id,
+			"verb": verb,
+			"parents": parents,
+			"brains": brains,
+			"coins": coins,
+			"rarity": rarity,
+			"trait": trait_name,
+			"blurb": blurb,
+		}
+		cat.mutation_order.append(id)
 	return ""
 
 

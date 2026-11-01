@@ -6,7 +6,7 @@ static func note_harvest(catalog: Catalog, state: FarmState, crop_id: String, co
 	if not _has_battle(catalog) or count <= 0:
 		return
 	state.grown += count
-	var room := int(catalog.rules.battle.stock_cap) - army_total(state)
+	var room := Workers.stock_cap(catalog, state) - army_total(state)
 	var add := mini(count, maxi(0, room))
 	if add <= 0:
 		return
@@ -65,6 +65,8 @@ static func begin_raid(catalog: Catalog, state: FarmState, town_id: String, squa
 			return {"ok": false, "reason": "Pick at least one spud."}
 		if count > int(state.army.get(str(key), 0)):
 			return {"ok": false, "reason": "The pile does not have that many."}
+		if not bool(state.unlocked.get(str(key), false)):
+			return {"ok": false, "reason": "That spud is still locked."}
 		if not _playable_combat(catalog, str(key)):
 			return {"ok": false, "reason": "That spud does not march."}
 		size += count
@@ -137,7 +139,7 @@ static func finish_pending(catalog: Catalog, state: FarmState) -> Dictionary:
 		state.active_raid = null
 		_refund(state, squad)
 		return {"ok": false}
-	var sim := BattleSim.build(catalog, raid.squad, town)
+	var sim := BattleSim.build(catalog, raid.squad, town, Workers.guard_mult(state))
 	BattleSim.resolve(sim)
 	return settle_raid(catalog, state, sim)
 
@@ -153,23 +155,21 @@ static func auto_raid(catalog: Catalog, state: FarmState) -> Dictionary:
 	if squad.is_empty():
 		return {"ok": false}
 	var chosen: Dictionary = {}
-	var preview: Dictionary = {}
 	for i in range(catalog.towns.size() - 1, -1, -1):
 		var town: Dictionary = catalog.towns[i]
 		if not _defenders(town) or not town_unlocked(catalog, state, town):
 			continue
-		var sim := BattleSim.build(catalog, squad, town)
-		BattleSim.resolve(sim)
-		if str(sim.outcome) == "win":
-			chosen = town
-			preview = sim
-			break
+		chosen = town
+		break
 	if chosen.is_empty():
 		return {"ok": false}
+	# The furthest open town is the march, win or lose. Skipping a loss would hide the frontier.
+	var sim := BattleSim.build(catalog, squad, chosen, Workers.guard_mult(state))
+	BattleSim.resolve(sim)
 	var begun := begin_raid(catalog, state, str(chosen.id), squad)
 	if not bool(begun.ok):
 		return begun
-	return settle_raid(catalog, state, preview)
+	return settle_raid(catalog, state, sim)
 
 
 static func _has_battle(catalog: Catalog) -> bool:
@@ -211,6 +211,8 @@ static func _auto_squad(catalog: Catalog, state: FarmState) -> Dictionary:
 		if slots <= 0:
 			break
 		var id := str(row.id)
+		if not bool(state.unlocked.get(id, false)):
+			continue
 		var have := int(state.army.get(id, 0))
 		var take := mini(have, slots)
 		if take <= 0:
@@ -240,7 +242,7 @@ static func _refund(state: FarmState, counts: Dictionary) -> void:
 
 
 static func _return_survivors(catalog: Catalog, state: FarmState, counts: Dictionary) -> void:
-	var cap := int(catalog.rules.battle.stock_cap)
+	var cap := Workers.stock_cap(catalog, state)
 	for key in counts.keys():
 		var id := str(key)
 		var left := int(counts[key])

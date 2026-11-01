@@ -11,6 +11,8 @@ var army: Dictionary = {}
 var battle_wins: Dictionary = {}
 var raid_wait: float = 0.0
 var active_raid = null
+var crew: Dictionary = {}
+var unlocked: Dictionary = {}
 
 
 func clone() -> FarmState:
@@ -24,6 +26,8 @@ func clone() -> FarmState:
 	copy.plots = plots.duplicate(true)
 	copy.army = army.duplicate(true)
 	copy.battle_wins = battle_wins.duplicate(true)
+	copy.crew = crew.duplicate(true)
+	copy.unlocked = unlocked.duplicate(true)
 	if active_raid == null:
 		copy.active_raid = null
 	else:

@@ -343,8 +343,8 @@
       }
     },
     "combat": {
-      "hp": 32,
-      "atk": 8,
+      "hp": 58,
+      "atk": 12,
       "interval": 1.2,
       "speed": 70
     }
@@ -413,10 +413,299 @@
       }
     },
     "combat": {
-      "hp": 40,
-      "atk": 9,
+      "hp": 78,
+      "atk": 15,
       "interval": 1.15,
       "speed": 60
+    }
+  },
+  {
+    "id": "sleepy_russet",
+    "name": "Sleepy Russet",
+    "family": "russet",
+    "playable": true,
+    "parents": [
+      "shambler_russet"
+    ],
+    "combat": {
+      "hp": 70,
+      "atk": 8,
+      "interval": 1.6,
+      "speed": 60
+    },
+    "animations": {
+      "frame_size": 256,
+      "pivot": [
+        128,
+        256
+      ],
+      "states": {
+        "idle": {
+          "strip": "res://assets/placeholders/anim/sleepy_russet_idle.png",
+          "frames": 6,
+          "fps": 6,
+          "loop": true
+        },
+        "grow": {
+          "strip": "res://assets/placeholders/anim/sleepy_russet_grow.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": false
+        },
+        "ready": {
+          "strip": "res://assets/placeholders/anim/sleepy_russet_ready.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": true
+        },
+        "harvest": {
+          "strip": "res://assets/placeholders/anim/sleepy_russet_harvest.png",
+          "frames": 6,
+          "fps": 12,
+          "loop": false
+        },
+        "walk": {
+          "strip": "res://assets/placeholders/anim/sleepy_russet_walk.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": true
+        },
+        "attack": {
+          "strip": "res://assets/placeholders/anim/sleepy_russet_attack.png",
+          "frames": 6,
+          "fps": 10,
+          "loop": false
+        },
+        "hit": {
+          "strip": "res://assets/placeholders/anim/sleepy_russet_hit.png",
+          "frames": 6,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "strip": "res://assets/placeholders/anim/sleepy_russet_death.png",
+          "frames": 6,
+          "fps": 6,
+          "loop": false
+        }
+      }
+    }
+  },
+  {
+    "id": "tart_rot",
+    "name": "Tart Rot",
+    "family": "red",
+    "playable": true,
+    "parents": [
+      "red_rot"
+    ],
+    "combat": {
+      "hp": 28,
+      "atk": 14,
+      "interval": 1.2,
+      "speed": 80
+    },
+    "animations": {
+      "frame_size": 256,
+      "pivot": [
+        128,
+        256
+      ],
+      "states": {
+        "idle": {
+          "strip": "res://assets/placeholders/anim/tart_rot_idle.png",
+          "frames": 6,
+          "fps": 6,
+          "loop": true
+        },
+        "grow": {
+          "strip": "res://assets/placeholders/anim/tart_rot_grow.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": false
+        },
+        "ready": {
+          "strip": "res://assets/placeholders/anim/tart_rot_ready.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": true
+        },
+        "harvest": {
+          "strip": "res://assets/placeholders/anim/tart_rot_harvest.png",
+          "frames": 6,
+          "fps": 12,
+          "loop": false
+        },
+        "walk": {
+          "strip": "res://assets/placeholders/anim/tart_rot_walk.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": true
+        },
+        "attack": {
+          "strip": "res://assets/placeholders/anim/tart_rot_attack.png",
+          "frames": 6,
+          "fps": 10,
+          "loop": false
+        },
+        "hit": {
+          "strip": "res://assets/placeholders/anim/tart_rot_hit.png",
+          "frames": 6,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "strip": "res://assets/placeholders/anim/tart_rot_death.png",
+          "frames": 6,
+          "fps": 6,
+          "loop": false
+        }
+      }
+    }
+  },
+  {
+    "id": "grave_crumble",
+    "name": "Grave Crumble",
+    "family": "russet",
+    "playable": true,
+    "parents": [
+      "shambler_russet",
+      "sweet_ghoul"
+    ],
+    "combat": {
+      "hp": 64,
+      "atk": 13,
+      "interval": 1.3,
+      "speed": 68
+    },
+    "animations": {
+      "frame_size": 256,
+      "pivot": [
+        128,
+        256
+      ],
+      "states": {
+        "idle": {
+          "strip": "res://assets/placeholders/anim/grave_crumble_idle.png",
+          "frames": 6,
+          "fps": 6,
+          "loop": true
+        },
+        "grow": {
+          "strip": "res://assets/placeholders/anim/grave_crumble_grow.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": false
+        },
+        "ready": {
+          "strip": "res://assets/placeholders/anim/grave_crumble_ready.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": true
+        },
+        "harvest": {
+          "strip": "res://assets/placeholders/anim/grave_crumble_harvest.png",
+          "frames": 6,
+          "fps": 12,
+          "loop": false
+        },
+        "walk": {
+          "strip": "res://assets/placeholders/anim/grave_crumble_walk.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": true
+        },
+        "attack": {
+          "strip": "res://assets/placeholders/anim/grave_crumble_attack.png",
+          "frames": 6,
+          "fps": 10,
+          "loop": false
+        },
+        "hit": {
+          "strip": "res://assets/placeholders/anim/grave_crumble_hit.png",
+          "frames": 6,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "strip": "res://assets/placeholders/anim/grave_crumble_death.png",
+          "frames": 6,
+          "fps": 6,
+          "loop": false
+        }
+      }
+    }
+  },
+  {
+    "id": "night_yam",
+    "name": "Night Yam",
+    "family": "sweet",
+    "playable": true,
+    "parents": [
+      "sweet_ghoul"
+    ],
+    "combat": {
+      "hp": 44,
+      "atk": 18,
+      "interval": 1.3,
+      "speed": 74
+    },
+    "animations": {
+      "frame_size": 256,
+      "pivot": [
+        128,
+        256
+      ],
+      "states": {
+        "idle": {
+          "strip": "res://assets/placeholders/anim/night_yam_idle.png",
+          "frames": 6,
+          "fps": 6,
+          "loop": true
+        },
+        "grow": {
+          "strip": "res://assets/placeholders/anim/night_yam_grow.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": false
+        },
+        "ready": {
+          "strip": "res://assets/placeholders/anim/night_yam_ready.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": true
+        },
+        "harvest": {
+          "strip": "res://assets/placeholders/anim/night_yam_harvest.png",
+          "frames": 6,
+          "fps": 12,
+          "loop": false
+        },
+        "walk": {
+          "strip": "res://assets/placeholders/anim/night_yam_walk.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": true
+        },
+        "attack": {
+          "strip": "res://assets/placeholders/anim/night_yam_attack.png",
+          "frames": 6,
+          "fps": 10,
+          "loop": false
+        },
+        "hit": {
+          "strip": "res://assets/placeholders/anim/night_yam_hit.png",
+          "frames": 6,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "strip": "res://assets/placeholders/anim/night_yam_death.png",
+          "frames": 6,
+          "fps": 6,
+          "loop": false
+        }
+      }
     }
   }
 ]

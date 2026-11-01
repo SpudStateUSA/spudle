@@ -5,6 +5,7 @@ signal collect_plot(index: int)
 signal buy_upgrade(id: String)
 signal scoop_requested
 signal raid_requested
+signal crew_requested
 signal settings_requested
 
 const PLOT_SCENE := preload("res://scenes/plot.tscn")
@@ -234,6 +235,11 @@ func _build() -> void:
 	raid.text = "Raid the towns"
 	raid.pressed.connect(func() -> void: raid_requested.emit())
 	bottom.add_child(raid)
+	var crew := Button.new()
+	crew.name = "CrewButton"
+	crew.text = "The crew"
+	crew.pressed.connect(func() -> void: crew_requested.emit())
+	bottom.add_child(crew)
 	status_label = Label.new()
 	status_label.name = "Status"
 	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL

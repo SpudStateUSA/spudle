@@ -6,6 +6,8 @@ var settings: GameSettings
 var view: FarmView
 var menu: SettingsMenu
 var picker: RaidPicker
+var crew_card: CrewCard
+var lab_card: LabCard
 var battle: BattleView
 var away: Panel
 var away_body: Label
@@ -53,6 +55,7 @@ func _ready() -> void:
 	view.buy_upgrade.connect(_on_buy)
 	view.scoop_requested.connect(_on_scoop)
 	view.raid_requested.connect(_on_raid_button)
+	view.crew_requested.connect(_open_crew)
 	view.settings_requested.connect(_toggle_settings)
 	var overlay := CanvasLayer.new()
 	overlay.name = "Overlay"
@@ -76,6 +79,20 @@ func _ready() -> void:
 	overlay.add_child(picker)
 	picker.march.connect(_on_march)
 	picker.closed.connect(func() -> void: picker.visible = false)
+	crew_card = CrewCard.new()
+	crew_card.name = "CrewCard"
+	crew_card.visible = false
+	crew_card.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(crew_card)
+	crew_card.closed.connect(func() -> void: crew_card.visible = false)
+	crew_card.changed.connect(_on_crew_changed)
+	lab_card = LabCard.new()
+	lab_card.name = "LabCard"
+	lab_card.visible = false
+	lab_card.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(lab_card)
+	lab_card.closed.connect(func() -> void: lab_card.visible = false)
+	lab_card.changed.connect(_on_crew_changed)
 	battle = BattleView.new()
 	battle.name = "BattleView"
 	battle.visible = false
@@ -158,6 +175,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _battle_running():
 			paused = not paused
 			view.set_status("The dirt is paused." if paused else "The dirt is moving again.")
+		elif lab_card != null and lab_card.visible:
+			lab_card.visible = false
+		elif crew_card != null and crew_card.visible:
+			crew_card.visible = false
 		elif notice.visible:
 			notice.visible = false
 		elif confirm.visible:
@@ -175,7 +196,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.is_action_pressed("open_upgrades"):
 			view.set_status("The shop is the row of questionable improvements.")
 		elif event.is_action_pressed("open_mutation_lab"):
-			_show_notice("The mutation lab is still a hole in the ground.")
+			_open_lab()
+		elif event.is_action_pressed("open_workers"):
+			_open_crew()
 		elif event.is_action_pressed("open_buildings"):
 			_show_notice("The outbuildings are boarded up.")
 		elif event.is_action_pressed("toggle_pause"):
@@ -222,6 +245,10 @@ func _on_raid_button() -> void:
 	if menu.visible:
 		menu.visible = false
 	battle.visible = false
+	if crew_card != null:
+		crew_card.visible = false
+	if lab_card != null:
+		lab_card.visible = false
 	picker.open(catalog, state)
 
 
@@ -244,7 +271,7 @@ func _on_march(town_id: String, squad: Dictionary) -> void:
 		view.set_status(str(begun.reason))
 		return
 	var town := Raid.town_by_id(catalog, town_id)
-	var sim := BattleSim.build(catalog, squad, town)
+	var sim := BattleSim.build(catalog, squad, town, Workers.guard_mult(state))
 	_stamp_and_save()
 	battle.begin(catalog, settings, sim, str(town.get("name", town_id)))
 
@@ -273,8 +300,12 @@ func pose_battle_shot() -> void:
 	confirm.visible = false
 	menu.visible = false
 	picker.visible = false
+	if crew_card != null:
+		crew_card.visible = false
+	if lab_card != null:
+		lab_card.visible = false
 	var town := Raid.town_by_id(catalog, "grubhollow")
-	var sim := BattleSim.build(catalog, squad, town)
+	var sim := BattleSim.build(catalog, squad, town, Workers.guard_mult(state))
 	battle.begin(catalog, settings, sim, str(town.get("name", "Grubhollow")))
 	var guard := 0
 	while guard < 400:
@@ -295,6 +326,36 @@ func pose_results_shot() -> void:
 	battle.hold = false
 	if str(battle.sim.get("outcome", "")) == "" or state.active_raid != null:
 		battle.skip()
+
+
+func _on_crew_changed() -> void:
+	_stamp_and_save()
+	if view != null:
+		view.refresh()
+
+
+func _open_crew() -> void:
+	if crew_card == null or catalog == null or state == null:
+		return
+	if picker != null:
+		picker.visible = false
+	if lab_card != null:
+		lab_card.visible = false
+	if battle != null and battle.showing_results():
+		battle.visible = false
+	crew_card.open(catalog, state)
+
+
+func _open_lab() -> void:
+	if lab_card == null or catalog == null or state == null:
+		return
+	if picker != null:
+		picker.visible = false
+	if crew_card != null:
+		crew_card.visible = false
+	if battle != null and battle.showing_results():
+		battle.visible = false
+	lab_card.open(catalog, state)
 
 
 func _on_battle_finished(sim: Dictionary) -> void:

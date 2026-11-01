@@ -286,6 +286,12 @@ func _bind_label(action: String) -> String:
 			return "Battle rally"
 		"ability_2":
 			return "Battle cheer"
+		"open_workers":
+			return "Open the crew"
+		"open_mutation_lab":
+			return "Open the mutation lab"
+		"open_workers":
+			return "Open the crew"
 		_:
 			return action.replace("_", " ")
 

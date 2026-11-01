@@ -3,14 +3,14 @@
 set -euo pipefail
 
 if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
-	printf 'usage: drive.sh <doctor|harvest|milestone> [1280x720|3840x2160]\n' >&2
+	printf 'usage: drive.sh <doctor|harvest|milestone|crew> [1280x720|3840x2160]\n' >&2
 	exit 2
 fi
 
 JOURNEY="$1"
 SIZE="${2:-1280x720}"
 case "$JOURNEY" in
-	doctor|harvest|milestone) ;;
+	doctor|harvest|milestone|crew) ;;
 	*) printf 'VERIFY FAIL unknown journey %s\n' "$JOURNEY" >&2; exit 2 ;;
 esac
 case "$SIZE" in
@@ -65,6 +65,7 @@ trap cleanup EXIT
 case "$JOURNEY" in
 	doctor) LIMIT=45 ;;
 	harvest) LIMIT=150 ;;
+	crew) LIMIT=420 ;;
 	milestone) LIMIT=420 ;;
 esac
 

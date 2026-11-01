@@ -11,6 +11,7 @@ const DEFAULT_BINDS := {
 	"collect_all": KEY_C,
 	"open_upgrades": KEY_U,
 	"open_mutation_lab": KEY_M,
+	"open_workers": KEY_W,
 	"open_buildings": KEY_B,
 	"toggle_pause": KEY_P,
 	"toggle_speed": KEY_T,

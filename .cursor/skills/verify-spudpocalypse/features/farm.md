@@ -6,7 +6,7 @@ The farm shows the potato plots and the wallet. A ripe potato can be scooped. Th
 
 - `farm-open` shows the field, the wallet, and the scoop button on a new game.
 - `farm-harvest-one` scoops one ripe plot from the plot itself.
-- `farm-scoop-rest` scoops every other ripe plot from the scoop button.
+- `farm-scoop-rest` scoops every plot that is ripe when the scoop button is clicked.
 - `farm-save` writes the new wallet into the save file.
 
 ## How to get to it (user POV)
@@ -33,4 +33,4 @@ Preconditions:
 - Online growth finishes one cycle and waits. It does not bank extra cycles until the player scoops.
 - Sweet Ghoul finishes first. The journey clicks whichever plot is ready, not a fixed index.
 - `SPUD_CAPTURE=1` paints a posed field and does not write a save. That run proves nothing about harvest.
-- A plot that is still growing ignores the click. The wallet staying at zero is a failure, not a retry hint.
+- A plot that is still growing accepts the click. The status line says `Still cooking. The dirt is not rushed.` The wallet stays at zero. That is a failure for a harvest proof, not a retry hint.

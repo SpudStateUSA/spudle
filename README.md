@@ -2,7 +2,7 @@
 
 Spudpocalypse is an idle farm for Windows. You inherit a dead uncle's potato field. The soil brings the potatoes back as shambling spuds. They keep growing while the game is closed. You check in, scoop the ripe ones, and buy questionable improvements with brains and coins.
 
-This repository is milestone 2. The idle farm is in, and so are the town raids. Workers, the mutation lab, rebirth, and the other regions are not in this build. Their catalogs exist as data so later milestones add rows.
+This repository is milestone 3. The idle farm is in, and so are the town raids. Workers and the mutation lab are in this build. Rebirth and the other regions are not. Their catalogs exist as data so later milestones add rows.
 
 The code is fully AI-coded. The pictures in the game are original placeholders drawn for this project. Final art will be AI-generated, with a Created with Grok credit.
 
@@ -34,7 +34,7 @@ The process prints `OK` and exits 0 when the economy checks pass.
 godot --headless --path . --script res://scripts/sim/balance_sim.gd -- --hours 8
 ```
 
-The sim closes the game for five minutes at a time, banks the capped offline harvest, buys one affordable upgrade, and sends a raid when the idle policy can win one. It prints brains and coins each hour, plus a line for each raid. A second line shows one uninterrupted close for the same number of hours, with nobody home to march. The run is deterministic.
+The sim closes the game for five minutes at a time, banks the capped offline harvest, buys one affordable upgrade, researches the cheapest recipe it can afford, puts surplus spuds on the crew, and marches the furthest open town. It prints brains, coins, crew counts, and unlocked crops each hour, plus a line for each raid. A second line shows one uninterrupted close for the same number of hours, with nobody home to march. The run is deterministic.
 
 ## Export a Windows build
 
@@ -62,6 +62,18 @@ Scooping a ripe spud adds it to a pile, up to the cap in `rules.json`. **Raid th
 
 The battle keys are **Start or skip battle**, **Battle rally**, and **Battle cheer** on the Controls tab. Reduced flashing turns off the extra hit flash. Screen shake stays its own toggle.
 
+## Crew
+
+A spud on the pile can take a job. **The crew** opens the board. Scoop duty picks ripe plots while you are playing. Seed duty points plots at the best unlocked crop and keeps how far along they were. Each wheelbarrow spud raises the pile cap by 4. Each night watch spud makes the farm side tougher in a fight. Four is the limit on a job. Press W. The Controls tab lists that bind as **Open the crew**.
+
+## Mutation lab
+
+Press M. The lab lists each recipe with its blurb, its cost, its rarity, and its trait. Research spends brains and coins once. The parent spuds have to be unlocked already. The new spud can then be planted and marched. Doing it again does not spend.
+
 ## Balance
 
 Crop times, yields, and upgrade costs live in `data/`. The economy scripts read those files. Changing a number there changes the game. The scripts do not contain a second copy of the shop list.
+
+## Vendored skills
+
+`.cursor/skills` vendors these pstack skills from the Cursor plugins repo: `poteto-mode`, `principle-*`, `create-verification-skill`, `maintain-verification-skill`, `show-me-your-work`, and `blast-radius`. `verify-spudpocalypse` is this game's checker. It is not from that plugin. `.cursor/agents/poteto-agent.md` is the vendored delegate.

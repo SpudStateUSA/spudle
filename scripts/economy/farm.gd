@@ -1,13 +1,15 @@
 extends RefCounted
 class_name Farm
 
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 
 
 static func new_game(catalog: Catalog) -> FarmState:
 	var state := FarmState.new()
 	state.brains = float(catalog.rules.starting_brains)
 	state.coins = float(catalog.rules.starting_coins)
+	state.crew = {}
+	state.unlocked = _read_unlocks(catalog, null)
 	_ensure_plots(catalog, state)
 	return state
 
@@ -70,6 +72,7 @@ static func is_ready(catalog: Catalog, state: FarmState, index: int) -> bool:
 
 
 static func advance(catalog: Catalog, state: FarmState, seconds: float) -> void:
+	Workers.retarget(catalog, state)
 	if seconds <= 0.0:
 		return
 	Raid.tick_wait(state, seconds)
@@ -79,6 +82,7 @@ static func advance(catalog: Catalog, state: FarmState, seconds: float) -> void:
 		var plot: Dictionary = state.plots[i]
 		var grow := grow_duration(catalog, state, str(plot.crop_id))
 		plot.elapsed = min(float(plot.elapsed) + seconds, grow)
+	Workers.live_scoop(catalog, state)
 
 
 static func collect_plot(catalog: Catalog, state: FarmState, index: int) -> Dictionary:
@@ -158,6 +162,7 @@ static func apply_offline(catalog: Catalog, state: FarmState, seconds: float) ->
 	var coins_before := state.coins
 	var cycles := 0
 	_ensure_plots(catalog, state)
+	Workers.retarget(catalog, state)
 	var n := plot_count(catalog, state)
 	for i in n:
 		var plot: Dictionary = state.plots[i]
@@ -206,12 +211,14 @@ static func to_dict(state: FarmState) -> Dictionary:
 		"battle_wins": state.battle_wins.duplicate(true),
 		"raid_wait": state.raid_wait,
 		"active_raid": null if state.active_raid == null else (state.active_raid as Dictionary).duplicate(true),
+		"crew": state.crew.duplicate(true),
+		"unlocked": state.unlocked.duplicate(true),
 	}
 
 
 static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 	var version := int(data.get("version", 0))
-	if version != 1 and version != SAVE_VERSION:
+	if version != 1 and version != 2 and version != SAVE_VERSION:
 		return null
 	var state := FarmState.new()
 	state.brains = max(0.0, float(data.get("brains", 0)))
@@ -221,6 +228,9 @@ static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 	state.raid_wait = max(0.0, float(data.get("raid_wait", 0)))
 	state.army = _count_map(data.get("army", {}))
 	state.battle_wins = _count_map(data.get("battle_wins", {}))
+	state.crew = _read_crew(data.get("crew", {}))
+	var unlock_raw = data.get("unlocked", null) if data.has("unlocked") else null
+	state.unlocked = _read_unlocks(catalog, unlock_raw)
 	var raid = data.get("active_raid", null)
 	if typeof(raid) == TYPE_DICTIONARY:
 		state.active_raid = {
@@ -258,9 +268,64 @@ static func _count_map(raw) -> Dictionary:
 	return out
 
 
+static func _read_crew(raw) -> Dictionary:
+	var out := {}
+	if typeof(raw) != TYPE_DICTIONARY:
+		return out
+	for job_key in raw.keys():
+		var crops = raw[job_key]
+		if typeof(crops) != TYPE_DICTIONARY:
+			continue
+		var counts := {}
+		for crop_key in crops.keys():
+			var n: int = maxi(0, int(crops[crop_key]))
+			if n <= 0:
+				continue
+			counts[str(crop_key)] = n
+		if not counts.is_empty():
+			out[str(job_key)] = counts
+	return out
+
+
+static func _starter_ids(catalog: Catalog) -> PackedStringArray:
+	var ids := PackedStringArray()
+	var seen := {}
+	for crop_id in catalog.rules.plot_crop_pattern:
+		var id := str(crop_id)
+		if seen.has(id):
+			continue
+		seen[id] = true
+		ids.append(id)
+	return ids
+
+
+static func _read_unlocks(catalog: Catalog, raw) -> Dictionary:
+	var unlocked := {}
+	if typeof(raw) == TYPE_DICTIONARY:
+		for key in raw.keys():
+			var id := str(key)
+			if catalog.crops.has(id) and bool(raw[key]):
+				unlocked[id] = true
+	for id in _starter_ids(catalog):
+		unlocked[id] = true
+	return unlocked
+
+
 static func _ensure_plots(catalog: Catalog, state: FarmState) -> void:
 	var pattern: Array = catalog.rules.plot_crop_pattern
+	if pattern.is_empty():
+		return
 	var n := plot_count(catalog, state)
 	while state.plots.size() < n:
-		var crop_id := str(pattern[state.plots.size() % pattern.size()])
+		var crop_id := _unlocked_pattern(catalog, state, state.plots.size())
 		state.plots.append({"crop_id": crop_id, "elapsed": 0.0})
+
+
+static func _unlocked_pattern(catalog: Catalog, state: FarmState, index: int) -> String:
+	var pattern: Array = catalog.rules.plot_crop_pattern
+	var size := pattern.size()
+	for step in size:
+		var crop_id := str(pattern[(index + step) % size])
+		if bool(state.unlocked.get(crop_id, false)):
+			return crop_id
+	return str(pattern[index % size])

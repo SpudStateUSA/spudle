@@ -1,0 +1,143 @@
+extends Control
+class_name CrewCard
+
+signal closed
+signal changed
+
+var catalog: Catalog
+var state: FarmState
+var _card: Panel
+var _list: VBoxContainer
+var _note: Label
+
+
+func open(next_catalog: Catalog, next_state: FarmState) -> void:
+	catalog = next_catalog
+	state = next_state
+	if _card == null:
+		_build()
+	visible = true
+	_note.text = ""
+	_fill()
+
+
+func _build() -> void:
+	set_anchors_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_STOP
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.55)
+	dim.set_anchors_preset(PRESET_FULL_RECT)
+	dim.mouse_filter = MOUSE_FILTER_STOP
+	add_child(dim)
+	_card = Panel.new()
+	_card.set_anchors_preset(PRESET_CENTER)
+	_card.offset_left = -460
+	_card.offset_top = -320
+	_card.offset_right = 460
+	_card.offset_bottom = 320
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("241c16")
+	style.set_border_width_all(1)
+	style.border_color = Color("c6d36a")
+	style.content_margin_left = 16
+	style.content_margin_right = 16
+	style.content_margin_top = 12
+	style.content_margin_bottom = 12
+	_card.add_theme_stylebox_override("panel", style)
+	add_child(_card)
+	var column := VBoxContainer.new()
+	column.set_anchors_preset(PRESET_FULL_RECT)
+	column.add_theme_constant_override("separation", 8)
+	_card.add_child(column)
+	var title := Label.new()
+	title.text = "The crew"
+	title.add_theme_color_override("font_color", Color("f0e2c8"))
+	column.add_child(title)
+	_note = Label.new()
+	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_note.add_theme_color_override("font_color", Color("b3a18c"))
+	column.add_child(_note)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = SIZE_EXPAND_FILL
+	column.add_child(scroll)
+	_list = VBoxContainer.new()
+	_list.size_flags_horizontal = SIZE_EXPAND_FILL
+	_list.add_theme_constant_override("separation", 6)
+	scroll.add_child(_list)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	column.add_child(row)
+	var back := Button.new()
+	back.name = "CrewClose"
+	back.text = "Back to the dirt"
+	back.pressed.connect(func() -> void:
+		visible = false
+		closed.emit()
+	)
+	row.add_child(back)
+
+
+func _fill() -> void:
+	for child in _list.get_children():
+		child.queue_free()
+	for job_id in catalog.job_order:
+		var job: Dictionary = catalog.jobs[job_id]
+		var heading := Label.new()
+		heading.text = "%s. %d / %d." % [str(job.name), Workers.count(state, job_id), int(job.max)]
+		heading.add_theme_color_override("font_color", Color("f0e2c8"))
+		_list.add_child(heading)
+		for crop_id in _crops_for(str(job_id)):
+			_list.add_child(_crop_row(str(job_id), crop_id))
+
+
+func _crops_for(job_id: String) -> PackedStringArray:
+	var ids := PackedStringArray()
+	var on_job: Dictionary = {}
+	var raw = state.crew.get(job_id, null)
+	if typeof(raw) == TYPE_DICTIONARY:
+		on_job = raw
+	for crop_id in catalog.crop_order:
+		var id := str(crop_id)
+		if int(state.army.get(id, 0)) > 0 or int(on_job.get(id, 0)) > 0:
+			ids.append(id)
+	return ids
+
+
+func _crop_row(job_id: String, crop_id: String) -> HBoxContainer:
+	var line := HBoxContainer.new()
+	var crop: Dictionary = catalog.crops[crop_id]
+	var on_job := 0
+	var raw = state.crew.get(job_id, null)
+	if typeof(raw) == TYPE_DICTIONARY:
+		on_job = int(raw.get(crop_id, 0))
+	var name_label := Label.new()
+	name_label.text = "%s. Pile %d." % [str(crop.name), int(state.army.get(crop_id, 0))]
+	name_label.size_flags_horizontal = SIZE_EXPAND_FILL
+	name_label.add_theme_color_override("font_color", Color("f0e2c8"))
+	line.add_child(name_label)
+	var minus := Button.new()
+	minus.name = "JobMinus_%s_%s" % [job_id, crop_id]
+	minus.text = "-"
+	minus.pressed.connect(_assign.bind(job_id, crop_id, -1))
+	line.add_child(minus)
+	var count := Label.new()
+	count.text = str(on_job)
+	count.custom_minimum_size = Vector2(36, 0)
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	count.add_theme_color_override("font_color", Color("f0e2c8"))
+	line.add_child(count)
+	var plus := Button.new()
+	plus.name = "JobPlus_%s_%s" % [job_id, crop_id]
+	plus.text = "+"
+	plus.pressed.connect(_assign.bind(job_id, crop_id, 1))
+	line.add_child(plus)
+	return line
+
+
+func _assign(job_id: String, crop_id: String, delta: int) -> void:
+	var result := Workers.assign(catalog, state, job_id, crop_id, delta)
+	_note.text = str(result.reason)
+	_fill()
+	if bool(result.ok):
+		changed.emit()

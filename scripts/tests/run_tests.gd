@@ -29,6 +29,7 @@ func _run() -> void:
 	_test_scale_and_palette()
 	_test_animations()
 	_test_battles()
+	_test_crew_and_lab()
 
 
 func expect(cond: bool, name: String) -> void:
@@ -66,7 +67,7 @@ func fixture() -> Catalog:
 		{"id": "gray", "name": "Gray", "description": "brains", "currency": "brains", "base_cost": 100.0, "cost_growth": 2.0, "max_level": 0, "effect": "brain_flat", "per_level": 1.0},
 		{"id": "lint", "name": "Lint", "description": "coins", "currency": "coins", "base_cost": 100.0, "cost_growth": 2.0, "max_level": 0, "effect": "coin_flat", "per_level": 2.0},
 	]
-	return Catalog.from_parts(rules, crops, upgrades, [], [], [])
+	return Catalog.from_parts(rules, crops, upgrades, [], [], [], [], [])
 
 
 func _test_format() -> void:
@@ -232,13 +233,13 @@ func _test_bad_catalog() -> void:
 	var bad: Array = [
 		{"id": "nope", "name": "Nope", "description": "", "currency": "coins", "base_cost": 1.0, "cost_growth": 1.5, "max_level": 0, "effect": "battle_damage", "per_level": 1.0},
 	]
-	var cat := Catalog.from_parts(rules, crops, bad, [], [], [])
+	var cat := Catalog.from_parts(rules, crops, bad, [], [], [], [], [])
 	expect(cat.error.begins_with("unknown effect"), "unknown effect is rejected")
 	var dup_crops: Array = crops.duplicate(true)
 	dup_crops.append({"id": "spud_a", "name": "A2", "grow_seconds": 4.0, "brains": 1.0, "coins": 1.0})
 	var dup := Catalog.from_parts(rules, dup_crops, [
 		{"id": "ok", "name": "Ok", "description": "", "currency": "coins", "base_cost": 1.0, "cost_growth": 1.5, "max_level": 0, "effect": "coin_flat", "per_level": 1.0},
-	], [], [], [])
+	], [], [], [], [], [])
 	expect(dup.error.begins_with("duplicate crop"), "duplicate crop id is rejected")
 
 
@@ -440,7 +441,7 @@ func _battle_catalog(max_seconds: float) -> Catalog:
 		{"id": "alpha", "name": "Alpha", "blurb": "A small town.", "requires": "", "cooldown_seconds": 10, "rewards": {"brains": 10, "coins": 7}, "consolation": {"brains": 1, "coins": 1}, "defenders": [{"type": "dummy", "count": 1}]},
 		{"id": "beta", "name": "Beta", "blurb": "The next town.", "requires": "alpha", "cooldown_seconds": 10, "rewards": {"brains": 20, "coins": 20}, "consolation": {"brains": 0, "coins": 0}, "defenders": [{"type": "dummy", "count": 1}]},
 	]
-	return Catalog.from_parts(rules, crops, upgrades, [], towns, types)
+	return Catalog.from_parts(rules, crops, upgrades, [], towns, types, [], [])
 
 
 func _farm_unit(sim: Dictionary) -> Dictionary:
@@ -573,8 +574,11 @@ func _test_battles() -> void:
 	var shy := Farm.new_game(short)
 	shy.grown = 2
 	shy.army = {"spud_a": 1}
-	expect(not bool(Raid.auto_raid(short, shy).ok), "the idle policy skips a raid it would lose")
-	expect(int(shy.army.get("spud_a", 0)) == 1, "a skipped raid keeps the pile")
+	var lost := Raid.auto_raid(short, shy)
+	expect(bool(lost.ok) and str(lost.outcome) == "lose", "the idle policy marches a raid it would lose")
+	expect_near(shy.brains, 1.0, "a lost idle raid pays consolation")
+	expect(int(shy.army.get("spud_a", 0)) == 1, "a lost timeout still sends the spud home")
+	expect(shy.active_raid == null, "a settled loss is not left pending")
 	var bold := Farm.new_game(long)
 	bold.grown = 2
 	bold.army = {"spud_a": 1}
@@ -606,6 +610,256 @@ func _test_battles() -> void:
 	var reward: Dictionary = shipped.towns[0].rewards
 	expect_near(farm.brains, brains_before + float(reward.brains), "Grubhollow brains match the catalog")
 	expect_near(farm.coins, coins_before + float(reward.coins), "Grubhollow coins match the catalog")
+
+
+func _test_crew_and_lab() -> void:
+	var plain := fixture()
+	expect(str(plain.crops["spud_a"].rarity) == "common", "omitted rarity defaults to common")
+	var locked_plots := Farm.new_game(plain)
+	locked_plots.unlocked.erase("spud_b")
+	locked_plots.plots.clear()
+	Farm.advance(plain, locked_plots, 1.0)
+	expect(str(locked_plots.plots[0].crop_id) == "spud_a", "an unlocked pattern crop is planted")
+	expect(str(locked_plots.plots[1].crop_id) == "spud_a", "a locked pattern crop is skipped")
+
+	var cat := Catalog.load_dir("res://data")
+	expect(cat.error == "", "crew catalog loads " + cat.error)
+	if cat.error != "":
+		return
+	expect(str(cat.crops["shambler_russet"].rarity) == "common", "shambler keeps its rarity")
+	expect(str(cat.crops["red_rot"].rarity) == "uncommon", "red rot keeps its rarity")
+	expect(str(cat.crops["sweet_ghoul"].rarity) == "rare", "sweet ghoul keeps its rarity")
+	expect(str(cat.crops["sleepy_russet"].rarity) == "uncommon", "sleepy russet is uncommon")
+	expect(str(cat.crops["tart_rot"].rarity) == "uncommon", "tart rot keeps its rarity")
+	expect(str(cat.crops["grave_crumble"].rarity) == "rare", "grave crumble keeps its rarity")
+	expect(str(cat.crops["night_yam"].rarity) == "rare", "night yam keeps its rarity")
+	for recipe_id in cat.mutation_order:
+		var recipe: Dictionary = cat.mutations[recipe_id]
+		var found := false
+		for row in cat.zombie_types:
+			if str(row.get("id", "")) != str(recipe_id):
+				continue
+			found = true
+			expect(bool(row.get("playable", false)), str(recipe_id) + " is playable")
+			expect(typeof(row.get("combat", null)) == TYPE_DICTIONARY, str(recipe_id) + " has combat")
+			var parents: Array = recipe.parents
+			expect(row.get("parents", []) == parents, str(recipe_id) + " parents match the recipe")
+		expect(found, str(recipe_id) + " has a zombie row")
+
+	var v1 := {
+		"version": 1,
+		"brains": 8.0,
+		"coins": 5.0,
+		"saved_at": 10,
+		"upgrade_levels": {"extra_plot": 1},
+		"plots": [
+			{"crop_id": "shambler_russet", "elapsed": 12.0},
+			{"crop_id": "red_rot", "elapsed": 3.5},
+		],
+	}
+	var old := Farm.from_dict(cat, v1)
+	expect(old != null, "a version 1 save loads")
+	expect(old.crew.is_empty(), "a version 1 save has an empty crew")
+	_expect_starters(old)
+	expect(not bool(old.unlocked.get("sleepy_russet", false)), "a version 1 save leaves variants locked")
+	expect_near(old.brains, 8.0, "a version 1 wallet keeps brains")
+	expect_near(old.coins, 5.0, "a version 1 wallet keeps coins")
+	expect_near(float(old.plots[0].elapsed), 12.0, "a version 1 plot keeps its progress")
+	expect(str(old.plots[0].crop_id) == "shambler_russet", "a version 1 plot keeps its crop")
+	expect(Farm.level(old, "extra_plot") == 1, "a version 1 save keeps the upgrade")
+
+	var v2 := v1.duplicate(true)
+	v2.version = 2
+	v2.brains = 15.0
+	v2.coins = 9.0
+	v2.grown = 6
+	v2.army = {"shambler_russet": 3}
+	v2.battle_wins = {"grubhollow": 1}
+	v2.raid_wait = 12.5
+	v2.active_raid = {"town_id": "marrow_crossing", "squad": {"shambler_russet": 1}}
+	var mid := Farm.from_dict(cat, v2)
+	expect(mid != null, "a version 2 save loads")
+	expect(mid.crew.is_empty(), "a version 2 save has an empty crew")
+	_expect_starters(mid)
+	expect_near(mid.brains, 15.0, "a version 2 wallet keeps brains")
+	expect_near(mid.coins, 9.0, "a version 2 wallet keeps coins")
+	expect_near(float(mid.plots[1].elapsed), 3.5, "a version 2 plot keeps its progress")
+	expect(mid.grown == 6, "a version 2 save keeps grown")
+	expect(int(mid.army.get("shambler_russet", 0)) == 3, "a version 2 save keeps the pile")
+	expect(int(mid.battle_wins.get("grubhollow", 0)) == 1, "a version 2 save keeps wins")
+	expect_near(mid.raid_wait, 12.5, "a version 2 save keeps the walk home")
+	expect(str(mid.active_raid.town_id) == "marrow_crossing", "a version 2 save keeps the raid")
+
+	var writer := Farm.new_game(cat)
+	writer.brains = 11.0
+	writer.coins = 6.0
+	writer.army = {"shambler_russet": 3}
+	expect(bool(Workers.assign(cat, writer, "guard", "shambler_russet", 1).ok), "a guard can be assigned before saving")
+	writer.unlocked["sleepy_russet"] = true
+	var blob := Farm.to_dict(writer)
+	expect(int(blob.version) == 3, "saves are written as version 3")
+	var round_trip := Farm.from_dict(cat, blob)
+	expect(Workers.count(round_trip, "guard") == 1, "a version 3 save keeps the crew")
+	expect(bool(round_trip.unlocked.get("sleepy_russet", false)), "a version 3 save keeps the unlock")
+	expect(int(round_trip.army.get("shambler_russet", 0)) == 2, "a version 3 save keeps the pile")
+
+	var lab := Farm.new_game(cat)
+	lab.brains = 80.0
+	lab.coins = 40.0
+	expect(Lab.can_research(cat, lab, "sleepy_russet"), "sleepy russet can be researched at cost")
+	var first := Lab.research(cat, lab, "sleepy_russet")
+	expect(bool(first.ok), "research spends")
+	expect(bool(lab.unlocked.get("sleepy_russet", false)), "research unlocks the new id")
+	expect_near(lab.brains, 0.0, "research spends the brains once")
+	expect_near(lab.coins, 0.0, "research spends the coins once")
+	Lab.research(cat, lab, "sleepy_russet")
+	expect_near(lab.brains, 0.0, "a second research does not spend brains")
+	expect_near(lab.coins, 0.0, "a second research does not spend coins")
+	expect(bool(lab.unlocked.get("sleepy_russet", false)), "the unlock sticks")
+	expect(not Lab.can_research(cat, lab, "sleepy_russet"), "a researched recipe cannot be researched again")
+
+	var blocked := Farm.new_game(cat)
+	blocked.unlocked.erase("sweet_ghoul")
+	blocked.brains = 1000.0
+	blocked.coins = 1000.0
+	var denied := Lab.research(cat, blocked, "night_yam")
+	expect(not bool(denied.ok), "a locked parent blocks research")
+	expect_near(blocked.brains, 1000.0, "a blocked recipe does not spend")
+	expect(not bool(blocked.unlocked.get("night_yam", false)), "a blocked recipe stays locked")
+
+	var march := Farm.new_game(cat)
+	march.grown = 4
+	march.army = {"sleepy_russet": 1}
+	var refused := Raid.begin_raid(cat, march, "grubhollow", {"sleepy_russet": 1})
+	expect(not bool(refused.ok), "a locked id is rejected by begin_raid")
+	expect(str(refused.reason) != "", "a locked id names a reason")
+	expect(int(march.army.get("sleepy_russet", 0)) == 1, "a rejected raid keeps the pile")
+
+	var crew := Farm.new_game(cat)
+	crew.army = {"shambler_russet": 5}
+	var plus := Workers.assign(cat, crew, "harvest", "shambler_russet", 1)
+	expect(bool(plus.ok), "assign plus moves a spud onto the job")
+	expect(int(crew.army.get("shambler_russet", 0)) == 4, "assign plus removes one from the army")
+	expect(Workers.count(crew, "harvest") == 1, "assign plus puts one on the job")
+	expect(bool(Workers.assign(cat, crew, "harvest", "shambler_russet", 1).ok), "second harvest hire")
+	expect(bool(Workers.assign(cat, crew, "harvest", "shambler_russet", 1).ok), "third harvest hire")
+	expect(bool(Workers.assign(cat, crew, "harvest", "shambler_russet", 1).ok), "fourth harvest hire")
+	expect(Workers.count(crew, "harvest") == 4, "harvest reaches its max")
+	expect(int(crew.army.get("shambler_russet", 0)) == 1, "four hires leave one in the pile")
+	var full := Workers.assign(cat, crew, "harvest", "shambler_russet", 1)
+	expect(not bool(full.ok), "a full job refuses another spud")
+	expect(Workers.count(crew, "harvest") == 4, "a refused hire keeps the job count")
+	expect(int(crew.army.get("shambler_russet", 0)) == 1, "a refused hire keeps the pile")
+	var returned := Workers.assign(cat, crew, "harvest", "shambler_russet", -1)
+	expect(bool(returned.ok), "assign minus returns a spud")
+	expect(Workers.count(crew, "harvest") == 3, "minus takes one off the job")
+	expect(int(crew.army.get("shambler_russet", 0)) == 2, "minus puts the spud back on the pile")
+
+	var scoop := Farm.new_game(cat)
+	Farm.advance(cat, scoop, 90.0)
+	expect(Farm.is_ready(cat, scoop, 0), "the first plot is ready")
+	expect_near(scoop.brains, 0.0, "a ready plot stays unscooped without a crew")
+	Farm.advance(cat, scoop, 5.0)
+	expect_near(scoop.brains, 0.0, "an empty crew does not scoop")
+	expect(Farm.is_ready(cat, scoop, 0), "the plot is still ready")
+	scoop.army["shambler_russet"] = 1
+	expect(bool(Workers.assign(cat, scoop, "harvest", "shambler_russet", 1).ok), "a scooper is hired")
+	Farm.advance(cat, scoop, 1.0)
+	expect_near(scoop.brains, 2.0, "one scooper harvests the first ready plot")
+	expect(not Farm.is_ready(cat, scoop, 0), "the scooped plot starts over")
+	expect(Farm.is_ready(cat, scoop, 1), "one scooper leaves the next ripe plot")
+
+	var away := Farm.new_game(cat)
+	away.army["shambler_russet"] = 1
+	expect(bool(Workers.assign(cat, away, "harvest", "shambler_russet", 1).ok), "offline scooper is hired")
+	var expected := _capped_offline_wallet(cat, away, float(8 * 3600))
+	var report := Farm.apply_offline(cat, away, float(8 * 3600))
+	expect(bool(report.capped), "a multi-hour gap stays capped")
+	expect_near(float(report.applied_seconds), Farm.offline_cap(cat, away), "the gap stops at the offline cap")
+	expect_near(away.brains, float(expected.brains), "harvest workers do not add a second payout")
+	expect_near(away.coins, float(expected.coins), "harvest workers do not add extra coins")
+
+	var seeded := Farm.new_game(cat)
+	var old_elapsed := 45.0
+	seeded.plots[0].elapsed = old_elapsed
+	var old_crop := str(seeded.plots[0].crop_id)
+	var old_dur := Farm.grow_duration(cat, seeded, old_crop)
+	var ratio := old_elapsed / old_dur
+	seeded.army["shambler_russet"] = 1
+	expect(bool(Workers.assign(cat, seeded, "replant", "shambler_russet", 1).ok), "a seed duty spud is hired")
+	Farm.advance(cat, seeded, 0.0)
+	var best := str(seeded.plots[0].crop_id)
+	expect(best == "sweet_ghoul", "plot 0 becomes the best unlocked crop")
+	expect(str(seeded.plots[1].crop_id) == "red_rot", "one replant worker leaves plot 1 alone")
+	var new_dur := Farm.grow_duration(cat, seeded, best)
+	expect_near(float(seeded.plots[0].elapsed) / new_dur, ratio, "replant keeps the grow ratio")
+
+	var guards := Farm.new_game(cat)
+	guards.army = {"shambler_russet": 2}
+	expect(bool(Workers.assign(cat, guards, "guard", "shambler_russet", 1).ok), "first guard")
+	expect(bool(Workers.assign(cat, guards, "guard", "shambler_russet", 1).ok), "second guard")
+	expect_near(Workers.guard_mult(guards), 1.16, "two guards multiply by 1.16")
+	var guarded := BattleSim.build(cat, {"shambler_russet": 1}, _town_row(cat, "grubhollow"), Workers.guard_mult(guards))
+	var farm_atk := 0.0
+	var town_atk := 0.0
+	for unit in guarded.units:
+		if str(unit.side) == "farm":
+			farm_atk = float(unit.atk)
+		elif str(unit.side) == "town":
+			town_atk = float(unit.atk)
+	var shambler: Dictionary = _combat_of(cat, "shambler_russet")
+	var scarecrow: Dictionary = _combat_of(cat, "grub_scarecrow")
+	expect_near(farm_atk, float(shambler.atk) * 1.16, "a farm unit's attack takes the guard multiplier")
+	expect_near(town_atk, float(scarecrow.atk), "a town unit is not multiplied")
+
+	var squad := {"shambler_russet": 6}
+	var grub := BattleSim.build(cat, squad, _town_row(cat, "grubhollow"))
+	BattleSim.resolve(grub)
+	expect(str(grub.outcome) == "win", "six shamblers beat Grubhollow")
+	var bilge := BattleSim.build(cat, squad, _town_row(cat, "bilge_orchard"))
+	BattleSim.resolve(bilge)
+	expect(str(bilge.outcome) == "lose", "six shamblers lose to Bilge Orchard")
+
+
+func _expect_starters(state: FarmState) -> void:
+	expect(bool(state.unlocked.get("shambler_russet", false)), "shambler stays unlocked")
+	expect(bool(state.unlocked.get("red_rot", false)), "red rot stays unlocked")
+	expect(bool(state.unlocked.get("sweet_ghoul", false)), "sweet ghoul stays unlocked")
+
+
+func _capped_offline_wallet(cat: Catalog, state: FarmState, seconds: float) -> Dictionary:
+	var applied := seconds
+	var cap := Farm.offline_cap(cat, state)
+	if applied > cap:
+		applied = cap
+	var brains := 0.0
+	var coins := 0.0
+	for plot in state.plots:
+		var grow := Farm.grow_duration(cat, state, str(plot.crop_id))
+		if grow <= 0.0:
+			continue
+		var gained := int(floor((float(plot.elapsed) + applied) / grow))
+		var pay := Farm.payout(cat, state, str(plot.crop_id))
+		brains += float(pay.brains) * float(gained)
+		coins += float(pay.coins) * float(gained)
+	return {"brains": brains, "coins": coins}
+
+
+func _town_row(cat: Catalog, id: String) -> Dictionary:
+	for town in cat.towns:
+		if str(town.get("id", "")) == id:
+			return town
+	return {}
+
+
+func _combat_of(cat: Catalog, id: String) -> Dictionary:
+	for row in cat.zombie_types:
+		if str(row.get("id", "")) != id:
+			continue
+		var combat = row.get("combat", {})
+		if typeof(combat) == TYPE_DICTIONARY:
+			return combat
+	return {}
 
 
 func _has_size(rows: Array[Vector2i], x: int, y: int) -> bool:

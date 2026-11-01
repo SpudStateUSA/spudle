@@ -22,7 +22,7 @@
     "rewards": {"brains": 48, "coins": 70},
     "consolation": {"brains": 4, "coins": 6},
     "defenders": [
-      {"type": "marrow_gardener", "count": 5}
+      {"type": "marrow_gardener", "count": 6}
     ]
   },
   {

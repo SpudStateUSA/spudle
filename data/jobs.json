@@ -1,0 +1,22 @@
+[
+  {
+    "id": "harvest",
+    "name": "Scoop duty",
+    "max": 4
+  },
+  {
+    "id": "replant",
+    "name": "Seed duty",
+    "max": 4
+  },
+  {
+    "id": "haul",
+    "name": "Wheelbarrow",
+    "max": 4
+  },
+  {
+    "id": "guard",
+    "name": "Night watch",
+    "max": 4
+  }
+]

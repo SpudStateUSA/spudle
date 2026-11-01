@@ -15,6 +15,8 @@ var dead := false
 var next_scoop_ms := 0
 var next_raid_ms := 0
 var town_picked := false
+var hired_crop := ""
+var wallet_at_research := Vector2(-1, -1)
 
 
 func _init() -> void:
@@ -142,10 +144,93 @@ func _process(_delta: float) -> bool:
 				print("VERIFY OK harvest")
 				quit(0)
 				return true
+			if journey == "crew":
+				go("open_crew")
+				return false
 			go("wait_buy")
 			return false
 		if _age() > 3.0:
 			die("ripe click did not pay. status=" + status_text())
+		return false
+	if phase == "open_crew":
+		click(_must("CrewButton"), "the crew")
+		go("wait_crew")
+		return false
+	if phase == "wait_crew":
+		if shown("CrewCard"):
+			hired_crop = _pile_crop()
+			if hired_crop == "":
+				die("scoop did not fill the pile")
+			click(_must("JobPlus_harvest_" + hired_crop), "assign harvest")
+			go("wait_assigned")
+			return false
+		if _age() > 3.0:
+			die("crew card did not open")
+		return false
+	if phase == "wait_assigned":
+		var saved := _save_dict()
+		var crew = saved.get("crew", {})
+		var harvest = {}
+		if typeof(crew) == TYPE_DICTIONARY:
+			harvest = crew.get("harvest", {})
+		var hired := typeof(harvest) == TYPE_DICTIONARY and int(harvest.get(hired_crop, 0)) >= 1
+		if hired:
+			_shot("crew-%dx%d" % [size.x, size.y])
+			_tap(KEY_M, "mutation lab")
+			go("wait_lab")
+			return false
+		if _age() > 3.0:
+			die("assign did not stick in the save")
+		return false
+	if phase == "wait_lab":
+		if shown("LabCard"):
+			go("wait_research")
+			return false
+		if _age() > 3.0:
+			die("lab card did not open")
+		return false
+	if phase == "wait_research":
+		var button := _must("Research_sleepy_russet")
+		if not button.disabled:
+			wallet_at_research = _amounts(wallet_text())
+			click(button, "research sleepy russet")
+			go("wait_researched")
+			return false
+		if _age() > 240.0:
+			die("sleepy russet stayed too expensive. wallet=" + wallet_text())
+		return false
+	if phase == "wait_researched":
+		var saved := _save_dict()
+		var unlocked = saved.get("unlocked", {})
+		var known := typeof(unlocked) == TYPE_DICTIONARY and bool(unlocked.get("sleepy_russet", false))
+		var after := _amounts(wallet_text())
+		var spent := after.x + after.y < wallet_at_research.x + wallet_at_research.y - 0.01
+		if known and spent:
+			_shot("lab-%dx%d" % [size.x, size.y])
+			_copy_save()
+			click(_must("SettingsButton"), "settings for crew key")
+			go("wait_crew_settings")
+			return false
+		if _age() > 3.0:
+			die("research did not land. wallet=" + wallet_text())
+		return false
+	if phase == "wait_crew_settings":
+		if shown("SettingsMenu"):
+			click(_must("Tab_controls"), "controls tab")
+			go("prove_crew_key")
+			return false
+		if _age() > 3.0:
+			die("settings did not open from the lab")
+		return false
+	if phase == "prove_crew_key":
+		if shown("Bind_open_workers") and _label_visible("Open the crew"):
+			_shot("settings-controls-%dx%d" % [size.x, size.y])
+			click(_must("SettingsClose"), "close settings")
+			print("VERIFY OK crew")
+			quit(0)
+			return true
+		if _age() > 3.0:
+			die("crew key is missing from controls")
 		return false
 	if phase == "wait_buy":
 		var offer := _affordable_buy()
@@ -505,6 +590,19 @@ func _shot(name: String) -> void:
 
 func _save_path() -> String:
 	return OS.get_user_data_dir().path_join("spudpocalypse_save.json")
+
+
+func _pile_crop() -> String:
+	var saved := _save_dict()
+	var army = saved.get("army", {})
+	if typeof(army) != TYPE_DICTIONARY:
+		return ""
+	var ids: Array = army.keys()
+	ids.sort()
+	for id in ids:
+		if int(army[id]) > 0:
+			return str(id)
+	return ""
 
 
 func _save_dict() -> Dictionary:

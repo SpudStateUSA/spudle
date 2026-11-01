@@ -1,11 +1,11 @@
 # Town raid
 
-A raid spends grown spuds on a town. The fight plays itself. The player can huddle the spuds, cheer, change speed, or skip. A results card then pays brains and coins back to the farm.
+A raid sends pile spuds at a town. Scooping raises a lifetime count and fills the pile. That count stays up when they march. The fight plays itself. The player can huddle the spuds, cheer, change speed, or skip. A results card then pays brains and coins. Survivors return to the pile. The dead stay gone.
 
 ## Sub-features
 
 - `raid-open` opens the town list once enough spuds have been scooped.
-- `raid-squad` sends the whole pile to Grubhollow.
+- `raid-squad` sends up to six pile spuds to Grubhollow. Spuds past that cap stay home.
 - `raid-fight` shows walk and attack clips and accepts rally.
 - `raid-finish` skips to a win card and updates the wallet and the save.
 
@@ -27,7 +27,7 @@ Preconditions:
 - No raid is already on cooldown. A fresh data dir satisfies this.
 - Settings is closed.
 
-- **Open the list.** Click `RaidButton`. `RaidPicker` is visible. If the status line still says the pile is short, scoop again and retry until the picker opens. Fail after 4 minutes.
+- **Open the list.** Click `RaidButton`. `RaidPicker` is visible. If the status line says `Grow a few more spuds before they march.` or `The pile is empty. Scoop a few more.`, scoop again and retry until the picker opens. Fail after 2 minutes.
 - **Fill the squad.** Click `Town_grubhollow`. Click each visible `SquadPlus_<type id>` until `MarchButton` is enabled and every plus button is disabled or the squad is full.
 - **March.** Click `MarchButton`. `BattleView` is visible and `RaidPicker` is not.
 - **Watch the fight.** Wait until a sprite on `BattleView` is playing `walk` or `attack`. Save `battle-<width>x<height>.png` before skipping.
