@@ -1,0 +1,31 @@
+# Rebirth
+
+Rebirth banks eyes from the brains this life has counted, then resets the field. Eyes and the permanent upgrades stay. A brand new life has nothing to bank, so the button stays shut.
+
+## Sub-features
+
+- `rebirth-open` opens the card from the farm bar.
+- `rebirth-empty` keeps `DoRebirth` disabled when the counted brains are still zero.
+- `rebirth-copy` tells the player the field, the crew, the lab, and the town wins reset.
+
+## How to get to it (user POV)
+
+- Click `Rebirth` on the bottom bar.
+- Read the eyes line.
+- Click `Not yet` to close the card.
+
+## Driving it with drive.sh
+
+Preconditions:
+
+- A fresh data dir. The wallet is `Brains 0    Coins 0    Eyes 0`.
+- Settings is closed.
+
+- **Set the window.** Launch `drive.sh rebirth 1280x720` or `drive.sh rebirth 3840x2160`. Choose that size on the Video tab and close settings.
+- **Open the card.** Click `RebirthButton`. `RebirthCard` is visible.
+- **Proof.** `DoRebirth` is disabled. A label contains `Eyes 0` and `bank 0`. `HeroRig` is still playing `idle`. Save `rebirth-<width>x<height>.png` at the requested size. Click `RebirthClose`.
+
+## Gotchas
+
+- The live window does not grind out 32000 counted brains. The sim in `scripts/sim/balance_sim.gd` is the proof that later lives reach 2000 brains sooner.
+- Buying an upgrade and confirming a rebirth are headless tests in `scripts/tests/run_tests.gd`. The window proves the card a new player sees.

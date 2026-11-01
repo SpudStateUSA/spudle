@@ -23,6 +23,9 @@ var jobs: Dictionary = {}
 var job_order: PackedStringArray = PackedStringArray()
 var mutations: Dictionary = {}
 var mutation_order: PackedStringArray = PackedStringArray()
+var regions: Array = []
+var rebirth: Dictionary = {}
+var rebirth_order: PackedStringArray = PackedStringArray()
 var error: String = ""
 
 
@@ -35,7 +38,9 @@ static func load_dir(dir: String) -> Catalog:
 	var types_data = _read_json(dir.path_join("zombie_types.json"))
 	var jobs_data = _read_json(dir.path_join("jobs.json"))
 	var mutations_data = _read_json(dir.path_join("mutations.json"))
-	if rules_data == null or crops_data == null or upgrades_data == null or jobs_data == null or mutations_data == null:
+	var regions_data = _read_json(dir.path_join("regions.json"))
+	var rebirth_data = _read_json(dir.path_join("rebirth.json"))
+	if rules_data == null or crops_data == null or upgrades_data == null or jobs_data == null or mutations_data == null or regions_data == null or rebirth_data == null:
 		var broken := Catalog.new()
 		broken.error = "missing catalog file in " + dir
 		return broken
@@ -55,7 +60,11 @@ static func load_dir(dir: String) -> Catalog:
 		var broken := Catalog.new()
 		broken.error = "jobs and mutations must be arrays"
 		return broken
-	return from_parts(rules_data, crops_data, upgrades_data, buildings_data, towns_data, types_data, jobs_data, mutations_data)
+	if typeof(regions_data) != TYPE_ARRAY or typeof(rebirth_data) != TYPE_ARRAY:
+		var broken := Catalog.new()
+		broken.error = "regions and rebirth must be arrays"
+		return broken
+	return from_parts(rules_data, crops_data, upgrades_data, buildings_data, towns_data, types_data, jobs_data, mutations_data, regions_data, rebirth_data)
 
 
 static func from_parts(
@@ -67,6 +76,8 @@ static func from_parts(
 	types_in: Array,
 	jobs_in: Array,
 	mutations_in: Array,
+	regions_in: Array = [],
+	rebirth_in: Array = [],
 ) -> Catalog:
 	var cat := Catalog.new()
 	cat.buildings = buildings_in.duplicate(true)
@@ -90,6 +101,14 @@ static func from_parts(
 		cat.error = err
 		return cat
 	err = _take_upgrades(cat, upgrade_rows)
+	if err != "":
+		cat.error = err
+		return cat
+	err = _take_regions(cat, regions_in)
+	if err != "":
+		cat.error = err
+		return cat
+	err = _take_rebirth(cat, rebirth_in)
 	if err != "":
 		cat.error = err
 		return cat
@@ -263,6 +282,111 @@ static func _take_upgrades(cat: Catalog, rows: Array) -> String:
 			"per_level": float(row.get("per_level", 0)),
 		}
 		cat.upgrade_order.append(id)
+	return ""
+
+
+static func _take_regions(cat: Catalog, rows: Array) -> String:
+	var town_ids := {}
+	for town in cat.towns:
+		if typeof(town) == TYPE_DICTIONARY:
+			town_ids[str(town.get("id", ""))] = true
+	var seen_town := {}
+	for row in rows:
+		if typeof(row) != TYPE_DICTIONARY:
+			return "region row is not an object"
+		var id := str(row.get("id", ""))
+		if id == "":
+			return "region is missing an id"
+		for prior in cat.regions:
+			if str(prior.get("id", "")) == id:
+				return "duplicate region id " + id
+		if str(row.get("name", "")) == "" or str(row.get("blurb", "")) == "":
+			return "region " + id + " needs a name and a blurb"
+		var modifier := str(row.get("modifier", ""))
+		if not Regions.MODIFIERS.has(modifier):
+			return "region " + id + " has a bad modifier"
+		var mult := float(row.get("mult", 0))
+		if mult <= 0.0:
+			return "region " + id + " has a bad multiplier"
+		var unlock = row.get("unlock", null)
+		if typeof(unlock) != TYPE_DICTIONARY:
+			return "region " + id + " has a bad unlock"
+		var kind := str(unlock.get("kind", ""))
+		var gate := {"kind": kind, "town": "", "count": 0}
+		if kind == "start":
+			pass
+		elif kind == "town":
+			var town_id := str(unlock.get("town", ""))
+			if not town_ids.has(town_id):
+				return "region " + id + " unlocks from an unknown town"
+			gate.town = town_id
+		elif kind == "rebirths":
+			var count := int(unlock.get("count", 0))
+			if count < 1:
+				return "region " + id + " needs a rebirth count"
+			gate.count = count
+		else:
+			return "region " + id + " has a bad unlock"
+		var listed = row.get("towns", [])
+		if typeof(listed) != TYPE_ARRAY or listed.is_empty():
+			return "region " + id + " has no towns"
+		var towns: Array = []
+		for town_id in listed:
+			var tid := str(town_id)
+			if not town_ids.has(tid):
+				return "region " + id + " names an unknown town"
+			if seen_town.has(tid):
+				return "town " + tid + " is in two regions"
+			seen_town[tid] = true
+			towns.append(tid)
+		cat.regions.append({
+			"id": id,
+			"name": str(row.get("name", id)),
+			"blurb": str(row.get("blurb", "")),
+			"modifier": modifier,
+			"mult": mult,
+			"unlock": gate,
+			"towns": towns,
+		})
+	if not rows.is_empty():
+		for town_id in town_ids.keys():
+			if str(town_id) != "" and not seen_town.has(str(town_id)):
+				return "town " + str(town_id) + " is not in a region"
+	return ""
+
+
+static func _take_rebirth(cat: Catalog, rows: Array) -> String:
+	for row in rows:
+		if typeof(row) != TYPE_DICTIONARY:
+			return "rebirth row is not an object"
+		var id := str(row.get("id", ""))
+		if id == "":
+			return "rebirth upgrade is missing an id"
+		if cat.rebirth.has(id):
+			return "duplicate rebirth id " + id
+		var effect := str(row.get("effect", ""))
+		if not Rebirth.EFFECTS.has(effect):
+			return "rebirth " + id + " has a bad effect"
+		var growth := float(row.get("cost_growth", 0))
+		if growth <= 0.0 or float(row.get("base_cost", 0)) <= 0.0:
+			return "rebirth " + id + " has a bad cost"
+		if str(row.get("name", "")) == "":
+			return "rebirth " + id + " needs a name"
+		cat.rebirth[id] = {
+			"id": id,
+			"name": str(row.get("name", id)),
+			"description": str(row.get("description", "")),
+			"base_cost": float(row.get("base_cost", 0)),
+			"cost_growth": growth,
+			"max_level": int(row.get("max_level", 0)),
+			"effect": effect,
+			"per_level": float(row.get("per_level", 0)),
+		}
+		cat.rebirth_order.append(id)
+	if not rows.is_empty():
+		var rules = cat.rules.get("rebirth", null)
+		if typeof(rules) != TYPE_DICTIONARY or float(rules.get("brains_per_eye", 0)) <= 0.0 or float(rules.get("min_brains", -1)) < 0.0:
+			return "rebirth rules are missing"
 	return ""
 
 

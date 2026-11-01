@@ -109,24 +109,43 @@ func _fill() -> void:
 		child.queue_free()
 	for child in _squad_box.get_children():
 		child.queue_free()
-	for town in catalog.towns:
-		var id := str(town.get("id", ""))
-		var button := Button.new()
-		button.name = "Town_" + id
-		var open_town := Raid.town_unlocked(catalog, state, town)
-		button.text = str(town.get("name", id))
-		button.disabled = not open_town
-		button.pressed.connect(_select_town.bind(id))
-		_towns.add_child(button)
-		if not open_town:
-			var lock := Label.new()
-			var needs := str(town.get("requires", ""))
-			var needed := Raid.town_by_id(catalog, needs)
-			var who := str(needed.get("name", needs)) if needs != "" else "a few more spuds"
-			lock.text = str(town.get("blurb", "")) + " Waiting on " + who + "."
-			lock.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			lock.add_theme_color_override("font_color", Color("b3a18c"))
-			_towns.add_child(lock)
+	var groups: Array = catalog.regions
+	if groups.is_empty():
+		groups = [{"id": "towns", "name": "Towns", "blurb": "", "towns": []}]
+		for town in catalog.towns:
+			groups[0].towns.append(str(town.get("id", "")))
+	for region in groups:
+		var heading := Label.new()
+		heading.name = "Region_" + str(region.get("id", ""))
+		var title := str(region.get("name", ""))
+		if str(region.get("modifier", "none")) == "reward_brains":
+			title += "  · brains x%s" % str(region.get("mult", 1))
+		elif str(region.get("modifier", "none")) == "reward_coins":
+			title += "  · coins x%s" % str(region.get("mult", 1))
+		elif str(region.get("modifier", "none")) == "defender_hp":
+			title += "  · tougher x%s" % str(region.get("mult", 1))
+		heading.text = title
+		heading.add_theme_color_override("font_color", Color("f0e2c8"))
+		_towns.add_child(heading)
+		for town_id in region.towns:
+			var town := Raid.town_by_id(catalog, str(town_id))
+			if town.is_empty():
+				continue
+			var id := str(town.get("id", ""))
+			var button := Button.new()
+			button.name = "Town_" + id
+			var open_town := Raid.town_unlocked(catalog, state, town)
+			button.text = str(town.get("name", id))
+			button.disabled = not open_town
+			button.pressed.connect(_select_town.bind(id))
+			_towns.add_child(button)
+			if not open_town:
+				var lock := Label.new()
+				lock.name = "Lock_" + id
+				lock.text = str(town.get("blurb", "")) + " " + Regions.lock_text(catalog, state, town)
+				lock.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				lock.add_theme_color_override("font_color", Color("b3a18c"))
+				_towns.add_child(lock)
 	var town := Raid.town_by_id(catalog, _town)
 	if town.is_empty():
 		_march.disabled = true
@@ -140,9 +159,9 @@ func _fill() -> void:
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	blurb.add_theme_color_override("font_color", Color("b3a18c"))
 	_detail.add_child(blurb)
-	var rewards: Dictionary = town.rewards
+	var rewards := Regions.pay(catalog, town, true)
 	var pay := Label.new()
-	pay.text = "If it goes well: %s brains, %s coins." % [str(rewards.get("brains", 0)), str(rewards.get("coins", 0))]
+	pay.text = "If it goes well: %s brains, %s coins." % [str(rewards.brains), str(rewards.coins)]
 	pay.add_theme_color_override("font_color", Color("f0e2c8"))
 	_detail.add_child(pay)
 	for defender in town.defenders:

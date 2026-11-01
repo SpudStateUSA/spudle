@@ -1,0 +1,29 @@
+[
+  {
+    "id": "heartland",
+    "name": "The Heartland",
+    "blurb": "Scarecrows, gardeners, and bees that stayed home.",
+    "modifier": "none",
+    "mult": 1,
+    "unlock": {"kind": "start"},
+    "towns": ["grubhollow", "marrow_crossing", "bilge_orchard"]
+  },
+  {
+    "id": "salt_fen",
+    "name": "The Salt Fen",
+    "blurb": "Brackish water. The pay is better than the smell.",
+    "modifier": "reward_brains",
+    "mult": 1.5,
+    "unlock": {"kind": "town", "town": "bilge_orchard"},
+    "towns": ["brine_dock", "wick_post"]
+  },
+  {
+    "id": "cinder_terrace",
+    "name": "Cinder Terrace",
+    "blurb": "The kiln stays hot. A past life paid the toll.",
+    "modifier": "defender_hp",
+    "mult": 1.15,
+    "unlock": {"kind": "rebirths", "count": 1},
+    "towns": ["kiln_row", "ash_gate"]
+  }
+]

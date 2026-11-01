@@ -28,6 +28,7 @@ func _init() -> void:
 	print("hours=%d" % hours)
 	_checkins(cat, hours)
 	_closed(cat, hours)
+	_rebirth_lives(cat, hours)
 	quit(0)
 
 
@@ -160,6 +161,69 @@ func _buy_one(cat: Catalog, state: FarmState) -> void:
 			continue
 		if Farm.can_buy(cat, state, id):
 			Farm.buy(cat, state, id)
+			return
+
+
+func _rebirth_lives(cat: Catalog, hours: int) -> void:
+	var threshold := 2000.0
+	print("rebirth_lives=%d threshold=%s spread=0" % [3, str(int(threshold))])
+	var state := Farm.new_game(cat)
+	var previous := -1.0
+	for life in range(1, 4):
+		var hit := -1.0
+		var t := 0
+		var limit := hours * 3600
+		var step := 300
+		var earned_h1 := -1.0
+		while t < limit:
+			Farm.apply_offline(cat, state, float(step))
+			_buy_one(cat, state)
+			_research_one(cat, state)
+			_assign_surplus(cat, state)
+			Raid.auto_raid(cat, state)
+			t += step
+			if t == 3600:
+				earned_h1 = state.run_brains
+			if hit < 0.0 and state.brains + 0.001 >= threshold:
+				hit = float(t) / 3600.0
+		var gain := Rebirth.preview(cat, state)
+		print(
+			"life=%d hour_at_%d=%s brains_h1=%s brains=%s run_brains=%s eyes=%d rebirths=%d preview=%d soil=%d yield=%d"
+			% [
+				life,
+				int(threshold),
+				str(hit),
+				BigNumber.format(earned_h1),
+				BigNumber.format(state.brains),
+				BigNumber.format(state.run_brains),
+				state.eyes,
+				state.rebirths,
+				gain,
+				Rebirth.level(state, "old_soil"),
+				Rebirth.level(state, "remembered_yield"),
+			]
+		)
+		if previous >= 0.0 and hit >= 0.0:
+			print("life=%d faster_than_previous=%s" % [life, str(hit < previous - 0.001)])
+		previous = hit
+		var banked := Rebirth.perform(cat, state)
+		print("rebirth life=%d ok=%s gained=%s" % [life, str(banked.ok), str(int(banked.get("eyes", 0)))])
+		_buy_rebirth(cat, state)
+
+
+func _buy_rebirth(cat: Catalog, state: FarmState) -> void:
+	var guard := 0
+	while guard < 12:
+		guard += 1
+		var bought := false
+		for id in cat.rebirth_order:
+			if str(cat.rebirth[id].effect) == "start_brains":
+				continue
+			if Rebirth.can_buy(cat, state, id):
+				Rebirth.buy(cat, state, id)
+				bought = true
+				break
+		if not bought:
 			return
 
 

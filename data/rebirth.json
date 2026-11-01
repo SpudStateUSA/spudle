@@ -1,0 +1,32 @@
+[
+  {
+    "id": "old_soil",
+    "name": "Old soil",
+    "description": "Plots finish sooner. This stays after a rebirth.",
+    "base_cost": 1,
+    "cost_growth": 2,
+    "max_level": 5,
+    "effect": "grow_speed",
+    "per_level": 0.5
+  },
+  {
+    "id": "remembered_yield",
+    "name": "Remembered yield",
+    "description": "Each harvest pays more. This stays after a rebirth.",
+    "base_cost": 1,
+    "cost_growth": 2,
+    "max_level": 5,
+    "effect": "yield_mult",
+    "per_level": 0.2
+  },
+  {
+    "id": "pocket_eyes",
+    "name": "Pocket eyes",
+    "description": "The next life starts with brains already in the jar.",
+    "base_cost": 2,
+    "cost_growth": 2,
+    "max_level": 4,
+    "effect": "start_brains",
+    "per_level": 25
+  }
+]

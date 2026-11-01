@@ -27,5 +27,9 @@
       "cooldown": 12,
       "heal_fraction": 0.2
     }
+  },
+  "rebirth": {
+    "brains_per_eye": 32000,
+    "min_brains": 32000
   }
 }

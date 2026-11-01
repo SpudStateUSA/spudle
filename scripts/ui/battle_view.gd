@@ -263,6 +263,12 @@ func _spawn() -> void:
 		if child is AnimatedSprite2D:
 			child.queue_free()
 	_sprites.clear()
+	var hero := _field.get_node_or_null("HeroRig") as CutoutRig
+	if hero == null:
+		hero = CutoutRig.new()
+		hero.name = "HeroRig"
+		_field.add_child(hero)
+		hero.build()
 	var title := get_node_or_null("BattleTown")
 	if title == null:
 		title = find_child("BattleTown", true, false)
@@ -314,6 +320,15 @@ func _sync(from_tick: bool) -> void:
 		sprite.position = feet + Vector2((frame_size * 0.5 - float(pivot[0])) * s, (frame_size * 0.5 - float(pivot[1])) * s)
 		sprite.z_index = int(float(unit.x) / 40.0)
 		_play_state(sprite, str(unit.state), from_tick, flash)
+	var hero := _field.get_node_or_null("HeroRig") as CutoutRig
+	if hero != null:
+		hero.scale = Vector2.ONE * (layout / 380.0)
+		hero.position = Vector2(width * 0.08, height * 0.70)
+		hero.z_index = 1
+		if str(sim.get("outcome", "")) == "":
+			hero.play_walk()
+		else:
+			hero.play_idle()
 
 
 func _play_state(sprite: AnimatedSprite2D, logical: String, from_tick: bool, flash: bool) -> void:

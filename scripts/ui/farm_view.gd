@@ -6,6 +6,7 @@ signal buy_upgrade(id: String)
 signal scoop_requested
 signal raid_requested
 signal crew_requested
+signal rebirth_requested
 signal settings_requested
 
 const PLOT_SCENE := preload("res://scenes/plot.tscn")
@@ -77,9 +78,10 @@ func shake(motion: bool) -> void:
 func refresh() -> void:
 	if catalog == null or state == null or settings == null:
 		return
-	money_label.text = "Brains %s    Coins %s" % [
+	money_label.text = "Brains %s    Coins %s    Eyes %d" % [
 		BigNumber.format(state.brains, settings.number_format),
 		BigNumber.format(state.coins, settings.number_format),
+		state.eyes,
 	]
 	var count := Farm.plot_count(catalog, state)
 	if count != _plot_sig:
@@ -161,7 +163,7 @@ func _build() -> void:
 	top.add_child(brain_icon)
 	money_label = Label.new()
 	money_label.name = "Wallet"
-	money_label.custom_minimum_size = Vector2(420, 0)
+	money_label.custom_minimum_size = Vector2(560, 0)
 	money_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	money_label.add_theme_color_override("font_color", Color("f0e2c8"))
 	top.add_child(money_label)
@@ -240,6 +242,11 @@ func _build() -> void:
 	crew.text = "The crew"
 	crew.pressed.connect(func() -> void: crew_requested.emit())
 	bottom.add_child(crew)
+	var rebirth := Button.new()
+	rebirth.name = "RebirthButton"
+	rebirth.text = "Rebirth"
+	rebirth.pressed.connect(func() -> void: rebirth_requested.emit())
+	bottom.add_child(rebirth)
 	status_label = Label.new()
 	status_label.name = "Status"
 	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -279,11 +286,18 @@ func _layout_iso() -> void:
 		var row := int(float(i) / float(COLS))
 		node.position = spots[i] - min_p + origin - FOOT
 		node.z_index = row * 10 + col
+	var hero := field.get_node_or_null("HeroRig") as Node2D
+	if hero != null:
+		hero.scale = Vector2(0.42, 0.42)
+		hero.position = Vector2(48.0, maxf(field.size.y - 36.0, origin.y + span.y + 20.0))
+		hero.z_index = 40
 
 
 func _rebuild_plots() -> void:
-	for child in field.get_children():
-		child.queue_free()
+	var doomed: Array = field.get_children()
+	for child in doomed:
+		field.remove_child(child)
+		child.free()
 	plot_nodes.clear()
 	var count := Farm.plot_count(catalog, state)
 	_plot_sig = count
@@ -294,6 +308,12 @@ func _rebuild_plots() -> void:
 		node.pressed_plot.connect(_on_plot.bind(i))
 		field.add_child(node)
 		plot_nodes.append(node)
+	var hero := CutoutRig.new()
+	hero.name = "HeroRig"
+	field.add_child(hero)
+	var built := hero.build()
+	if built == "":
+		hero.play_idle()
 	_layout_iso()
 
 

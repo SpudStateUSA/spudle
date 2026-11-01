@@ -1,0 +1,410 @@
+{
+ "character": "F1c_hero",
+ "version": 2,
+ "coords": "pivot = px in own texture; rest.pos = px in PARENT texture where this pivot sits; rot degrees clockwise (Godot); rest.scale about pivot; z relative to body (0)",
+ "sets": {
+  "walk": {
+   "view": "3/4 right",
+   "parts": {
+    "body": {
+     "file": "parts/walk34/body.png",
+     "size": [
+      267,
+      380
+     ],
+     "pivot": [
+      133.0,
+      367.0
+     ],
+     "parent": null,
+     "z": 0,
+     "rest": {
+      "pos": [
+       0,
+       0
+      ],
+      "rot": 0,
+      "scale": [
+       1,
+       1
+      ]
+     }
+    },
+    "arm_far": {
+     "file": "parts/walk34/arm_far.png",
+     "size": [
+      90,
+      217
+     ],
+     "pivot": [
+      35.0,
+      24
+     ],
+     "parent": "body",
+     "z": -1,
+     "rest": {
+      "pos": [
+       220,
+       206
+      ],
+      "rot": -6,
+      "scale": [
+       1,
+       1
+      ]
+     }
+    },
+    "arm_near": {
+     "file": "parts/walk34/arm_near.png",
+     "size": [
+      108,
+      215
+     ],
+     "pivot": [
+      46.0,
+      24
+     ],
+     "parent": "body",
+     "z": 1,
+     "rest": {
+      "pos": [
+       77,
+       228
+      ],
+      "rot": 4,
+      "scale": [
+       1,
+       1
+      ]
+     }
+    },
+    "leg_far": {
+     "file": "parts/walk34/leg_far.png",
+     "size": [
+      90,
+      229
+     ],
+     "pivot": [
+      40.0,
+      24
+     ],
+     "parent": "body",
+     "z": -2,
+     "rest": {
+      "pos": [
+       162,
+       345
+      ],
+      "rot": 0,
+      "scale": [
+       0.9,
+       0.72
+      ]
+     }
+    },
+    "leg_near": {
+     "file": "parts/walk34/leg_near.png",
+     "size": [
+      107,
+      225
+     ],
+     "pivot": [
+      38.0,
+      24
+     ],
+     "parent": "body",
+     "z": -1,
+     "rest": {
+      "pos": [
+       109,
+       345
+      ],
+      "rot": 0,
+      "scale": [
+       0.9,
+       0.72
+      ]
+     }
+    },
+    "sprout": {
+     "file": "parts/walk34/sprout.png",
+     "size": [
+      134,
+      106
+     ],
+     "pivot": [
+      55.5,
+      90.0
+     ],
+     "parent": "body",
+     "z": -1,
+     "rest": {
+      "pos": [
+       145,
+       28
+      ],
+      "rot": 0,
+      "scale": [
+       0.8,
+       0.8
+      ]
+     }
+    },
+    "eye_0_blink": {
+     "file": "parts/walk34/eye_0_blink.png",
+     "size": [
+      62,
+      34
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "parent": "body",
+     "z": 2,
+     "rest": {
+      "pos": [
+       97,
+       133
+      ],
+      "rot": 0,
+      "scale": [
+       1,
+       1
+      ]
+     },
+     "visible": false,
+     "swap": "blink"
+    },
+    "eye_1_blink": {
+     "file": "parts/walk34/eye_1_blink.png",
+     "size": [
+      58,
+      61
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "parent": "body",
+     "z": 2,
+     "rest": {
+      "pos": [
+       178,
+       107
+      ],
+      "rot": 0,
+      "scale": [
+       1,
+       1
+      ]
+     },
+     "visible": false,
+     "swap": "blink"
+    }
+   }
+  },
+  "idle": {
+   "view": "front",
+   "parts": {
+    "body": {
+     "file": "parts/idle_front/body.png",
+     "size": [
+      258,
+      351
+     ],
+     "pivot": [
+      128.5,
+      342.0
+     ],
+     "parent": null,
+     "z": 0,
+     "rest": {
+      "pos": [
+       0,
+       0
+      ],
+      "rot": 0,
+      "scale": [
+       1,
+       1
+      ]
+     }
+    },
+    "arm_l": {
+     "file": "parts/idle_front/arm_l.png",
+     "size": [
+      77,
+      188
+     ],
+     "pivot": [
+      43.5,
+      24
+     ],
+     "parent": "body",
+     "z": -1,
+     "rest": {
+      "pos": [
+       25,
+       188
+      ],
+      "rot": 8,
+      "scale": [
+       1,
+       1
+      ]
+     }
+    },
+    "arm_r": {
+     "file": "parts/idle_front/arm_r.png",
+     "size": [
+      77,
+      187
+     ],
+     "pivot": [
+      30.5,
+      24
+     ],
+     "parent": "body",
+     "z": -1,
+     "rest": {
+      "pos": [
+       232,
+       188
+      ],
+      "rot": -8,
+      "scale": [
+       1,
+       1
+      ]
+     }
+    },
+    "leg_l": {
+     "file": "parts/idle_front/leg_l.png",
+     "size": [
+      81,
+      111
+     ],
+     "pivot": [
+      38.0,
+      24
+     ],
+     "parent": "body",
+     "z": -2,
+     "rest": {
+      "pos": [
+       95,
+       320
+      ],
+      "rot": 0,
+      "scale": [
+       1,
+       1
+      ]
+     }
+    },
+    "leg_r": {
+     "file": "parts/idle_front/leg_r.png",
+     "size": [
+      81,
+      110
+     ],
+     "pivot": [
+      37.0,
+      24
+     ],
+     "parent": "body",
+     "z": -2,
+     "rest": {
+      "pos": [
+       162,
+       320
+      ],
+      "rot": 0,
+      "scale": [
+       1,
+       1
+      ]
+     }
+    },
+    "sprout": {
+     "file": "parts/idle_front/sprout.png",
+     "size": [
+      112,
+      95
+     ],
+     "pivot": [
+      47.0,
+      83.0
+     ],
+     "parent": "body",
+     "z": -1,
+     "rest": {
+      "pos": [
+       133,
+       24
+      ],
+      "rot": 0,
+      "scale": [
+       1,
+       1
+      ]
+     }
+    },
+    "eye_0_blink": {
+     "file": "parts/idle_front/eye_0_blink.png",
+     "size": [
+      59,
+      33
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "parent": "body",
+     "z": 2,
+     "rest": {
+      "pos": [
+       68,
+       118
+      ],
+      "rot": 0,
+      "scale": [
+       1,
+       1
+      ]
+     },
+     "visible": false,
+     "swap": "blink"
+    },
+    "eye_1_blink": {
+     "file": "parts/idle_front/eye_1_blink.png",
+     "size": [
+      58,
+      35
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "parent": "body",
+     "z": 2,
+     "rest": {
+      "pos": [
+       153,
+       116
+      ],
+      "rot": 0,
+      "scale": [
+       1,
+       1
+      ]
+     },
+     "visible": false,
+     "swap": "blink"
+    }
+   }
+  }
+ },
+ "notes": "One body texture per set (spots/stitches/patch/bite fixed). Mouth is the original drawn grin, no mouth swap. Blink = eye_*_blink overlays."
+}

@@ -2,7 +2,7 @@
 
 Spudpocalypse is an idle farm for Windows. You inherit a dead uncle's potato field. The soil brings the potatoes back as shambling spuds. They keep growing while the game is closed. You check in, scoop the ripe ones, and buy questionable improvements with brains and coins.
 
-This repository is milestone 3. The idle farm is in, and so are the town raids. Workers and the mutation lab are in this build. Rebirth and the other regions are not. Their catalogs exist as data so later milestones add rows.
+This repository is milestone 4. The idle farm, the town raids, the crew, and the mutation lab are in. Rebirth banks eyes and permanent upgrades, then resets the field. The Salt Fen opens after Bilge Orchard. Cinder Terrace opens after a rebirth. The hero on the farm and in a fight is the cutout rig in `assets/hero_rig`.
 
 The code is fully AI-coded. The pictures in the game are original placeholders drawn for this project. Final art will be AI-generated, with a Created with Grok credit.
 

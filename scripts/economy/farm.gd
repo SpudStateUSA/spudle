@@ -1,7 +1,7 @@
 extends RefCounted
 class_name Farm
 
-const SAVE_VERSION := 3
+const SAVE_VERSION := 4
 
 
 static func new_game(catalog: Catalog) -> FarmState:
@@ -12,6 +12,22 @@ static func new_game(catalog: Catalog) -> FarmState:
 	state.unlocked = _read_unlocks(catalog, null)
 	_ensure_plots(catalog, state)
 	return state
+
+
+static func reset_run(catalog: Catalog, state: FarmState) -> void:
+	state.brains = float(catalog.rules.starting_brains) + Rebirth.effect_total(catalog, state, "start_brains")
+	state.coins = float(catalog.rules.starting_coins)
+	state.upgrade_levels = {}
+	state.plots = []
+	state.grown = 0
+	state.army = {}
+	state.battle_wins = {}
+	state.raid_wait = 0.0
+	state.active_raid = null
+	state.crew = {}
+	state.run_brains = 0.0
+	state.unlocked = _read_unlocks(catalog, null)
+	_ensure_plots(catalog, state)
 
 
 static func level(state: FarmState, id: String) -> int:
@@ -25,6 +41,7 @@ static func effect_total(catalog: Catalog, state: FarmState, effect: String) -> 
 		if str(upgrade.effect) != effect:
 			continue
 		total += float(level(state, id)) * float(upgrade.per_level)
+	total += Rebirth.effect_total(catalog, state, effect)
 	return total
 
 
@@ -94,6 +111,7 @@ static func collect_plot(catalog: Catalog, state: FarmState, index: int) -> Dict
 	var pay := payout(catalog, state, crop_id)
 	state.brains += float(pay.brains)
 	state.coins += float(pay.coins)
+	Rebirth.note(state, float(pay.brains))
 	plot.elapsed = 0.0
 	Raid.note_harvest(catalog, state, crop_id, 1)
 	return {"ok": true, "brains": pay.brains, "coins": pay.coins, "crop_id": crop_id}
@@ -177,6 +195,7 @@ static func apply_offline(catalog: Catalog, state: FarmState, seconds: float) ->
 		var pay := payout(catalog, state, str(plot.crop_id))
 		state.brains += float(pay.brains) * float(gained)
 		state.coins += float(pay.coins) * float(gained)
+		Rebirth.note(state, float(pay.brains) * float(gained))
 		cycles += gained
 		Raid.note_harvest(catalog, state, str(plot.crop_id), gained)
 	Raid.tick_wait(state, applied)
@@ -213,12 +232,16 @@ static func to_dict(state: FarmState) -> Dictionary:
 		"active_raid": null if state.active_raid == null else (state.active_raid as Dictionary).duplicate(true),
 		"crew": state.crew.duplicate(true),
 		"unlocked": state.unlocked.duplicate(true),
+		"eyes": state.eyes,
+		"rebirth_levels": state.rebirth_levels.duplicate(true),
+		"rebirths": state.rebirths,
+		"run_brains": state.run_brains,
 	}
 
 
 static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 	var version := int(data.get("version", 0))
-	if version != 1 and version != 2 and version != SAVE_VERSION:
+	if version < 1 or version > SAVE_VERSION:
 		return null
 	var state := FarmState.new()
 	state.brains = max(0.0, float(data.get("brains", 0)))
@@ -229,6 +252,13 @@ static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 	state.army = _count_map(data.get("army", {}))
 	state.battle_wins = _count_map(data.get("battle_wins", {}))
 	state.crew = _read_crew(data.get("crew", {}))
+	state.eyes = maxi(0, int(data.get("eyes", 0)))
+	state.rebirths = maxi(0, int(data.get("rebirths", 0)))
+	state.run_brains = maxf(0.0, float(data.get("run_brains", 0)))
+	var rebirth_levels = data.get("rebirth_levels", {})
+	if typeof(rebirth_levels) == TYPE_DICTIONARY:
+		for key in rebirth_levels.keys():
+			state.rebirth_levels[str(key)] = maxi(0, int(rebirth_levels[key]))
 	var unlock_raw = data.get("unlocked", null) if data.has("unlocked") else null
 	state.unlocked = _read_unlocks(catalog, unlock_raw)
 	var raid = data.get("active_raid", null)

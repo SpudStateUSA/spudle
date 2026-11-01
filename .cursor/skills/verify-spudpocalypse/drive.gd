@@ -101,10 +101,38 @@ func _process(_delta: float) -> bool:
 		return false
 	if phase == "wait_settings_closed":
 		if not shown("SettingsMenu"):
-			go("press_speed")
+			if journey == "rebirth":
+				go("open_rebirth")
+			else:
+				go("press_speed")
 			return false
 		if _age() > 3.0:
 			die("settings card stayed open")
+		return false
+	if phase == "open_rebirth":
+		click(_must("RebirthButton"), "rebirth")
+		go("wait_rebirth")
+		return false
+	if phase == "wait_rebirth":
+		if shown("RebirthCard"):
+			var button := _must("DoRebirth")
+			if not button.disabled:
+				die("a new life offered a rebirth")
+			var card := main.find_child("RebirthCard", true, false)
+			var blob := ""
+			for node in card.find_children("*", "Label", true, false):
+				blob += (node as Label).text + "\n"
+			if blob.find("Eyes 0") < 0 or blob.find("bank 0") < 0:
+				die("rebirth card did not show an empty life. " + blob)
+			if not _hero_playing("idle"):
+				die("the hero is not idling behind the rebirth card")
+			_shot("rebirth-%dx%d" % [size.x, size.y])
+			click(_must("RebirthClose"), "close rebirth")
+			print("VERIFY OK rebirth")
+			quit(0)
+			return true
+		if _age() > 3.0:
+			die("rebirth card did not open")
 		return false
 	if phase == "press_speed":
 		_tap(KEY_T, "double time")
@@ -134,6 +162,8 @@ func _process(_delta: float) -> bool:
 			if not status_text().begins_with("Scooped"):
 				die("wallet moved but status was " + status_text())
 			_write_text("wallet-after.txt", wallet_text())
+			if not _hero_playing("idle"):
+				die("the hero is not idling on the farm")
 			_shot("farm-%dx%d" % [size.x, size.y])
 			_copy_save()
 			var saved := _save_dict()
@@ -312,6 +342,7 @@ func _process(_delta: float) -> bool:
 		if not shown("RaidPicker"):
 			die("raid picker closed early. status=" + status_text())
 		if not town_picked:
+			_prove_regions()
 			click(_must("Town_grubhollow"), "grubhollow")
 			town_picked = true
 			return false
@@ -330,6 +361,8 @@ func _process(_delta: float) -> bool:
 		return false
 	if phase == "wait_battle":
 		if _battle_motion():
+			if not _hero_playing("walk"):
+				die("the hero is not walking in the fight. " + _hero_debug())
 			_shot("battle-%dx%d" % [size.x, size.y])
 			go("rally")
 			return false
@@ -530,6 +563,67 @@ func _tap(keycode: Key, why: String) -> void:
 	var release := press.duplicate() as InputEventKey
 	release.pressed = false
 	Input.parse_input_event(release)
+
+
+func _prove_regions() -> void:
+	for id in ["Region_heartland", "Region_salt_fen", "Region_cinder_terrace"]:
+		if main.find_child(id, true, false) == null:
+			die("missing " + id)
+	var fen := main.find_child("Lock_brine_dock", true, false) as Label
+	var cinder := main.find_child("Lock_kiln_row", true, false) as Label
+	if fen == null or fen.text.find("Bilge") < 0:
+		die("the salt fen lock does not name Bilge")
+	if cinder == null or cinder.text.find("rebirth") < 0:
+		die("cinder does not ask for a rebirth")
+	print("VERIFY regions locked")
+
+
+func _hero_playing(mode: String) -> bool:
+	var scope: Node = main
+	if mode == "walk":
+		scope = main.find_child("BattleView", true, false)
+	if scope == null:
+		return false
+	var hero := scope.find_child("HeroRig", true, false) as Node2D
+	if hero == null or not hero.is_visible_in_tree():
+		return false
+	var player := hero.get_node_or_null("Anim") as AnimationPlayer
+	if player == null or not player.is_playing():
+		return false
+	if str(player.current_animation) != mode:
+		return false
+	var body := hero.get_node_or_null(mode + "/body") as Sprite2D
+	if body == null or body.texture == null:
+		return false
+	return str(body.texture.resource_path).ends_with(mode_file(mode))
+
+
+func _hero_debug() -> String:
+	var scope := main.find_child("BattleView", true, false)
+	if scope == null:
+		return "no BattleView"
+	var hero := scope.find_child("HeroRig", true, false) as Node2D
+	if hero == null:
+		return "no HeroRig"
+	var player := hero.get_node_or_null("Anim") as AnimationPlayer
+	if player == null:
+		return "no Anim visible=" + str(hero.is_visible_in_tree())
+	var body := hero.get_node_or_null("walk/body") as Sprite2D
+	var path := ""
+	if body != null and body.texture != null:
+		path = body.texture.resource_path
+	return "anim=%s playing=%s visible=%s path=%s" % [
+		str(player.current_animation),
+		str(player.is_playing()),
+		str(hero.is_visible_in_tree()),
+		path,
+	]
+
+
+func mode_file(mode: String) -> String:
+	if mode == "walk":
+		return "walk34/body.png"
+	return "idle_front/body.png"
 
 
 func _wallet() -> Label:

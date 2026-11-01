@@ -1,0 +1,11 @@
+raids_won=91 raids_lost=5
+closed_hours=8 applied_seconds=7200.0 capped=true brains=1.32K coins=1.32K cycles=440
+rebirth_lives=3 threshold=2000 spread=0
+life=1 hour_at_2000=0.83333333333333 brains_h1=4.45K brains=51.60K run_brains=505.46K eyes=0 rebirths=0 preview=3 soil=0 yield=0
+rebirth life=1 ok=true gained=3
+life=2 hour_at_2000=0.58333333333333 brains_h1=6.44K brains=7.69K run_brains=694.64K eyes=0 rebirths=1 preview=4 soil=2 yield=0
+life=2 faster_than_previous=true
+rebirth life=2 ok=true gained=4
+life=3 hour_at_2000=0.5 brains_h1=7.81K brains=111.96K run_brains=798.90K eyes=0 rebirths=2 preview=4 soil=3 yield=0
+life=3 faster_than_previous=true
+rebirth life=3 ok=true gained=4

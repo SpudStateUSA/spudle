@@ -38,6 +38,9 @@ static func town_unlocked(catalog: Catalog, state: FarmState, town: Dictionary) 
 		return false
 	if state.grown < int(catalog.rules.battle.unlock_grown):
 		return false
+	var region := Regions.for_town(catalog, str(town.get("id", "")))
+	if not region.is_empty() and not Regions.unlocked(catalog, state, region):
+		return false
 	var requires := str(town.get("requires", ""))
 	if requires == "":
 		return true
@@ -95,11 +98,12 @@ static func settle_raid(catalog: Catalog, state: FarmState, sim: Dictionary) -> 
 	for row in catalog.towns:
 		before[str(row.get("id", ""))] = town_unlocked(catalog, state, row)
 	var outcome := str(sim.get("outcome", "lose"))
-	var pay: Dictionary = town.consolation if outcome != "win" else town.rewards
-	var brains := float(pay.get("brains", 0))
-	var coins := float(pay.get("coins", 0))
+	var pay := Regions.pay(catalog, town, outcome == "win")
+	var brains := float(pay.brains)
+	var coins := float(pay.coins)
 	state.brains += brains
 	state.coins += coins
+	Rebirth.note(state, brains)
 	if outcome == "win":
 		var won := str(town.get("id", ""))
 		state.battle_wins[won] = int(state.battle_wins.get(won, 0)) + 1
@@ -139,7 +143,7 @@ static func finish_pending(catalog: Catalog, state: FarmState) -> Dictionary:
 		state.active_raid = null
 		_refund(state, squad)
 		return {"ok": false}
-	var sim := BattleSim.build(catalog, raid.squad, town, Workers.guard_mult(state))
+	var sim := make_sim(catalog, state, raid.squad, town)
 	BattleSim.resolve(sim)
 	return settle_raid(catalog, state, sim)
 
@@ -164,12 +168,17 @@ static func auto_raid(catalog: Catalog, state: FarmState) -> Dictionary:
 	if chosen.is_empty():
 		return {"ok": false}
 	# The furthest open town is the march, win or lose. Skipping a loss would hide the frontier.
-	var sim := BattleSim.build(catalog, squad, chosen, Workers.guard_mult(state))
+	var sim := make_sim(catalog, state, squad, chosen)
 	BattleSim.resolve(sim)
 	var begun := begin_raid(catalog, state, str(chosen.id), squad)
 	if not bool(begun.ok):
 		return begun
 	return settle_raid(catalog, state, sim)
+
+
+static func make_sim(catalog: Catalog, state: FarmState, squad: Dictionary, town: Dictionary) -> Dictionary:
+	var hp := Regions.modifier(catalog, str(town.get("id", "")), "defender_hp")
+	return BattleSim.build(catalog, squad, town, Workers.guard_mult(state), hp)
 
 
 static func _has_battle(catalog: Catalog) -> bool:

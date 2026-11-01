@@ -37,5 +37,57 @@
     "defenders": [
       {"type": "bilge_beekeeper", "count": 6}
     ]
+  },
+  {
+    "id": "brine_dock",
+    "name": "Brine Dock",
+    "blurb": "The pilings groan. Something under them groans back.",
+    "implemented": true,
+    "requires": "bilge_orchard",
+    "cooldown_seconds": 300,
+    "rewards": {"brains": 130, "coins": 150},
+    "consolation": {"brains": 8, "coins": 10},
+    "defenders": [
+      {"type": "fen_wader", "count": 6}
+    ]
+  },
+  {
+    "id": "wick_post",
+    "name": "Wick Post",
+    "blurb": "A lamp that never goes out, and the people who feed it.",
+    "implemented": true,
+    "requires": "brine_dock",
+    "cooldown_seconds": 300,
+    "rewards": {"brains": 180, "coins": 200},
+    "consolation": {"brains": 10, "coins": 12},
+    "defenders": [
+      {"type": "wick_lamp", "count": 6}
+    ]
+  },
+  {
+    "id": "kiln_row",
+    "name": "Kiln Row",
+    "blurb": "The bricks remember every firing. So do the tenders.",
+    "implemented": true,
+    "requires": "",
+    "cooldown_seconds": 300,
+    "rewards": {"brains": 150, "coins": 220},
+    "consolation": {"brains": 9, "coins": 14},
+    "defenders": [
+      {"type": "kiln_tender", "count": 6}
+    ]
+  },
+  {
+    "id": "ash_gate",
+    "name": "Ash Gate",
+    "blurb": "Porters who carry the heat out and the coins in.",
+    "implemented": true,
+    "requires": "kiln_row",
+    "cooldown_seconds": 300,
+    "rewards": {"brains": 210, "coins": 280},
+    "consolation": {"brains": 12, "coins": 16},
+    "defenders": [
+      {"type": "ash_porter", "count": 6}
+    ]
   }
 ]

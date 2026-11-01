@@ -13,6 +13,10 @@ var raid_wait: float = 0.0
 var active_raid = null
 var crew: Dictionary = {}
 var unlocked: Dictionary = {}
+var eyes: int = 0
+var rebirth_levels: Dictionary = {}
+var rebirths: int = 0
+var run_brains: float = 0.0
 
 
 func clone() -> FarmState:
@@ -28,6 +32,10 @@ func clone() -> FarmState:
 	copy.battle_wins = battle_wins.duplicate(true)
 	copy.crew = crew.duplicate(true)
 	copy.unlocked = unlocked.duplicate(true)
+	copy.eyes = eyes
+	copy.rebirths = rebirths
+	copy.run_brains = run_brains
+	copy.rebirth_levels = rebirth_levels.duplicate(true)
 	if active_raid == null:
 		copy.active_raid = null
 	else:

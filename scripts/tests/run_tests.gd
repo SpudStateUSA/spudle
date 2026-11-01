@@ -30,6 +30,7 @@ func _run() -> void:
 	_test_animations()
 	_test_battles()
 	_test_crew_and_lab()
+	_test_rebirth_and_regions()
 
 
 func expect(cond: bool, name: String) -> void:
@@ -400,6 +401,35 @@ func _test_animations() -> void:
 		expect(int(anim.get("frame_size", 0)) >= 256, "frames are at least 256 so 4K stays sharp")
 		if bool(row.get("playable", false)):
 			expect(crop_ids.has(str(row.get("id", ""))), "playable type has a crop")
+	var rig_problem := AnimLibrary.validate({"id": "hero", "rig": "res://assets/hero_rig/rig.json"})
+	expect(rig_problem == "", "hero rig validates " + rig_problem)
+	var hero := CutoutRig.new()
+	hero.name = "HeroRig"
+	root.add_child(hero)
+	var built := hero.build()
+	expect(built == "", "hero rig builds " + built)
+	if built == "":
+		hero.play_idle()
+		var idle_path := hero.body_path("idle")
+		hero.seek(0.0)
+		var lid := hero.get_node("idle/body/eye_0_blink") as CanvasItem
+		expect(lid != null and not lid.visible, "blink starts shut")
+		hero.seek(0.5)
+		expect(lid.visible, "blink opens on the idle lid frame")
+		expect(hero.body_path("idle") == idle_path, "idle body texture stays the one file")
+		expect(idle_path.ends_with("idle_front/body.png"), "idle body loads from body.png")
+		hero.play_walk()
+		var walk_path := hero.body_path("walk")
+		hero.seek(0.0)
+		hero.seek(0.5)
+		expect(hero.body_path("walk") == walk_path, "walk body texture stays the one file")
+		expect(walk_path.ends_with("walk34/body.png"), "walk body loads from its own body.png")
+		expect(idle_path != walk_path, "each set keeps its own body")
+		var idle_leg := hero.get_node("idle/body/leg_l") as Node2D
+		var walk_leg := hero.get_node("walk/body/leg_near") as Node2D
+		expect(idle_leg.position.y < 40.0 and idle_leg.position.y > -80.0, "idle leg sits on the body got " + str(idle_leg.position))
+		expect(walk_leg.position.y < 40.0 and walk_leg.position.y > -80.0, "walk leg sits on the body got " + str(walk_leg.position))
+	hero.free()
 
 
 func _battle_catalog(max_seconds: float) -> Catalog:
@@ -600,7 +630,7 @@ func _test_battles() -> void:
 	for town_row in shipped.towns:
 		if typeof(town_row.get("defenders", null)) == TYPE_ARRAY:
 			defended += 1
-	expect(defended == 3, "three towns can be raided")
+	expect(defended == 7, "seven towns can be raided")
 	var farm := Farm.new_game(shipped)
 	Farm.apply_offline(shipped, farm, 300.0)
 	var brains_before := farm.brains
@@ -697,8 +727,11 @@ func _test_crew_and_lab() -> void:
 	expect(bool(Workers.assign(cat, writer, "guard", "shambler_russet", 1).ok), "a guard can be assigned before saving")
 	writer.unlocked["sleepy_russet"] = true
 	var blob := Farm.to_dict(writer)
-	expect(int(blob.version) == 3, "saves are written as version 3")
+	expect(int(blob.version) == 4, "saves are written as version 4")
+	expect(old.eyes == 0 and old.rebirths == 0, "a version 1 save has no rebirth")
+	expect(mid.eyes == 0 and mid.rebirths == 0, "a version 2 save has no rebirth")
 	var round_trip := Farm.from_dict(cat, blob)
+	expect(int(round_trip.eyes) == 0, "a fresh save has no eyes")
 	expect(Workers.count(round_trip, "guard") == 1, "a version 3 save keeps the crew")
 	expect(bool(round_trip.unlocked.get("sleepy_russet", false)), "a version 3 save keeps the unlock")
 	expect(int(round_trip.army.get("shambler_russet", 0)) == 2, "a version 3 save keeps the pile")
@@ -819,6 +852,94 @@ func _test_crew_and_lab() -> void:
 	var bilge := BattleSim.build(cat, squad, _town_row(cat, "bilge_orchard"))
 	BattleSim.resolve(bilge)
 	expect(str(bilge.outcome) == "lose", "six shamblers lose to Bilge Orchard")
+
+
+func _test_rebirth_and_regions() -> void:
+	var cat := Catalog.load_dir("res://data")
+	expect(cat.error == "", "rebirth catalog loads " + cat.error)
+	if cat.error != "":
+		return
+	expect(cat.regions.size() == 3, "three regions are on the map")
+	var v3 := {
+		"version": 3,
+		"brains": 11.0,
+		"coins": 4.0,
+		"saved_at": 20,
+		"upgrade_levels": {"extra_plot": 1},
+		"grown": 6,
+		"army": {"shambler_russet": 2},
+		"battle_wins": {"grubhollow": 1},
+		"crew": {"guard": {"shambler_russet": 1}},
+		"unlocked": {"sleepy_russet": true},
+		"plots": [{"crop_id": "shambler_russet", "elapsed": 4.0}],
+	}
+	var kept := Farm.from_dict(cat, v3)
+	expect(kept != null, "a version 3 save loads")
+	expect(kept.eyes == 0 and kept.rebirths == 0, "a version 3 save has no rebirth")
+	expect(Workers.count(kept, "guard") == 1, "a version 3 save keeps the crew")
+	expect(bool(kept.unlocked.get("sleepy_russet", false)), "a version 3 save keeps the unlock")
+	expect_near(kept.brains, 11.0, "a version 3 wallet keeps brains")
+	var fresh := Farm.new_game(cat)
+	expect(not Rebirth.perform(cat, fresh).ok, "a new life cannot rebirth")
+	expect(fresh.rebirths == 0, "a refused rebirth does not count")
+	fresh.run_brains = 32000.0
+	fresh.eyes = 2
+	expect(Rebirth.preview(cat, fresh) == 1, "32000 counted brains bank one eye")
+	expect(bool(Rebirth.buy(cat, fresh, "pocket_eyes").ok), "pocket eyes can be bought")
+	expect(fresh.eyes == 0, "the buy spends the eyes")
+	var before := Farm.grow_duration(cat, fresh, "shambler_russet")
+	expect(bool(Rebirth.buy(cat, fresh, "old_soil").ok) == false, "old soil costs an eye the wallet no longer has")
+	fresh.eyes = 1
+	expect(bool(Rebirth.buy(cat, fresh, "old_soil").ok), "old soil buys")
+	var faster := Farm.grow_duration(cat, fresh, "shambler_russet")
+	expect_near(faster, before / 1.5, "old soil shortens the grow")
+	var banked := Rebirth.perform(cat, fresh)
+	expect(bool(banked.ok), "the life can rebirth")
+	expect(int(banked.eyes) == 1, "the rebirth banks the one eye")
+	expect(fresh.rebirths == 1, "the rebirth counts")
+	expect(fresh.eyes == 1, "the banked eye is still there")
+	expect(Rebirth.level(fresh, "old_soil") == 1, "old soil survives the rebirth")
+	expect(Rebirth.level(fresh, "pocket_eyes") == 1, "pocket eyes survives the rebirth")
+	expect_near(fresh.brains, 25.0, "the next life starts with the pocket brains")
+	expect(fresh.grown == 0, "a rebirth clears the march gate")
+	expect(fresh.battle_wins.is_empty(), "a rebirth clears town wins")
+	expect(Workers.count(fresh, "guard") == 0, "a rebirth clears the crew")
+	expect_near(fresh.run_brains, 0.0, "a rebirth starts a new count")
+	expect(not Rebirth.perform(cat, fresh).ok, "a second rebirth with no count does nothing")
+	expect(fresh.rebirths == 1, "the refused rebirth does not add another life")
+	var grown := Farm.new_game(cat)
+	grown.grown = 8
+	expect(not Raid.town_unlocked(cat, grown, _town_row(cat, "brine_dock")), "the salt fen stays shut before Bilge falls")
+	expect(not Raid.town_unlocked(cat, grown, _town_row(cat, "kiln_row")), "cinder stays shut before a rebirth")
+	grown.battle_wins["bilge_orchard"] = 1
+	expect(Raid.town_unlocked(cat, grown, _town_row(cat, "brine_dock")), "Bilge opens the salt fen")
+	expect(not Raid.town_unlocked(cat, grown, _town_row(cat, "wick_post")), "Wick Post still waits on the dock")
+	expect(not Raid.town_unlocked(cat, grown, _town_row(cat, "kiln_row")), "a heartland win does not open cinder")
+	grown.rebirths = 1
+	expect(Raid.town_unlocked(cat, grown, _town_row(cat, "kiln_row")), "a rebirth opens Kiln Row")
+	expect(not Raid.town_unlocked(cat, grown, _town_row(cat, "ash_gate")), "Ash Gate waits on Kiln Row")
+	var town := _town_row(cat, "brine_dock")
+	grown.brains = 0.0
+	grown.run_brains = 0.0
+	grown.active_raid = {"town_id": "brine_dock", "squad": {}}
+	var paid := Raid.settle_raid(cat, grown, {"outcome": "win", "units": []})
+	expect_near(float(paid.brains), float(town.rewards.brains) * 1.5, "the salt fen pays time and a half")
+	expect_near(grown.run_brains, float(paid.brains), "fen brains count toward the next eye")
+	var kiln := _town_row(cat, "kiln_row")
+	var squad := {"shambler_russet": 1}
+	var plain := BattleSim.build(cat, squad, kiln, 1.0, 1.0)
+	var hard := BattleSim.build(cat, squad, kiln, 1.0, Regions.modifier(cat, "kiln_row", "defender_hp"))
+	var plain_hp := _town_hp(plain)
+	var hard_hp := _town_hp(hard)
+	expect(plain_hp > 0.0, "kiln has defenders")
+	expect_near(hard_hp, plain_hp * 1.15, "cinder defenders are tougher")
+
+
+func _town_hp(sim: Dictionary) -> float:
+	for unit in sim.units:
+		if str(unit.side) == "town":
+			return float(unit.max_hp)
+	return 0.0
 
 
 func _expect_starters(state: FarmState) -> void:

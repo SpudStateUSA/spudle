@@ -1,6 +1,6 @@
 ---
 name: verify-spudpocalypse
-description: "Drive the Spudpocalypse Godot window the way a player does. Use to prove the farm, the shop, settings, a town raid, the crew, or the mutation lab, including screenshots at 1280x720 and 3840x2160."
+description: "Drive the Spudpocalypse Godot window the way a player does. Use to prove the farm, the shop, settings, a town raid, the crew, the mutation lab, rebirth, the regions, or the hero rig, including screenshots at 1280x720 and 3840x2160."
 disable-model-invocation: true
 ---
 
@@ -25,6 +25,8 @@ Commands:
 ```
 .cursor/skills/verify-spudpocalypse/drive.sh doctor
 .cursor/skills/verify-spudpocalypse/drive.sh harvest 1280x720
+.cursor/skills/verify-spudpocalypse/drive.sh rebirth 1280x720
+.cursor/skills/verify-spudpocalypse/drive.sh rebirth 3840x2160
 .cursor/skills/verify-spudpocalypse/drive.sh crew 1280x720
 .cursor/skills/verify-spudpocalypse/drive.sh crew 3840x2160
 .cursor/skills/verify-spudpocalypse/drive.sh milestone 1280x720
@@ -60,15 +62,19 @@ Stable handles:
 - `Bind_start_or_skip_battle`, `Bind_ability_1`, `Bind_ability_2`, `Bind_open_workers`, `Bind_open_mutation_lab`
 - `CrewButton`, `CrewCard`, `JobPlus_<job>_<crop id>`, `JobMinus_<job>_<crop id>`
 - `LabCard`, `Research_<recipe id>`
-- `RaidPicker`, `Town_grubhollow`, `SquadPlus_<type id>`, `SquadMinus_<type id>`, `MarchButton`
+- `RaidPicker`, `Region_heartland`, `Region_salt_fen`, `Region_cinder_terrace`, `Town_grubhollow`, `Lock_brine_dock`, `Lock_kiln_row`, `SquadPlus_<type id>`, `SquadMinus_<type id>`, `MarchButton`
+- `RebirthButton`, `RebirthCard`, `DoRebirth`, `RebirthClose`, `RebirthBuy_<id>`
+- `HeroRig` on the farm and in the fight. Idle uses `idle_front/body.png`. Walk uses `walk34/body.png`.
 - `BattleView`, `RallyButton`, `CheerButton`, `SpeedButton`, `SkipButton`
 - `ResultsCard`, `ResultsDismiss`
 
-`harvest` selects the requested resolution, presses `T` for double time, clicks one ripe plot, and checks the wallet and the save.
+`harvest` selects the requested resolution, presses `T` for double time, clicks one ripe plot, checks that the hero is idling, and checks the wallet and the save.
+
+`rebirth` selects the requested resolution and opens the rebirth card. A new life shows zero eyes and a disabled rebirth button.
 
 `crew` does the harvest steps, assigns the scooped spud to scoop duty, opens the lab with `M`, waits until Sleepy Russet can be researched, buys it, and checks the crew key on Controls.
 
-`milestone` does the harvest steps, then keeps scooping until a `Buy_` button enables, buys it, opens Controls, marches a squad of up to six pile spuds at Grubhollow, screenshots the fight, presses rally, skips to the results card, and checks the wallet and the save.
+`milestone` does the harvest steps, then keeps scooping until a `Buy_` button enables, buys it, opens Controls, checks the salt fen and cinder locks, marches a squad of up to six pile spuds at Grubhollow, screenshots the fight while the hero is walking, presses rally, skips to the results card, and checks the wallet and the save.
 
 `1280x720` and `3840x2160` are chosen in the Video tab. The journey does not resize the window through a debug method.
 
@@ -108,6 +114,8 @@ Run cleanup after a failed attempt too. Leaving the lock held blocks the next dr
 ```
 .cursor/skills/verify-spudpocalypse/drive.sh doctor
 .cursor/skills/verify-spudpocalypse/drive.sh harvest 1280x720
+.cursor/skills/verify-spudpocalypse/drive.sh rebirth 1280x720
+.cursor/skills/verify-spudpocalypse/drive.sh rebirth 3840x2160
 .cursor/skills/verify-spudpocalypse/drive.sh crew 1280x720
 .cursor/skills/verify-spudpocalypse/drive.sh crew 3840x2160
 .cursor/skills/verify-spudpocalypse/drive.sh milestone 1280x720

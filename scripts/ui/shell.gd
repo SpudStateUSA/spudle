@@ -8,6 +8,7 @@ var menu: SettingsMenu
 var picker: RaidPicker
 var crew_card: CrewCard
 var lab_card: LabCard
+var rebirth_card: RebirthCard
 var battle: BattleView
 var away: Panel
 var away_body: Label
@@ -56,6 +57,7 @@ func _ready() -> void:
 	view.scoop_requested.connect(_on_scoop)
 	view.raid_requested.connect(_on_raid_button)
 	view.crew_requested.connect(_open_crew)
+	view.rebirth_requested.connect(_open_rebirth)
 	view.settings_requested.connect(_toggle_settings)
 	var overlay := CanvasLayer.new()
 	overlay.name = "Overlay"
@@ -93,6 +95,13 @@ func _ready() -> void:
 	overlay.add_child(lab_card)
 	lab_card.closed.connect(func() -> void: lab_card.visible = false)
 	lab_card.changed.connect(_on_crew_changed)
+	rebirth_card = RebirthCard.new()
+	rebirth_card.name = "RebirthCard"
+	rebirth_card.visible = false
+	rebirth_card.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(rebirth_card)
+	rebirth_card.closed.connect(func() -> void: rebirth_card.visible = false)
+	rebirth_card.changed.connect(_on_crew_changed)
 	battle = BattleView.new()
 	battle.name = "BattleView"
 	battle.visible = false
@@ -175,6 +184,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _battle_running():
 			paused = not paused
 			view.set_status("The dirt is paused." if paused else "The dirt is moving again.")
+		elif rebirth_card != null and rebirth_card.visible:
+			rebirth_card.visible = false
 		elif lab_card != null and lab_card.visible:
 			lab_card.visible = false
 		elif crew_card != null and crew_card.visible:
@@ -249,6 +260,8 @@ func _on_raid_button() -> void:
 		crew_card.visible = false
 	if lab_card != null:
 		lab_card.visible = false
+	if rebirth_card != null:
+		rebirth_card.visible = false
 	picker.open(catalog, state)
 
 
@@ -271,7 +284,7 @@ func _on_march(town_id: String, squad: Dictionary) -> void:
 		view.set_status(str(begun.reason))
 		return
 	var town := Raid.town_by_id(catalog, town_id)
-	var sim := BattleSim.build(catalog, squad, town, Workers.guard_mult(state))
+	var sim := Raid.make_sim(catalog, state, squad, town)
 	_stamp_and_save()
 	battle.begin(catalog, settings, sim, str(town.get("name", town_id)))
 
@@ -304,8 +317,10 @@ func pose_battle_shot() -> void:
 		crew_card.visible = false
 	if lab_card != null:
 		lab_card.visible = false
+	if rebirth_card != null:
+		rebirth_card.visible = false
 	var town := Raid.town_by_id(catalog, "grubhollow")
-	var sim := BattleSim.build(catalog, squad, town, Workers.guard_mult(state))
+	var sim := Raid.make_sim(catalog, state, squad, town)
 	battle.begin(catalog, settings, sim, str(town.get("name", "Grubhollow")))
 	var guard := 0
 	while guard < 400:
@@ -341,9 +356,25 @@ func _open_crew() -> void:
 		picker.visible = false
 	if lab_card != null:
 		lab_card.visible = false
+	if rebirth_card != null:
+		rebirth_card.visible = false
 	if battle != null and battle.showing_results():
 		battle.visible = false
 	crew_card.open(catalog, state)
+
+
+func _open_rebirth() -> void:
+	if rebirth_card == null or catalog == null or state == null:
+		return
+	if picker != null:
+		picker.visible = false
+	if crew_card != null:
+		crew_card.visible = false
+	if lab_card != null:
+		lab_card.visible = false
+	if battle != null and battle.showing_results():
+		battle.visible = false
+	rebirth_card.open(catalog, state)
 
 
 func _open_lab() -> void:
@@ -353,6 +384,8 @@ func _open_lab() -> void:
 		picker.visible = false
 	if crew_card != null:
 		crew_card.visible = false
+	if rebirth_card != null:
+		rebirth_card.visible = false
 	if battle != null and battle.showing_results():
 		battle.visible = false
 	lab_card.open(catalog, state)

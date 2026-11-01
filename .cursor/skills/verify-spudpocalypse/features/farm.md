@@ -23,7 +23,7 @@ Preconditions:
 - The wallet starts at zero brains and zero coins.
 - Double time is on after `T`. The status line says `Time is 2x.`
 
-- **Set the window.** Launch `drive.sh harvest 1280x720`. Click `Settings`, open `Video`, and choose `1280 x 720`. Close the card. The `Wallet` label reads `Brains 0    Coins 0` before the first scoop.
+- **Set the window.** Launch `drive.sh harvest 1280x720`. Click `Settings`, open `Video`, and choose `1280 x 720`. Close the card. The `Wallet` label reads `Brains 0    Coins 0    Eyes 0` before the first scoop.
 - **Wait for a ripe plot.** Leave the window running. A `PotatoSprite` under `IsoField` switches to the `ready` animation. The journey fails if none do within 90 seconds.
 - **Scoop one plot.** Click that plot button. The status line starts with `Scooped a`. The wallet shows more brains or more coins than zero.
 - **Proof.** Save `farm-1280x720.png`, `wallet-before.txt`, `wallet-after.txt`, and `save.json`. The png is 1280 by 720. The save's brains or coins match the wallet and are not both zero.
