@@ -10,26 +10,34 @@ signal rebirth_requested
 signal settings_requested
 
 const PLOT_SCENE := preload("res://scenes/plot.tscn")
-const BRAIN_TEX := preload("res://assets/placeholders/brain.png")
-const COIN_TEX := preload("res://assets/placeholders/coin.png")
+const BRAIN_TEX := preload("res://assets/ui/icons/glyph_brain.png")
+const COIN_TEX := preload("res://assets/ui/icons/glyph_coin.png")
+const SEED_TEX := preload("res://assets/ui/icons/glyph_seed.png")
+const GEAR_TEX := preload("res://assets/ui/icons/icon_gear.png")
+const PILL_TEX := preload("res://assets/ui/controls/resource_pill.png")
+const LOGO_TEX := preload("res://assets/ui/logo/logo_title.png")
 
 var catalog: Catalog
 var state: FarmState
 var settings: GameSettings
 var plot_nodes: Array = []
 var money_label: Label
+var brain_count: Label
+var coin_count: Label
+var eye_count: Label
+var resource_pill: PanelContainer
 var status_label: Label
 var shop_box: VBoxContainer
 var field: Control
 var shake_inner: Control
 var brain_icon: TextureRect
-var _numbers: Array[Label] = []
+var coin_icon: TextureRect
+var _numbers: Array[Control] = []
 var _flights := 0
 
 const COLS := 4
 var _shop_sig := ""
 var _plot_sig := -1
-var _frames: Dictionary = {}
 var _hold_id := ""
 var _hold: Timer
 
@@ -38,7 +46,6 @@ func setup(next_catalog: Catalog, next_state: FarmState, next_settings: GameSett
 	catalog = next_catalog
 	state = next_state
 	settings = next_settings
-	_load_frames()
 	_build()
 	refresh()
 
@@ -89,41 +96,43 @@ func show_scoop(plots: Array, scoop_settings: GameSettings) -> void:
 		var row: Dictionary = plot
 		var index := int(row.get("index", -1))
 		play_harvest(index, motion)
-		_spawn_number(index, Gain.parsed(row).line(mode), motion)
+		_spawn_number(index, Gain.parsed(row), mode, motion)
 		if not motion:
 			continue
 		if float(row.get("brains", 0.0)) > 0.0:
 			_fly(index, BRAIN_TEX, brain_icon)
 		if float(row.get("coins", 0.0)) > 0.0:
-			_fly(index, COIN_TEX, money_label)
+			_fly(index, COIN_TEX, coin_icon)
 	shake(GameSettings.allows_shake(scoop_settings))
 	if motion and _flights == 0:
 		punch_wallet()
 
 
 func punch_wallet() -> void:
-	if money_label == null or not GameSettings.allows_motion(settings):
+	var target: Control = resource_pill if resource_pill != null else money_label
+	if target == null or not GameSettings.allows_motion(settings):
 		return
-	if money_label.has_meta("punch"):
-		var old: Variant = money_label.get_meta("punch")
+	if target.has_meta("punch"):
+		var old: Variant = target.get_meta("punch")
 		if old is Tween and (old as Tween).is_valid():
 			(old as Tween).kill()
-	money_label.pivot_offset = money_label.size * 0.5
-	money_label.scale = Vector2.ONE
+	target.pivot_offset = target.size * 0.5
+	target.scale = Vector2.ONE
 	var tween := create_tween()
-	money_label.set_meta("punch", tween)
-	tween.tween_property(money_label, "scale", Vector2(1.08, 1.08), 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.tween_property(money_label, "scale", Vector2.ONE, 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	target.set_meta("punch", tween)
+	tween.tween_property(target, "scale", Vector2(1.08, 1.08), 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(target, "scale", Vector2.ONE, 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func refresh() -> void:
 	if catalog == null or state == null or settings == null:
 		return
-	money_label.text = "Brains %s    Coins %s    Eyes %d" % [
-		BigNumber.format(state.brains, settings.number_format),
-		BigNumber.format(state.coins, settings.number_format),
-		state.eyes,
-	]
+	var brains := BigNumber.format(state.brains, settings.number_format)
+	var coins := BigNumber.format(state.coins, settings.number_format)
+	brain_count.text = brains
+	coin_count.text = coins
+	eye_count.text = str(state.eyes)
+	money_label.text = "Brains %s    Coins %s    Eyes %d" % [brains, coins, state.eyes]
 	var count := Farm.plot_count(catalog, state)
 	if count != _plot_sig:
 		_rebuild_plots()
@@ -133,30 +142,20 @@ func refresh() -> void:
 		var crop: Dictionary = catalog.crops[str(plot.crop_id)]
 		var grow := Farm.grow_duration(catalog, state, str(plot.crop_id))
 		var node := plot_nodes[i] as PlotView
+		node.apply_font(_font_px(), _longest_name())
 		node.show_plot(
 			str(crop.name),
-			_frames.get(str(plot.crop_id)) as SpriteFrames,
 			float(plot.elapsed),
 			grow,
 			Farm.is_ready(catalog, state, i),
 			RarityColors.color_for(str(crop.get("rarity", "common")), settings.colorblind),
 			motion,
 		)
-		node.apply_font(_font_px(), _longest_name())
 	_layout_iso()
 	var sig := _shop_signature()
 	if sig != _shop_sig:
 		_shop_sig = sig
 		_rebuild_shop()
-
-
-func _load_frames() -> void:
-	for row in catalog.zombie_types:
-		if typeof(row) != TYPE_DICTIONARY:
-			continue
-		if AnimLibrary.validate(row) != "":
-			continue
-		_frames[str(row.get("id", ""))] = AnimLibrary.build(row)
 
 
 func _build() -> void:
@@ -186,37 +185,68 @@ func _build() -> void:
 	var titles := VBoxContainer.new()
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(titles)
+	var logo := TextureRect.new()
+	logo.name = "TitleLogo"
+	logo.texture = LOGO_TEX
+	logo.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.custom_minimum_size = Vector2(640, 156)
+	logo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	titles.add_child(logo)
 	var title := Label.new()
 	title.name = "Title"
 	title.text = GameTitle.NAME
-	title.add_theme_color_override("font_color", Color("f0e2c8"))
+	title.visible = false
 	titles.add_child(title)
 	var flavor := Label.new()
 	flavor.name = "Flavor"
 	flavor.text = "The soil kept the potatoes. It did not keep them still."
-	flavor.add_theme_color_override("font_color", Color("b3a18c"))
 	titles.add_child(flavor)
-	brain_icon = TextureRect.new()
-	brain_icon.name = "BrainIcon"
-	brain_icon.texture = load("res://assets/placeholders/brain.png")
-	brain_icon.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	brain_icon.custom_minimum_size = Vector2(48, 48)
-	brain_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	brain_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	top.add_child(brain_icon)
+	resource_pill = PanelContainer.new()
+	resource_pill.name = "ResourcePill"
+	resource_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	resource_pill.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var pill_box := StyleBoxTexture.new()
+	pill_box.texture = PILL_TEX
+	pill_box.texture_margin_left = 36
+	pill_box.texture_margin_right = 36
+	pill_box.texture_margin_top = 24
+	pill_box.texture_margin_bottom = 24
+	pill_box.content_margin_left = 16
+	pill_box.content_margin_right = 16
+	pill_box.content_margin_top = 6
+	pill_box.content_margin_bottom = 6
+	resource_pill.add_theme_stylebox_override("panel", pill_box)
+	var counts := HBoxContainer.new()
+	counts.alignment = BoxContainer.ALIGNMENT_CENTER
+	counts.add_theme_constant_override("separation", 8)
+	resource_pill.add_child(counts)
+	brain_icon = _hud_icon("BrainIcon", BRAIN_TEX)
+	counts.add_child(brain_icon)
+	brain_count = _hud_count("BrainCount", Color("f8efda"))
+	counts.add_child(brain_count)
+	coin_icon = _hud_icon("CoinIcon", COIN_TEX)
+	counts.add_child(coin_icon)
+	coin_count = _hud_count("CoinCount", Color("ffe14d"))
+	counts.add_child(coin_count)
+	counts.add_child(_hud_icon("EyeIcon", SEED_TEX))
+	eye_count = _hud_count("EyeCount", Color("f8efda"))
+	counts.add_child(eye_count)
+	top.add_child(resource_pill)
+	var gear_gap := Control.new()
+	gear_gap.custom_minimum_size = Vector2(72, 0)
+	top.add_child(gear_gap)
 	money_label = Label.new()
 	money_label.name = "Wallet"
-	money_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	money_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	money_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	money_label.clip_text = false
-	money_label.add_theme_color_override("font_color", Color("f0e2c8"))
-	top.add_child(money_label)
-	var settings_button := Button.new()
-	settings_button.name = "SettingsButton"
-	settings_button.text = "Settings"
-	settings_button.pressed.connect(func() -> void: settings_requested.emit())
-	top.add_child(settings_button)
+	money_label.visible = false
+	add_child(money_label)
+	status_label = Label.new()
+	status_label.name = "Status"
+	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_label.text = FarmHint.line(state)
+	column.add_child(status_label)
 
 	var shake_host := Control.new()
 	shake_host.name = "ShakeHost"
@@ -240,23 +270,17 @@ func _build() -> void:
 	shop_panel.name = "ShopPanel"
 	shop_panel.custom_minimum_size = Vector2(460, 0)
 	shop_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color("2c261f")
-	panel_style.set_border_width_all(1)
-	panel_style.border_color = Color("3d342c")
-	panel_style.content_margin_left = 8
-	panel_style.content_margin_right = 8
-	panel_style.content_margin_top = 6
-	panel_style.content_margin_bottom = 6
-	shop_panel.add_theme_stylebox_override("panel", panel_style)
 	shake_inner.add_child(shop_panel)
 	var shop_col := VBoxContainer.new()
 	shop_col.set_anchors_preset(PRESET_FULL_RECT)
+	shop_col.offset_left = 28
+	shop_col.offset_top = 24
+	shop_col.offset_right = -28
+	shop_col.offset_bottom = -24
 	shop_panel.add_child(shop_col)
 	var shop_title := Label.new()
 	shop_title.name = "ShopTitle"
 	shop_title.text = "Questionable improvements"
-	shop_title.add_theme_color_override("font_color", Color("f0e2c8"))
 	shop_col.add_child(shop_title)
 	var scroll := ScrollContainer.new()
 	scroll.name = "ShopScroll"
@@ -280,26 +304,38 @@ func _build() -> void:
 	var raid := Button.new()
 	raid.name = "RaidButton"
 	raid.text = "Raid the towns"
+	raid.theme_type_variation = &"BattleButton"
 	raid.pressed.connect(func() -> void: raid_requested.emit())
 	bottom.add_child(raid)
 	var crew := Button.new()
 	crew.name = "CrewButton"
 	crew.text = "The crew"
+	crew.theme_type_variation = &"SecondaryButton"
 	crew.pressed.connect(func() -> void: crew_requested.emit())
 	bottom.add_child(crew)
 	var rebirth := Button.new()
 	rebirth.name = "RebirthButton"
 	rebirth.text = "Rebirth"
+	rebirth.theme_type_variation = &"SecondaryButton"
 	rebirth.pressed.connect(func() -> void: rebirth_requested.emit())
 	bottom.add_child(rebirth)
-	status_label = Label.new()
-	status_label.name = "Status"
-	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status_label.add_theme_color_override("font_color", Color("b3a18c"))
-	status_label.text = FarmHint.line(state)
-	bottom.add_child(status_label)
-
+	var settings_button := Button.new()
+	settings_button.name = "SettingsButton"
+	settings_button.text = ""
+	settings_button.flat = true
+	settings_button.icon = GEAR_TEX
+	settings_button.expand_icon = true
+	settings_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	settings_button.custom_minimum_size = Vector2(64, 64)
+	settings_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	settings_button.offset_left = -88
+	settings_button.offset_top = 24
+	settings_button.offset_right = -24
+	settings_button.offset_bottom = 88
+	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+		settings_button.add_theme_stylebox_override(state_name, StyleBoxEmpty.new())
+	settings_button.pressed.connect(func() -> void: settings_requested.emit())
+	add_child(settings_button)
 	_hold = Timer.new()
 	_hold.one_shot = true
 	_hold.timeout.connect(_on_hold_done)
@@ -314,8 +350,7 @@ func _layout_iso() -> void:
 	var box := ShellLayout.name_box(_font_px(), _longest_name())
 	var step := ShellLayout.pitch(box)
 	var plot_size := ShellLayout.plot_size(box)
-	var extra := maxf(0.0, box.y - 36.0)
-	var foot := Vector2(140.0, 160.0 + extra)
+	var foot := ShellLayout.plot_anchor(box)
 	var min_p := Vector2(INF, INF)
 	var max_p := Vector2(-INF, -INF)
 	var spots: Array[Vector2] = []
@@ -398,35 +433,91 @@ func _to_local(point: Vector2) -> Vector2:
 	return get_global_transform().affine_inverse() * point
 
 
-func _spawn_number(index: int, text: String, motion: bool) -> void:
-	if text == "" or index < 0 or index >= plot_nodes.size():
+func _spawn_number(index: int, gain: Gain, mode: String, motion: bool) -> void:
+	if gain == null or index < 0 or index >= plot_nodes.size():
+		return
+	var stack := VBoxContainer.new()
+	stack.name = "HarvestPopup"
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.z_index = 100
+	stack.add_theme_constant_override("separation", 0)
+	if gain.brains > 0.0:
+		stack.add_child(_gain_label("+%s brains" % BigNumber.format(gain.brains, mode), Color("e17d86")))
+	if gain.coins > 0.0:
+		stack.add_child(_gain_label("+%s coins" % BigNumber.format(gain.coins, mode), Color("ffe14d")))
+	if stack.get_child_count() == 0:
 		return
 	var plot := plot_nodes[index] as Control
-	var label := Label.new()
-	label.text = text
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.z_index = 70
-	label.add_theme_color_override("font_color", Color("f0e2c8"))
-	label.position = _to_local(plot.get_global_rect().get_center()) + Vector2(-48, -36)
-	add_child(label)
-	_numbers.append(label)
+	add_child(stack)
+	var bounds := stack.get_combined_minimum_size()
+	stack.size = bounds
+	stack.position = _harvest_popup_position(plot, bounds)
+	_numbers.append(stack)
 	while _numbers.size() > 4:
 		_retire_number(_numbers[0])
 	if not motion:
 		get_tree().create_timer(0.8).timeout.connect(func() -> void:
-			_retire_number(label)
+			_retire_number(stack)
 		)
 		return
 	var tween := create_tween()
 	tween.set_parallel(true)
-	tween.tween_property(label, "position", label.position + Vector2(0, -28), 0.45)
-	tween.tween_property(label, "modulate:a", 0.0, 0.45)
+	tween.tween_property(stack, "position", stack.position + Vector2(0, -40), 0.8)
+	tween.tween_property(stack, "modulate:a", 0.0, 0.8)
 	tween.chain().tween_callback(func() -> void:
-		_retire_number(label)
+		_retire_number(stack)
 	)
 
 
-func _retire_number(label: Label) -> void:
+func _harvest_popup_position(plot: Control, bounds: Vector2) -> Vector2:
+	var soil := plot.get_node_or_null("SoilPatch") as Control
+	var tile := soil.get_global_rect() if soil != null else plot.get_global_rect()
+	var top_left := tile.position + Vector2(tile.size.x * 0.5 - bounds.x * 0.5, -48.0)
+	var bottom := top_left.y + bounds.y
+	for node in find_children("CropName", "Label", true, false):
+		var label := node as Control
+		if label == null or not label.is_visible_in_tree():
+			continue
+		var name_rect := label.get_global_rect()
+		if top_left.x + bounds.x <= name_rect.position.x or top_left.x >= name_rect.end.x:
+			continue
+		var cap := name_rect.position.y - 4.0
+		if bottom > cap:
+			bottom = cap
+	top_left.y = bottom - bounds.y
+	return _to_local(top_left)
+
+
+func _gain_label(text: String, color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_outline_color", Color("150801"))
+	label.add_theme_constant_override("outline_size", 4)
+	return label
+
+
+func _hud_icon(node_name: String, texture: Texture2D) -> TextureRect:
+	var icon := TextureRect.new()
+	icon.name = node_name
+	icon.texture = texture
+	icon.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	icon.custom_minimum_size = Vector2(32, 32)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	return icon
+
+
+func _hud_count(node_name: String, color: Color) -> Label:
+	var label := Label.new()
+	label.name = node_name
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_color_override("font_color", color)
+	return label
+
+
+func _retire_number(label: Control) -> void:
 	if not is_instance_valid(label):
 		return
 	var at := _numbers.find(label)
@@ -486,6 +577,7 @@ func _rebuild_shop() -> void:
 		var button := Button.new()
 		button.name = "Buy_%s" % id
 		button.text = offer.button
+		button.theme_type_variation = &"PrimaryFlat"
 		button.disabled = offer.disabled
 		button.tooltip_text = offer.tip
 		if settings.hold_to_confirm:

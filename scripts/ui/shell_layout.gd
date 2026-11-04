@@ -1,7 +1,11 @@
 extends RefCounted
 class_name ShellLayout
 
-const NAME_WIDTH := 264.0
+const TILE := 192.0
+const FRAME := 256.0
+const GAP := 8.0
+const BAR := 8.0
+const NAME_WIDTH := 192.0
 const BASE_BAND := 36.0
 const BASE_FONT := 28.0
 const DESIGN := Vector2(1920, 1080)
@@ -16,14 +20,22 @@ static func name_box(font_px: int, sample: String) -> Vector2:
 	return Vector2(NAME_WIDTH, float(line_h * lines))
 
 
+static func potato_scale() -> float:
+	# 1.5x the 128px frame. The diamond inside the 256 sheet is about 180px.
+	return TILE / FRAME
+
+
 static func plot_size(box: Vector2) -> Vector2:
-	var extra := maxf(0.0, box.y - BASE_BAND)
-	return Vector2(280, 230 + extra)
+	return Vector2(TILE, box.y + GAP + TILE + GAP + BAR)
+
+
+static func plot_anchor(box: Vector2) -> Vector2:
+	return Vector2(TILE * 0.5, box.y + GAP + TILE * 0.5)
 
 
 static func pitch(box: Vector2) -> Vector2:
-	var tile_h := maxf(130.0, (box.y + 10.0) * 2.0)
-	return Vector2(250.0, tile_h)
+	var extra := maxf(0.0, box.y - BASE_BAND)
+	return Vector2(180.0, 120.0 + extra)
 
 
 static func hero(canvas: Vector2, field_size: Vector2) -> Vector2:

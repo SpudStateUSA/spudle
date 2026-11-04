@@ -4,6 +4,7 @@ var catalog: Catalog
 var state: FarmState
 var settings: GameSettings
 var view: FarmView
+var title: TitleScreen
 var menu: SettingsMenu
 var picker: RaidPicker
 var crew_card: CrewCard
@@ -28,6 +29,9 @@ var confirm_card: Panel
 var notice_card: Panel
 var _hover: BaseButton
 var _pressed: BaseButton
+var _screen := "title"
+var _pending_away: Dictionary = {}
+var _pending_raid: Dictionary = {}
 
 
 func _ready() -> void:
@@ -59,9 +63,20 @@ func _ready() -> void:
 	var pending := Raid.finish_pending(catalog, state)
 	if not capture:
 		SaveGame.write(state)
+	title = TitleScreen.new()
+	title.name = "TitleScreen"
+	title.set_anchors_preset(PRESET_FULL_RECT)
+	add_child(title)
+	title.play_pressed.connect(_enter_farm)
+	title.settings_pressed.connect(_toggle_settings)
+	title.quit_pressed.connect(func() -> void:
+		_stamp_and_save()
+		get_tree().quit()
+	)
 	view = FarmView.new()
 	view.name = "FarmView"
 	view.set_anchors_preset(PRESET_FULL_RECT)
+	view.visible = false
 	add_child(view)
 	view.setup(catalog, state, settings)
 	view.collect_plot.connect(_on_collect)
@@ -85,6 +100,10 @@ func _ready() -> void:
 	overlay.add_child(menu)
 	menu.setup(settings, DisplayServer.screen_get_size())
 	menu.closed.connect(func() -> void: menu.visible = false)
+	menu.quit_requested.connect(func() -> void:
+		_stamp_and_save()
+		get_tree().quit()
+	)
 	menu.changed.connect(_on_settings_changed)
 	picker = RaidPicker.new()
 	picker.name = "RaidPicker"
@@ -123,15 +142,12 @@ func _ready() -> void:
 	battle.finished.connect(_on_battle_finished)
 	battle.hit_landed.connect(func() -> void: _cue(SoundTable.HIT))
 	battle.dismissed.connect(func() -> void: battle.visible = false)
-	if bool(pending.get("ok", false)) and not capture:
-		view.refresh()
-		battle.catalog = catalog
-		battle.settings = settings
-		battle.show_results(pending)
-		_cue(SoundTable.PANEL)
-	if settings.show_offline_popup and int(report.cycles) > 0 and not capture:
-		_show_away(report)
+	# CanvasLayer sits between this Control and the cards, so the theme stops there.
+	_apply_theme()
+	_pending_raid = pending if bool(pending.get("ok", false)) else {}
+	_pending_away = report if settings.show_offline_popup and int(report.cycles) > 0 else {}
 	if capture:
+		_enter_farm()
 		view.pose_for_shot()
 
 
@@ -155,8 +171,31 @@ func apply_window_size(size: Vector2i) -> void:
 	_apply_theme()
 
 
+func _enter_farm() -> void:
+	if _screen == "farm":
+		return
+	_screen = "farm"
+	if title != null:
+		title.visible = false
+	if view != null:
+		view.visible = true
+		view.refresh()
+	if not _pending_raid.is_empty() and not capture:
+		battle.catalog = catalog
+		battle.settings = settings
+		battle.show_results(_pending_raid)
+		_cue(SoundTable.PANEL)
+		_pending_raid = {}
+	if not _pending_away.is_empty() and not capture:
+		_show_away(_pending_away)
+		_pending_away = {}
+
+
 func _process(delta: float) -> void:
 	if state == null or catalog == null or catalog.error != "":
+		return
+	if _screen != "farm":
+		_track_pointer()
 		return
 	if not paused:
 		Farm.advance(catalog, state, delta * sim_scale)
@@ -504,7 +543,11 @@ func _toggle_settings() -> void:
 
 func _apply_theme() -> void:
 	var px := DisplayScale.font_size(settings.ui_scale, settings.text_size, DisplayServer.screen_get_scale())
-	self.theme = ShellTheme.build(px)
+	var next := ShellTheme.build(px)
+	self.theme = next
+	for node in [title, view, menu, picker, crew_card, lab_card, rebirth_card, battle, away, confirm, notice]:
+		if node != null:
+			node.theme = next
 
 
 func _show_away(report: Dictionary) -> void:
@@ -526,7 +569,7 @@ func _show_away(report: Dictionary) -> void:
 func _build_away(overlay: CanvasLayer) -> void:
 	away = _dimmer("AwayPopup")
 	overlay.add_child(away)
-	away_card = _dialog_card(Color("c6d36a"))
+	away_card = _dialog_card()
 	away_card.name = "AwayCard"
 	away.add_child(away_card)
 	var box := _dialog_box(away_card)
@@ -535,13 +578,11 @@ func _build_away(overlay: CanvasLayer) -> void:
 	title.text = "While you were away"
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.clip_text = false
-	title.add_theme_color_override("font_color", Color("f0e2c8"))
 	box.add_child(title)
 	away_body = Label.new()
 	away_body.name = "AwayBody"
 	away_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	away_body.clip_text = false
-	away_body.add_theme_color_override("font_color", Color("f0e2c8"))
 	box.add_child(away_body)
 	var dismiss := Button.new()
 	dismiss.name = "AwayDismiss"
@@ -553,13 +594,12 @@ func _build_away(overlay: CanvasLayer) -> void:
 func _build_confirm(overlay: CanvasLayer) -> void:
 	confirm = _dimmer("ConfirmSpend")
 	overlay.add_child(confirm)
-	confirm_card = _dialog_card(Color("d4b15a"))
+	confirm_card = _dialog_card()
 	confirm.add_child(confirm_card)
 	var box := _dialog_box(confirm_card)
 	confirm_body = Label.new()
 	confirm_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	confirm_body.clip_text = false
-	confirm_body.add_theme_color_override("font_color", Color("f0e2c8"))
 	box.add_child(confirm_body)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -578,6 +618,7 @@ func _build_confirm(overlay: CanvasLayer) -> void:
 	var no := Button.new()
 	no.name = "ConfirmNo"
 	no.text = "Keep it"
+	no.theme_type_variation = &"SecondaryButton"
 	no.pressed.connect(func() -> void:
 		pending_buy = ""
 		confirm.visible = false
@@ -588,16 +629,16 @@ func _build_confirm(overlay: CanvasLayer) -> void:
 func _build_notice(overlay: CanvasLayer) -> void:
 	notice = _dimmer("LaterNotice")
 	overlay.add_child(notice)
-	notice_card = _dialog_card(Color("3d342c"))
+	notice_card = _dialog_card()
 	notice.add_child(notice_card)
 	var box := _dialog_box(notice_card)
 	notice_body = Label.new()
 	notice_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notice_body.clip_text = false
-	notice_body.add_theme_color_override("font_color", Color("f0e2c8"))
 	box.add_child(notice_body)
 	var close := Button.new()
 	close.text = "Fine"
+	close.theme_type_variation = &"SecondaryButton"
 	close.pressed.connect(func() -> void: notice.visible = false)
 	box.add_child(close)
 
@@ -619,14 +660,10 @@ func _dimmer(node_name: String) -> Panel:
 	return dimmer
 
 
-func _dialog_card(border: Color) -> Panel:
+func _dialog_card() -> Panel:
 	var card := Panel.new()
 	card.set_anchors_preset(Control.PRESET_CENTER)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("241c16")
-	style.set_border_width_all(1)
-	style.border_color = border
-	card.add_theme_stylebox_override("panel", style)
+	card.custom_minimum_size = Vector2(520, 280)
 	return card
 
 
@@ -634,7 +671,7 @@ func _dialog_box(card: Panel) -> VBoxContainer:
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-		margin.add_theme_constant_override(side, 16)
+		margin.add_theme_constant_override(side, 28)
 	card.add_child(margin)
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL

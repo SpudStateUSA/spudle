@@ -47,3 +47,4 @@ Each feature file starts with an H1 and one paragraph. Then four H2 sections, in
 - [Rebirth](./rebirth.md) covers the eyes card and a new life that has not earned one.
 - [Regions](./regions.md) covers the salt fen and cinder terrace locks on the raid list.
 - [Hero rig](./rig.md) covers the cutout hero idling on the farm and walking in a fight.
+- [Art kit](./art.md) covers the shared Theme, title logo, plot sheets, and hero body paths.

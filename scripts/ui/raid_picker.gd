@@ -55,18 +55,13 @@ func _build() -> void:
 	_card.offset_top = -320
 	_card.offset_right = 460
 	_card.offset_bottom = 320
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("241c16")
-	style.set_border_width_all(1)
-	style.border_color = Color("c6d36a")
-	style.content_margin_left = 16
-	style.content_margin_right = 16
-	style.content_margin_top = 12
-	style.content_margin_bottom = 12
-	_card.add_theme_stylebox_override("panel", style)
 	add_child(_card)
 	var columns := HBoxContainer.new()
 	columns.set_anchors_preset(PRESET_FULL_RECT)
+	columns.offset_left = 28
+	columns.offset_top = 24
+	columns.offset_right = -28
+	columns.offset_bottom = -24
 	columns.add_theme_constant_override("separation", 16)
 	_card.add_child(columns)
 	var left := VBoxContainer.new()
@@ -96,6 +91,7 @@ func _build() -> void:
 	var back := Button.new()
 	back.name = "RaidClose"
 	back.text = "Stay home"
+	back.theme_type_variation = &"SecondaryButton"
 	back.pressed.connect(func() -> void:
 		visible = false
 		closed.emit()
@@ -104,6 +100,7 @@ func _build() -> void:
 	_march = Button.new()
 	_march.name = "MarchButton"
 	_march.text = "March"
+	_march.theme_type_variation = &"BattleButton"
 	_march.pressed.connect(_emit_march)
 	row.add_child(_march)
 
@@ -144,6 +141,7 @@ func _fill() -> void:
 			var open_town := Raid.town_unlocked(catalog, state, town)
 			button.text = town_name if open_town else "Locked. " + town_name
 			button.disabled = not open_town
+			button.theme_type_variation = &"SecondaryButton"
 			button.pressed.connect(_select_town.bind(id))
 			_towns.add_child(button)
 			if not open_town:
@@ -199,6 +197,7 @@ func _fill() -> void:
 		var minus := Button.new()
 		minus.name = "SquadMinus_" + id
 		minus.text = "-"
+		minus.theme_type_variation = &"SecondaryButton"
 		minus.disabled = int(_squad.get(id, 0)) <= 0
 		minus.pressed.connect(_change.bind(id, -1))
 		line.add_child(minus)
@@ -211,6 +210,7 @@ func _fill() -> void:
 		var plus := Button.new()
 		plus.name = "SquadPlus_" + id
 		plus.text = "+"
+		plus.theme_type_variation = &"SecondaryButton"
 		plus.disabled = _squad_total() >= cap or int(_squad.get(id, 0)) >= have
 		plus.pressed.connect(_change.bind(id, 1))
 		line.add_child(plus)

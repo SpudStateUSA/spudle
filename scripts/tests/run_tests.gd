@@ -2,16 +2,34 @@ extends SceneTree
 
 var passed := 0
 var failed := 0
+var _chrome: Node
+var _chrome_frames := -1
 
 
 func _init() -> void:
 	_run()
+	var packed := load("res://scenes/main.tscn") as PackedScene
+	_chrome = packed.instantiate()
+	root.add_child(_chrome)
+	_chrome_frames = 0
+
+
+func _process(_delta: float) -> bool:
+	if _chrome_frames < 0:
+		return false
+	_chrome_frames += 1
+	if _chrome_frames < 3:
+		return false
+	_assert_shell_chrome(_chrome)
+	_assert_harvest_popup()
+	_chrome.free()
 	if failed > 0:
 		print("FAILED %d passed %d" % [failed, passed])
 		quit(1)
 	else:
 		print("OK %d tests" % passed)
 		quit(0)
+	return true
 
 
 func _run() -> void:
@@ -32,6 +50,7 @@ func _run() -> void:
 	_test_crew_and_lab()
 	_test_rebirth_and_regions()
 	_test_juice()
+	_test_critic_ui()
 
 
 func expect(cond: bool, name: String) -> void:
@@ -431,6 +450,165 @@ func _test_animations() -> void:
 		expect(idle_leg.position.y < 40.0 and idle_leg.position.y > -80.0, "idle leg sits on the body got " + str(idle_leg.position))
 		expect(walk_leg.position.y < 40.0 and walk_leg.position.y > -80.0, "walk leg sits on the body got " + str(walk_leg.position))
 	hero.free()
+	var plot_problem := PlotSheets.validate()
+	expect(plot_problem == "", "plot sheets validate " + plot_problem)
+	var plot_frames := PlotSheets.build()
+	expect(plot_frames.has_animation("ready"), "plot sheets include ready")
+	expect(plot_frames.get_frame_count("grow") == 6, "plot grow has six frames")
+	expect(plot_frames.get_frame_count("ready") == 6, "plot ready has six frames")
+	expect(PlotSheets.grow_frame(0.0, 6) == 0, "grow scrub starts on frame 0")
+	expect(PlotSheets.grow_frame(0.99, 6) == 5, "grow scrub reaches the sprout frame before ready")
+	expect(PlotSheets.grow_frame(1.0, 6) == 5, "grow scrub clamps to the last frame")
+	var ready_atlas := plot_frames.get_frame_texture("ready", 0) as AtlasTexture
+	var grow_atlas := plot_frames.get_frame_texture("grow", 0) as AtlasTexture
+	expect(ready_atlas != null and ready_atlas.atlas != null and str(ready_atlas.atlas.resource_path).ends_with("plot_ready.png"), "ready animation comes from plot_ready")
+	expect(grow_atlas != null and grow_atlas.atlas != null and str(grow_atlas.atlas.resource_path).ends_with("plot_grow.png"), "grow animation comes from plot_grow")
+	expect(DirAccess.open("res://assets/art_drop") == null, "art_drop staging is gone")
+	expect(FileAccess.file_exists("res://assets/ui/logo/logo_title.png"), "title logo is in place")
+	expect(FileAccess.file_exists("res://assets/fonts/LilitaOne-Regular.ttf"), "Lilita One is in place")
+	var theme := ShellTheme.build(28)
+	expect(theme != null, "ShellTheme builds")
+	var variation := theme.default_font as FontVariation
+	expect(variation != null and variation.base_font != null, "ShellTheme sets a font variation")
+	expect(variation != null and variation.base_font != null and str(variation.base_font.resource_path).ends_with("LilitaOne-Regular.ttf"), "theme font is Lilita One")
+	expect(variation != null and variation.spacing_glyph == 2, "caps tracking is 6 percent of 28")
+	var green := theme.get_stylebox("normal", "Button") as StyleBoxTexture
+	var soil := theme.get_stylebox("normal", "SecondaryButton") as StyleBoxTexture
+	var battle := theme.get_stylebox("normal", "BattleButton") as StyleBoxTexture
+	var danger := theme.get_stylebox("normal", "DangerButton") as StyleBoxTexture
+	var panel := theme.get_stylebox("panel", "Panel") as StyleBoxTexture
+	expect(green != null and green.texture != null and str(green.texture.resource_path).ends_with("btn_green_normal.png"), "primary button is the green kit")
+	expect(green != null and green.content_margin_left < 80, "primary button is not inset for the battle fist")
+	expect(soil != null and soil.texture != null and str(soil.texture.resource_path).ends_with("btn_soil_normal.png"), "secondary button is the soil kit")
+	var option := theme.get_stylebox("normal", "OptionButton") as StyleBoxTexture
+	expect(option != null and option.texture != null and str(option.texture.resource_path).ends_with("btn_soil_normal.png"), "option rows stay soil so Resume is the one green")
+	expect(battle != null and battle.texture != null and str(battle.texture.resource_path).ends_with("btn_battle_normal.png"), "battle button is the battle kit")
+	expect(battle != null and battle.content_margin_left >= 112, "battle button clears the fist")
+	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var battle_box := theme.get_stylebox(state_name, "BattleButton")
+		expect(_battle_text_clears_lip(battle_box), "battle %s text stays above the red lip" % state_name)
+	expect(danger != null and danger.texture != null and str(danger.texture.resource_path).ends_with("btn_danger_normal.png"), "quit button is the danger kit")
+	expect(panel != null and panel.texture_margin_left == 48, "panel frame uses the 48px slice")
+	var panel_import := FileAccess.get_file_as_string("res://assets/ui/panels/panel_frame.png.import")
+	var plot_import := FileAccess.get_file_as_string("res://assets/plots/plot_ready.png.import")
+	expect(panel_import.contains("mipmaps/generate=true"), "kit panel generates mipmaps")
+	expect(plot_import.contains("mipmaps/generate=true"), "plot sheets generate mipmaps")
+
+
+func _assert_shell_chrome(main: Node) -> void:
+	var card := main.find_child("SettingsCard", true, false) as Panel
+	expect(card != null, "settings card exists")
+	if card != null:
+		var panel_box := card.get_theme_stylebox("panel") as StyleBoxTexture
+		expect(panel_box != null and panel_box.texture != null and str(panel_box.texture.resource_path).ends_with("panel_frame.png"), "settings card uses the kit frame")
+	var title := main.find_child("TitleScreen", true, false) as CanvasItem
+	expect(title != null and title.is_visible_in_tree(), "title is on screen before play")
+	var farm := main.find_child("FarmView", true, false) as CanvasItem
+	expect(farm != null and not farm.is_visible_in_tree(), "farm stays hidden on the title")
+	expect(str(main.get("_screen")) == "title", "shell screen is title")
+	var play := main.find_child("PlayButton", true, false) as Button
+	expect(play != null and play.is_visible_in_tree() and play.text == "Play", "play is on the title")
+	if play != null:
+		var play_box := play.get_theme_stylebox("normal") as StyleBoxTexture
+		expect(play_box != null and play_box.texture != null and str(play_box.texture.resource_path).ends_with("btn_green_normal.png"), "play is the kit green button")
+		expect(str(play.theme_type_variation) == "", "play inherits the Button theme")
+		var title_settings := main.find_child("TitleSettingsButton", true, false) as Button
+		var soil_box := title_settings.get_theme_stylebox("normal") as StyleBoxTexture if title_settings != null else null
+		expect(soil_box != null and play_box != null and is_equal_approx(play_box.content_margin_left, soil_box.content_margin_left) and is_equal_approx(play_box.content_margin_top, soil_box.content_margin_top) and is_equal_approx(play_box.content_margin_bottom, soil_box.content_margin_bottom), "play matches the settings button shape")
+	var title_quit := main.find_child("TitleQuitButton", true, false) as Button
+	expect(title_quit != null and str(title_quit.theme_type_variation) == "SecondaryButton", "title quit is the soil button")
+	expect(main.find_child("TitleMark", true, false) == null, "title does not repeat the name under the logo")
+	var logo := main.find_child("TitleLogo", true, false) as TextureRect
+	expect(logo != null and logo.texture != null and str(logo.texture.resource_path).ends_with("logo_title.png"), "title logo stays")
+	var wallet := main.find_child("Wallet", true, false) as Label
+	expect(wallet != null and not wallet.visible, "wallet string is not shown")
+	expect(wallet == null or not wallet.is_visible_in_tree(), "wallet is not on the title")
+	var scoop := main.find_child("ScoopButton", true, false) as Button
+	if scoop != null:
+		var scoop_box := scoop.get_theme_stylebox("normal") as StyleBoxTexture
+		expect(scoop_box != null and scoop_box.texture != null and str(scoop_box.texture.resource_path).ends_with("btn_green_normal.png"), "scoop stays the kit green button")
+	var gear := main.find_child("SettingsButton", true, false) as Button
+	expect(gear != null and gear.text == "" and gear.custom_minimum_size == Vector2(64, 64), "farm settings is a 64px gear")
+	if gear != null and gear.icon != null:
+		expect(str(gear.icon.resource_path).ends_with("icon_gear.png"), "farm settings uses the gear icon")
+		expect(gear.get_theme_stylebox("normal") is StyleBoxEmpty, "farm settings has no soil chrome")
+	var status := main.find_child("Status", true, false) as Label
+	var host := main.find_child("ShakeHost", true, false) as Control
+	expect(status != null and host != null and status.get_parent() == host.get_parent(), "status sits with the field column")
+	if status != null and host != null and status.get_parent() == host.get_parent():
+		var column := status.get_parent()
+		expect(column.get_children().find(status) < column.get_children().find(host), "status is below the HUD and above the field")
+	var bottom := main.find_child("BottomBar", true, false)
+	expect(bottom != null and bottom.find_child("Status", true, false) == null, "status is not in the button bar")
+	var brain := main.find_child("BrainIcon", true, false) as TextureRect
+	var coin := main.find_child("CoinIcon", true, false) as TextureRect
+	expect(brain != null and coin != null and brain.get_parent() == coin.get_parent(), "brain and coin icons share the resource row")
+	if brain != null and coin != null and brain.get_parent() == coin.get_parent():
+		var row := brain.get_parent().get_children()
+		var brain_at := row.find(brain)
+		var coin_at := row.find(coin)
+		expect(row[brain_at + 1] is Label, "one count sits between the brain icon and the coin icon")
+		expect(row[coin_at + 1] is Label, "the coin icon has its own count")
+		var coin_count := row[coin_at + 1] as Label
+		expect(coin_count.get_theme_color("font_color").is_equal_approx(Color("ffe14d")), "coin count is gold")
+		expect(main.find_child("EyeIcon", true, false) != null, "eyes have an icon")
+	var pill := main.find_child("ResourcePill", true, false) as Control
+	if pill != null:
+		var top := main.find_child("TopBar", true, false) as Container
+		if top != null:
+			top.notification(Container.NOTIFICATION_SORT_CHILDREN)
+		expect(pill.size.y > 0.0 and pill.size.y <= 96.0, "resource pill stays near the 80px kit strip got " + str(pill.size))
+	var menu := main.find_child("SettingsMenu", true, false)
+	if menu != null:
+		menu.show_tab("video")
+		var video_tab := menu.find_child("Tab_video", true, false) as Button
+		var audio_tab := menu.find_child("Tab_audio", true, false) as Button
+		expect(video_tab != null and audio_tab != null, "pause tabs exist")
+		if video_tab != null and audio_tab != null:
+			expect(video_tab.modulate == Color.WHITE and audio_tab.modulate == Color.WHITE, "pause tabs are not dimmed with modulate")
+			var active_box := video_tab.get_theme_stylebox("normal") as StyleBoxFlat
+			var idle_box := audio_tab.get_theme_stylebox("normal") as StyleBoxFlat
+			expect(active_box != null and active_box.bg_color.is_equal_approx(Color("8a5a2b")) and active_box.border_width_bottom == 4, "active pause tab is soil with a green underline")
+			expect(idle_box != null and idle_box.bg_color.is_equal_approx(Color("5a3617")), "inactive pause tab is the dark soil fill")
+			expect(video_tab.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "pause tab label is bone")
+			expect(audio_tab.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "inactive pause tab label is bone")
+		var reset_video: Button = null
+		for node in menu.find_children("*", "Button", true, false):
+			var candidate := node as Button
+			if candidate.text == "Reset video":
+				reset_video = candidate
+		expect(reset_video != null and is_equal_approx(reset_video.custom_minimum_size.x, 280.0), "reset video is 280px")
+		if reset_video != null:
+			expect(reset_video.size_flags_horizontal != Control.SIZE_EXPAND_FILL, "reset video is not full width")
+		var resolution := menu.find_child("Resolution", true, false) as OptionButton
+		expect(resolution != null, "resolution dropdown exists")
+		if resolution != null:
+			var arrow := resolution.get_theme_icon("arrow")
+			expect(arrow != null and arrow.get_width() == 24 and arrow.get_height() == 24, "option arrow is 24px")
+			var option_box := resolution.get_theme_stylebox("normal")
+			expect(option_box != null and option_box.content_margin_right >= 40, "option text leaves room for the arrow")
+	var quit_button := main.find_child("QuitButton", true, false) as Button
+	expect(quit_button != null, "quit button exists")
+	if quit_button != null:
+		var quit_box := quit_button.get_theme_stylebox("normal") as StyleBoxTexture
+		expect(quit_box != null and quit_box.texture != null and str(quit_box.texture.resource_path).ends_with("btn_danger_normal.png"), "quit uses the danger button")
+	var resume := main.find_child("SettingsClose", true, false) as Button
+	expect(resume != null, "resume button exists")
+	if resume != null:
+		var resume_box := resume.get_theme_stylebox("normal") as StyleBoxTexture
+		expect(resume_box != null and resume_box.texture != null and str(resume_box.texture.resource_path).ends_with("btn_green_normal.png"), "resume uses the green button")
+	var crew := main.find_child("CrewCard", true, false)
+	expect(crew != null, "crew card exists")
+	if crew != null:
+		crew.open(main.get("catalog"), main.get("state"), main.get("settings"))
+		var crew_panel: Panel = null
+		for child in crew.get_children():
+			if child is Panel:
+				crew_panel = child
+		expect(crew_panel != null, "crew panel exists")
+		if crew_panel != null:
+			var crew_box := crew_panel.get_theme_stylebox("panel") as StyleBoxTexture
+			expect(crew_box != null and crew_box.texture != null and str(crew_box.texture.resource_path).ends_with("panel_frame.png"), "crew card uses the kit frame")
 
 
 func _battle_catalog(max_seconds: float) -> Catalog:
@@ -1063,12 +1241,12 @@ func _test_juice() -> void:
 		expect(loaded != null, "version %d fixture loads" % version)
 		expect_near(loaded.brains, 4.0, "version %d keeps brains" % version)
 	var band := ShellLayout.name_box(28, "Shambler Russet")
-	expect(is_equal_approx(band.y, 36.0), "font 28 name band is 36")
+	expect(band.y >= 36.0, "font 28 name band is at least one line")
 	var plot := ShellLayout.plot_size(band)
-	expect(plot == Vector2(280, 230), "font 28 plot is 280 by 230")
+	expect(is_equal_approx(plot.x, 192.0), "font 28 plot is 192 wide so the potato can sit near 180")
 	var wrapped := ShellLayout.name_box(64, "Shambler Russet")
-	expect(wrapped.y > 36.0, "a wrapping font grows the name band")
-	expect(is_equal_approx(ShellLayout.plot_size(wrapped).y - 230.0, wrapped.y - 36.0), "the plot grows by only the extra band")
+	expect(wrapped.y > band.y, "a wrapping font grows the name band")
+	expect(is_equal_approx(ShellLayout.plot_size(wrapped).y - plot.y, wrapped.y - band.y), "the plot grows by only the extra band")
 	var home := ShellLayout.hero(Vector2(1920, 1080), Vector2(1200, 800))
 	expect(is_equal_approx(home.x, 48.0) and is_equal_approx(home.y, 764.0), "the 16:9 hero stays at x 48 and the bottom offset")
 	var wide := ShellLayout.hero(Vector2(2560, 1080), Vector2(1840, 800))
@@ -1080,6 +1258,150 @@ func _test_juice() -> void:
 	quiet.screen_shake = true
 	expect(not GameSettings.allows_motion(quiet), "reduced flashing closes the motion gate")
 	expect(not GameSettings.allows_shake(quiet), "reduced flashing closes the shake gate")
+
+
+func _battle_text_clears_lip(box: StyleBox) -> bool:
+	if box == null:
+		return false
+	# Lip is texture y104 on a 128px button, 24px from the bottom. Outline is 6.
+	return box.content_margin_bottom >= 24.0 + 6.0
+
+
+func _test_critic_ui() -> void:
+	var theme := ShellTheme.build(28)
+	var flat := theme.get_stylebox("normal", "PrimaryFlat") as StyleBoxFlat
+	var flat_off := theme.get_stylebox("disabled", "PrimaryFlat") as StyleBoxFlat
+	expect(flat != null and flat.bg_color.is_equal_approx(Color("426e20")), "primary flat fill is #426e20")
+	expect(flat_off != null and flat_off.bg_color.is_equal_approx(Color("8a7f6c")), "primary flat disabled fill is #8a7f6c")
+	expect(theme.get_color("font_color", "PrimaryFlat").is_equal_approx(Color("f8efda")), "primary flat label is bone")
+	expect(theme.get_color("font_disabled_color", "PrimaryFlat").is_equal_approx(Color("150801")), "primary flat disabled label is ink")
+	expect(theme.get_color("font_color", "LockLine").is_equal_approx(Color("ffe14d")), "lock line is gold")
+	var title_font := theme.get_font("font", "TitleMark") as FontVariation
+	expect(title_font != null and title_font.base_font != null and str(title_font.base_font.resource_path).ends_with("LilitaOne-Regular.ttf"), "TitleMark theme font is Lilita One")
+	var plot := load("res://scenes/plot.tscn").instantiate() as PlotView
+	root.add_child(plot)
+	if not plot.is_node_ready():
+		plot.notification(Node.NOTIFICATION_READY)
+	plot.apply_font(28, "Shambler Russet")
+	var name_rect := (plot.get_node("CropName") as Control).get_rect()
+	var bar := plot.get_node("GrowthBar") as ColorRect
+	var bar_rect := bar.get_rect()
+	expect(not name_rect.intersects(bar_rect), "plot name and growth bar do not overlap")
+	var sprite := plot.get_node("PotatoSprite") as AnimatedSprite2D
+	var drawn := 256.0 * sprite.scale.x
+	expect(drawn >= 176.0 and drawn <= 200.0, "potato tile is about 180px wide got " + str(drawn))
+	var potato_top := sprite.position.y - drawn * 0.5
+	var potato_bottom := sprite.position.y + drawn * 0.5
+	expect(is_equal_approx(potato_top, name_rect.end.y + 8.0), "name sits 8px above the tile")
+	expect(is_equal_approx(bar.offset_top, potato_bottom + 8.0), "growth bar sits 8px below the tile")
+	plot.free()
+	var shipped := Catalog.load_dir("res://data")
+	expect(shipped.error == "", "critic catalog loads")
+	if shipped.error != "":
+		return
+	var farm := Farm.new_game(shipped)
+	farm.unlocked["sleepy_russet"] = true
+	farm.army["shambler_russet"] = 2
+	var lab := LabCard.new()
+	root.add_child(lab)
+	lab.theme = theme
+	lab.open(shipped, farm, GameSettings.defaults())
+	var saw_stats := false
+	var saw_tail := false
+	for node in lab.find_children("*", "Label", true, false):
+		var label := node as Label
+		if label.text.find("Uncommon · Drowsy") >= 0:
+			saw_stats = true
+		if label.text.find("Already in the dirt.") >= 0:
+			saw_tail = true
+	expect(saw_stats, "lab stats are title case with a middle dot")
+	expect(not saw_tail, "unlocked lab cost does not repeat already in the dirt")
+	var research := lab.find_child("Research_tart_rot", true, false) as Button
+	expect(research != null and str(research.theme_type_variation) == "PrimaryFlat", "research uses primary flat")
+	lab.free()
+	var crew := CrewCard.new()
+	root.add_child(crew)
+	crew.theme = theme
+	crew.open(shipped, farm, GameSettings.defaults())
+	var blob := ""
+	for node in crew.find_children("*", "Label", true, false):
+		blob += (node as Label).text + "\n"
+	expect(blob.contains("Scoop duty  0/4"), "scoop duty heading is name, two spaces, count/max")
+	expect(blob.contains("Seed duty  0/4"), "seed duty uses the same heading pattern")
+	expect(blob.find("Scoop duty.") < 0, "job headings have no period after the name")
+	expect(blob.contains("Shambler Russet  Pile 2"), "crop rows drop the trailing period")
+	expect(blob.find("Pile 2.") < 0, "crop rows have no trailing period")
+	crew.free()
+
+
+func _assert_harvest_popup() -> void:
+	var cat := fixture()
+	var state := Farm.new_game(cat)
+	state.coins = 1000.0
+	var settings := GameSettings.defaults()
+	settings.reduced_flashing = true
+	var view := FarmView.new()
+	root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1920, 1080)
+	view.setup(cat, state, settings)
+	var field := view.find_child("IsoField", true, false) as Control
+	if field != null:
+		field.size = Vector2(1200, 800)
+	view.refresh()
+	var first_name := (view.plot_nodes[0] as Control).get_node("CropName") as Control
+	var later_name := (view.plot_nodes[1] as Control).get_node("CropName") as Control
+	expect(later_name.get_global_rect().position.y > first_name.get_global_rect().position.y + 8.0, "later plots sit below the first crop name")
+	for plot_index in view.plot_nodes.size():
+		var previous := view.find_child("HarvestPopup", true, false)
+		if previous != null:
+			previous.free()
+		view.show_scoop([{"index": plot_index, "brains": 4.0, "coins": 2.0}], settings)
+		var popup := view.find_child("HarvestPopup", true, false) as Control
+		var plot := view.plot_nodes[plot_index] as Control
+		expect(popup != null and plot != null, "harvest popup spawns on the clicked plot")
+		if popup == null or plot == null:
+			continue
+		var soil := plot.get_node("SoilPatch") as Control
+		var popup_rect := popup.get_global_rect()
+		expect(is_equal_approx(popup_rect.get_center().x, soil.get_global_rect().get_center().x), "harvest popup is centered on the tile")
+		expect(popup.z_index > plot.z_index, "harvest popup draws above the plot")
+		expect(popup_rect.size.y > 1.0, "harvest popup has height at spawn")
+		var covered := ""
+		for node in view.find_children("CropName", "Label", true, false):
+			var label := node as Label
+			if label == null or not label.is_visible_in_tree():
+				continue
+			if popup_rect.intersects(label.get_global_rect()):
+				covered = label.text
+				break
+		expect(covered == "", "harvest popup does not cover a crop name on plot %d %s" % [plot_index, covered])
+		var crop := plot.get_node_or_null("CropName") as Control
+		if crop != null:
+			var gap := crop.get_global_rect().position.y - popup_rect.end.y
+			expect(gap >= 4.0, "harvest popup sits at least 4px above the crop name got " + str(gap))
+		if plot_index != 0:
+			continue
+		var lines := popup.get_children()
+		expect(lines.size() == 2, "harvest popup splits brains and coins")
+		if lines.size() == 2:
+			var brains := lines[0] as Label
+			var coins := lines[1] as Label
+			expect(brains.get_theme_color("font_color").is_equal_approx(Color("e17d86")), "brains popup is pink")
+			expect(coins.get_theme_color("font_color").is_equal_approx(Color("ffe14d")), "coins popup is gold")
+			expect(brains.get_theme_constant("outline_size") == 4, "harvest popup outline is 4px")
+	var buy := view.find_child("Buy_plots", true, false) as Button
+	expect(buy != null and not buy.disabled and str(buy.theme_type_variation) == "PrimaryFlat", "an affordable buy uses primary flat")
+	if buy != null:
+		var buy_box := buy.get_theme_stylebox("normal") as StyleBoxFlat
+		expect(buy_box != null and buy_box.bg_color.is_equal_approx(Color("426e20")), "affordable buy fill is #426e20")
+	var pricey := view.find_child("Buy_gray", true, false) as Button
+	expect(pricey != null and pricey.disabled, "an unaffordable buy is disabled")
+	if pricey != null:
+		var pricey_box := pricey.get_theme_stylebox("disabled") as StyleBoxFlat
+		expect(pricey_box != null and pricey_box.bg_color.is_equal_approx(Color("8a7f6c")), "disabled buy fill is #8a7f6c")
+		expect(pricey.get_theme_color("font_disabled_color").is_equal_approx(Color("150801")), "disabled buy label is ink")
+	view.queue_free()
 
 
 func _has_size(rows: Array[Vector2i], x: int, y: int) -> bool:

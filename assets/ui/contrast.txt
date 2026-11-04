@@ -1,0 +1,17 @@
+btn_green_normal	#426e20	5.27:1 vs #f8efda
+btn_green_hover	#477524	4.78:1 vs #f8efda
+btn_green_pressed	#355a1a	6.98:1 vs #f8efda
+btn_green_disabled	#8a7f6c	3.44:1 vs #f8efda
+btn_soil_normal	#8a5a2b	5.13:1 vs #f8efda
+btn_soil_hover	#946231	4.53:1 vs #f8efda
+btn_soil_pressed	#6e4520	7.24:1 vs #f8efda
+btn_soil_disabled	#8a7f6c	3.44:1 vs #f8efda
+btn_battle_normal	#8a5a2b	5.13:1 vs #f8efda
+btn_battle_hover	#946231	4.53:1 vs #f8efda
+btn_battle_pressed	#6e4520	7.24:1 vs #f8efda
+btn_battle_disabled	#8a7f6c	3.44:1 vs #f8efda
+btn_danger_normal	#a04a3a	5.19:1 vs #f8efda
+btn_danger_hover	#a85040	4.72:1 vs #f8efda
+btn_danger_pressed	#7a3a2e	7.42:1 vs #f8efda
+btn_danger_disabled	#8a7f6c	3.44:1 vs #f8efda
+primary green #426e20 vs uncommon #7fc24a: 2.79:1

@@ -3,7 +3,7 @@
 set -euo pipefail
 
 if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
-	printf 'usage: drive.sh <doctor|harvest|milestone|crew|rebirth> [1280x720|3840x2160]\n' >&2
+	printf 'usage: drive.sh <doctor|harvest|milestone|crew|rebirth> [1280x720|1920x1080|3840x2160]\n' >&2
 	exit 2
 fi
 
@@ -14,7 +14,7 @@ case "$JOURNEY" in
 	*) printf 'VERIFY FAIL unknown journey %s\n' "$JOURNEY" >&2; exit 2 ;;
 esac
 case "$SIZE" in
-	1280x720|3840x2160) ;;
+	1280x720|1920x1080|3840x2160) ;;
 	*) printf 'VERIFY FAIL unknown size %s\n' "$SIZE" >&2; exit 2 ;;
 esac
 

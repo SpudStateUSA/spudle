@@ -192,19 +192,23 @@ func _build() -> void:
 	bar.add_child(_time)
 	_rally = Button.new()
 	_rally.name = "RallyButton"
+	_rally.theme_type_variation = &"SecondaryButton"
 	_rally.pressed.connect(press_rally)
 	bar.add_child(_rally)
 	_cheer = Button.new()
 	_cheer.name = "CheerButton"
+	_cheer.theme_type_variation = &"SecondaryButton"
 	_cheer.pressed.connect(press_cheer)
 	bar.add_child(_cheer)
 	_speed = Button.new()
 	_speed.name = "SpeedButton"
+	_speed.theme_type_variation = &"SecondaryButton"
 	_speed.pressed.connect(cycle_speed)
 	bar.add_child(_speed)
 	var skip_button := Button.new()
 	skip_button.name = "SkipButton"
 	skip_button.text = "Skip"
+	skip_button.theme_type_variation = &"SecondaryButton"
 	skip_button.pressed.connect(skip)
 	bar.add_child(skip_button)
 	_results_dim = ColorRect.new()
@@ -224,16 +228,11 @@ func _build() -> void:
 	_results.offset_right = 280
 	_results.offset_bottom = 190
 	_results.mouse_filter = MOUSE_FILTER_STOP
-	var card := StyleBoxFlat.new()
-	card.bg_color = Color("241c16")
-	card.set_border_width_all(1)
-	card.border_color = Color("c6d36a")
-	_results.add_theme_stylebox_override("panel", card)
 	add_child(_results)
 	var results_margin := MarginContainer.new()
 	results_margin.set_anchors_preset(PRESET_FULL_RECT)
 	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-		results_margin.add_theme_constant_override(side, 16)
+		results_margin.add_theme_constant_override(side, 28)
 	_results.add_child(results_margin)
 	var results_column := VBoxContainer.new()
 	results_column.size_flags_horizontal = SIZE_EXPAND_FILL

@@ -3,6 +3,7 @@ class_name SettingsMenu
 
 signal closed
 signal changed
+signal quit_requested
 
 const TABS: PackedStringArray = ["audio", "video", "controls", "gameplay", "accessibility"]
 
@@ -27,9 +28,7 @@ func show_tab(name: String) -> void:
 		return
 	tab = name
 	listening = ""
-	for key in tab_buttons.keys():
-		var button := tab_buttons[key] as Button
-		button.modulate = Color.WHITE if str(key) == tab else Color(0.65, 0.6, 0.55)
+	_paint_tabs()
 	_fill()
 
 
@@ -88,25 +87,28 @@ func _build() -> void:
 	card.offset_bottom = -12
 	card.grow_horizontal = GROW_DIRECTION_BOTH
 	card.grow_vertical = GROW_DIRECTION_BOTH
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("241c16")
-	style.set_border_width_all(1)
-	style.border_color = Color("c6d36a")
-	card.add_theme_stylebox_override("panel", style)
 	add_child(card)
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(PRESET_FULL_RECT)
 	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-		margin.add_theme_constant_override(side, 8)
+		margin.add_theme_constant_override(side, 28)
 	card.add_child(margin)
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	margin.add_child(column)
+	var logo := TextureRect.new()
+	logo.name = "PauseTitle"
+	logo.texture = load("res://assets/ui/logo/pause_title.png")
+	logo.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.custom_minimum_size = Vector2(320, 80)
+	column.add_child(logo)
 	var title := Label.new()
 	title.name = "SettingsTitle"
 	title.text = "Settings"
-	title.add_theme_color_override("font_color", Color("f0e2c8"))
+	title.visible = false
 	column.add_child(title)
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -121,6 +123,7 @@ func _build() -> void:
 		var button := Button.new()
 		button.name = "Tab_" + tab_name
 		button.text = tab_name.capitalize()
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(show_tab.bind(tab_name))
 		tabs.add_child(button)
 		tab_buttons[tab_name] = button
@@ -140,11 +143,20 @@ func _build() -> void:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_color_override("font_color", Color("b3a18c"))
 	column.add_child(note)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 8)
+	column.add_child(actions)
 	var close := Button.new()
 	close.name = "SettingsClose"
-	close.text = "Close"
+	close.text = "Resume"
 	close.pressed.connect(func() -> void: closed.emit())
-	column.add_child(close)
+	actions.add_child(close)
+	var quit := Button.new()
+	quit.name = "QuitButton"
+	quit.text = "Quit"
+	quit.theme_type_variation = &"DangerButton"
+	quit.pressed.connect(func() -> void: quit_requested.emit())
+	actions.add_child(quit)
 
 
 func _fill() -> void:
@@ -221,7 +233,7 @@ func _fill_video() -> void:
 	)
 	_check("Screen shake", settings.screen_shake, func(v: bool) -> void: settings.screen_shake = v)
 	_check("Reduced flashing", settings.reduced_flashing, func(v: bool) -> void: settings.reduced_flashing = v)
-	_reset("Reset video", func() -> void: GameSettings.reset_video(settings))
+	_reset("Reset video", func() -> void: GameSettings.reset_video(settings), 280.0)
 
 
 func _fill_controls() -> void:
@@ -234,6 +246,7 @@ func _fill_controls() -> void:
 		row.add_child(label)
 		var key_button := Button.new()
 		key_button.name = "Bind_" + str(action)
+		key_button.theme_type_variation = &"SecondaryButton"
 		var key := int(settings.binds.get(action, GameSettings.DEFAULT_BINDS[action]))
 		key_button.text = OS.get_keycode_string(key as Key) if listening != str(action) else "Press a key"
 		key_button.pressed.connect(_listen.bind(str(action)))
@@ -339,12 +352,45 @@ func _labeled(label_text: String, control: Control) -> void:
 	content.add_child(row)
 
 
-func _reset(label_text: String, on_reset: Callable) -> void:
+func _paint_tabs() -> void:
+	for key in tab_buttons.keys():
+		var button := tab_buttons[key] as Button
+		var active := str(key) == tab
+		button.modulate = Color.WHITE
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color("8a5a2b") if active else Color("5a3617")
+		box.set_corner_radius_all(8)
+		box.content_margin_left = 16
+		box.content_margin_right = 16
+		box.content_margin_top = 10
+		box.content_margin_bottom = 10
+		if active:
+			box.border_color = Color("7fc24a")
+			box.border_width_bottom = 4
+		for state_name in ["normal", "hover", "pressed", "focus", "disabled"]:
+			button.add_theme_stylebox_override(state_name, box)
+		for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
+			button.add_theme_color_override(color_name, Color("f8efda"))
+		button.add_theme_color_override("font_outline_color", Color("150801"))
+		button.add_theme_constant_override("outline_size", 6)
+
+
+func _reset(label_text: String, on_reset: Callable, width: float = -1.0) -> void:
 	var button := Button.new()
 	button.text = label_text
+	button.theme_type_variation = &"SecondaryButton"
 	button.pressed.connect(func() -> void:
 		on_reset.call()
 		changed.emit()
 		call_deferred("_fill")
 	)
+	if width > 0.0:
+		button.custom_minimum_size = Vector2(width, 0)
+		button.size_flags_horizontal = Control.SIZE_SHRINK_END
+		var row := HBoxContainer.new()
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.alignment = BoxContainer.ALIGNMENT_END
+		row.add_child(button)
+		content.add_child(row)
+		return
 	content.add_child(button)

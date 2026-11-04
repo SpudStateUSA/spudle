@@ -39,18 +39,13 @@ func _build() -> void:
 	_card.offset_top = -320
 	_card.offset_right = 460
 	_card.offset_bottom = 320
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("241c16")
-	style.set_border_width_all(1)
-	style.border_color = Color("c6d36a")
-	style.content_margin_left = 16
-	style.content_margin_right = 16
-	style.content_margin_top = 12
-	style.content_margin_bottom = 12
-	_card.add_theme_stylebox_override("panel", style)
 	add_child(_card)
 	var column := VBoxContainer.new()
 	column.set_anchors_preset(PRESET_FULL_RECT)
+	column.offset_left = 28
+	column.offset_top = 24
+	column.offset_right = -28
+	column.offset_bottom = -24
 	column.add_theme_constant_override("separation", 8)
 	_card.add_child(column)
 	var title := Label.new()
@@ -75,6 +70,7 @@ func _build() -> void:
 	var back := Button.new()
 	back.name = "CrewClose"
 	back.text = "Back to the dirt"
+	back.theme_type_variation = &"SecondaryButton"
 	back.pressed.connect(func() -> void:
 		visible = false
 		closed.emit()
@@ -98,7 +94,7 @@ func _fill() -> void:
 	for job_id in catalog.job_order:
 		var job: Dictionary = catalog.jobs[job_id]
 		var heading := Label.new()
-		heading.text = "%s. %d / %d." % [str(job.name), Workers.count(state, job_id), int(job.max)]
+		heading.text = "%s  %d/%d" % [str(job.name), Workers.count(state, job_id), int(job.max)]
 		var full := Workers.job_full(catalog, state, str(job_id))
 		if full != "":
 			heading.text += " " + full
@@ -145,13 +141,14 @@ func _crop_row(job_id: String, crop_id: String) -> HBoxContainer:
 	if typeof(raw) == TYPE_DICTIONARY:
 		on_job = int(raw.get(crop_id, 0))
 	var name_label := Label.new()
-	name_label.text = "%s. Pile %d." % [str(crop.name), int(state.army.get(crop_id, 0))]
+	name_label.text = "%s  Pile %d" % [str(crop.name), int(state.army.get(crop_id, 0))]
 	name_label.size_flags_horizontal = SIZE_EXPAND_FILL
 	name_label.add_theme_color_override("font_color", Color("f0e2c8"))
 	line.add_child(name_label)
 	var minus := Button.new()
 	minus.name = "JobMinus_%s_%s" % [job_id, crop_id]
 	minus.text = "-"
+	minus.theme_type_variation = &"SecondaryButton"
 	minus.pressed.connect(_assign.bind(job_id, crop_id, -1))
 	line.add_child(minus)
 	var count := Label.new()
@@ -163,6 +160,7 @@ func _crop_row(job_id: String, crop_id: String) -> HBoxContainer:
 	var plus := Button.new()
 	plus.name = "JobPlus_%s_%s" % [job_id, crop_id]
 	plus.text = "+"
+	plus.theme_type_variation = &"SecondaryButton"
 	plus.pressed.connect(_assign.bind(job_id, crop_id, 1))
 	line.add_child(plus)
 	return line

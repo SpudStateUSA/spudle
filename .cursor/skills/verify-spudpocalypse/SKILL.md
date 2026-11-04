@@ -30,10 +30,11 @@ Commands:
 .cursor/skills/verify-spudpocalypse/drive.sh crew 1280x720
 .cursor/skills/verify-spudpocalypse/drive.sh crew 3840x2160
 .cursor/skills/verify-spudpocalypse/drive.sh milestone 1280x720
+.cursor/skills/verify-spudpocalypse/drive.sh milestone 1920x1080
 .cursor/skills/verify-spudpocalypse/drive.sh milestone 3840x2160
 ```
 
-Ready means stdout contains `VERIFY ready`, the node `Wallet` is on screen, and the window title is Spudpocalypse. A process that only answers while the catalog is still failing is not ready.
+Ready means stdout contains `VERIFY ready`, Play is visible on the title, the farm and Wallet are not visible, and the window title is Spudpocalypse. Art kit proof prints `VERIFY art kit wired`. A process that only answers while the catalog is still failing is not ready.
 
 There is no long-lived server. The wrapper starts Godot, waits until that process exits, then tears the display and the data dir down.
 
@@ -43,9 +44,10 @@ There is no long-lived server. The wrapper starts Godot, waits until that proces
 
 - Godot's version line is in the log.
 - `OS.get_user_data_dir()` sits inside this run's `XDG_DATA_HOME`.
-- `Wallet` and `ScoopButton` exist.
+- `Wallet` and `ScoopButton` exist. Play is visible. The farm and Wallet are not visible.
 - The window title is Spudpocalypse.
 - No label is showing a catalog error.
+- The shell theme font is Lilita One. `TitleLogo` uses `logo_title.png`. `PauseTitle` uses `pause_title.png`. Plot 0's ready frames come from `plot_ready.png`. The hero idle body is `idle_front/body.png`. Settings uses `panel_frame.png` and Quit uses `btn_danger_normal.png`. `res://assets/art_drop` is not a directory. The pause screenshot is taken only after the kit panel fill is in the viewport.
 
 Doctor does not click the farm and does not write a screenshot. A failed doctor exits 1 with `VERIFY FAIL` and the reason.
 
@@ -55,7 +57,7 @@ The harness loads `res://scenes/main.tscn` and uses the buttons a player sees. G
 
 Stable handles:
 
-- `ScoopButton`, `RaidButton`, `SettingsButton`, `Wallet`, `Status`
+- `ScoopButton`, `RaidButton`, `SettingsButton`, `Wallet`, `Status`, `TitleLogo`, `PauseTitle`, `BrainIcon`, `CoinIcon`, `QuitButton`
 - Plot buttons under `IsoField`. A ripe plot plays the `ready` animation on `PotatoSprite`.
 - `Buy_<upgrade id>` in the shop
 - `SettingsMenu`, `Tab_audio`, `Tab_video`, `Tab_controls`, `Tab_gameplay`, `Tab_accessibility`, `SettingsClose`, `Resolution`
@@ -76,7 +78,7 @@ Stable handles:
 
 `milestone` does the harvest steps, then keeps scooping until a `Buy_` button enables, buys it, opens Controls, checks the salt fen and cinder locks, marches a squad of up to six pile spuds at Grubhollow, screenshots the fight while the hero is walking, presses rally, skips to the results card, and checks the wallet and the save.
 
-`1280x720` and `3840x2160` are chosen in the Video tab. The journey does not resize the window through a debug method.
+`1280x720` and `3840x2160` are chosen in the Video tab after Play. The harness calls `apply_window_size` while the title is up so the title shot matches that size. The video tab then selects the same size.
 
 The feature map is `features/README.md`. A proof of one entry point does not cover the others.
 
@@ -88,6 +90,8 @@ Stdout and stderr are copied to `drive.log` in that directory. The harness also 
 
 Screenshots, when the journey asks for them:
 
+- `title-<width>x<height>.png` on the title screen before Play, at the requested size
+- `pause-<width>x<height>.png` on the settings card
 - `farm-<width>x<height>.png` after the first scoop
 - `settings-controls-<width>x<height>.png` on the Controls tab
 - `crew-<width>x<height>.png` on the crew card

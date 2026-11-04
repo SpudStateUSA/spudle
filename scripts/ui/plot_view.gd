@@ -10,7 +10,6 @@ signal pressed_plot
 @onready var rarity: ColorRect = $RarityStripe
 
 var _grow_width := 180.0
-var _style := StyleBoxFlat.new()
 var _mode := ""
 var _harvesting := false
 var _phase := 0.0
@@ -18,7 +17,6 @@ var _time := 0.0
 var _motion := true
 var _base := Vector2.ZERO
 var _particles: CPUParticles2D
-var _band_shift := 0.0
 
 
 func _ready() -> void:
@@ -26,17 +24,17 @@ func _ready() -> void:
 	focus_mode = FOCUS_NONE
 	pressed.connect(func() -> void: pressed_plot.emit())
 	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	soil.texture = load("res://assets/placeholders/soil.png")
-	soil.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	soil.visible = false
 	potato.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	potato.sprite_frames = PlotSheets.build()
 	potato.animation_finished.connect(_on_anim_finished)
 	_base = potato.position
-	_style.bg_color = Color(0, 0, 0, 0)
-	_style.set_border_width_all(0)
-	add_theme_stylebox_override("normal", _style)
-	add_theme_stylebox_override("hover", _style)
-	add_theme_stylebox_override("pressed", _style)
-	add_theme_stylebox_override("focus", _style)
+	# Flat button so the Theme button chrome does not draw on each plot.
+	var clear := StyleBoxEmpty.new()
+	add_theme_stylebox_override("normal", clear)
+	add_theme_stylebox_override("hover", clear)
+	add_theme_stylebox_override("pressed", clear)
+	add_theme_stylebox_override("focus", clear)
 	_particles = CPUParticles2D.new()
 	_particles.name = "DirtParticles"
 	_particles.amount = 8
@@ -61,35 +59,39 @@ func set_phase(phase: float) -> void:
 func apply_font(font_px: int, sample: String) -> void:
 	var box := ShellLayout.name_box(font_px, sample)
 	var plot := ShellLayout.plot_size(box)
+	var scale := ShellLayout.potato_scale()
 	custom_minimum_size = plot
 	size = plot
-	crop_name.offset_left = 8.0
-	crop_name.offset_top = 4.0
-	crop_name.offset_right = 8.0 + box.x
-	crop_name.offset_bottom = 4.0 + box.y
+	crop_name.offset_left = 0.0
+	crop_name.offset_top = 0.0
+	crop_name.offset_right = plot.x
+	crop_name.offset_bottom = box.y
 	crop_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	crop_name.clip_text = false
 	crop_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var extra := maxf(0.0, box.y - 36.0)
-	var delta := extra - _band_shift
-	_band_shift = extra
-	if is_zero_approx(delta):
-		return
-	soil.offset_top += delta
-	soil.offset_bottom += delta
-	potato.position.y += delta
-	_base.y += delta
-	rarity.offset_top += delta
-	rarity.offset_bottom += delta
-	growth.offset_top += delta
-	growth.offset_bottom += delta
+	var potato_top := box.y + ShellLayout.GAP
+	var potato_bottom := potato_top + ShellLayout.TILE
+	potato.scale = Vector2(scale, scale)
+	potato.position = Vector2(plot.x * 0.5, potato_top + ShellLayout.TILE * 0.5)
+	_base = potato.position
+	soil.offset_left = 0.0
+	soil.offset_top = potato_top
+	soil.offset_right = plot.x
+	soil.offset_bottom = potato_bottom
+	rarity.offset_left = plot.x * 0.5 - 24.0
+	rarity.offset_right = plot.x * 0.5 + 24.0
+	rarity.offset_top = potato_top + 8.0
+	rarity.offset_bottom = rarity.offset_top + 6.0
+	growth.offset_left = 8.0
+	growth.offset_top = potato_bottom + ShellLayout.GAP
+	growth.offset_bottom = growth.offset_top + ShellLayout.BAR
+	_grow_width = plot.x - 16.0
 	if _particles != null:
-		_particles.position.y += delta
+		_particles.position = Vector2(plot.x * 0.5, potato_bottom - 24.0)
 
 
 func show_plot(
 	crop_name_text: String,
-	frames: SpriteFrames,
 	elapsed: float,
 	grow: float,
 	ready: bool,
@@ -98,8 +100,8 @@ func show_plot(
 ) -> void:
 	crop_name.text = crop_name_text
 	rarity.color = rarity_color
-	if frames != null and potato.sprite_frames != frames:
-		potato.sprite_frames = frames
+	if potato.sprite_frames != PlotSheets.build():
+		potato.sprite_frames = PlotSheets.build()
 		_mode = ""
 	var ratio := 0.0
 	if grow > 0.0:
@@ -107,17 +109,19 @@ func show_plot(
 	growth.offset_right = growth.offset_left + _grow_width * ratio
 	if ready:
 		growth.color = Color("c6d36a")
-		crop_name.modulate = Color("f0e2c8")
-		soil.modulate = Color(1.08, 1.12, 0.96)
+		crop_name.modulate = Color("f8efda")
 	else:
 		growth.color = Color("6d7a3e")
 		crop_name.modulate = Color("b3a18c")
-		soil.modulate = Color.WHITE
 	_motion = motion
 	if _harvesting:
 		return
 	if ready:
 		_set_mode("ready")
+	elif ratio <= 0.02:
+		_set_mode("empty")
+	elif ratio < 0.15:
+		_set_mode("planted")
 	else:
 		_set_mode("grow")
 		_scrub_grow(ratio)
@@ -131,11 +135,7 @@ func play_harvest(motion: bool) -> void:
 	if not motion:
 		_harvesting = false
 		return
-	var rest := potato.scale
-	var tween := create_tween()
-	tween.tween_property(potato, "scale", rest * Vector2(1.28, 0.72), 0.06)
-	tween.tween_property(potato, "scale", rest * Vector2(0.86, 1.18), 0.08)
-	tween.tween_property(potato, "scale", rest, 0.1)
+	# The plot harvest strip already pops. Scaling the whole tile would squash the diamond.
 	_particles.restart()
 	_particles.emitting = true
 
@@ -173,10 +173,8 @@ func _scrub_grow(ratio: float) -> void:
 	if potato.sprite_frames == null:
 		return
 	var count := potato.sprite_frames.get_frame_count("grow")
-	if count < 1:
-		return
 	potato.pause()
-	potato.frame = clampi(int(ratio * float(count - 1)), 0, count - 1)
+	potato.frame = PlotSheets.grow_frame(ratio, count)
 
 
 func _on_anim_finished() -> void:

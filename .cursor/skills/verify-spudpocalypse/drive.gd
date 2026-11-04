@@ -17,6 +17,7 @@ var next_raid_ms := 0
 var town_picked := false
 var hired_crop := ""
 var wallet_at_research := Vector2(-1, -1)
+var _window_sized := false
 
 
 func _init() -> void:
@@ -52,17 +53,45 @@ func _process(_delta: float) -> bool:
 		go("wait_ready")
 		return false
 	if phase == "wait_ready":
-		if _wallet() != null and str((root as Window).title) == "Spudpocalypse":
+		if _wallet() != null and str((root as Window).title) == "Spudpocalypse" and shown("PlayButton") and not shown("FarmView"):
 			print("VERIFY ready")
+			_prove_art()
 			_write_doctor()
 			if journey == "doctor":
 				print("VERIFY doctor OK")
 				quit(0)
 				return true
-			go("open_settings")
+			go("fit_title")
 			return false
 		if _age() > 8.0:
 			die("window never became ready")
+		return false
+	if phase == "fit_title":
+		var title_image := root.get_texture().get_image()
+		var title_got := Vector2i.ZERO
+		if title_image != null:
+			title_got = Vector2i(title_image.get_width(), title_image.get_height())
+		if title_got != size:
+			if not _window_sized:
+				main.call("apply_window_size", size)
+				_window_sized = true
+			if _age() > 4.0:
+				die("title viewport is %s, wanted %s" % [str(title_got), str(size)])
+			return false
+		if shown("PlayButton") and not shown("Wallet") and not shown("FarmView") and _shows_title(title_image):
+			_shot("title-%dx%d" % [size.x, size.y])
+			click(_must("PlayButton"), "play")
+			go("wait_farm")
+			return false
+		if _age() > 4.0:
+			die("title screen was not ready to shoot")
+		return false
+	if phase == "wait_farm":
+		if shown("FarmView") and shown("ScoopButton") and not shown("TitleScreen"):
+			go("open_settings")
+			return false
+		if _age() > 3.0:
+			die("play did not open the farm")
 		return false
 	if phase == "open_settings":
 		click(_must("SettingsButton"), "settings")
@@ -70,6 +99,8 @@ func _process(_delta: float) -> bool:
 		return false
 	if phase == "wait_settings":
 		if shown("SettingsMenu"):
+			if main.find_child("PauseTitle", true, false) == null:
+				die("pause title logo is missing")
 			go("open_video")
 			return false
 		if _age() > 3.0:
@@ -92,12 +123,14 @@ func _process(_delta: float) -> bool:
 		var got := Vector2i.ZERO
 		if image != null:
 			got = Vector2i(image.get_width(), image.get_height())
-		if got == size:
+		# The first frame at the new size can be a cleared buffer. Wait until the kit panel is in it.
+		if got == size and _shows_kit_panel(image):
+			_shot("pause-%dx%d" % [size.x, size.y])
 			click(_must("SettingsClose"), "close settings")
 			go("wait_settings_closed")
 			return false
 		if _age() > 4.0:
-			die("viewport is %s, wanted %s" % [str(got), str(size)])
+			die("viewport is %s, wanted %s, and the pause panel was not on screen" % [str(got), str(size)])
 		return false
 	if phase == "wait_settings_closed":
 		if not shown("SettingsMenu"):
@@ -415,6 +448,70 @@ func _age() -> float:
 	return float(Time.get_ticks_msec() - phase_started) / 1000.0
 
 
+func _prove_art() -> void:
+	if DirAccess.open("res://assets/art_drop") != null:
+		die("assets/art_drop staging still exists")
+	var logo := main.find_child("TitleLogo", true, false) as TextureRect
+	if logo == null or logo.texture == null:
+		die("TitleLogo is missing")
+	if not str(logo.texture.resource_path).ends_with("logo_title.png"):
+		die("TitleLogo is not the kit logo")
+	var pause_logo := main.find_child("PauseTitle", true, false) as TextureRect
+	if pause_logo == null or pause_logo.texture == null:
+		die("PauseTitle is missing")
+	if not str(pause_logo.texture.resource_path).ends_with("pause_title.png"):
+		die("PauseTitle is not the kit pause title")
+	if main.theme == null:
+		die("shell has no Theme")
+	var variation := main.theme.default_font as FontVariation
+	if variation == null or variation.base_font == null:
+		die("Theme is missing Lilita One")
+	if not str(variation.base_font.resource_path).ends_with("LilitaOne-Regular.ttf"):
+		die("Theme default font is not Lilita One")
+	if not shown("PlayButton"):
+		die("title Play button is not on screen")
+	if shown("FarmView") or shown("Wallet"):
+		die("title boot is showing the farm")
+	var brain := main.find_child("BrainIcon", true, false) as TextureRect
+	if brain == null or brain.texture == null or not str(brain.texture.resource_path).ends_with("glyph_brain.png"):
+		die("brain HUD glyph is missing")
+	var coin := main.find_child("CoinIcon", true, false) as TextureRect
+	if coin == null or coin.texture == null or not str(coin.texture.resource_path).ends_with("glyph_coin.png"):
+		die("coin HUD glyph is missing")
+	var sample := main.find_child("Plot0", true, false)
+	var potato: AnimatedSprite2D = null
+	if sample != null:
+		potato = sample.find_child("PotatoSprite", true, false) as AnimatedSprite2D
+	if potato == null or potato.sprite_frames == null:
+		die("farm plot sprite frames are missing")
+	if not potato.sprite_frames.has_animation("ready"):
+		die("farm plots are not on PlotSheets")
+	var ready_tex := potato.sprite_frames.get_frame_texture("ready", 0) as AtlasTexture
+	if ready_tex == null or ready_tex.atlas == null or not str(ready_tex.atlas.resource_path).ends_with("plot_ready.png"):
+		die("plot ready animation is not plot_ready")
+	if potato.sprite_frames.get_frame_count("grow") != 6:
+		die("plot grow sheet frame count is wrong")
+	var hero := main.find_child("HeroRig", true, false) as Node2D
+	if hero == null:
+		die("HeroRig is missing on the farm")
+	var body := hero.get_node_or_null("idle/body") as Sprite2D
+	if body == null or body.texture == null:
+		die("hero idle body is missing")
+	if not str(body.texture.resource_path).ends_with("idle_front/body.png"):
+		die("hero idle body is not data-driven from idle_front/body.png")
+	var card := main.find_child("SettingsCard", true, false) as Panel
+	var panel_box := card.get_theme_stylebox("panel") if card != null else null
+	var panel_tex: Texture2D = (panel_box as StyleBoxTexture).texture if panel_box is StyleBoxTexture else null
+	if panel_tex == null or not str(panel_tex.resource_path).ends_with("panel_frame.png"):
+		die("settings card is not the kit panel")
+	var quit_button := main.find_child("QuitButton", true, false) as Button
+	var quit_box := quit_button.get_theme_stylebox("normal") if quit_button != null else null
+	var quit_tex: Texture2D = (quit_box as StyleBoxTexture).texture if quit_box is StyleBoxTexture else null
+	if quit_tex == null or not str(quit_tex.resource_path).ends_with("btn_danger_normal.png"):
+		die("Quit is not the danger button")
+	print("VERIFY art kit wired")
+
+
 func _write_doctor() -> void:
 	var window := root as Window
 	var data := OS.get_user_data_dir()
@@ -667,6 +764,20 @@ func _parse_short(token: String) -> float:
 		mult = 1000000.0
 		token = token.left(token.length() - 1)
 	return float(token) * mult
+
+
+func _shows_title(image: Image) -> bool:
+	if image == null or image.is_empty():
+		return false
+	var color := image.get_pixel(8, 8)
+	return color.r > 0.05 and color.r < 0.25 and color.g > 0.03 and color.g < color.r
+
+
+func _shows_kit_panel(image: Image) -> bool:
+	if image == null or image.is_empty():
+		return false
+	var color := image.get_pixel(int(image.get_width() / 2), int(image.get_height() / 2))
+	return color.r > 0.07 and color.r > color.g + 0.02 and color.g > color.b
 
 
 func _shot(name: String) -> void:

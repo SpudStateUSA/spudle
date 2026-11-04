@@ -54,18 +54,13 @@ func _build() -> void:
 	_card.offset_top = -320
 	_card.offset_right = 460
 	_card.offset_bottom = 320
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("241c16")
-	style.set_border_width_all(1)
-	style.border_color = Color("c6d36a")
-	style.content_margin_left = 16
-	style.content_margin_right = 16
-	style.content_margin_top = 12
-	style.content_margin_bottom = 12
-	_card.add_theme_stylebox_override("panel", style)
 	add_child(_card)
 	var column := VBoxContainer.new()
 	column.set_anchors_preset(PRESET_FULL_RECT)
+	column.offset_left = 28
+	column.offset_top = 24
+	column.offset_right = -28
+	column.offset_bottom = -24
 	column.add_theme_constant_override("separation", 8)
 	_card.add_child(column)
 	var title := Label.new()
@@ -90,6 +85,7 @@ func _build() -> void:
 	var back := Button.new()
 	back.name = "LabClose"
 	back.text = "Back to the dirt"
+	back.theme_type_variation = &"SecondaryButton"
 	back.pressed.connect(func() -> void:
 		visible = false
 		closed.emit()
@@ -122,14 +118,11 @@ func _fill() -> void:
 		blurb.add_theme_color_override("font_color", Color("b3a18c"))
 		block.add_child(blurb)
 		var cost := Label.new()
-		var unlocked := bool(state.unlocked.get(recipe_id, false))
-		var tail := " Already in the dirt." if unlocked else ""
-		cost.text = "%d brains, %d coins. %s. %s.%s" % [
+		cost.text = "%d brains, %d coins. %s · %s" % [
 			int(recipe.brains),
 			int(recipe.coins),
-			str(recipe.rarity),
-			str(recipe.trait),
-			tail,
+			str(recipe.rarity).capitalize(),
+			str(recipe.trait).capitalize(),
 		]
 		cost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		cost.add_theme_color_override("font_color", Color("f0e2c8"))
@@ -146,6 +139,7 @@ func _fill() -> void:
 		var button := Button.new()
 		button.name = "Research_" + str(recipe_id)
 		button.text = "Research"
+		button.theme_type_variation = &"PrimaryFlat"
 		button.disabled = reason != ""
 		button.pressed.connect(_research.bind(str(recipe_id)))
 		block.add_child(button)
