@@ -10,6 +10,7 @@ var settings: GameSettings
 var _card: Panel
 var _list: VBoxContainer
 var _note: Label
+var _title: Label
 
 
 func open(next_catalog: Catalog, next_state: FarmState, next_settings: GameSettings) -> void:
@@ -20,6 +21,8 @@ func open(next_catalog: Catalog, next_state: FarmState, next_settings: GameSetti
 		_build()
 	visible = true
 	_note.text = ""
+	if _title != null:
+		ShellTheme.style_panel_header(_title)
 	_fill()
 	_fit_card()
 	PanelMotion.reveal(_card, settings)
@@ -49,6 +52,7 @@ func _build() -> void:
 	column.add_theme_constant_override("separation", 8)
 	_card.add_child(column)
 	var title := Label.new()
+	_title = title
 	title.text = "The crew"
 	ShellTheme.style_panel_header(title)
 	column.add_child(title)
@@ -62,7 +66,7 @@ func _build() -> void:
 	column.add_child(scroll)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = SIZE_EXPAND_FILL
-	_list.add_theme_constant_override("separation", 6)
+	_list.add_theme_constant_override("separation", 0)
 	scroll.add_child(_list)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_END
@@ -98,6 +102,8 @@ func _fill() -> void:
 		var full := Workers.job_full(catalog, state, str(job_id))
 		if full != "":
 			heading.text += " " + full
+		heading.theme_type_variation = &"ShopMuted"
+		heading.add_theme_font_size_override("font_size", 22)
 		heading.add_theme_color_override("font_color", Color("f0e2c8"))
 		_list.add_child(heading)
 		for crop_id in _crops_for(str(job_id)):
@@ -134,12 +140,13 @@ func _crops_for(job_id: String) -> PackedStringArray:
 
 
 func _crop_row(job_id: String, crop_id: String) -> Control:
-	var wrap := MarginContainer.new()
-	wrap.add_theme_constant_override("margin_left", 24)
-	var line := HBoxContainer.new()
-	line.custom_minimum_size.y = 40
-	line.add_theme_constant_override("separation", 16)
-	wrap.add_child(line)
+	var row := HBoxContainer.new()
+	row.custom_minimum_size.y = 40
+	row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	row.add_theme_constant_override("separation", 16)
+	var indent := Control.new()
+	indent.custom_minimum_size.x = 24.0
+	row.add_child(indent)
 	var crop: Dictionary = catalog.crops[crop_id]
 	var on_job := 0
 	var raw = state.crew.get(job_id, null)
@@ -147,13 +154,13 @@ func _crop_row(job_id: String, crop_id: String) -> Control:
 		on_job = int(raw.get(crop_id, 0))
 	var name_label := Label.new()
 	name_label.text = "%s  Pile %d" % [str(crop.name), int(state.army.get(crop_id, 0))]
-	name_label.size_flags_horizontal = SIZE_EXPAND_FILL
+	name_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	name_label.add_theme_color_override("font_color", Color("f0e2c8"))
-	line.add_child(name_label)
+	row.add_child(name_label)
 	var step := HBoxContainer.new()
 	step.add_theme_constant_override("separation", 16)
-	step.alignment = BoxContainer.ALIGNMENT_END
-	line.add_child(step)
+	step.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	row.add_child(step)
 	var minus := Button.new()
 	minus.name = "JobMinus_%s_%s" % [job_id, crop_id]
 	minus.text = "-"
@@ -172,7 +179,7 @@ func _crop_row(job_id: String, crop_id: String) -> Control:
 	plus.theme_type_variation = &"SecondaryButton"
 	plus.pressed.connect(_assign.bind(job_id, crop_id, 1))
 	step.add_child(plus)
-	return wrap
+	return row
 
 
 func _assign(job_id: String, crop_id: String, delta: int) -> void:

@@ -41,6 +41,12 @@ static func build(font_px: int) -> Theme:
 	theme.set_color("font_color", "TitleMark", INK)
 	theme.set_color("font_outline_color", "TitleMark", OUTLINE)
 	theme.set_constant("outline_size", "TitleMark", 6)
+	theme.set_type_variation("PanelHeader", "Label")
+	theme.set_font("font", "PanelHeader", theme.default_font)
+	theme.set_font_size("font_size", "PanelHeader", 28)
+	theme.set_color("font_color", "PanelHeader", INK)
+	theme.set_color("font_outline_color", "PanelHeader", OUTLINE)
+	theme.set_constant("outline_size", "PanelHeader", 4)
 	theme.set_type_variation("ShopMuted", "Label")
 	theme.set_font_size("font_size", "ShopMuted", 16)
 	theme.set_color("font_color", "ShopMuted", Color("b3a18c"))
@@ -66,11 +72,16 @@ static func build(font_px: int) -> Theme:
 
 
 static func style_panel_header(label: Label) -> void:
+	label.theme_type_variation = &"PanelHeader"
 	label.add_theme_font_size_override("font_size", 28)
 	label.add_theme_color_override("font_color", INK)
+	label.add_theme_constant_override("outline_size", 4)
 	var base := load(FONT_PATH) as FontFile
 	if base != null:
-		label.add_theme_font("font", base)
+		var variation := FontVariation.new()
+		variation.base_font = base
+		variation.spacing_glyph = int(round(28.0 * 0.06))
+		label.add_theme_font_override("font", variation)
 
 
 static func kit_button_width(font: Font, font_px: int, label: String) -> float:

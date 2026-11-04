@@ -1,8 +1,8 @@
 [
   {
     "id": "extra_plot",
-    "name": "Another grave-row",
-    "description": "One more plot in the dirt.",
+    "name": "Extra plot",
+    "description": "+1 plot.",
     "currency": "coins",
     "base_cost": 40,
     "cost_growth": 1.65,
@@ -12,7 +12,7 @@
   },
   {
     "id": "faster_rot",
-    "name": "Faster rot",
+    "name": "Fast rot",
     "description": "Plots finish sooner.",
     "currency": "brains",
     "base_cost": 50,
@@ -34,8 +34,8 @@
   },
   {
     "id": "longer_nap",
-    "name": "Deeper nap",
-    "description": "Adds one hour to the away cap.",
+    "name": "Deep nap",
+    "description": "+1 hr away.",
     "currency": "brains",
     "base_cost": 100,
     "cost_growth": 1.75,
@@ -45,8 +45,8 @@
   },
   {
     "id": "extra_gray_matter",
-    "name": "Extra gray matter",
-    "description": "More brains per scoop.",
+    "name": "Gray matter",
+    "description": "+brains per scoop.",
     "currency": "brains",
     "base_cost": 30,
     "cost_growth": 1.5,
@@ -57,7 +57,7 @@
   {
     "id": "pocket_lint",
     "name": "Pocket lint",
-    "description": "More coins per scoop.",
+    "description": "+coins per scoop.",
     "currency": "coins",
     "base_cost": 30,
     "cost_growth": 1.5,

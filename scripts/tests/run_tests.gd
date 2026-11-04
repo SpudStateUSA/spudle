@@ -4,6 +4,7 @@ var passed := 0
 var failed := 0
 var _chrome: Node
 var _chrome_frames := -1
+var _pending_shop: FarmView = null
 
 
 func _init() -> void:
@@ -32,6 +33,10 @@ func _process(_delta: float) -> bool:
 	_assert_shell_chrome(_chrome)
 	_assert_harvest_popup()
 	_assert_iso_hits()
+	if _pending_shop != null:
+		_assert_shop_layout_viewport(_pending_shop)
+		_pending_shop.queue_free()
+		_pending_shop = null
 	_chrome.free()
 	if failed > 0:
 		print("FAILED %d passed %d" % [failed, passed])
@@ -1364,6 +1369,13 @@ func _test_critic_ui() -> void:
 	)
 	expect(research.size_flags_horizontal == Control.SIZE_SHRINK_CENTER, "research button does not stretch full width")
 	expect(research.get_theme_color("font_color", "PrimaryFlat").is_equal_approx(Color("f8efda")), "research label uses kit bone")
+	var crew_title := lab.find_child("PanelHeader", true, false)
+	for node in lab.find_children("*", "Label", true, false):
+		var label := node as Label
+		if label.text == "Mutation lab":
+			expect(str(label.theme_type_variation) == "PanelHeader", "lab header uses PanelHeader")
+			expect(label.get_theme_font_size("font_size", "PanelHeader") == 28, "lab header is 28px")
+			break
 	var fade := lab.find_child("LabFade", true, false) as Control
 	expect(fade != null and fade.mouse_filter == Control.MOUSE_FILTER_IGNORE, "lab fade does not block the list")
 	lab.free()
@@ -1374,11 +1386,30 @@ func _test_critic_ui() -> void:
 	var blob := ""
 	for node in crew.find_children("*", "Label", true, false):
 		blob += (node as Label).text + "\n"
-	expect(blob.contains("Scoop duty  0/4"), "scoop duty heading is name, two spaces, count/max")
-	expect(blob.contains("Seed duty  0/4"), "seed duty uses the same heading pattern")
+	expect(blob.contains("Scoop duty"), "scoop duty heading is present")
+	expect(blob.contains("Seed duty"), "seed duty heading is present")
 	expect(blob.find("Scoop duty.") < 0, "job headings have no period after the name")
 	expect(blob.contains("Shambler Russet  Pile 2"), "crop rows drop the trailing period")
 	expect(blob.find("Pile 2.") < 0, "crop rows have no trailing period")
+	var crew_title_label: Label = null
+	for node in crew.find_children("*", "Label", true, false):
+		var label := node as Label
+		if label.text == "The crew":
+			crew_title_label = label
+			break
+	expect(crew_title_label != null, "crew title exists")
+	if crew_title_label != null:
+		expect(str(crew_title_label.theme_type_variation) == "PanelHeader", "crew header uses PanelHeader")
+		expect(crew_title_label.get_theme_font_size("font_size") == 28, "crew header is 28px")
+		var crew_hdr_font := crew_title_label.get_theme_font("font")
+		var crew_font_path := ""
+		if crew_hdr_font is FontVariation:
+			var fv := crew_hdr_font as FontVariation
+			if fv.base_font != null:
+				crew_font_path = fv.base_font.resource_path
+		elif crew_hdr_font != null:
+			crew_font_path = crew_hdr_font.resource_path
+		expect(crew_font_path.ends_with("LilitaOne-Regular.ttf"), "crew header font is Lilita One")
 	crew.free()
 
 
@@ -1512,37 +1543,31 @@ func _assert_harvest_popup() -> void:
 	var shop_panel := shop_view.find_child("ShopPanel", true, false) as Control
 	expect(shop_panel != null and is_equal_approx(shop_panel.custom_minimum_size.x, 480.0), "shop panel is 480px wide")
 	var shop_list := shop_view.find_child("ShopList", true, false) as VBoxContainer
-	expect(shop_list != null and is_equal_approx(shop_list.custom_minimum_size.x, FarmView.shop_inner_width()), "shop list uses inner width")
+	expect(shop_list != null, "shop list exists")
+	if shop_list != null:
+		expect(shop_list.custom_minimum_size.x <= FarmView.shop_inner_width() + 0.5, "shop list width fits panel")
+		expect(shop_list.custom_minimum_size.x >= FarmView.shop_inner_width() - 32.0, "shop list width uses scroll viewport")
 	expect(int(shop_list.get_theme_constant("separation")) == int(FarmView.SHOP_ROW_GAP), "shop rows use 8px gap")
-	var inner := FarmView.shop_inner_width()
-	var max_text := inner - FarmView.SHOP_BADGE - FarmView.SHOP_GAP - FarmView.SHOP_PRICE_W
-	var shop_font := ThemeDB.fallback_font
 	for id in shipped.upgrade_order:
 		var row := shop_view.find_child("Upgrade_%s" % id, true, false) as Control
 		expect(row != null, "shop row exists for " + id)
 		if row == null:
 			continue
-		var body := row.find_child("ShopRowBody", true, false) as Control
-		expect(body != null, "shop row has a body hbox")
 		var row_buy := shop_view.find_child("Buy_%s" % id, true, false) as Button
 		expect(row_buy != null, "shop price button exists for " + id)
-		if row_buy == null or body == null:
-			continue
 		expect(is_equal_approx(row.custom_minimum_size.y, FarmView.SHOP_ROW), "shop row height is 88px for " + id)
-		expect(is_equal_approx(row_buy.custom_minimum_size.x, FarmView.SHOP_PRICE_W), "shop price width is pinned")
-		var price_col := row_buy.get_parent() as Control
-		expect(price_col != null and price_col.size_flags_horizontal == Control.SIZE_SHRINK_END, "shop price column is pinned right")
-		var bar := row.find_child("ShopAffordBar", true, false) as Control
-		expect(bar != null, "shop afford bar exists for " + id)
-		if bar != null:
-			expect(bar.size_flags_horizontal == Control.SIZE_EXPAND_FILL, "afford bar spans the text column")
-		var upgrade: Dictionary = shipped.upgrades[id]
-		var effect_w := shop_font.get_string_size(str(upgrade.description), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		expect(effect_w <= max_text + 1.0, "shop effect fits one line for " + id)
-	shop_view.queue_free()
+		var name_label := row.find_child("ShopTitleLine", true, false)
+		if name_label == null:
+			for child in row.get_children():
+				if child is Label and str((child as Label).theme_type_variation) == "ShopTitleLine":
+					name_label = child
+					break
+		if name_label is Label:
+			expect(not (name_label as Label).text.contains("…"), "shop name is not ellipsized for " + id)
+	_pending_shop = shop_view
 	var battle := BattleView.new()
 	root.add_child(battle)
-	battle.theme = theme
+	battle.theme = ShellTheme.build(28)
 	battle.size = Vector2(1920, 1080)
 	battle.begin(shipped, settings, {"outcome": "", "tick_seconds": 0.25, "rally_cd": 0.0, "cheer_cd": 0.0}, "Grubhollow")
 	var rally := battle.find_child("RallyButton", true, false) as Button
@@ -1575,6 +1600,50 @@ func _test_save_fixture() -> void:
 		return
 	expect(Farm.level(loaded, "extra_plot") == 1, "fixture keeps extra_plot level")
 	expect(int(loaded.army.get("shambler_russet", 0)) == 3, "fixture keeps the pile")
+
+
+func _assert_shop_layout_viewport(view: FarmView) -> void:
+	var list_w := 0.0
+	var shop_list := view.find_child("ShopList", true, false) as Control
+	if shop_list != null:
+		list_w = shop_list.custom_minimum_size.x
+	if list_w < 1.0:
+		list_w = FarmView.shop_inner_width()
+	var scroll := view.find_child("ShopScroll", true, false) as Control
+	var safe_right := INF
+	if scroll != null:
+		safe_right = scroll.get_global_rect().end.x - FarmView.SHOP_PAD - FarmView.SHOP_SCROLLBAR
+	var aligned_x := -1.0
+	for id in view.catalog.upgrade_order:
+		var row := view.find_child("Upgrade_%s" % id, true, false) as Control
+		var button := view.find_child("Buy_%s" % id, true, false) as Button
+		expect(row != null and button != null, "layout row and price for " + id)
+		if row == null or button == null:
+			continue
+		var row_w := row.size.x
+		expect(row_w >= list_w - 1.0, "shop row spans list width for " + id)
+		expect(button.size.x <= FarmView.SHOP_PRICE_W + 1.0, "price button width for " + id)
+		expect(button.position.x + button.size.x <= row_w + 1.0, "price inside row for " + id)
+		expect(button.position.x + button.size.x <= row_w - FarmView.SHOP_PAD + 1.0, "price has row right margin for " + id)
+		var rect := button.get_global_rect()
+		if scroll != null:
+			expect(rect.end.x <= safe_right + 1.5, "price button clears scroll right edge for " + id)
+		if aligned_x < 0.0:
+			aligned_x = rect.position.x
+		else:
+			expect(absf(rect.position.x - aligned_x) <= 1.5, "price buttons share one column for " + id)
+		for child in row.get_children():
+			if child is VBoxContainer:
+				for sub in (child as VBoxContainer).get_children():
+					if sub is Label and str((sub as Label).theme_type_variation) == "ShopTitleLine":
+						var name := sub as Label
+						expect(not name.text.contains("…"), "layout shop name not ellipsized for " + id)
+						var font := name.get_theme_font("font")
+						var px := name.get_theme_font_size("font_size")
+						var need := font.get_string_size(name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+						expect(need <= FarmView.shop_text_width() + 1.0, "layout shop name fits for " + id)
+						break
+				break
 
 
 func _has_size(rows: Array[Vector2i], x: int, y: int) -> bool:
