@@ -13,7 +13,7 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_STOP
 	var bg := ColorRect.new()
 	bg.name = "TitleBackground"
-	bg.color = Color("1a120b")
+	bg.color = ShellTheme.SCENE_BG
 	bg.set_anchors_preset(PRESET_FULL_RECT)
 	bg.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(bg)

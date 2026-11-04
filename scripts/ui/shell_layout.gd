@@ -79,8 +79,11 @@ static func center_on(card: Control, width: float) -> void:
 	var h := card.get_combined_minimum_size().y
 	if h < 1.0:
 		if not card.has_meta("center_wait"):
+			var tree := card.get_tree()
+			if tree == null:
+				return
 			card.set_meta("center_wait", true)
-			card.get_tree().process_frame.connect(func() -> void:
+			tree.process_frame.connect(func() -> void:
 				card.remove_meta("center_wait")
 				center_on(card, width)
 			, CONNECT_ONE_SHOT)

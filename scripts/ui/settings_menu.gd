@@ -72,19 +72,19 @@ func _build() -> void:
 	offset_bottom = 0
 	var dim := ColorRect.new()
 	dim.name = "SettingsDim"
-	dim.color = Color(0, 0, 0, 0.72)
+	dim.color = ShellTheme.SCRIM
 	dim.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(dim)
 	var card := Panel.new()
 	card.name = "SettingsCard"
-	card.anchor_left = 0.0
+	card.anchor_left = 0.5
+	card.anchor_right = 0.5
 	card.anchor_top = 0.0
-	card.anchor_right = 1.0
 	card.anchor_bottom = 1.0
-	card.offset_left = 16
-	card.offset_top = 12
-	card.offset_right = -16
-	card.offset_bottom = -12
+	card.offset_left = -440
+	card.offset_top = 24
+	card.offset_right = 440
+	card.offset_bottom = -24
 	card.grow_horizontal = GROW_DIRECTION_BOTH
 	card.grow_vertical = GROW_DIRECTION_BOTH
 	add_child(card)
@@ -111,27 +111,31 @@ func _build() -> void:
 	title.visible = false
 	column.add_child(title)
 	var body := HBoxContainer.new()
+	body.name = "SettingsBody"
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 8)
+	body.add_theme_constant_override("separation", 24)
 	column.add_child(body)
 	var tabs := VBoxContainer.new()
 	tabs.name = "SettingsTabs"
 	tabs.custom_minimum_size = Vector2(260, 0)
+	tabs.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	body.add_child(tabs)
 	for tab_name in TABS:
 		var button := Button.new()
 		button.name = "Tab_" + tab_name
 		button.text = tab_name.capitalize()
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ShellTheme.pin_kit_height(button)
 		button.pressed.connect(show_tab.bind(tab_name))
 		tabs.add_child(button)
 		tab_buttons[tab_name] = button
 	var scroll := ScrollContainer.new()
 	scroll.name = "SettingsScroll"
-	scroll.custom_minimum_size = Vector2(280, 180)
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.custom_minimum_size = Vector2(480, 180)
+	scroll.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
 	content = VBoxContainer.new()
 	content.name = "SettingsContent"
@@ -144,17 +148,22 @@ func _build() -> void:
 	note.add_theme_color_override("font_color", Color("b3a18c"))
 	column.add_child(note)
 	var actions := HBoxContainer.new()
+	actions.name = "SettingsActions"
+	actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.alignment = BoxContainer.ALIGNMENT_END
 	actions.add_theme_constant_override("separation", 8)
 	column.add_child(actions)
 	var close := Button.new()
 	close.name = "SettingsClose"
 	close.text = "Resume"
+	ShellTheme.pin_kit_height(close, 160)
 	close.pressed.connect(func() -> void: closed.emit())
 	actions.add_child(close)
 	var quit := Button.new()
 	quit.name = "QuitButton"
 	quit.text = "Quit"
 	quit.theme_type_variation = &"DangerButton"
+	ShellTheme.pin_kit_height(quit, 160)
 	quit.pressed.connect(func() -> void: quit_requested.emit())
 	actions.add_child(quit)
 
@@ -239,18 +248,27 @@ func _fill_video() -> void:
 func _fill_controls() -> void:
 	for action in GameSettings.DEFAULT_BINDS.keys():
 		var row := HBoxContainer.new()
+		row.name = "BindRow_" + str(action)
+		row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		row.add_theme_constant_override("separation", 24)
 		var label := Label.new()
+		label.name = "BindLabel_" + str(action)
 		label.text = _bind_label(str(action))
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.custom_minimum_size = Vector2(360, 0)
+		label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		label.add_theme_color_override("font_color", Color("f0e2c8"))
 		row.add_child(label)
 		var key_button := Button.new()
 		key_button.name = "Bind_" + str(action)
 		key_button.theme_type_variation = &"SecondaryButton"
+		key_button.clip_text = false
+		ShellTheme.pin_kit_height(key_button)
+		key_button.add_theme_font_size_override("font_size", 18)
 		var key := int(settings.binds.get(action, GameSettings.DEFAULT_BINDS[action]))
 		key_button.text = OS.get_keycode_string(key as Key) if listening != str(action) else "Press a key"
 		key_button.pressed.connect(_listen.bind(str(action)))
 		row.add_child(key_button)
+		_fit_key_chip(key_button)
 		content.add_child(row)
 	_reset("Reset controls", func() -> void: GameSettings.reset_controls(settings))
 
@@ -303,10 +321,34 @@ func _bind_label(action: String) -> String:
 			return "Open the crew"
 		"open_mutation_lab":
 			return "Open the mutation lab"
-		"open_workers":
-			return "Open the crew"
 		_:
-			return action.replace("_", " ")
+			var words := action.replace("_", " ")
+			if words == "":
+				return words
+			return words.substr(0, 1).to_upper() + words.substr(1)
+
+
+func _fit_key_chip(button: Button) -> void:
+	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var src := button.get_theme_stylebox(state_name)
+		if src == null:
+			continue
+		var box := src.duplicate()
+		box.content_margin_left = 12
+		box.content_margin_right = 12
+		box.content_margin_top = 4
+		box.content_margin_bottom = 4
+		if box is StyleBoxTexture:
+			var tex := box as StyleBoxTexture
+			tex.texture_margin_left = 16
+			tex.texture_margin_top = 16
+			tex.texture_margin_right = 16
+			tex.texture_margin_bottom = 16
+			tex.expand_margin_left = 0
+			tex.expand_margin_top = 0
+			tex.expand_margin_right = 0
+			tex.expand_margin_bottom = 0
+		button.add_theme_stylebox_override(state_name, box)
 
 
 func _listen(action: String) -> void:
@@ -348,6 +390,8 @@ func _labeled(label_text: String, control: Control) -> void:
 	label.add_theme_color_override("font_color", Color("f0e2c8"))
 	row.add_child(label)
 	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if control is Button:
+		ShellTheme.pin_kit_height(control)
 	row.add_child(control)
 	content.add_child(row)
 
@@ -385,7 +429,7 @@ func _reset(label_text: String, on_reset: Callable, width: float = -1.0) -> void
 		call_deferred("_fill")
 	)
 	if width > 0.0:
-		button.custom_minimum_size = Vector2(width, 0)
+		button.custom_minimum_size = Vector2(width, float(ShellTheme.KIT_HEIGHT))
 		button.size_flags_horizontal = Control.SIZE_SHRINK_END
 		var row := HBoxContainer.new()
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL

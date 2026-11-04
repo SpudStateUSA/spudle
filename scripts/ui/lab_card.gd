@@ -50,7 +50,7 @@ func _build() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.55)
+	dim.color = ShellTheme.SCRIM
 	dim.set_anchors_preset(PRESET_FULL_RECT)
 	dim.mouse_filter = MOUSE_FILTER_STOP
 	add_child(dim)
@@ -116,6 +116,7 @@ func _build() -> void:
 		visible = false
 		closed.emit()
 	)
+	ShellTheme.pin_kit_height(back)
 	row.add_child(back)
 
 

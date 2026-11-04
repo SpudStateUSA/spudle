@@ -6,6 +6,9 @@ var _chrome: Node
 var _chrome_frames := -1
 var _pending_shop: FarmView = null
 var _pending_crew: CrewCard = null
+var _pending_battle: BattleView = null
+var _pending_rebirth: RebirthCard = null
+var _pending_plot: PlotView = null
 
 
 func _init() -> void:
@@ -24,9 +27,16 @@ func _process(_delta: float) -> bool:
 		var lab := _chrome.find_child("LabCard", true, false) as LabCard
 		if lab != null:
 			lab.open(_chrome.get("catalog"), _chrome.get("state"), _chrome.get("settings"))
+		if _chrome.has_method("open_settings_tab"):
+			_chrome.open_settings_tab("controls")
+		if _pending_battle != null:
+			_pending_battle.show_results({"outcome": "win", "brains": 4.0, "coins": 2.0, "survivors": {}, "fallen": {}, "town_id": "grubhollow"})
 		return false
-	if _chrome_frames < 3:
+	if _chrome_frames < 6:
 		return false
+	_assert_pause_layer(_chrome)
+	_assert_kit_buttons()
+	_assert_plot_bar()
 	_assert_lab_fade(_chrome)
 	var opened := _chrome.find_child("LabCard", true, false) as CanvasItem
 	if opened != null:
@@ -42,6 +52,15 @@ func _process(_delta: float) -> bool:
 		_assert_crew_layout(_pending_crew)
 		_pending_crew.queue_free()
 		_pending_crew = null
+	if _pending_battle != null:
+		_pending_battle.queue_free()
+		_pending_battle = null
+	if _pending_rebirth != null:
+		_pending_rebirth.queue_free()
+		_pending_rebirth = null
+	if _pending_plot != null:
+		_pending_plot.queue_free()
+		_pending_plot = null
 	var lab_header := _chrome.find_child("LabHeader", true, false) as Label
 	if lab_header != null:
 		expect(lab_header.get_theme_font_size("font_size") == 28, "lab header font size is 28 after layout")
@@ -505,6 +524,7 @@ func _test_animations() -> void:
 	var panel := theme.get_stylebox("panel", "Panel") as StyleBoxTexture
 	expect(green != null and green.texture != null and str(green.texture.resource_path).ends_with("btn_green_normal.png"), "primary button is the green kit")
 	expect(green != null and is_equal_approx(green.content_margin_top, 6.0) and is_equal_approx(green.content_margin_bottom, 20.0) and is_equal_approx(green.content_margin_left, 24.0), "green button face margins are 6 and 20")
+	expect(green != null and is_equal_approx(green.expand_margin_bottom, 0.0), "kit buttons do not shrink below 64")
 	expect(soil != null and soil.texture != null and str(soil.texture.resource_path).ends_with("btn_soil_normal.png"), "secondary button is the soil kit")
 	var option := theme.get_stylebox("normal", "OptionButton") as StyleBoxTexture
 	expect(option != null and option.texture != null and str(option.texture.resource_path).ends_with("btn_soil_normal.png"), "option rows stay soil so Resume is the one green")
@@ -1100,6 +1120,9 @@ func _test_rebirth_and_regions() -> void:
 	expect(fresh.eyes == 0, "the buy spends the eyes")
 	var before := Farm.grow_duration(cat, fresh, "shambler_russet")
 	expect(bool(Rebirth.buy(cat, fresh, "old_soil").ok) == false, "old soil costs an eye the wallet no longer has")
+	var poor := RowCopy.rebirth(cat, fresh, "old_soil", false)
+	expect(poor.button == "Spend 1 eye", "one eye stays singular")
+	expect(poor.body.find("Short") < 0, "rebirth rows do not add a short line")
 	fresh.eyes = 1
 	expect(bool(Rebirth.buy(cat, fresh, "old_soil").ok), "old soil buys")
 	var faster := Farm.grow_duration(cat, fresh, "shambler_russet")
@@ -1339,11 +1362,18 @@ func _test_critic_ui() -> void:
 	expect(is_equal_approx(name_rect.get_center().x, tile.get_center().x), "name is centered on the tile")
 	expect(is_equal_approx(tile.position.y, name_rect.end.y + 8.0), "name sits 8px above the tile")
 	expect(is_equal_approx(bar.offset_top, tile.end.y + 8.0), "growth bar sits 8px below the tile")
+	var track := plot.get_node("GrowthTrack") as ColorRect
+	expect(track != null, "growth track exists")
+	if track != null:
+		var track_rect := track.get_rect()
+		expect(is_equal_approx(track_rect.size.x, 96.0), "growth track is 96px")
+		expect(is_equal_approx(track_rect.get_center().x, tile.get_center().x), "growth track is centered on the tile")
+		expect(is_equal_approx(track.offset_top, tile.end.y + 8.0), "growth track sits 8px below the tile")
 	var sprite := plot.get_node("PotatoSprite") as AnimatedSprite2D
 	var drawn := 256.0 * sprite.scale.x
 	expect(drawn >= 176.0 and drawn <= 200.0, "potato tile is about 180px wide got " + str(drawn))
 	expect(sprite.position.distance_to(tile.get_center()) < 1.0, "potato center sits on the tile")
-	plot.free()
+	_pending_plot = plot
 	var shipped := Catalog.load_dir("res://data")
 	expect(shipped.error == "", "critic catalog loads")
 	if shipped.error != "":
@@ -1423,6 +1453,27 @@ func _test_critic_ui() -> void:
 	expect(crew_rows.size() >= 1, "crew crop row exists")
 	crew.size = Vector2(1280, 720)
 	_pending_crew = crew
+	var parked_settings := GameSettings.defaults()
+	parked_settings.reduced_flashing = true
+	var parked_catalog := Catalog.load_dir("res://data")
+	expect(parked_catalog.error == "", "parked critic catalog loads")
+	var battle := BattleView.new()
+	root.add_child(battle)
+	battle.theme = ShellTheme.build(28)
+	battle.size = Vector2(1920, 1080)
+	battle.begin(parked_catalog, parked_settings, {"outcome": "", "tick_seconds": 0.25, "rally_cd": 0.0, "cheer_cd": 0.0}, "Grubhollow")
+	var rally := battle.find_child("RallyButton", true, false) as Button
+	expect(rally != null and is_equal_approx(rally.custom_minimum_size.y, float(ShellTheme.KIT_HEIGHT)), "battle top bar buttons are 64px tall")
+	expect(rally != null and is_equal_approx(rally.get_theme_stylebox("normal").expand_margin_bottom, 0.0), "battle top bar face is not shrunk")
+	_pending_battle = battle
+	var rebirth := RebirthCard.new()
+	root.add_child(rebirth)
+	rebirth.theme = ShellTheme.build(28)
+	rebirth.size = Vector2(1920, 1080)
+	var rebirth_state := Farm.new_game(parked_catalog)
+	rebirth_state.eyes = 1
+	rebirth.open(parked_catalog, rebirth_state, parked_settings)
+	_pending_rebirth = rebirth
 
 
 func _assert_crew_layout(crew: CrewCard) -> void:
@@ -1436,8 +1487,12 @@ func _assert_crew_layout(crew: CrewCard) -> void:
 	expect(duty != null and crop != null, "crew duty and crop labels exist")
 	if duty != null and crop != null:
 		expect(crop.get_theme_font_size("font_size") == duty.get_theme_font_size("font_size"), "crew child font size matches the parent row")
-		expect(crop.get_theme_font_size("font_size") == 16, "crew body is Nunito 16")
+		expect(crop.get_theme_font_size("font_size") == 18, "crew body is Nunito 18")
+		expect(crop.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "crew body is bone")
+		expect(duty.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "crew duty is bone")
 		var body_font: Font = crop.label_settings.font if crop.label_settings != null else null
+		if body_font is FontVariation:
+			expect(int((body_font as FontVariation).variation_opentype.get("wght", 0)) == 700, "crew body is Nunito bold")
 		var body_path := ""
 		if body_font is FontVariation and (body_font as FontVariation).base_font != null:
 			body_path = (body_font as FontVariation).base_font.resource_path
@@ -1449,7 +1504,13 @@ func _assert_crew_layout(crew: CrewCard) -> void:
 		if button.get_parent() is Container:
 			(button.get_parent() as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
 		var rect := button.get_global_rect()
-		expect(rect.size.x >= 39.5 and rect.size.y >= 39.5, "stepper button is at least 40px got " + str(rect.size))
+		expect(rect.size.x >= 43.5 and rect.size.y >= 43.5, "stepper button is 44px got " + str(rect.size))
+		expect(button.get_theme_stylebox("normal") is StyleBoxFlat, "stepper is a round flat button")
+		expect(button.get_theme_font_size("font_size") == 20, "stepper glyph is 20px")
+		expect(button.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "stepper glyph is bone")
+		var step_font := button.get_theme_font("font")
+		var step_path := step_font.resource_path if step_font != null else ""
+		expect(step_path.ends_with("LilitaOne-Regular.ttf"), "stepper glyph is Lilita One")
 		var font := button.get_theme_font("font")
 		var px := button.get_theme_font_size("font_size")
 		var glyph := font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_CENTER, -1, px)
@@ -1458,6 +1519,146 @@ func _assert_crew_layout(crew: CrewCard) -> void:
 		var inner_h := rect.size.y - box.content_margin_top - box.content_margin_bottom
 		expect(glyph.x <= inner_w + 0.5 and glyph.y <= inner_h + 0.5, "stepper glyph sits inside the button got glyph %s inner %s" % [str(glyph), str(Vector2(inner_w, inner_h))])
 		break
+	var count := crew.find_child("CrewCount", true, false) as Label
+	expect(count != null and count.label_settings != null and count.label_settings.font_size == 22, "crew count is Lilita 22")
+
+
+func _hotkey(code: Key) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.pressed = true
+	event.echo = false
+	event.keycode = code
+	event.physical_keycode = code
+	return event
+
+
+func _assert_pause_layer(main: Node) -> void:
+	var menu := main.find_child("SettingsMenu", true, false) as Control
+	var lab := main.find_child("LabCard", true, false) as Control
+	expect(menu != null and lab != null and menu.visible and lab.visible, "pause and lab are both open")
+	if menu == null or lab == null:
+		return
+	expect(menu.z_index > lab.z_index, "pause draws above the lab")
+	expect(menu.get_index() > lab.get_index(), "pause is the top overlay sibling")
+	var card := menu.find_child("SettingsCard", true, false) as Control
+	expect(card != null and absf(card.size.x - 880.0) <= 1.0, "pause card is 880px wide got %s" % str(card.size if card != null else Vector2.ZERO))
+	var scroll := menu.find_child("SettingsScroll", true, false) as Control
+	expect(scroll != null and absf(scroll.size.x - 480.0) <= 1.0, "controls column is 480px got %s" % str(scroll.size if scroll != null else Vector2.ZERO))
+	var body := menu.find_child("SettingsBody", true, false) as BoxContainer
+	expect(body != null and int(body.get_theme_constant("separation")) == 24, "pause tabs have a 24px gap")
+	var label := menu.find_child("BindLabel_collect_all", true, false) as Label
+	var chip := menu.find_child("Bind_collect_all", true, false) as Button
+	expect(label != null and label.text == "Collect all", "control labels are sentence case")
+	if label != null and chip != null and label.get_parent() is Container:
+		(label.get_parent() as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
+		expect(is_equal_approx(label.custom_minimum_size.x, 360.0), "control label column is 360px")
+		var gap := chip.position.x - (label.position.x + label.size.x)
+		expect(absf(gap - 24.0) <= 1.5, "key chip sits 24px after the label got " + str(gap))
+	var resume := menu.find_child("SettingsClose", true, false) as Button
+	var quit := menu.find_child("QuitButton", true, false) as Button
+	if resume != null and quit != null and resume.get_parent() is Container:
+		(resume.get_parent() as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
+		expect(absf(resume.size.x - quit.size.x) <= 1.0, "resume and quit match widths")
+		expect(quit.get_global_rect().position.x > resume.get_global_rect().position.x, "quit sits to the right of resume")
+		expect(resume.get_global_rect().size.y >= 63.5 and quit.get_global_rect().size.y >= 63.5, "pause footer buttons are 64px")
+		if card != null:
+			expect(quit.get_global_rect().end.x <= card.get_global_rect().end.x - 20.0, "resume and quit sit on the right")
+	var dim := menu.find_child("SettingsDim", true, false) as ColorRect
+	expect(dim != null and dim.color.is_equal_approx(ShellTheme.SCRIM), "pause scrim is 60 percent #0d0805")
+	var was_paused := bool(main.get("paused"))
+	lab.visible = false
+	main.call("_unhandled_input", _hotkey(KEY_M))
+	expect(not lab.visible, "mutation lab hotkey is blocked while pause is open")
+	main.call("_unhandled_input", _hotkey(KEY_P))
+	expect(bool(main.get("paused")) == was_paused, "pause hotkey is blocked while the menu is open")
+	lab.visible = true
+	main.call("_unhandled_input", _hotkey(KEY_ESCAPE))
+	expect(not menu.visible, "escape closes pause")
+	expect(lab.visible, "escape on pause leaves the lab open underneath")
+
+
+func _assert_kit_buttons() -> void:
+	if _chrome == null:
+		return
+	for node_name in ["PlayButton", "TitleSettingsButton", "TitleQuitButton", "ScoopButton", "RaidButton", "CrewButton", "RebirthButton"]:
+		var button := _chrome.find_child(node_name, true, false) as Button
+		expect(button != null, node_name + " exists for kit height")
+		if button == null:
+			continue
+		expect(button.custom_minimum_size.y >= 63.5, node_name + " kit height is 64")
+		if button.is_visible_in_tree():
+			expect(button.get_global_rect().size.y >= 63.5, node_name + " is 64px tall got " + str(button.get_global_rect().size.y))
+	var title_bg := _chrome.find_child("TitleBackground", true, false) as ColorRect
+	var farm_bg := _chrome.find_child("Background", true, false) as ColorRect
+	expect(title_bg != null and farm_bg != null and title_bg.color.is_equal_approx(farm_bg.color) and title_bg.color.is_equal_approx(ShellTheme.SCENE_BG), "title and farm share one dark background")
+	var status := _chrome.find_child("Status", true, false) as Label
+	expect(status != null and status.get_theme_font_size("font_size") == 16, "farm status is 16px")
+	expect(status != null and status.get_theme_color("font_color").is_equal_approx(Color("b3a18c")), "farm status is #b3a18c")
+	if _pending_battle != null:
+		var battle_bg := _pending_battle.find_child("BattleBackground", true, false) as ColorRect
+		var lane := _pending_battle.find_child("BattleLane", true, false) as ColorRect
+		expect(battle_bg != null and battle_bg.color.is_equal_approx(ShellTheme.SCENE_BG), "battle uses the shared background")
+		expect(lane != null and _contrast(lane.color, ShellTheme.SCENE_BG) >= 3.0, "battle lane contrast is at least 3 to 1")
+		var results_dim := _pending_battle.get("_results_dim") as ColorRect
+		expect(results_dim != null and results_dim.color.is_equal_approx(ShellTheme.SCRIM), "results scrim is 60 percent #0d0805")
+		for node_name in ["RallyButton", "CheerButton", "SpeedButton", "SkipButton", "ResultsDismiss"]:
+			var button := _pending_battle.find_child(node_name, true, false) as Button
+			expect(button != null and button.get_global_rect().size.y >= 63.5, node_name + " is 64px tall got " + str(button.get_global_rect().size if button != null else Vector2.ZERO))
+		var results_title := _pending_battle.find_child("ResultsTitle", true, false) as Label
+		expect(results_title != null and results_title.get_theme_font_size("font_size") == 28, "results title is Lilita 28")
+		var grid := _pending_battle.find_child("ResultsGrid", true, false) as GridContainer
+		expect(grid != null and grid.columns == 2, "results body is a two-column grid")
+	if _pending_rebirth != null:
+		var again := _pending_rebirth.find_child("DoRebirth", true, false) as Button
+		var later := _pending_rebirth.find_child("RebirthClose", true, false) as Button
+		if again != null and later != null and again.get_parent() is Container:
+			(again.get_parent() as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
+		expect(again != null and absf(again.get_global_rect().size.x - 160.0) <= 1.0 and again.get_global_rect().size.y >= 63.5, "rebirth button is 160 by 64")
+		expect(later != null and absf(later.get_global_rect().size.x - 160.0) <= 1.0 and later.get_global_rect().size.y >= 63.5, "not yet is 160 by 64")
+		if again != null and later != null:
+			expect(again.get_global_rect().position.x > later.get_global_rect().position.x, "rebirth sits to the right of not yet")
+		var spend := _pending_rebirth.find_child("RebirthBuy_old_soil", true, false) as Button
+		expect(spend != null and spend.text == "Spend 1 eye", "rebirth spend says 1 eye")
+		expect(spend != null and absf(spend.custom_minimum_size.x - 160.0) <= 1.0, "rebirth spend is 160px")
+		expect(spend != null and spend.size_flags_horizontal != Control.SIZE_EXPAND_FILL, "rebirth spend is not full width")
+		var fade := _pending_rebirth.find_child("RebirthFade", true, false) as Control
+		expect(fade != null and fade.mouse_filter == Control.MOUSE_FILTER_IGNORE, "rebirth list fades instead of hard clipping")
+		expect(fade != null and fade.size.y >= 63.5, "rebirth fade is 64px")
+		var pocket := _pending_rebirth.find_child("RebirthBuy_pocket_eyes", true, false) as Button
+		var scroll := _pending_rebirth.find_child("RebirthScroll", true, false) as Control
+		expect(pocket != null and scroll != null, "pocket eyes row is in the rebirth list")
+		if pocket != null and scroll != null:
+			var row := pocket.get_global_rect()
+			var view := scroll.get_global_rect()
+			expect(row.position.y >= view.position.y - 0.5 and row.end.y <= view.end.y + 0.5, "pocket eyes is fully inside the list, not hard-clipped")
+
+
+func _assert_plot_bar() -> void:
+	if _pending_plot == null:
+		return
+	var tile := _pending_plot.get_node("SoilPatch") as Control
+	var track := _pending_plot.get_node("GrowthTrack") as Control
+	var tile_rect := tile.get_global_rect()
+	var track_rect := track.get_global_rect()
+	expect(absf(track_rect.size.x - 96.0) <= 1.0, "laid out growth track is 96px")
+	expect(absf(track_rect.get_center().x - tile_rect.get_center().x) <= 1.0, "laid out growth track is centered")
+	expect(absf(track_rect.position.y - tile_rect.end.y - 8.0) <= 1.0, "laid out growth track is 8px under the tile")
+
+
+func _contrast(a: Color, b: Color) -> float:
+	var hi := maxf(_luma(a), _luma(b))
+	var lo := minf(_luma(a), _luma(b))
+	return (hi + 0.05) / (lo + 0.05)
+
+
+func _luma(color: Color) -> float:
+	return 0.2126 * _linear(color.r) + 0.7152 * _linear(color.g) + 0.0722 * _linear(color.b)
+
+
+func _linear(channel: float) -> float:
+	if channel <= 0.04045:
+		return channel / 12.92
+	return pow((channel + 0.055) / 1.055, 2.4)
 
 
 func _assert_lab_fade(main: Node) -> void:
@@ -1587,6 +1788,10 @@ func _assert_harvest_popup() -> void:
 		expect(str(buy.theme_type_variation) == "ShopPriceButton", "shop price uses ShopPriceButton got " + str(buy.theme_type_variation))
 		expect(buy.text.find("Buy") < 0, "shop price button does not say Buy")
 		expect(is_equal_approx(buy.custom_minimum_size.x, 128.0) and is_equal_approx(buy.custom_minimum_size.y, 56.0), "shop price button is 128 by 56")
+		var face := buy.get_theme_stylebox("normal") as StyleBoxFlat
+		expect(face != null and face.bg_color.is_equal_approx(Color("8a7f6c")), "shop price face is one #8a7f6c fill")
+		expect(buy.get_theme_constant("icon_max_width") == 24, "shop coin is 24px")
+		expect(buy.get_theme_constant("h_separation") == 8, "shop coin has an 8px gap")
 	var shop_panel := shop_view.find_child("ShopPanel", true, false) as Control
 	expect(shop_panel != null and is_equal_approx(shop_panel.custom_minimum_size.x, 480.0), "shop panel is 480px wide")
 	var shop_list := shop_view.find_child("ShopList", true, false) as VBoxContainer
@@ -1612,15 +1817,6 @@ func _assert_harvest_popup() -> void:
 		if name_label is Label:
 			expect(not (name_label as Label).text.contains("…"), "shop name is not ellipsized for " + id)
 	_pending_shop = shop_view
-	var battle := BattleView.new()
-	root.add_child(battle)
-	battle.theme = ShellTheme.build(28)
-	battle.size = Vector2(1920, 1080)
-	battle.begin(shipped, settings, {"outcome": "", "tick_seconds": 0.25, "rally_cd": 0.0, "cheer_cd": 0.0}, "Grubhollow")
-	var rally := battle.find_child("RallyButton", true, false) as Button
-	expect(rally != null and is_equal_approx(rally.custom_minimum_size.y, float(ShellTheme.KIT_HEIGHT)), "battle top bar buttons are 64px tall")
-	expect(rally != null and is_equal_approx(rally.get_theme_stylebox("normal").expand_margin_bottom, 0.0), "battle top bar face is not shrunk")
-	battle.queue_free()
 
 
 func _test_balance_pacing() -> void:

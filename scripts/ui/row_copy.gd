@@ -37,8 +37,6 @@ static func rebirth(catalog: Catalog, state: FarmState, id: String, tooltips: bo
 		offer.button = "Maxed"
 		offer.disabled = true
 		return offer
-	offer.button = "Spend %d eyes" % price
+	offer.button = "Spend 1 eye" if price == 1 else "Spend %d eyes" % price
 	offer.disabled = not Rebirth.can_buy(catalog, state, id)
-	if state.eyes < price:
-		offer.body += " Short %d eyes." % (price - state.eyes)
 	return offer

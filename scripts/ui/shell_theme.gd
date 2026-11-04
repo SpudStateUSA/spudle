@@ -4,6 +4,10 @@ class_name ShellTheme
 const LOCK := Color("ffe14d")
 const INK := Color("f8efda")
 const OUTLINE := Color("150801")
+const SCENE_BG := Color("1c1814")
+const LANE := Color("8a7560")
+const SCRIM := Color("0d080599")
+const PRICE_FACE := Color("8a7f6c")
 const FONT_PATH := "res://assets/fonts/LilitaOne-Regular.ttf"
 const BODY_FONT_PATH := "res://assets/fonts/Nunito-Variable.ttf"
 const UI := "res://assets/ui"
@@ -89,28 +93,37 @@ static func style_panel_header(label: Label) -> void:
 	label.add_theme_constant_override("outline_size", 4)
 
 
-static func body_font() -> Font:
+static func body_font(weight: int = 400) -> Font:
 	var file := load(BODY_FONT_PATH) as FontFile
 	if file == null:
 		return null
 	var variation := FontVariation.new()
 	variation.base_font = file
-	variation.set_variation_opentype({"wght": 400})
+	variation.set_variation_opentype({"wght": weight})
 	return variation
 
 
-static func style_body(label: Label, px: int = 16) -> void:
+static func style_body(label: Label, px: int = 16, bold: bool = false, color: Color = Color("f0e2c8")) -> void:
 	var settings := LabelSettings.new()
 	settings.font_size = px
-	settings.font_color = Color("f0e2c8")
+	settings.font_color = color
 	settings.outline_size = 0
-	var font := body_font()
+	var font := body_font(700 if bold else 400)
 	if font != null:
 		settings.font = font
 		label.add_theme_font_override("font", font)
 	label.label_settings = settings
 	label.add_theme_font_size_override("font_size", px)
-	label.add_theme_color_override("font_color", Color("f0e2c8"))
+	label.add_theme_color_override("font_color", color)
+
+
+static func pin_kit_height(button: Button, width: float = -1.0) -> void:
+	if button == null:
+		return
+	var next_width := button.custom_minimum_size.x
+	if width > 0.0:
+		next_width = width
+	button.custom_minimum_size = Vector2(next_width, float(KIT_HEIGHT))
 
 
 static func style_sized(label: Label, px: int, color: Color, use_lilita: bool) -> void:
@@ -198,7 +211,7 @@ static func _button_set(
 			mb,
 		)
 		_apply_kit_margins(box, state_name)
-		box.expand_margin_bottom = -6
+		box.expand_margin_bottom = 0
 		if type_name == "OptionButton":
 			box.content_margin_right = 48
 		theme.set_stylebox(state_name, type_name, box)
@@ -320,8 +333,25 @@ static func _flat_primary(theme: Theme) -> void:
 
 
 static func _shop_price(theme: Theme) -> void:
-	theme.set_type_variation("ShopPriceButton", "PrimaryFlat")
+	theme.set_type_variation("ShopPriceButton", "Button")
+	for state_name in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = PRICE_FACE
+		box.set_corner_radius_all(12)
+		box.content_margin_left = 10
+		box.content_margin_right = 10
+		box.content_margin_top = 4
+		box.content_margin_bottom = 4
+		theme.set_stylebox(state_name, "ShopPriceButton", box)
+	theme.set_color("font_color", "ShopPriceButton", INK)
+	theme.set_color("font_hover_color", "ShopPriceButton", INK)
+	theme.set_color("font_pressed_color", "ShopPriceButton", INK)
+	theme.set_color("font_focus_color", "ShopPriceButton", INK)
+	theme.set_color("font_disabled_color", "ShopPriceButton", OUTLINE)
+	theme.set_color("font_outline_color", "ShopPriceButton", OUTLINE)
 	theme.set_constant("outline_size", "ShopPriceButton", 4)
+	theme.set_constant("icon_max_width", "ShopPriceButton", 24)
+	theme.set_constant("h_separation", "ShopPriceButton", 8)
 
 
 static func _option_arrow(theme: Theme) -> void:

@@ -189,7 +189,7 @@ func refresh() -> void:
 func _build() -> void:
 	var bg := ColorRect.new()
 	bg.name = "Background"
-	bg.color = Color("1c1814")
+	bg.color = ShellTheme.SCENE_BG
 	bg.set_anchors_preset(PRESET_FULL_RECT)
 	bg.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(bg)
@@ -275,6 +275,8 @@ func _build() -> void:
 	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.text = FarmHint.line(state)
+	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	ShellTheme.style_body(status_label, 16, false, Color("b3a18c"))
 	column.add_child(status_label)
 
 	var shake_host := Control.new()
@@ -731,18 +733,16 @@ func _rebuild_shop() -> void:
 func _fit_price_button(button: Button) -> void:
 	button.custom_minimum_size = Vector2(SHOP_PRICE_W, SHOP_PRICE_H)
 	button.size = Vector2(SHOP_PRICE_W, SHOP_PRICE_H)
-	button.add_theme_constant_override("icon_max_width", 28)
+	button.add_theme_constant_override("icon_max_width", 24)
+	button.add_theme_constant_override("h_separation", 8)
 	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var src := button.get_theme_stylebox(state_name)
-		if src == null:
-			continue
-		var box := src.duplicate()
+		var box := StyleBoxFlat.new()
+		box.bg_color = ShellTheme.PRICE_FACE
+		box.set_corner_radius_all(12)
 		box.content_margin_top = 4
 		box.content_margin_bottom = 4
 		box.content_margin_left = 10
 		box.content_margin_right = 10
-		if box is StyleBox:
-			(box as StyleBox).expand_margin_bottom = 0
 		button.add_theme_stylebox_override(state_name, box)
 
 

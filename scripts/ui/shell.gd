@@ -96,6 +96,7 @@ func _ready() -> void:
 	menu = SettingsMenu.new()
 	menu.name = "SettingsMenu"
 	menu.visible = false
+	menu.z_index = 80
 	menu.set_anchors_preset(PRESET_FULL_RECT)
 	overlay.add_child(menu)
 	menu.setup(settings, DisplayServer.screen_get_size())
@@ -159,6 +160,7 @@ func open_settings_tab(tab_name: String) -> void:
 	notice.visible = false
 	menu.visible = true
 	menu.show_tab(tab_name)
+	_raise_pause()
 	_reveal_settings()
 
 
@@ -229,8 +231,8 @@ func _notification(what: int) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if settings == null or menu == null:
 		return
-	if event is InputEventKey and menu.visible and menu.handle_key(event as InputEventKey):
-		get_viewport().set_input_as_handled()
+	if menu.visible:
+		_pause_input(event)
 		return
 	if event.is_action_pressed("settings_back"):
 		if battle != null and battle.showing_results():
@@ -251,44 +253,84 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif confirm.visible:
 			confirm.visible = false
 			pending_buy = ""
-		elif menu.visible:
-			menu.visible = false
 		else:
 			menu.visible = true
 			menu.show_tab(menu.tab)
+			_raise_pause()
 		return
-	if not menu.visible:
-		if event.is_action_pressed("collect_all"):
-			_on_scoop()
-		elif event.is_action_pressed("open_upgrades"):
-			view.set_status("The shop is the row of questionable improvements.")
-		elif event.is_action_pressed("open_mutation_lab"):
-			_open_lab()
-		elif event.is_action_pressed("open_workers"):
-			_open_crew()
-		elif event.is_action_pressed("open_buildings"):
-			_show_notice("The outbuildings are boarded up.")
-		elif event.is_action_pressed("toggle_pause"):
-			paused = not paused
-			view.set_status("The dirt is paused." if paused else "The dirt is moving again.")
-		elif event.is_action_pressed("toggle_speed"):
-			if _battle_running():
-				battle.cycle_speed()
-			else:
-				sim_scale = 1.0 if sim_scale > 1.5 else 2.0
-				view.set_status("Time is %sx." % str(int(sim_scale)))
-		elif event.is_action_pressed("start_or_skip_battle"):
-			_on_battle_key()
-		elif event.is_action_pressed("screenshot"):
-			_save_screenshot()
-		elif event.is_action_pressed("ability_1"):
-			if _battle_running():
-				battle.press_rally()
-		elif event.is_action_pressed("ability_2"):
-			if _battle_running():
-				battle.press_cheer()
-	elif event.is_action_pressed("cycle_tabs"):
+	if event.is_action_pressed("collect_all"):
+		_on_scoop()
+	elif event.is_action_pressed("open_upgrades"):
+		view.set_status("The shop is the row of questionable improvements.")
+	elif event.is_action_pressed("open_mutation_lab"):
+		_open_lab()
+	elif event.is_action_pressed("open_workers"):
+		_open_crew()
+	elif event.is_action_pressed("open_buildings"):
+		_show_notice("The outbuildings are boarded up.")
+	elif event.is_action_pressed("toggle_pause"):
+		paused = not paused
+		view.set_status("The dirt is paused." if paused else "The dirt is moving again.")
+	elif event.is_action_pressed("toggle_speed"):
+		if _battle_running():
+			battle.cycle_speed()
+		else:
+			sim_scale = 1.0 if sim_scale > 1.5 else 2.0
+			view.set_status("Time is %sx." % str(int(sim_scale)))
+	elif event.is_action_pressed("start_or_skip_battle"):
+		_on_battle_key()
+	elif event.is_action_pressed("screenshot"):
+		_save_screenshot()
+	elif event.is_action_pressed("ability_1"):
+		if _battle_running():
+			battle.press_rally()
+	elif event.is_action_pressed("ability_2"):
+		if _battle_running():
+			battle.press_cheer()
+
+
+func _pause_input(event: InputEvent) -> void:
+	if event is InputEventKey and menu.handle_key(event as InputEventKey):
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("settings_back"):
+		menu.visible = false
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("cycle_tabs"):
 		menu.cycle_tab()
+		get_viewport().set_input_as_handled()
+		return
+	if _game_hotkey(event):
+		get_viewport().set_input_as_handled()
+
+
+func _game_hotkey(event: InputEvent) -> bool:
+	for action in [
+		"collect_all",
+		"open_upgrades",
+		"open_mutation_lab",
+		"open_workers",
+		"open_buildings",
+		"toggle_pause",
+		"toggle_speed",
+		"start_or_skip_battle",
+		"screenshot",
+		"ability_1",
+		"ability_2",
+	]:
+		if event.is_action_pressed(action):
+			return true
+	return false
+
+
+func _raise_pause() -> void:
+	if menu == null:
+		return
+	menu.z_index = 80
+	var overlay := menu.get_parent()
+	if overlay != null:
+		overlay.move_child(menu, overlay.get_child_count() - 1)
 
 
 func _battle_running() -> bool:
@@ -538,6 +580,7 @@ func _toggle_settings() -> void:
 	menu.visible = not menu.visible
 	if menu.visible:
 		menu.show_tab(menu.tab)
+		_raise_pause()
 		_reveal_settings()
 
 
@@ -588,6 +631,7 @@ func _build_away(overlay: CanvasLayer) -> void:
 	dismiss.name = "AwayDismiss"
 	dismiss.text = "Back to the dirt"
 	dismiss.pressed.connect(func() -> void: away.visible = false)
+	ShellTheme.pin_kit_height(dismiss)
 	box.add_child(dismiss)
 
 
@@ -614,6 +658,7 @@ func _build_confirm(overlay: CanvasLayer) -> void:
 		if id != "":
 			_commit_buy(id)
 	)
+	ShellTheme.pin_kit_height(yes)
 	row.add_child(yes)
 	var no := Button.new()
 	no.name = "ConfirmNo"
@@ -623,6 +668,7 @@ func _build_confirm(overlay: CanvasLayer) -> void:
 		pending_buy = ""
 		confirm.visible = false
 	)
+	ShellTheme.pin_kit_height(no)
 	row.add_child(no)
 
 
@@ -640,6 +686,7 @@ func _build_notice(overlay: CanvasLayer) -> void:
 	close.text = "Fine"
 	close.theme_type_variation = &"SecondaryButton"
 	close.pressed.connect(func() -> void: notice.visible = false)
+	ShellTheme.pin_kit_height(close)
 	box.add_child(close)
 
 
@@ -655,7 +702,7 @@ func _dimmer(node_name: String) -> Panel:
 	dimmer.visible = false
 	dimmer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var dim := StyleBoxFlat.new()
-	dim.bg_color = Color(0, 0, 0, 0.55)
+	dim.bg_color = ShellTheme.SCRIM
 	dimmer.add_theme_stylebox_override("panel", dim)
 	return dimmer
 

@@ -32,7 +32,7 @@ func _build() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.55)
+	dim.color = ShellTheme.SCRIM
 	dim.set_anchors_preset(PRESET_FULL_RECT)
 	dim.mouse_filter = MOUSE_FILTER_STOP
 	add_child(dim)
@@ -55,6 +55,8 @@ func _build() -> void:
 	_title = title
 	title.name = "CrewHeader"
 	title.text = "The crew"
+	title.clip_text = false
+	title.custom_minimum_size.y = 40
 	ShellTheme.style_panel_header(title)
 	column.add_child(title)
 	var header_gap := Control.new()
@@ -86,6 +88,7 @@ func _build() -> void:
 		visible = false
 		closed.emit()
 	)
+	ShellTheme.pin_kit_height(back)
 	row.add_child(back)
 
 
@@ -111,7 +114,7 @@ func _fill() -> void:
 			heading.text += " " + full
 		heading.name = "CrewDuty"
 		heading.theme_type_variation = &""
-		ShellTheme.style_body(heading, 16)
+		ShellTheme.style_body(heading, 18, true, ShellTheme.INK)
 		heading.custom_minimum_size.y = 40
 		heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_list.add_child(heading)
@@ -171,33 +174,31 @@ func _crop_row(job_id: String, crop_id: String) -> Control:
 	name_label.text = "%s  Pile %d" % [str(crop.name), int(state.army.get(crop_id, 0))]
 	name_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ShellTheme.style_body(name_label, 16)
+	ShellTheme.style_body(name_label, 18, true, ShellTheme.INK)
 	row.add_child(name_label)
 	var step := HBoxContainer.new()
-	step.add_theme_constant_override("separation", 16)
+	step.add_theme_constant_override("separation", 8)
 	step.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	row.add_child(step)
 	var minus := Button.new()
 	minus.name = "JobMinus_%s_%s" % [job_id, crop_id]
-	minus.text = "-"
-	minus.theme_type_variation = &"SecondaryButton"
-	minus.custom_minimum_size = Vector2(40, 40)
-	minus.size = Vector2(40, 40)
+	minus.text = "−"
+	minus.theme_type_variation = &""
 	minus.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	minus.pressed.connect(_assign.bind(job_id, crop_id, -1))
 	step.add_child(minus)
 	var count := Label.new()
+	count.name = "CrewCount"
 	count.text = str(on_job)
 	count.custom_minimum_size = Vector2(28, 0)
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	count.add_theme_color_override("font_color", Color("f0e2c8"))
+	count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	ShellTheme.style_sized(count, 22, ShellTheme.INK, true)
 	step.add_child(count)
 	var plus := Button.new()
 	plus.name = "JobPlus_%s_%s" % [job_id, crop_id]
 	plus.text = "+"
-	plus.theme_type_variation = &"SecondaryButton"
-	plus.custom_minimum_size = Vector2(40, 40)
-	plus.size = Vector2(40, 40)
+	plus.theme_type_variation = &""
 	plus.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	plus.pressed.connect(_assign.bind(job_id, crop_id, 1))
 	step.add_child(plus)
@@ -205,33 +206,27 @@ func _crop_row(job_id: String, crop_id: String) -> Control:
 
 
 func _fit_step(button: Button) -> void:
-	button.custom_minimum_size = Vector2(40, 40)
-	button.size = Vector2(40, 40)
+	button.custom_minimum_size = Vector2(44, 44)
+	button.size = Vector2(44, 44)
 	button.clip_text = false
 	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var font := ShellTheme.body_font()
+	var font := load(ShellTheme.FONT_PATH) as FontFile
 	if font != null:
 		button.add_theme_font_override("font", font)
 	button.add_theme_font_size_override("font_size", 20)
+	for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
+		button.add_theme_color_override(color_name, ShellTheme.INK)
+	button.add_theme_constant_override("outline_size", 0)
 	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var src := button.get_theme_stylebox(state_name)
-		if src == null:
-			continue
-		var box := src.duplicate()
-		if box is StyleBoxTexture:
-			var tex := box as StyleBoxTexture
-			tex.texture_margin_left = 8
-			tex.texture_margin_top = 8
-			tex.texture_margin_right = 8
-			tex.texture_margin_bottom = 8
-			tex.content_margin_left = 2
-			tex.content_margin_top = 2
-			tex.content_margin_right = 2
-			tex.content_margin_bottom = 2
-			tex.expand_margin_bottom = 0
-			tex.expand_margin_top = 0
-			tex.expand_margin_left = 0
-			tex.expand_margin_right = 0
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color("6b4424") if state_name == "hover" or state_name == "focus" else Color("5a3617")
+		if state_name == "pressed":
+			box.bg_color = Color("3f2610")
+		box.set_corner_radius_all(22)
+		box.content_margin_left = 4
+		box.content_margin_top = 4
+		box.content_margin_right = 4
+		box.content_margin_bottom = 4
 		button.add_theme_stylebox_override(state_name, box)
 
 

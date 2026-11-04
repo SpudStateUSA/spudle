@@ -8,11 +8,17 @@ signal reborn(eyes: int)
 var catalog: Catalog
 var state: FarmState
 var settings: GameSettings
+const LIST_FADE := 64.0
+
 var _card: Panel
 var _list: VBoxContainer
 var _note: Label
 var _gain: Label
 var _do: Button
+var _list_host: Control
+var _scroll: ScrollContainer
+var _fade: TextureRect
+var _grown_height := 0.0
 
 
 func open(next_catalog: Catalog, next_state: FarmState, next_settings: GameSettings) -> void:
@@ -31,7 +37,7 @@ func _build() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.55)
+	dim.color = ShellTheme.SCRIM
 	dim.set_anchors_preset(PRESET_FULL_RECT)
 	dim.mouse_filter = MOUSE_FILTER_STOP
 	add_child(dim)
@@ -51,8 +57,10 @@ func _build() -> void:
 	column.add_theme_constant_override("separation", 8)
 	_card.add_child(column)
 	var title := Label.new()
+	title.name = "RebirthHeader"
 	title.text = "Rebirth"
-	title.add_theme_color_override("font_color", Color("f0e2c8"))
+	title.clip_text = false
+	ShellTheme.style_panel_header(title)
 	column.add_child(title)
 	_gain = Label.new()
 	_gain.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -62,30 +70,58 @@ func _build() -> void:
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.add_theme_color_override("font_color", Color("b3a18c"))
 	column.add_child(_note)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = SIZE_EXPAND_FILL
-	scroll.size_flags_horizontal = SIZE_EXPAND_FILL
-	column.add_child(scroll)
+	_list_host = Control.new()
+	_list_host.name = "RebirthList"
+	_list_host.size_flags_vertical = SIZE_EXPAND_FILL
+	_list_host.size_flags_horizontal = SIZE_EXPAND_FILL
+	_list_host.resized.connect(_place_list_fade)
+	column.add_child(_list_host)
+	_scroll = ScrollContainer.new()
+	_scroll.name = "RebirthScroll"
+	_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	_scroll.size_flags_horizontal = SIZE_EXPAND_FILL
+	_list_host.add_child(_scroll)
+	_fade = TextureRect.new()
+	_fade.name = "RebirthFade"
+	_fade.mouse_filter = MOUSE_FILTER_IGNORE
+	_fade.z_index = 2
+	_fade.texture = _list_fade()
+	_fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_fade.stretch_mode = TextureRect.STRETCH_SCALE
+	_list_host.add_child(_fade)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = SIZE_EXPAND_FILL
-	_list.add_theme_constant_override("separation", 10)
-	scroll.add_child(_list)
+	_list.add_theme_constant_override("separation", 16)
+	_scroll.add_child(_list)
+	_place_list_fade()
 	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	row.name = "RebirthActions"
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 12)
 	column.add_child(row)
-	_do = Button.new()
-	_do.name = "DoRebirth"
-	_do.pressed.connect(_on_rebirth)
-	row.add_child(_do)
 	var back := Button.new()
 	back.name = "RebirthClose"
 	back.text = "Not yet"
 	back.theme_type_variation = &"SecondaryButton"
+	ShellTheme.pin_kit_height(back, 160)
 	back.pressed.connect(func() -> void:
 		visible = false
 		closed.emit()
 	)
 	row.add_child(back)
+	_do = Button.new()
+	_do.name = "DoRebirth"
+	_do.text = "Rebirth"
+	ShellTheme.pin_kit_height(_do, 160)
+	_do.pressed.connect(_on_rebirth)
+	row.add_child(_do)
+
+
+func _process(_delta: float) -> void:
+	if not visible:
+		return
+	_place_list_fade()
+	_grow_to_list()
 
 
 func _fill() -> void:
@@ -99,8 +135,9 @@ func _fill() -> void:
 		gain,
 		BigNumber.format(state.run_brains),
 	]
-	_do.text = "Rebirth for %d eyes" % gain
+	_do.text = "Rebirth"
 	_do.disabled = gain < 1
+	ShellTheme.pin_kit_height(_do, 160)
 	_note.text = "The field, the crew, the lab, and the town wins reset. Eyes and these upgrades stay."
 	var tips := settings != null and settings.tooltips
 	for id in catalog.rebirth_order:
@@ -119,14 +156,19 @@ func _fill() -> void:
 		blurb.clip_text = false
 		blurb.add_theme_color_override("font_color", Color("b3a18c"))
 		block.add_child(blurb)
+		var action := HBoxContainer.new()
+		action.alignment = BoxContainer.ALIGNMENT_END
+		block.add_child(action)
 		var button := Button.new()
 		button.name = "RebirthBuy_" + id
 		button.text = offer.button
 		button.theme_type_variation = &"SecondaryButton"
 		button.disabled = offer.disabled
 		button.tooltip_text = offer.tip
+		button.size_flags_horizontal = Control.SIZE_SHRINK_END
+		ShellTheme.pin_kit_height(button, 160)
 		button.pressed.connect(_on_buy.bind(id))
-		block.add_child(button)
+		action.add_child(button)
 		_list.add_child(block)
 
 
@@ -153,11 +195,63 @@ func _on_rebirth() -> void:
 	reborn.emit(eyes)
 
 
+func _place_list_fade() -> void:
+	if _list_host == null or _scroll == null or _fade == null:
+		return
+	_scroll.position = Vector2.ZERO
+	_scroll.size = _list_host.size
+	_fade.position = Vector2(0.0, maxf(0.0, _list_host.size.y - LIST_FADE))
+	_fade.size = Vector2(_list_host.size.x, LIST_FADE)
+	var bar := _scroll.get_v_scroll_bar()
+	_fade.visible = bar != null and bar.max_value > bar.page + 1.0
+
+
+func _list_fade() -> Texture2D:
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+	gradient.colors = PackedColorArray([
+		Color("1a120b", 0.0),
+		Color("1a120b", 0.35),
+		Color("1a120b"),
+	])
+	var tex := GradientTexture2D.new()
+	tex.gradient = gradient
+	tex.width = 8
+	tex.height = int(LIST_FADE)
+	tex.fill_from = Vector2(0.5, 0.0)
+	tex.fill_to = Vector2(0.5, 1.0)
+	return tex
+
+
+func _grow_to_list() -> void:
+	if _scroll == null or _card == null:
+		return
+	var bar := _scroll.get_v_scroll_bar()
+	if bar == null or bar.page < 40.0:
+		return
+	var overflow := bar.max_value - bar.page
+	if overflow <= 2.0:
+		return
+	var room := size.y - 48.0
+	var next := _card.size.y + overflow + 16.0
+	if room >= 640.0:
+		next = minf(next, room)
+	if next <= _card.size.y + 1.0:
+		return
+	_grown_height = next
+	_fit_card()
+
+
 func _fit_card() -> void:
 	var font_px := get_theme_default_font_size()
 	if font_px < 1:
 		font_px = 28
 	var box := ShellLayout.big_card(font_px)
+	if _grown_height > box.y:
+		box.y = _grown_height
+	var room := size.y - 48.0
+	if room >= 640.0:
+		box.y = minf(box.y, room)
 	_card.anchor_left = 0.5
 	_card.anchor_right = 0.5
 	_card.anchor_top = 0.5
@@ -167,6 +261,7 @@ func _fit_card() -> void:
 	_card.offset_top = -box.y * 0.5
 	_card.offset_bottom = box.y * 0.5
 	_card.custom_minimum_size = box
+	_place_list_fade()
 
 
 func _celebrate(eyes: int) -> void:

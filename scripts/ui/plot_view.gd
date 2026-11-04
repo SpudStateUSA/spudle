@@ -103,10 +103,23 @@ func apply_font(font_px: int, sample: String) -> void:
 	rarity.offset_right = center.x + 24.0
 	rarity.offset_top = diamond_top + 8.0
 	rarity.offset_bottom = rarity.offset_top + 6.0
-	growth.offset_left = center.x - diamond.x * 0.5 + 8.0
-	growth.offset_top = diamond_bottom + ShellLayout.GAP
-	growth.offset_bottom = growth.offset_top + ShellLayout.BAR
-	_grow_width = maxf(0.0, diamond.x - 16.0)
+	var track := get_node_or_null("GrowthTrack") as ColorRect
+	if track == null:
+		track = ColorRect.new()
+		track.name = "GrowthTrack"
+		track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		track.color = Color("3a3228")
+		add_child(track)
+		move_child(track, growth.get_index())
+	var bar_left := center.x - 48.0
+	track.offset_left = bar_left
+	track.offset_right = bar_left + 96.0
+	track.offset_top = diamond_bottom + ShellLayout.GAP
+	track.offset_bottom = track.offset_top + ShellLayout.BAR
+	growth.offset_left = bar_left
+	growth.offset_top = track.offset_top
+	growth.offset_bottom = track.offset_bottom
+	_grow_width = 96.0
 	if _particles != null:
 		_particles.position = Vector2(center.x, diamond_bottom - 16.0)
 
