@@ -24,6 +24,7 @@ const SHOP_PAD := 16.0
 const SHOP_SCROLLBAR := 16.0
 const SHOP_PRICE_W := 128.0
 const SHOP_PRICE_H := 56.0
+static var _coin_glyph: Texture2D
 const SHOP_BADGE := 48.0
 const SHOP_GAP := 12.0
 
@@ -230,6 +231,7 @@ func _build() -> void:
 	var flavor := Label.new()
 	flavor.name = "Flavor"
 	flavor.text = "The soil kept the potatoes. It did not keep them still."
+	ShellTheme.style_body(flavor, 16, false, Color("b3a18c"))
 	titles.add_child(flavor)
 	resource_pill = PanelContainer.new()
 	resource_pill.name = "ResourcePill"
@@ -715,7 +717,7 @@ func _rebuild_shop() -> void:
 		else:
 			var currency := str(upgrade.currency)
 			button.text = BigNumber.format(price, settings.number_format)
-			button.icon = BRAIN_TEX if currency == "brains" else COIN_TEX
+			button.icon = BRAIN_TEX if currency == "brains" else coin_glyph()
 			button.expand_icon = true
 		button.disabled = price < 0.0 or not Farm.can_buy(catalog, state, id)
 		button.tooltip_text = row.tooltip_text
@@ -730,11 +732,33 @@ func _rebuild_shop() -> void:
 		_fit_price_button(button)
 
 
+static func coin_glyph() -> Texture2D:
+	if _coin_glyph != null:
+		return _coin_glyph
+	var image := COIN_TEX.get_image()
+	if image == null:
+		_coin_glyph = COIN_TEX
+		return _coin_glyph
+	var used := image.get_used_rect()
+	if used.size.x < 1 or used.size.y < 1 or used.size == image.get_size():
+		_coin_glyph = COIN_TEX
+		return _coin_glyph
+	var atlas := AtlasTexture.new()
+	atlas.atlas = COIN_TEX
+	atlas.region = Rect2(used)
+	_coin_glyph = atlas
+	return _coin_glyph
+
+
 func _fit_price_button(button: Button) -> void:
 	button.custom_minimum_size = Vector2(SHOP_PRICE_W, SHOP_PRICE_H)
 	button.size = Vector2(SHOP_PRICE_W, SHOP_PRICE_H)
 	button.add_theme_constant_override("icon_max_width", 24)
 	button.add_theme_constant_override("h_separation", 8)
+	button.expand_icon = true
+	var icon_ink := Color(1, 1, 1, 1)
+	for icon_color in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color", "icon_disabled_color"]:
+		button.add_theme_color_override(icon_color, icon_ink)
 	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var box := StyleBoxFlat.new()
 		box.bg_color = ShellTheme.PRICE_FACE

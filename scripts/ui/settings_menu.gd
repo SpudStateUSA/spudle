@@ -260,9 +260,8 @@ func _fill_controls() -> void:
 		row.add_child(label)
 		var key_button := Button.new()
 		key_button.name = "Bind_" + str(action)
-		key_button.theme_type_variation = &"SecondaryButton"
 		key_button.clip_text = false
-		ShellTheme.pin_kit_height(key_button)
+		key_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		key_button.add_theme_font_size_override("font_size", 18)
 		var key := int(settings.binds.get(action, GameSettings.DEFAULT_BINDS[action]))
 		key_button.text = OS.get_keycode_string(key as Key) if listening != str(action) else "Press a key"
@@ -329,25 +328,34 @@ func _bind_label(action: String) -> String:
 
 
 func _fit_key_chip(button: Button) -> void:
+	button.theme_type_variation = &""
+	button.clip_text = false
+	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
+		button.add_theme_color_override(color_name, ShellTheme.INK)
+	button.add_theme_constant_override("outline_size", 0)
+	var font := button.get_theme_font("font")
+	var px := button.get_theme_font_size("font_size")
+	if px < 1:
+		px = 18
+	var text_w := 0.0
+	if font != null:
+		text_w = font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var width := maxf(48.0, text_w + 24.0)
+	button.custom_minimum_size = Vector2(width, 40.0)
+	button.size = Vector2(width, 40.0)
 	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var src := button.get_theme_stylebox(state_name)
-		if src == null:
-			continue
-		var box := src.duplicate()
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color("6a5340")
+		if state_name == "hover" or state_name == "focus":
+			box.bg_color = Color("7a6248")
+		elif state_name == "pressed":
+			box.bg_color = Color("564432")
+		box.set_corner_radius_all(8)
 		box.content_margin_left = 12
 		box.content_margin_right = 12
-		box.content_margin_top = 4
-		box.content_margin_bottom = 4
-		if box is StyleBoxTexture:
-			var tex := box as StyleBoxTexture
-			tex.texture_margin_left = 16
-			tex.texture_margin_top = 16
-			tex.texture_margin_right = 16
-			tex.texture_margin_bottom = 16
-			tex.expand_margin_left = 0
-			tex.expand_margin_top = 0
-			tex.expand_margin_right = 0
-			tex.expand_margin_bottom = 0
+		box.content_margin_top = 0
+		box.content_margin_bottom = 0
 		button.add_theme_stylebox_override(state_name, box)
 
 

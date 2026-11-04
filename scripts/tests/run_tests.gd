@@ -1445,10 +1445,7 @@ func _test_critic_ui() -> void:
 	expect(crew_title_label != null, "crew title exists")
 	if crew_title_label != null:
 		expect(crew_title_label.get_theme_font_size("font_size") == 28, "crew header is 28px on the rendered label")
-		expect(crew_title_label.label_settings != null and crew_title_label.label_settings.font_size == 28, "crew header label settings are 28px")
-		var crew_hdr_font: Font = crew_title_label.label_settings.font if crew_title_label.label_settings != null else null
-		var crew_font_path := crew_hdr_font.resource_path if crew_hdr_font != null else ""
-		expect(crew_font_path.ends_with("LilitaOne-Regular.ttf"), "crew header font is Lilita One")
+		expect(_theme_font_path(crew_title_label.get_theme_font("font")).ends_with("LilitaOne-Regular.ttf"), "crew header font is Lilita One")
 	var crew_rows := crew.find_children("CrewCropRow", "HBoxContainer", true, false)
 	expect(crew_rows.size() >= 1, "crew crop row exists")
 	crew.size = Vector2(1280, 720)
@@ -1476,29 +1473,81 @@ func _test_critic_ui() -> void:
 	_pending_rebirth = rebirth
 
 
+func _theme_font_path(font: Font) -> String:
+	if font == null:
+		return ""
+	if font is FontVariation:
+		var base := (font as FontVariation).base_font
+		return base.resource_path if base != null else ""
+	return font.resource_path
+
+
+func _nunito_weight(font: Font) -> int:
+	if font is FontVariation:
+		return int((font as FontVariation).variation_opentype.get(ShellTheme.WGHT_TAG, 0))
+	return 0
+
+
+func _weight_changes_width(font: Font, sample: String) -> bool:
+	if not (font is FontVariation):
+		return false
+	var variation := font as FontVariation
+	if variation.base_font == null or sample == "":
+		return false
+	var plain := FontVariation.new()
+	plain.base_font = variation.base_font
+	var live_w := variation.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x
+	var plain_w := plain.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x
+	return live_w > plain_w + 1.0
+
+
+func _assert_key_chip(button: Button) -> void:
+	var rect := button.get_global_rect()
+	var font := button.get_theme_font("font")
+	var px := button.get_theme_font_size("font_size")
+	var text_w := 0.0
+	if font != null:
+		text_w = font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var want := maxf(48.0, text_w + 24.0)
+	expect(absf(rect.size.y - 40.0) <= 1.0, "key chip %s is 40px tall got %s" % [button.text, str(rect.size)])
+	expect(rect.size.x + 0.5 >= 48.0, "key chip %s is at least 48px wide got %s" % [button.text, str(rect.size.x)])
+	expect(absf(rect.size.x - want) <= 1.5, "key chip %s width is text plus 12px padding got %s want %s" % [button.text, str(rect.size.x), str(want)])
+	var box := button.get_theme_stylebox("normal")
+	var inner := rect.size.x - box.content_margin_left - box.content_margin_right
+	expect(text_w <= inner + 0.5, "key chip %s text fits got text %s inner %s" % [button.text, str(text_w), str(inner)])
+	expect(button.alignment == HORIZONTAL_ALIGNMENT_CENTER, "key chip text is centered")
+	expect(is_equal_approx(box.content_margin_left, 12.0) and is_equal_approx(box.content_margin_right, 12.0), "key chip has 12px horizontal padding")
+	expect(is_equal_approx(box.content_margin_top, box.content_margin_bottom), "key chip text is vertically centered")
+
+
 func _assert_crew_layout(crew: CrewCard) -> void:
 	var header := crew.find_child("CrewHeader", true, false) as Label
 	expect(header != null, "crew header node exists")
 	if header != null:
-		expect(header.get_theme_font_size("font_size") == 28, "crew header font size is 28 after layout")
-		expect(header.label_settings != null and header.label_settings.font_size == 28, "crew header label settings are 28")
+		var header_font := header.get_theme_font("font")
+		var header_px := header.get_theme_font_size("font_size")
+		expect(header_px == 28, "crew header font size is 28 after layout")
+		expect(_theme_font_path(header_font).ends_with("LilitaOne-Regular.ttf"), "crew header theme font is Lilita One after layout")
+		var lilita := load(ShellTheme.FONT_PATH) as Font
+		if lilita != null and header_font != null:
+			var live_w := header_font.get_string_size("The crew", HORIZONTAL_ALIGNMENT_LEFT, -1, header_px).x
+			var face_w := lilita.get_string_size("The crew", HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+			expect(absf(live_w - face_w) <= 1.0, "crew header shapes as Lilita 28 got %s want %s" % [str(live_w), str(face_w)])
 	var duty := crew.find_child("CrewDuty", true, false) as Label
 	var crop := crew.find_child("CrewCropLabel", true, false) as Label
 	expect(duty != null and crop != null, "crew duty and crop labels exist")
 	if duty != null and crop != null:
 		expect(crop.get_theme_font_size("font_size") == duty.get_theme_font_size("font_size"), "crew child font size matches the parent row")
-		expect(crop.get_theme_font_size("font_size") == 18, "crew body is Nunito 18")
+		var body_font := crop.get_theme_font("font")
+		var body_px := crop.get_theme_font_size("font_size")
+		expect(body_px == 18, "crew body is Nunito 18")
 		expect(crop.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "crew body is bone")
 		expect(duty.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "crew duty is bone")
-		var body_font: Font = crop.label_settings.font if crop.label_settings != null else null
-		if body_font is FontVariation:
-			expect(int((body_font as FontVariation).variation_opentype.get("wght", 0)) == 700, "crew body is Nunito bold")
-		var body_path := ""
-		if body_font is FontVariation and (body_font as FontVariation).base_font != null:
-			body_path = (body_font as FontVariation).base_font.resource_path
-		elif body_font != null:
-			body_path = body_font.resource_path
-		expect(body_path.ends_with("Nunito-Variable.ttf"), "crew body font is Nunito")
+		expect(_theme_font_path(body_font).ends_with("Nunito-Variable.ttf"), "crew body font is Nunito")
+		expect(_theme_font_path(duty.get_theme_font("font")).ends_with("Nunito-Variable.ttf"), "crew duty font is Nunito")
+		expect(duty.get_theme_font_size("font_size") == 18, "crew duty is 18px")
+		expect(_nunito_weight(body_font) == 700, "crew body theme font is Nunito bold")
+		expect(_weight_changes_width(body_font, "Scoop duty"), "crew body weight changes the drawn width")
 	for node in crew.find_children("JobPlus_*", "Button", true, false):
 		var button := node as Button
 		if button.get_parent() is Container:
@@ -1554,6 +1603,13 @@ func _assert_pause_layer(main: Node) -> void:
 		expect(is_equal_approx(label.custom_minimum_size.x, 360.0), "control label column is 360px")
 		var gap := chip.position.x - (label.position.x + label.size.x)
 		expect(absf(gap - 24.0) <= 1.5, "key chip sits 24px after the label got " + str(gap))
+		_assert_key_chip(chip)
+	var escape := menu.find_child("Bind_settings_back", true, false) as Button
+	expect(escape != null and escape.text == "Escape", "escape chip is present")
+	if escape != null:
+		if escape.get_parent() is Container:
+			(escape.get_parent() as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
+		_assert_key_chip(escape)
 	var resume := menu.find_child("SettingsClose", true, false) as Button
 	var quit := menu.find_child("QuitButton", true, false) as Button
 	if resume != null and quit != null and resume.get_parent() is Container:
@@ -1591,9 +1647,19 @@ func _assert_kit_buttons() -> void:
 	var title_bg := _chrome.find_child("TitleBackground", true, false) as ColorRect
 	var farm_bg := _chrome.find_child("Background", true, false) as ColorRect
 	expect(title_bg != null and farm_bg != null and title_bg.color.is_equal_approx(farm_bg.color) and title_bg.color.is_equal_approx(ShellTheme.SCENE_BG), "title and farm share one dark background")
+	var flavor := _chrome.find_child("Flavor", true, false) as Label
 	var status := _chrome.find_child("Status", true, false) as Label
-	expect(status != null and status.get_theme_font_size("font_size") == 16, "farm status is 16px")
-	expect(status != null and status.get_theme_color("font_color").is_equal_approx(Color("b3a18c")), "farm status is #b3a18c")
+	for line in [flavor, status]:
+		var label := line as Label
+		expect(label != null, "farm status line exists")
+		if label == null:
+			continue
+		var line_font: Font = label.get_theme_font("font")
+		expect(label.get_theme_font_size("font_size") == 16, label.name + " is Nunito 16")
+		expect(label.get_theme_color("font_color").is_equal_approx(Color("b3a18c")), label.name + " is #b3a18c")
+		expect(_theme_font_path(line_font).ends_with("Nunito-Variable.ttf"), label.name + " theme font is Nunito")
+		expect(_nunito_weight(line_font) == 400, label.name + " is Nunito regular")
+		expect(_weight_changes_width(line_font, "The soil kept"), label.name + " weight changes the drawn width")
 	if _pending_battle != null:
 		var battle_bg := _pending_battle.find_child("BattleBackground", true, false) as ColorRect
 		var lane := _pending_battle.find_child("BattleLane", true, false) as ColorRect
@@ -1778,6 +1844,8 @@ func _assert_harvest_popup() -> void:
 		var pricey_box := pricey.get_theme_stylebox("disabled")
 		expect(pricey_box != null, "disabled shop price has a style")
 		expect(pricey.get_theme_color("font_disabled_color").is_equal_approx(Color("150801")), "disabled shop price label is ink")
+		expect(pricey.get_theme_color("icon_disabled_color").a == 1.0, "disabled shop coin is full opacity")
+		expect(pricey.get_theme_constant("icon_max_width") == 24, "disabled shop coin is 24px")
 	shop_state.coins = 200.0
 	shop_state.brains = 0.0
 	expect(Farm.can_buy(shipped, shop_state, "extra_plot"), "200 coins can buy extra plot")
@@ -1792,6 +1860,9 @@ func _assert_harvest_popup() -> void:
 		expect(face != null and face.bg_color.is_equal_approx(Color("8a7f6c")), "shop price face is one #8a7f6c fill")
 		expect(buy.get_theme_constant("icon_max_width") == 24, "shop coin is 24px")
 		expect(buy.get_theme_constant("h_separation") == 8, "shop coin has an 8px gap")
+		expect(buy.expand_icon, "shop coin expands to the icon slot")
+		expect(buy.get_theme_color("icon_normal_color").a == 1.0, "shop coin is full opacity")
+		expect(buy.icon != null and buy.icon.get_width() < 100 and buy.icon.get_width() > 40, "shop coin texture is trimmed to the glyph got %s" % str(buy.icon.get_width() if buy.icon != null else 0))
 	var shop_panel := shop_view.find_child("ShopPanel", true, false) as Control
 	expect(shop_panel != null and is_equal_approx(shop_panel.custom_minimum_size.x, 480.0), "shop panel is 480px wide")
 	var shop_list := shop_view.find_child("ShopList", true, false) as VBoxContainer

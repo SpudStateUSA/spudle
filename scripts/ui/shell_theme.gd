@@ -10,6 +10,10 @@ const SCRIM := Color("0d080599")
 const PRICE_FACE := Color("8a7f6c")
 const FONT_PATH := "res://assets/fonts/LilitaOne-Regular.ttf"
 const BODY_FONT_PATH := "res://assets/fonts/Nunito-Variable.ttf"
+# Nunito is a variable font. Its default instance is weight 200, and a string
+# key in variation_opentype is stored without changing the glyphs. The text
+# server applies the axis only when the key is the OpenType tag 'wght'.
+const WGHT_TAG := 2003265652
 const UI := "res://assets/ui"
 
 const FACE_TOP := 6
@@ -99,7 +103,7 @@ static func body_font(weight: int = 400) -> Font:
 		return null
 	var variation := FontVariation.new()
 	variation.base_font = file
-	variation.set_variation_opentype({"wght": weight})
+	variation.set_variation_opentype({WGHT_TAG: weight})
 	return variation
 
 
@@ -115,6 +119,8 @@ static func style_body(label: Label, px: int = 16, bold: bool = false, color: Co
 	label.label_settings = settings
 	label.add_theme_font_size_override("font_size", px)
 	label.add_theme_color_override("font_color", color)
+	label.add_theme_constant_override("outline_size", 0)
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0))
 
 
 static func pin_kit_height(button: Button, width: float = -1.0) -> void:
@@ -352,6 +358,9 @@ static func _shop_price(theme: Theme) -> void:
 	theme.set_constant("outline_size", "ShopPriceButton", 4)
 	theme.set_constant("icon_max_width", "ShopPriceButton", 24)
 	theme.set_constant("h_separation", "ShopPriceButton", 8)
+	var icon_ink := Color(1, 1, 1, 1)
+	for icon_color in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color", "icon_disabled_color"]:
+		theme.set_color(icon_color, "ShopPriceButton", icon_ink)
 
 
 static func _option_arrow(theme: Theme) -> void:
