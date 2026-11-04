@@ -205,6 +205,7 @@ func _build() -> void:
 	titles.add_child(flavor)
 	resource_pill = PanelContainer.new()
 	resource_pill.name = "ResourcePill"
+	resource_pill.custom_minimum_size = Vector2(300, 56)
 	resource_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	resource_pill.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var pill_box := StyleBoxTexture.new()
@@ -367,6 +368,10 @@ func _layout_iso() -> void:
 	var origin := Vector2(24.0, 260.0)
 	if field.size.x > span.x + 80.0:
 		origin.x = (field.size.x - span.x) * 0.5
+	# Diamond pitch is taller than the old half-step. Pull the stack up so the bottom row stays in the field.
+	var bottom := span.y - foot.y + plot_size.y
+	if origin.y + bottom > field.size.y - 8.0:
+		origin.y = maxf(foot.y, field.size.y - bottom - 8.0)
 	for i in plot_nodes.size():
 		var node := plot_nodes[i] as Control
 		node.custom_minimum_size = plot_size

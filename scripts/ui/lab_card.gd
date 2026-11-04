@@ -4,12 +4,17 @@ class_name LabCard
 signal closed
 signal changed
 
+const LIST_FADE := 24.0
+
 var catalog: Catalog
 var state: FarmState
 var settings: GameSettings
 var _card: Panel
 var _list: VBoxContainer
 var _note: Label
+var _list_host: Control
+var _scroll: ScrollContainer
+var _fade: TextureRect
 
 
 func open(next_catalog: Catalog, next_state: FarmState, next_settings: GameSettings) -> void:
@@ -71,14 +76,29 @@ func _build() -> void:
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.add_theme_color_override("font_color", Color("b3a18c"))
 	column.add_child(_note)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = SIZE_EXPAND_FILL
-	scroll.size_flags_horizontal = SIZE_EXPAND_FILL
-	column.add_child(scroll)
+	_list_host = Control.new()
+	_list_host.name = "LabList"
+	_list_host.size_flags_vertical = SIZE_EXPAND_FILL
+	_list_host.size_flags_horizontal = SIZE_EXPAND_FILL
+	_list_host.resized.connect(_place_list_fade)
+	column.add_child(_list_host)
+	_scroll = ScrollContainer.new()
+	_scroll.name = "LabScroll"
+	_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	_scroll.size_flags_horizontal = SIZE_EXPAND_FILL
+	_list_host.add_child(_scroll)
+	_fade = TextureRect.new()
+	_fade.name = "LabFade"
+	_fade.mouse_filter = MOUSE_FILTER_IGNORE
+	_fade.texture = _list_fade()
+	_fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_fade.stretch_mode = TextureRect.STRETCH_SCALE
+	_list_host.add_child(_fade)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 10)
-	scroll.add_child(_list)
+	_scroll.add_child(_list)
+	_place_list_fade()
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_END
 	column.add_child(row)
@@ -144,6 +164,28 @@ func _fill() -> void:
 		button.pressed.connect(_research.bind(str(recipe_id)))
 		block.add_child(button)
 		_list.add_child(block)
+
+
+func _place_list_fade() -> void:
+	if _list_host == null or _scroll == null or _fade == null:
+		return
+	_scroll.position = Vector2.ZERO
+	_scroll.size = _list_host.size
+	_fade.position = Vector2(0.0, maxf(0.0, _list_host.size.y - LIST_FADE))
+	_fade.size = Vector2(_list_host.size.x, LIST_FADE)
+
+
+func _list_fade() -> Texture2D:
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 1.0])
+	gradient.colors = PackedColorArray([Color("1a120b", 0.0), Color("1a120b")])
+	var tex := GradientTexture2D.new()
+	tex.gradient = gradient
+	tex.width = 4
+	tex.height = int(LIST_FADE)
+	tex.fill_from = Vector2(0.5, 0.0)
+	tex.fill_to = Vector2(0.5, 1.0)
+	return tex
 
 
 func _fit_card() -> void:

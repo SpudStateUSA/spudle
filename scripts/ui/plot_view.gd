@@ -60,34 +60,47 @@ func apply_font(font_px: int, sample: String) -> void:
 	var box := ShellLayout.name_box(font_px, sample)
 	var plot := ShellLayout.plot_size(box)
 	var scale := ShellLayout.potato_scale()
+	var center := ShellLayout.plot_anchor(box)
+	var diamond := ShellLayout.diamond_size()
+	var diamond_top := box.y + ShellLayout.GAP
+	var diamond_bottom := diamond_top + diamond.y
 	custom_minimum_size = plot
 	size = plot
 	crop_name.offset_left = 0.0
 	crop_name.offset_top = 0.0
 	crop_name.offset_right = plot.x
 	crop_name.offset_bottom = box.y
-	crop_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	crop_name.clip_text = false
+	crop_name.autowrap_mode = TextServer.AUTOWRAP_OFF
+	crop_name.clip_text = true
 	crop_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var potato_top := box.y + ShellLayout.GAP
-	var potato_bottom := potato_top + ShellLayout.TILE
+	crop_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	crop_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	potato.centered = true
 	potato.scale = Vector2(scale, scale)
-	potato.position = Vector2(plot.x * 0.5, potato_top + ShellLayout.TILE * 0.5)
+	potato.offset = ShellLayout.diamond_offset()
+	potato.position = center
 	_base = potato.position
-	soil.offset_left = 0.0
-	soil.offset_top = potato_top
-	soil.offset_right = plot.x
-	soil.offset_bottom = potato_bottom
-	rarity.offset_left = plot.x * 0.5 - 24.0
-	rarity.offset_right = plot.x * 0.5 + 24.0
-	rarity.offset_top = potato_top + 8.0
+	soil.offset_left = center.x - diamond.x * 0.5
+	soil.offset_top = diamond_top
+	soil.offset_right = center.x + diamond.x * 0.5
+	soil.offset_bottom = diamond_bottom
+	rarity.offset_left = center.x - 24.0
+	rarity.offset_right = center.x + 24.0
+	rarity.offset_top = diamond_top + 8.0
 	rarity.offset_bottom = rarity.offset_top + 6.0
-	growth.offset_left = 8.0
-	growth.offset_top = potato_bottom + ShellLayout.GAP
+	growth.offset_left = center.x - diamond.x * 0.5 + 8.0
+	growth.offset_top = diamond_bottom + ShellLayout.GAP
 	growth.offset_bottom = growth.offset_top + ShellLayout.BAR
-	_grow_width = plot.x - 16.0
+	_grow_width = maxf(0.0, diamond.x - 16.0)
 	if _particles != null:
-		_particles.position = Vector2(plot.x * 0.5, potato_bottom - 24.0)
+		_particles.position = Vector2(center.x, diamond_bottom - 16.0)
+
+
+func _has_point(point: Vector2) -> bool:
+	if soil == null:
+		return false
+	var rect := soil.get_rect()
+	return ShellLayout.diamond_contains(point, rect.get_center(), rect.size * 0.5)
 
 
 func show_plot(

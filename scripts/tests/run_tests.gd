@@ -18,10 +18,20 @@ func _process(_delta: float) -> bool:
 	if _chrome_frames < 0:
 		return false
 	_chrome_frames += 1
+	if _chrome_frames == 1:
+		var lab := _chrome.find_child("LabCard", true, false) as LabCard
+		if lab != null:
+			lab.open(_chrome.get("catalog"), _chrome.get("state"), _chrome.get("settings"))
+		return false
 	if _chrome_frames < 3:
 		return false
+	_assert_lab_fade(_chrome)
+	var opened := _chrome.find_child("LabCard", true, false) as CanvasItem
+	if opened != null:
+		opened.visible = false
 	_assert_shell_chrome(_chrome)
 	_assert_harvest_popup()
+	_assert_iso_hits()
 	_chrome.free()
 	if failed > 0:
 		print("FAILED %d passed %d" % [failed, passed])
@@ -557,7 +567,8 @@ func _assert_shell_chrome(main: Node) -> void:
 		var top := main.find_child("TopBar", true, false) as Container
 		if top != null:
 			top.notification(Container.NOTIFICATION_SORT_CHILDREN)
-		expect(pill.size.y > 0.0 and pill.size.y <= 96.0, "resource pill stays near the 80px kit strip got " + str(pill.size))
+		expect(pill.custom_minimum_size == Vector2(300, 56), "resource pill minimum is 300 by 56")
+		expect(pill.size.x >= 300.0 and pill.size.y >= 56.0 and pill.size.y <= 72.0, "resource pill lays out near 300 by 56 got " + str(pill.size))
 	var menu := main.find_child("SettingsMenu", true, false)
 	if menu != null:
 		menu.show_tab("video")
@@ -1241,12 +1252,14 @@ func _test_juice() -> void:
 		expect(loaded != null, "version %d fixture loads" % version)
 		expect_near(loaded.brains, 4.0, "version %d keeps brains" % version)
 	var band := ShellLayout.name_box(28, "Shambler Russet")
-	expect(band.y >= 36.0, "font 28 name band is at least one line")
+	expect(is_equal_approx(band.y, 36.0), "font 28 name band is one line")
+	var long_name := ShellLayout.name_box(28, "Shambler Russet Shambler Russet")
+	expect(is_equal_approx(long_name.y, band.y), "a long crop name stays one line")
 	var plot := ShellLayout.plot_size(band)
 	expect(is_equal_approx(plot.x, 192.0), "font 28 plot is 192 wide so the potato can sit near 180")
-	var wrapped := ShellLayout.name_box(64, "Shambler Russet")
-	expect(wrapped.y > band.y, "a wrapping font grows the name band")
-	expect(is_equal_approx(ShellLayout.plot_size(wrapped).y - plot.y, wrapped.y - band.y), "the plot grows by only the extra band")
+	var bigger := ShellLayout.name_box(64, "Shambler Russet")
+	expect(bigger.y > band.y, "a larger font grows the one-line band")
+	expect(is_equal_approx(ShellLayout.plot_size(bigger).y - plot.y, bigger.y - band.y), "the plot grows by only the extra band")
 	var home := ShellLayout.hero(Vector2(1920, 1080), Vector2(1200, 800))
 	expect(is_equal_approx(home.x, 48.0) and is_equal_approx(home.y, 764.0), "the 16:9 hero stays at x 48 and the bottom offset")
 	var wide := ShellLayout.hero(Vector2(2560, 1080), Vector2(1840, 800))
@@ -1261,18 +1274,21 @@ func _test_juice() -> void:
 
 
 func _battle_text_clears_lip(box: StyleBox) -> bool:
-	if box == null:
+	var tex := box as StyleBoxTexture
+	if tex == null:
 		return false
-	# Lip is texture y104 on a 128px button, 24px from the bottom. Outline is 6.
-	return box.content_margin_bottom >= 24.0 + 6.0
+	# The bottom slice starts on the lip so the 4px band stretches inside the stroke.
+	if not is_equal_approx(tex.texture_margin_bottom, 24.0):
+		return false
+	return tex.content_margin_bottom >= 30.0
 
 
 func _test_critic_ui() -> void:
 	var theme := ShellTheme.build(28)
 	var flat := theme.get_stylebox("normal", "PrimaryFlat") as StyleBoxFlat
-	var flat_off := theme.get_stylebox("disabled", "PrimaryFlat") as StyleBoxFlat
+	var flat_off := theme.get_stylebox("disabled", "PrimaryFlat") as StyleBoxTexture
 	expect(flat != null and flat.bg_color.is_equal_approx(Color("426e20")), "primary flat fill is #426e20")
-	expect(flat_off != null and flat_off.bg_color.is_equal_approx(Color("8a7f6c")), "primary flat disabled fill is #8a7f6c")
+	expect(flat_off != null and flat_off.texture != null and str(flat_off.texture.resource_path).ends_with("btn_green_disabled.png"), "primary flat disabled uses the kit texture")
 	expect(theme.get_color("font_color", "PrimaryFlat").is_equal_approx(Color("f8efda")), "primary flat label is bone")
 	expect(theme.get_color("font_disabled_color", "PrimaryFlat").is_equal_approx(Color("150801")), "primary flat disabled label is ink")
 	expect(theme.get_color("font_color", "LockLine").is_equal_approx(Color("ffe14d")), "lock line is gold")
@@ -1283,17 +1299,23 @@ func _test_critic_ui() -> void:
 	if not plot.is_node_ready():
 		plot.notification(Node.NOTIFICATION_READY)
 	plot.apply_font(28, "Shambler Russet")
-	var name_rect := (plot.get_node("CropName") as Control).get_rect()
+	var name_label := plot.get_node("CropName") as Label
+	name_label.text = "Shambler Russet and another Shambler Russet"
+	expect(name_label.autowrap_mode == TextServer.AUTOWRAP_OFF, "crop name does not wrap")
+	expect(name_label.text_overrun_behavior == TextServer.OVERRUN_TRIM_ELLIPSIS, "crop name ellipsizes on one line")
+	expect(name_label.get_line_count() == 1, "crop name stays on one line")
+	var name_rect := name_label.get_rect()
+	var tile := (plot.get_node("SoilPatch") as Control).get_rect()
 	var bar := plot.get_node("GrowthBar") as ColorRect
 	var bar_rect := bar.get_rect()
 	expect(not name_rect.intersects(bar_rect), "plot name and growth bar do not overlap")
+	expect(is_equal_approx(name_rect.get_center().x, tile.get_center().x), "name is centered on the tile")
+	expect(is_equal_approx(tile.position.y, name_rect.end.y + 8.0), "name sits 8px above the tile")
+	expect(is_equal_approx(bar.offset_top, tile.end.y + 8.0), "growth bar sits 8px below the tile")
 	var sprite := plot.get_node("PotatoSprite") as AnimatedSprite2D
 	var drawn := 256.0 * sprite.scale.x
 	expect(drawn >= 176.0 and drawn <= 200.0, "potato tile is about 180px wide got " + str(drawn))
-	var potato_top := sprite.position.y - drawn * 0.5
-	var potato_bottom := sprite.position.y + drawn * 0.5
-	expect(is_equal_approx(potato_top, name_rect.end.y + 8.0), "name sits 8px above the tile")
-	expect(is_equal_approx(bar.offset_top, potato_bottom + 8.0), "growth bar sits 8px below the tile")
+	expect(sprite.position.distance_to(tile.get_center()) < 1.0, "potato center sits on the tile")
 	plot.free()
 	var shipped := Catalog.load_dir("res://data")
 	expect(shipped.error == "", "critic catalog loads")
@@ -1318,6 +1340,8 @@ func _test_critic_ui() -> void:
 	expect(not saw_tail, "unlocked lab cost does not repeat already in the dirt")
 	var research := lab.find_child("Research_tart_rot", true, false) as Button
 	expect(research != null and str(research.theme_type_variation) == "PrimaryFlat", "research uses primary flat")
+	var fade := lab.find_child("LabFade", true, false) as Control
+	expect(fade != null and fade.mouse_filter == Control.MOUSE_FILTER_IGNORE, "lab fade does not block the list")
 	lab.free()
 	var crew := CrewCard.new()
 	root.add_child(crew)
@@ -1398,9 +1422,53 @@ func _assert_harvest_popup() -> void:
 	var pricey := view.find_child("Buy_gray", true, false) as Button
 	expect(pricey != null and pricey.disabled, "an unaffordable buy is disabled")
 	if pricey != null:
-		var pricey_box := pricey.get_theme_stylebox("disabled") as StyleBoxFlat
-		expect(pricey_box != null and pricey_box.bg_color.is_equal_approx(Color("8a7f6c")), "disabled buy fill is #8a7f6c")
+		var pricey_box := pricey.get_theme_stylebox("disabled") as StyleBoxTexture
+		expect(pricey_box != null and pricey_box.texture != null and str(pricey_box.texture.resource_path).ends_with("btn_green_disabled.png"), "disabled buy uses the kit texture")
 		expect(pricey.get_theme_color("font_disabled_color").is_equal_approx(Color("150801")), "disabled buy label is ink")
+	view.queue_free()
+
+
+func _assert_lab_fade(main: Node) -> void:
+	var host := main.find_child("LabList", true, false) as Control
+	var fade := main.find_child("LabFade", true, false) as Control
+	var scroll := main.find_child("LabScroll", true, false) as Control
+	expect(host != null and fade != null and scroll != null and host.size.y > 24.0, "lab list has a scroll host")
+	if host == null or fade == null or scroll == null:
+		return
+	expect(is_equal_approx(fade.size.y, 24.0), "lab list fades across the bottom 24px")
+	expect(is_equal_approx(fade.position.y, host.size.y - 24.0), "lab fade sits on the bottom of the list")
+	expect(is_equal_approx(fade.size.x, host.size.x), "lab fade spans the list width")
+	expect(is_equal_approx(scroll.size.x, host.size.x) and is_equal_approx(scroll.size.y, host.size.y), "lab scroll fills the list")
+
+
+func _assert_iso_hits() -> void:
+	var shipped := Catalog.load_dir("res://data")
+	expect(shipped.error == "", "iso catalog loads")
+	if shipped.error != "":
+		return
+	var farm := Farm.new_game(shipped)
+	var view := FarmView.new()
+	root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1920, 1080)
+	view.setup(shipped, farm, GameSettings.defaults())
+	var field := view.find_child("IsoField", true, false) as Control
+	if field != null:
+		field.size = Vector2(1200, 800)
+	view.refresh()
+	expect(view.plot_nodes.size() >= 4, "iso field has the starting four plots")
+	for index in view.plot_nodes.size():
+		var plot_node := view.plot_nodes[index] as Control
+		var potato := plot_node.get_node("PotatoSprite") as Node2D
+		var point := potato.global_position
+		var local: Vector2 = plot_node.get_global_transform().affine_inverse() * point
+		expect(bool(plot_node.call("_has_point", local)), "plot %d potato center hits its own tile" % index)
+		for other_index in view.plot_nodes.size():
+			if other_index == index:
+				continue
+			var other := view.plot_nodes[other_index] as Control
+			var other_local: Vector2 = other.get_global_transform().affine_inverse() * point
+			expect(not bool(other.call("_has_point", other_local)), "plot %d potato center is not on plot %d" % [index, other_index])
 	view.queue_free()
 
 

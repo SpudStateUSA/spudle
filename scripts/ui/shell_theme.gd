@@ -43,7 +43,8 @@ static func _buttons(theme: Theme) -> void:
 	theme.set_type_variation("SecondaryButton", "Button")
 	_button_set(theme, "SecondaryButton", "btn_soil", 32, 32, 32, 32, 28)
 	theme.set_type_variation("BattleButton", "Button")
-	_button_set(theme, "BattleButton", "btn_battle", 112, 32, 32, 32, 112)
+	# 4px lip is texture y104-107. A 24px bottom slice starts on that lip so it stretches full width inside the stroke.
+	_button_set(theme, "BattleButton", "btn_battle", 112, 32, 32, 24, 112)
 	theme.set_type_variation("DangerButton", "Button")
 	_button_set(theme, "DangerButton", "btn_danger", 32, 32, 32, 32, 28)
 	# OptionButton inherits Button, which would paint every video row green.
@@ -172,16 +173,21 @@ static func _toggle(theme: Theme) -> void:
 static func _flat_primary(theme: Theme) -> void:
 	theme.set_type_variation("PrimaryFlat", "Button")
 	var fill := Color("426e20")
-	var disabled_fill := Color("8a7f6c")
-	for state_name in ["normal", "hover", "pressed", "focus", "disabled"]:
+	for state_name in ["normal", "hover", "pressed", "focus"]:
 		var box := StyleBoxFlat.new()
-		box.bg_color = disabled_fill if state_name == "disabled" else fill
+		box.bg_color = fill
 		box.set_corner_radius_all(16)
 		box.content_margin_left = 24
 		box.content_margin_right = 24
 		box.content_margin_top = 12
 		box.content_margin_bottom = 12
 		theme.set_stylebox(state_name, "PrimaryFlat", box)
+	var disabled := _tex("%s/buttons/btn_green_disabled.png" % UI, 32, 32, 32, 32)
+	disabled.content_margin_left = 24
+	disabled.content_margin_right = 24
+	disabled.content_margin_top = 12
+	disabled.content_margin_bottom = 12
+	theme.set_stylebox("disabled", "PrimaryFlat", disabled)
 	theme.set_color("font_color", "PrimaryFlat", INK)
 	theme.set_color("font_hover_color", "PrimaryFlat", INK)
 	theme.set_color("font_pressed_color", "PrimaryFlat", INK)
