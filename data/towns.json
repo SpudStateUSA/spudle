@@ -9,7 +9,7 @@
     "rewards": {"brains": 24, "coins": 36},
     "consolation": {"brains": 3, "coins": 4},
     "defenders": [
-      {"type": "grub_scarecrow", "count": 4}
+      {"type": "grub_scarecrow", "count": 5}
     ]
   },
   {
@@ -35,7 +35,7 @@
     "rewards": {"brains": 80, "coins": 110},
     "consolation": {"brains": 6, "coins": 8},
     "defenders": [
-      {"type": "bilge_beekeeper", "count": 6}
+      {"type": "bilge_beekeeper", "count": 5}
     ]
   },
   {

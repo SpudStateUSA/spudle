@@ -66,8 +66,8 @@ case "$JOURNEY" in
 	doctor) LIMIT=45 ;;
 	harvest) LIMIT=150 ;;
 	rebirth) LIMIT=90 ;;
-	crew) LIMIT=420 ;;
-	milestone) LIMIT=420 ;;
+	crew) LIMIT=720 ;;
+	milestone) LIMIT=720 ;;
 esac
 
 if [ ! -f "$ROOT/.godot/global_script_class_cache.cfg" ]; then

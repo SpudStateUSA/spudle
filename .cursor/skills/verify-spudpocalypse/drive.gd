@@ -18,6 +18,7 @@ var town_picked := false
 var hired_crop := ""
 var wallet_at_research := Vector2(-1, -1)
 var _window_sized := false
+const RAID_UNLOCK_GROWN := 30
 
 
 func _init() -> void:
@@ -253,13 +254,14 @@ func _process(_delta: float) -> bool:
 			die("lab card did not open")
 		return false
 	if phase == "wait_research":
+		_try_scoop_cycle()
 		var button := _must("Research_sleepy_russet")
 		if not button.disabled:
 			wallet_at_research = _amounts(wallet_text())
 			click(button, "research sleepy russet")
 			go("wait_researched")
 			return false
-		if _age() > 240.0:
+		if _age() > 540.0:
 			die("sleepy russet stayed too expensive. wallet=" + wallet_text())
 		return false
 	if phase == "wait_researched":
@@ -296,19 +298,20 @@ func _process(_delta: float) -> bool:
 			die("crew key is missing from controls")
 		return false
 	if phase == "wait_buy":
+		_try_scoop_cycle()
 		var offer := _affordable_buy()
-		if offer != null:
+		var grown_ok := _grown_count() >= RAID_UNLOCK_GROWN
+		if offer != null and grown_ok:
 			buy_name = str(offer.name)
 			wallet_at_buy = _amounts(wallet_text())
 			click(offer, "buy")
 			go("wait_bought")
 			return false
-		var now_ms := Time.get_ticks_msec()
-		if _ripe_plot() != null and now_ms >= next_scoop_ms:
-			click(_must("ScoopButton"), "scoop")
-			next_scoop_ms = now_ms + 700
-		if _age() > 300.0:
-			die("nothing became affordable. wallet=" + wallet_text())
+		if _age() > 540.0:
+			die(
+				"nothing became affordable or raid gate stuck. wallet=%s grown=%d want=%d"
+				% [wallet_text(), _grown_count(), RAID_UNLOCK_GROWN]
+			)
 		return false
 	if phase == "wait_bought":
 		if shown("ConfirmSpend"):
@@ -362,14 +365,16 @@ func _process(_delta: float) -> bool:
 			return false
 		if shown("LaterNotice"):
 			die("raid is still a later notice. " + _notice_text())
+		_try_scoop_cycle()
 		var now_ms := Time.get_ticks_msec()
-		if now_ms >= next_raid_ms:
-			if _ripe_plot() != null:
-				click(_must("ScoopButton"), "scoop")
+		if now_ms >= next_raid_ms and _grown_count() >= RAID_UNLOCK_GROWN:
 			click(_must("RaidButton"), "raid")
 			next_raid_ms = now_ms + 1500
-		if _age() > 120.0:
-			die("raid picker never opened. status=" + status_text())
+		if _age() > 180.0:
+			die(
+				"raid picker never opened. status=%s grown=%d want=%d"
+				% [status_text(), _grown_count(), RAID_UNLOCK_GROWN]
+			)
 		return false
 	if phase == "fill_squad":
 		if not shown("RaidPicker"):
@@ -549,6 +554,28 @@ func _pick_resolution() -> void:
 	print("VERIFY resolution ", wanted)
 
 
+func _grown_count() -> int:
+	if not FileAccess.file_exists(_save_path()):
+		return 0
+	var text := FileAccess.get_file_as_string(_save_path())
+	var parsed = JSON.parse_string(text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return 0
+	return maxi(0, int(parsed.get("grown", 0)))
+
+
+func _try_scoop_cycle() -> void:
+	var now_ms := Time.get_ticks_msec()
+	if now_ms < next_scoop_ms:
+		return
+	var plot := _ripe_plot()
+	if plot != null:
+		click(plot, "ripe plot")
+	else:
+		click(_must("ScoopButton"), "scoop")
+	next_scoop_ms = now_ms + 500
+
+
 func _ripe_plot() -> Button:
 	var field := main.find_child("IsoField", true, false)
 	if field == null:
@@ -569,8 +596,9 @@ func _affordable_buy() -> Button:
 			continue
 		if button.disabled or not button.is_visible_in_tree():
 			continue
-		if button.text.begins_with("Buy"):
-			return button
+		if button.text == "Maxed":
+			continue
+		return button
 	return null
 
 

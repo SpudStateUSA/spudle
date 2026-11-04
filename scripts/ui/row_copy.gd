@@ -23,9 +23,6 @@ static func shop(catalog: Catalog, state: FarmState, id: String, tooltips: bool,
 	var currency := str(upgrade.currency)
 	offer.button = "Buy  %s %s" % [BigNumber.format(price, mode), currency]
 	offer.disabled = not Farm.can_buy(catalog, state, id)
-	var have := state.brains if currency == "brains" else state.coins
-	if have + 0.0001 < price:
-		offer.body += " Short %s %s." % [BigNumber.format(price - have, mode), currency]
 	return offer
 
 

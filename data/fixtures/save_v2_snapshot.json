@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "brains": 15.0,
+  "coins": 9.0,
+  "saved_at": 10,
+  "upgrade_levels": {"extra_plot": 1},
+  "plots": [
+    {"crop_id": "shambler_russet", "elapsed": 12.0},
+    {"crop_id": "red_rot", "elapsed": 3.5}
+  ],
+  "grown": 6,
+  "army": {"shambler_russet": 3},
+  "battle_wins": {"grubhollow": 1},
+  "raid_wait": 12.5,
+  "active_raid": {"town_id": "marrow_crossing", "squad": {"shambler_russet": 1}}
+}

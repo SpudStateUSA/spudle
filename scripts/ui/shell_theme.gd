@@ -7,6 +7,13 @@ const OUTLINE := Color("150801")
 const FONT_PATH := "res://assets/fonts/LilitaOne-Regular.ttf"
 const UI := "res://assets/ui"
 
+const FACE_TOP := 6
+const FACE_BOTTOM := 20
+const PRESSED_TOP := 8
+const PRESSED_BOTTOM := 18
+const SIDE := 24
+const KIT_HEIGHT := 64
+
 
 static func build(font_px: int) -> Theme:
 	var theme := Theme.new()
@@ -34,23 +41,45 @@ static func build(font_px: int) -> Theme:
 	theme.set_color("font_color", "TitleMark", INK)
 	theme.set_color("font_outline_color", "TitleMark", OUTLINE)
 	theme.set_constant("outline_size", "TitleMark", 6)
+	theme.set_type_variation("ShopMuted", "Label")
+	theme.set_font_size("font_size", "ShopMuted", 16)
+	theme.set_color("font_color", "ShopMuted", Color("b3a18c"))
+	theme.set_color("font_outline_color", "ShopMuted", OUTLINE)
+	theme.set_constant("outline_size", "ShopMuted", 4)
 	return theme
 
 
+static func kit_button_width(font: Font, font_px: int, label: String) -> float:
+	var size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, -1, font_px)
+	return maxf(size.x + float(SIDE * 2), 96.0)
+
+
+static func face_center_y(button_height: float, pressed: bool) -> float:
+	var top := float(PRESSED_TOP if pressed else FACE_TOP)
+	var bottom := float(PRESSED_BOTTOM if pressed else FACE_BOTTOM)
+	return top + (button_height - top - bottom) * 0.5
+
+
 static func _buttons(theme: Theme) -> void:
-	# Corner radius on the 2x buttons is 32. Battle's left cap includes the fist.
-	_button_set(theme, "Button", "btn_green", 32, 32, 32, 32, 28)
+	_button_set(theme, "Button", "btn_green", 32, 32, 32, 32)
 	theme.set_type_variation("SecondaryButton", "Button")
-	_button_set(theme, "SecondaryButton", "btn_soil", 32, 32, 32, 32, 28)
+	_button_set(theme, "SecondaryButton", "btn_soil", 32, 32, 32, 32)
 	theme.set_type_variation("BattleButton", "Button")
-	# 4px lip is texture y104-107. A 24px bottom slice starts on that lip so it stretches full width inside the stroke.
-	_button_set(theme, "BattleButton", "btn_battle", 112, 32, 32, 24, 112)
+	_button_set(theme, "BattleButton", "btn_battle", 112, 32, 32, 24)
 	theme.set_type_variation("DangerButton", "Button")
-	_button_set(theme, "DangerButton", "btn_danger", 32, 32, 32, 32, 28)
-	# OptionButton inherits Button, which would paint every video row green.
-	_button_set(theme, "OptionButton", "btn_soil", 32, 32, 32, 32, 28)
+	_button_set(theme, "DangerButton", "btn_danger", 32, 32, 32, 32)
+	_button_set(theme, "OptionButton", "btn_soil", 32, 32, 32, 32)
 	_option_arrow(theme)
 	_flat_primary(theme)
+	_shop_price(theme)
+
+
+static func _apply_kit_margins(box: StyleBoxTexture, state_name: String) -> void:
+	var pressed := state_name == "pressed"
+	box.content_margin_left = SIDE
+	box.content_margin_right = SIDE
+	box.content_margin_top = PRESSED_TOP if pressed else FACE_TOP
+	box.content_margin_bottom = PRESSED_BOTTOM if pressed else FACE_BOTTOM
 
 
 static func _button_set(
@@ -61,7 +90,6 @@ static func _button_set(
 	mt: int,
 	mr: int,
 	mb: int,
-	content_left: int,
 ) -> void:
 	for pair in [
 		["normal", "normal"],
@@ -70,6 +98,7 @@ static func _button_set(
 		["disabled", "disabled"],
 		["focus", "hover"],
 	]:
+		var state_name := str(pair[0])
 		var box := _tex(
 			"%s/buttons/%s_%s.png" % [UI, stem, pair[1]],
 			ml,
@@ -77,23 +106,10 @@ static func _button_set(
 			mr,
 			mb,
 		)
-		var top := 14
-		var bottom := 14
-		# Red lip is texture y104-107 on the 128px battle art, 24px from the bottom.
-		if stem == "btn_battle":
-			bottom = 30
-		if str(pair[0]) == "pressed":
-			top += 4
-			if stem != "btn_battle":
-				bottom = 10
-		box.content_margin_left = content_left
-		var right := 28
+		_apply_kit_margins(box, state_name)
 		if type_name == "OptionButton":
-			right = 48
-		box.content_margin_right = right
-		box.content_margin_top = top
-		box.content_margin_bottom = bottom
-		theme.set_stylebox(str(pair[0]), type_name, box)
+			box.content_margin_right = 48
+		theme.set_stylebox(state_name, type_name, box)
 	theme.set_color("font_color", type_name, INK)
 	theme.set_color("font_hover_color", type_name, INK)
 	theme.set_color("font_pressed_color", type_name, INK)
@@ -101,6 +117,12 @@ static func _button_set(
 	theme.set_color("font_disabled_color", type_name, INK)
 	theme.set_color("font_outline_color", type_name, OUTLINE)
 	theme.set_constant("outline_size", type_name, 6)
+	if type_name == "BattleButton":
+		var fist := load("%s/icons/glyph_fist_battle.png" % UI) as Texture2D
+		if fist != null:
+			theme.set_icon("icon", type_name, fist)
+			theme.set_constant("icon_max_width", type_name, 32)
+			theme.set_constant("h_separation", type_name, 8)
 
 
 static func _panels(theme: Theme) -> void:
@@ -150,7 +172,6 @@ static func _slider(theme: Theme) -> void:
 
 
 static func _toggle(theme: Theme) -> void:
-	# The toggle art is the whole control. An empty box keeps the green button off it.
 	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
 		theme.set_stylebox(state_name, "CheckButton", StyleBoxEmpty.new())
 	theme.set_constant("icon_max_width", "CheckButton", 96)
@@ -177,16 +198,17 @@ static func _flat_primary(theme: Theme) -> void:
 		var box := StyleBoxFlat.new()
 		box.bg_color = fill
 		box.set_corner_radius_all(16)
-		box.content_margin_left = 24
-		box.content_margin_right = 24
-		box.content_margin_top = 12
-		box.content_margin_bottom = 12
+		box.content_margin_left = SIDE
+		box.content_margin_right = SIDE
+		if state_name == "pressed":
+			box.content_margin_top = PRESSED_TOP
+			box.content_margin_bottom = PRESSED_BOTTOM
+		else:
+			box.content_margin_top = FACE_TOP
+			box.content_margin_bottom = FACE_BOTTOM
 		theme.set_stylebox(state_name, "PrimaryFlat", box)
 	var disabled := _tex("%s/buttons/btn_green_disabled.png" % UI, 32, 32, 32, 32)
-	disabled.content_margin_left = 24
-	disabled.content_margin_right = 24
-	disabled.content_margin_top = 12
-	disabled.content_margin_bottom = 12
+	_apply_kit_margins(disabled, "disabled")
 	theme.set_stylebox("disabled", "PrimaryFlat", disabled)
 	theme.set_color("font_color", "PrimaryFlat", INK)
 	theme.set_color("font_hover_color", "PrimaryFlat", INK)
@@ -195,6 +217,11 @@ static func _flat_primary(theme: Theme) -> void:
 	theme.set_color("font_disabled_color", "PrimaryFlat", OUTLINE)
 	theme.set_color("font_outline_color", "PrimaryFlat", OUTLINE)
 	theme.set_constant("outline_size", "PrimaryFlat", 6)
+
+
+static func _shop_price(theme: Theme) -> void:
+	theme.set_type_variation("ShopPriceButton", "PrimaryFlat")
+	theme.set_constant("outline_size", "ShopPriceButton", 4)
 
 
 static func _option_arrow(theme: Theme) -> void:

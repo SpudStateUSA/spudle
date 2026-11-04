@@ -60,6 +60,8 @@ func _run() -> void:
 	_test_crew_and_lab()
 	_test_rebirth_and_regions()
 	_test_juice()
+	_test_balance_pacing()
+	_test_save_fixture()
 	_test_critic_ui()
 
 
@@ -488,15 +490,18 @@ func _test_animations() -> void:
 	var danger := theme.get_stylebox("normal", "DangerButton") as StyleBoxTexture
 	var panel := theme.get_stylebox("panel", "Panel") as StyleBoxTexture
 	expect(green != null and green.texture != null and str(green.texture.resource_path).ends_with("btn_green_normal.png"), "primary button is the green kit")
-	expect(green != null and green.content_margin_left < 80, "primary button is not inset for the battle fist")
+	expect(green != null and is_equal_approx(green.content_margin_top, 6.0) and is_equal_approx(green.content_margin_bottom, 20.0) and is_equal_approx(green.content_margin_left, 24.0), "green button face margins are 6 and 20")
 	expect(soil != null and soil.texture != null and str(soil.texture.resource_path).ends_with("btn_soil_normal.png"), "secondary button is the soil kit")
 	var option := theme.get_stylebox("normal", "OptionButton") as StyleBoxTexture
 	expect(option != null and option.texture != null and str(option.texture.resource_path).ends_with("btn_soil_normal.png"), "option rows stay soil so Resume is the one green")
 	expect(battle != null and battle.texture != null and str(battle.texture.resource_path).ends_with("btn_battle_normal.png"), "battle button is the battle kit")
-	expect(battle != null and battle.content_margin_left >= 112, "battle button clears the fist")
+	expect(battle != null and is_equal_approx(battle.content_margin_left, 24.0), "battle label uses the same side inset as green")
+	expect(theme.get_icon("icon", "BattleButton") != null, "battle button theme carries the fist icon")
 	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var battle_box := theme.get_stylebox(state_name, "BattleButton")
-		expect(_battle_text_clears_lip(battle_box), "battle %s text stays above the red lip" % state_name)
+		expect(_battle_text_clears_lip(battle_box, state_name == "pressed"), "battle %s text stays above the red lip" % state_name)
+	var pressed := theme.get_stylebox("pressed", "Button") as StyleBoxTexture
+	expect(pressed != null and is_equal_approx(pressed.content_margin_top, 8.0) and is_equal_approx(pressed.content_margin_bottom, 18.0), "pressed green button margins are 8 and 18")
 	expect(danger != null and danger.texture != null and str(danger.texture.resource_path).ends_with("btn_danger_normal.png"), "quit button is the danger kit")
 	expect(panel != null and panel.texture_margin_left == 48, "panel frame uses the 48px slice")
 	var panel_import := FileAccess.get_file_as_string("res://assets/ui/panels/panel_frame.png.import")
@@ -823,6 +828,7 @@ func _test_battles() -> void:
 	expect(defended == 7, "seven towns can be raided")
 	var farm := Farm.new_game(shipped)
 	Farm.apply_offline(shipped, farm, 300.0)
+	farm.grown = maxi(farm.grown, int(shipped.rules.battle.unlock_grown))
 	var brains_before := farm.brains
 	var coins_before := farm.coins
 	var first := Raid.auto_raid(shipped, farm)
@@ -979,7 +985,8 @@ func _test_crew_and_lab() -> void:
 	expect(int(crew.army.get("shambler_russet", 0)) == 2, "minus puts the spud back on the pile")
 
 	var scoop := Farm.new_game(cat)
-	Farm.advance(cat, scoop, 90.0)
+	var grow0 := Farm.grow_duration(cat, scoop, str(scoop.plots[0].crop_id))
+	Farm.advance(cat, scoop, grow0)
 	expect(Farm.is_ready(cat, scoop, 0), "the first plot is ready")
 	expect_near(scoop.brains, 0.0, "a ready plot stays unscooped without a crew")
 	Farm.advance(cat, scoop, 5.0)
@@ -1072,9 +1079,9 @@ func _test_rebirth_and_regions() -> void:
 	var fresh := Farm.new_game(cat)
 	expect(not Rebirth.perform(cat, fresh).ok, "a new life cannot rebirth")
 	expect(fresh.rebirths == 0, "a refused rebirth does not count")
-	fresh.run_brains = 32000.0
+	fresh.run_brains = 15000.0
 	fresh.eyes = 2
-	expect(Rebirth.preview(cat, fresh) == 1, "32000 counted brains bank one eye")
+	expect(Rebirth.preview(cat, fresh) == 1, "15000 counted brains bank one eye")
 	expect(bool(Rebirth.buy(cat, fresh, "pocket_eyes").ok), "pocket eyes can be bought")
 	expect(fresh.eyes == 0, "the buy spends the eyes")
 	var before := Farm.grow_duration(cat, fresh, "shambler_russet")
@@ -1098,7 +1105,7 @@ func _test_rebirth_and_regions() -> void:
 	expect(not Rebirth.perform(cat, fresh).ok, "a second rebirth with no count does nothing")
 	expect(fresh.rebirths == 1, "the refused rebirth does not add another life")
 	var grown := Farm.new_game(cat)
-	grown.grown = 8
+	grown.grown = 30
 	expect(not Raid.town_unlocked(cat, grown, _town_row(cat, "brine_dock")), "the salt fen stays shut before Bilge falls")
 	expect(not Raid.town_unlocked(cat, grown, _town_row(cat, "kiln_row")), "cinder stays shut before a rebirth")
 	grown.battle_wins["bilge_orchard"] = 1
@@ -1273,14 +1280,14 @@ func _test_juice() -> void:
 	expect(not GameSettings.allows_shake(quiet), "reduced flashing closes the shake gate")
 
 
-func _battle_text_clears_lip(box: StyleBox) -> bool:
+func _battle_text_clears_lip(box: StyleBox, pressed: bool = false) -> bool:
 	var tex := box as StyleBoxTexture
 	if tex == null:
 		return false
-	# The bottom slice starts on the lip so the 4px band stretches inside the stroke.
 	if not is_equal_approx(tex.texture_margin_bottom, 24.0):
 		return false
-	return tex.content_margin_bottom >= 30.0
+	var bottom := 18.0 if pressed else 20.0
+	return is_equal_approx(tex.content_margin_bottom, bottom)
 
 
 func _test_critic_ui() -> void:
@@ -1288,8 +1295,8 @@ func _test_critic_ui() -> void:
 	var flat := theme.get_stylebox("normal", "PrimaryFlat") as StyleBoxFlat
 	var flat_off := theme.get_stylebox("disabled", "PrimaryFlat") as StyleBoxTexture
 	expect(flat != null and flat.bg_color.is_equal_approx(Color("426e20")), "primary flat fill is #426e20")
-	expect(flat_off != null and flat_off.texture != null and str(flat_off.texture.resource_path).ends_with("btn_green_disabled.png"), "primary flat disabled uses the kit texture")
 	expect(theme.get_color("font_color", "PrimaryFlat").is_equal_approx(Color("f8efda")), "primary flat label is bone")
+	expect(flat_off != null and flat_off.texture != null and str(flat_off.texture.resource_path).ends_with("btn_green_disabled.png"), "primary flat disabled uses the kit texture")
 	expect(theme.get_color("font_disabled_color", "PrimaryFlat").is_equal_approx(Color("150801")), "primary flat disabled label is ink")
 	expect(theme.get_color("font_color", "LockLine").is_equal_approx(Color("ffe14d")), "lock line is gold")
 	var title_font := theme.get_font("font", "TitleMark") as FontVariation
@@ -1358,6 +1365,50 @@ func _test_critic_ui() -> void:
 	crew.free()
 
 
+func _assert_lab_fade(main: Node) -> void:
+	var host := main.find_child("LabList", true, false) as Control
+	var fade := main.find_child("LabFade", true, false) as Control
+	var scroll := main.find_child("LabScroll", true, false) as Control
+	expect(host != null and fade != null and scroll != null and host.size.y > 24.0, "lab list has a scroll host")
+	if host == null or fade == null or scroll == null:
+		return
+	expect(is_equal_approx(fade.size.y, 24.0), "lab list fades across the bottom 24px")
+	expect(is_equal_approx(fade.position.y, host.size.y - 24.0), "lab fade sits on the bottom of the list")
+	expect(is_equal_approx(fade.size.x, host.size.x), "lab fade spans the list width")
+	expect(is_equal_approx(scroll.size.x, host.size.x) and is_equal_approx(scroll.size.y, host.size.y), "lab scroll fills the list")
+
+
+func _assert_iso_hits() -> void:
+	var shipped := Catalog.load_dir("res://data")
+	expect(shipped.error == "", "iso catalog loads")
+	if shipped.error != "":
+		return
+	var farm := Farm.new_game(shipped)
+	var view := FarmView.new()
+	root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1920, 1080)
+	view.setup(shipped, farm, GameSettings.defaults())
+	var field := view.find_child("IsoField", true, false) as Control
+	if field != null:
+		field.size = Vector2(1200, 800)
+	view.refresh()
+	expect(view.plot_nodes.size() >= 4, "iso field has the starting four plots")
+	for index in view.plot_nodes.size():
+		var plot_node := view.plot_nodes[index] as Control
+		var potato := plot_node.get_node("PotatoSprite") as Node2D
+		var point := potato.global_position
+		var local: Vector2 = plot_node.get_global_transform().affine_inverse() * point
+		expect(bool(plot_node.call("_has_point", local)), "plot %d potato center hits its own tile" % index)
+		for other_index in view.plot_nodes.size():
+			if other_index == index:
+				continue
+			var other := view.plot_nodes[other_index] as Control
+			var other_local: Vector2 = other.get_global_transform().affine_inverse() * point
+			expect(not bool(other.call("_has_point", other_local)), "plot %d potato center is not on plot %d" % [index, other_index])
+	view.queue_free()
+
+
 func _assert_harvest_popup() -> void:
 	var cat := fixture()
 	var state := Farm.new_game(cat)
@@ -1414,62 +1465,63 @@ func _assert_harvest_popup() -> void:
 			expect(brains.get_theme_color("font_color").is_equal_approx(Color("e17d86")), "brains popup is pink")
 			expect(coins.get_theme_color("font_color").is_equal_approx(Color("ffe14d")), "coins popup is gold")
 			expect(brains.get_theme_constant("outline_size") == 4, "harvest popup outline is 4px")
-	var buy := view.find_child("Buy_plots", true, false) as Button
-	expect(buy != null and not buy.disabled and str(buy.theme_type_variation) == "PrimaryFlat", "an affordable buy uses primary flat")
-	if buy != null:
-		var buy_box := buy.get_theme_stylebox("normal") as StyleBoxFlat
-		expect(buy_box != null and buy_box.bg_color.is_equal_approx(Color("426e20")), "affordable buy fill is #426e20")
-	var pricey := view.find_child("Buy_gray", true, false) as Button
-	expect(pricey != null and pricey.disabled, "an unaffordable buy is disabled")
+	view.queue_free()
+	var shipped := Catalog.load_dir("res://data")
+	expect(shipped.error == "", "shop proof catalog loads")
+	var shop_state := Farm.new_game(shipped)
+	shop_state.coins = 8.0
+	var shop_view := FarmView.new()
+	root.add_child(shop_view)
+	shop_view.theme = ShellTheme.build(28)
+	shop_view.size = Vector2(1920, 1080)
+	shop_view.setup(shipped, shop_state, settings)
+	shop_view.refresh()
+	var pricey := shop_view.find_child("Buy_extra_gray_matter", true, false) as Button
+	expect(pricey != null and pricey.disabled, "an unaffordable upgrade is disabled")
 	if pricey != null:
 		var pricey_box := pricey.get_theme_stylebox("disabled") as StyleBoxTexture
-		expect(pricey_box != null and pricey_box.texture != null and str(pricey_box.texture.resource_path).ends_with("btn_green_disabled.png"), "disabled buy uses the kit texture")
-		expect(pricey.get_theme_color("font_disabled_color").is_equal_approx(Color("150801")), "disabled buy label is ink")
-	view.queue_free()
+		expect(pricey_box != null and pricey_box.texture != null, "disabled shop price uses the kit texture")
+		expect(pricey.get_theme_color("font_disabled_color").is_equal_approx(Color("150801")), "disabled shop price label is ink")
+	shop_state.coins = 200.0
+	shop_state.brains = 0.0
+	expect(Farm.can_buy(shipped, shop_state, "extra_plot"), "200 coins can buy extra plot")
+	shop_view.refresh()
+	var buy := shop_view.find_child("Buy_extra_plot", true, false) as Button
+	expect(buy != null, "extra plot buy exists")
+	if buy != null and Farm.can_buy(shipped, shop_state, "extra_plot"):
+		expect(str(buy.theme_type_variation) == "ShopPriceButton", "shop price uses ShopPriceButton got " + str(buy.theme_type_variation))
+		expect(buy.text.find("Buy") < 0, "shop price button does not say Buy")
+		expect(is_equal_approx(buy.custom_minimum_size.x, 128.0) and is_equal_approx(buy.custom_minimum_size.y, 56.0), "shop price button is 128 by 56")
+	var shop_panel := shop_view.find_child("ShopPanel", true, false) as Control
+	expect(shop_panel != null and is_equal_approx(shop_panel.custom_minimum_size.x, 480.0), "shop panel is 480px wide")
+	shop_view.queue_free()
 
 
-func _assert_lab_fade(main: Node) -> void:
-	var host := main.find_child("LabList", true, false) as Control
-	var fade := main.find_child("LabFade", true, false) as Control
-	var scroll := main.find_child("LabScroll", true, false) as Control
-	expect(host != null and fade != null and scroll != null and host.size.y > 24.0, "lab list has a scroll host")
-	if host == null or fade == null or scroll == null:
+func _test_balance_pacing() -> void:
+	var cat := Catalog.load_dir("res://data")
+	expect(cat.error == "", "balance pacing catalog loads " + cat.error)
+	if cat.error != "":
 		return
-	expect(is_equal_approx(fade.size.y, 24.0), "lab list fades across the bottom 24px")
-	expect(is_equal_approx(fade.position.y, host.size.y - 24.0), "lab fade sits on the bottom of the list")
-	expect(is_equal_approx(fade.size.x, host.size.x), "lab fade spans the list width")
-	expect(is_equal_approx(scroll.size.x, host.size.x) and is_equal_approx(scroll.size.y, host.size.y), "lab scroll fills the list")
+	var result := BalancePacing.check_all(cat)
+	print("balance_pacing\n", result.report)
+	expect(bool(result.ok), "balance pacing targets met\n" + str(result.report))
 
 
-func _assert_iso_hits() -> void:
-	var shipped := Catalog.load_dir("res://data")
-	expect(shipped.error == "", "iso catalog loads")
-	if shipped.error != "":
+func _test_save_fixture() -> void:
+	var cat := Catalog.load_dir("res://data")
+	expect(cat.error == "", "save fixture catalog loads")
+	if cat.error != "":
 		return
-	var farm := Farm.new_game(shipped)
-	var view := FarmView.new()
-	root.add_child(view)
-	view.theme = ShellTheme.build(28)
-	view.size = Vector2(1920, 1080)
-	view.setup(shipped, farm, GameSettings.defaults())
-	var field := view.find_child("IsoField", true, false) as Control
-	if field != null:
-		field.size = Vector2(1200, 800)
-	view.refresh()
-	expect(view.plot_nodes.size() >= 4, "iso field has the starting four plots")
-	for index in view.plot_nodes.size():
-		var plot_node := view.plot_nodes[index] as Control
-		var potato := plot_node.get_node("PotatoSprite") as Node2D
-		var point := potato.global_position
-		var local: Vector2 = plot_node.get_global_transform().affine_inverse() * point
-		expect(bool(plot_node.call("_has_point", local)), "plot %d potato center hits its own tile" % index)
-		for other_index in view.plot_nodes.size():
-			if other_index == index:
-				continue
-			var other := view.plot_nodes[other_index] as Control
-			var other_local: Vector2 = other.get_global_transform().affine_inverse() * point
-			expect(not bool(other.call("_has_point", other_local)), "plot %d potato center is not on plot %d" % [index, other_index])
-	view.queue_free()
+	var path := "res://data/fixtures/save_v2_snapshot.json"
+	expect(FileAccess.file_exists(path), "save fixture file exists")
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	expect(typeof(parsed) == TYPE_DICTIONARY, "save fixture parses")
+	var loaded := Farm.from_dict(cat, parsed)
+	expect(loaded != null, "save fixture loads in m7")
+	if loaded == null:
+		return
+	expect(Farm.level(loaded, "extra_plot") == 1, "fixture keeps extra_plot level")
+	expect(int(loaded.army.get("shambler_russet", 0)) == 3, "fixture keeps the pile")
 
 
 func _has_size(rows: Array[Vector2i], x: int, y: int) -> bool:

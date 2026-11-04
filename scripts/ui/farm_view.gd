@@ -16,6 +16,16 @@ const SEED_TEX := preload("res://assets/ui/icons/glyph_seed.png")
 const GEAR_TEX := preload("res://assets/ui/icons/icon_gear.png")
 const PILL_TEX := preload("res://assets/ui/controls/resource_pill.png")
 const LOGO_TEX := preload("res://assets/ui/logo/logo_title.png")
+const SHOP_FADE := 24.0
+const SHOP_ROW := 88.0
+const UPGRADE_ICONS := {
+	"extra_plot": "res://assets/ui/icons/glyph_seed.png",
+	"faster_rot": "res://assets/ui/icons/glyph_sprout.png",
+	"fatter_yield": "res://assets/ui/icons/glyph_sprout.png",
+	"longer_nap": "res://assets/ui/icons/glyph_shield.png",
+	"extra_gray_matter": "res://assets/ui/icons/glyph_brain.png",
+	"pocket_lint": "res://assets/ui/icons/glyph_coin.png",
+}
 
 var catalog: Catalog
 var state: FarmState
@@ -28,6 +38,9 @@ var eye_count: Label
 var resource_pill: PanelContainer
 var status_label: Label
 var shop_box: VBoxContainer
+var _shop_host: Control
+var _shop_scroll: ScrollContainer
+var _shop_fade: TextureRect
 var field: Control
 var shake_inner: Control
 var brain_icon: TextureRect
@@ -152,10 +165,8 @@ func refresh() -> void:
 			motion,
 		)
 	_layout_iso()
-	var sig := _shop_signature()
-	if sig != _shop_sig:
-		_shop_sig = sig
-		_rebuild_shop()
+	_rebuild_shop()
+	_fit_bar_buttons()
 
 
 func _build() -> void:
@@ -269,33 +280,55 @@ func _build() -> void:
 
 	var shop_panel := Panel.new()
 	shop_panel.name = "ShopPanel"
-	shop_panel.custom_minimum_size = Vector2(460, 0)
+	shop_panel.custom_minimum_size = Vector2(480, 0)
 	shop_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	shake_inner.add_child(shop_panel)
 	var shop_col := VBoxContainer.new()
 	shop_col.set_anchors_preset(PRESET_FULL_RECT)
-	shop_col.offset_left = 28
-	shop_col.offset_top = 24
-	shop_col.offset_right = -28
-	shop_col.offset_bottom = -24
+	shop_col.offset_left = 16
+	shop_col.offset_top = 16
+	shop_col.offset_right = -24
+	shop_col.offset_bottom = -16
+	shop_col.add_theme_constant_override("separation", 16)
 	shop_panel.add_child(shop_col)
 	var shop_title := Label.new()
 	shop_title.name = "ShopTitle"
 	shop_title.text = "Questionable improvements"
+	shop_title.add_theme_font_size_override("font_size", 28)
+	shop_title.add_theme_color_override("font_color", Color("f8efda"))
 	shop_col.add_child(shop_title)
-	var scroll := ScrollContainer.new()
-	scroll.name = "ShopScroll"
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	shop_col.add_child(scroll)
+	var shop_rule := ColorRect.new()
+	shop_rule.custom_minimum_size = Vector2(0, 2)
+	shop_rule.color = Color("53381a")
+	shop_col.add_child(shop_rule)
+	_shop_host = Control.new()
+	_shop_host.name = "ShopListHost"
+	_shop_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_shop_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_shop_host.resized.connect(_place_shop_fade)
+	shop_col.add_child(_shop_host)
+	_shop_scroll = ScrollContainer.new()
+	_shop_scroll.name = "ShopScroll"
+	_shop_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_shop_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_shop_host.add_child(_shop_scroll)
+	_shop_fade = TextureRect.new()
+	_shop_fade.name = "ShopFade"
+	_shop_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shop_fade.texture = _shop_fade_tex()
+	_shop_fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_shop_fade.stretch_mode = TextureRect.STRETCH_SCALE
+	_shop_host.add_child(_shop_fade)
 	shop_box = VBoxContainer.new()
 	shop_box.name = "ShopList"
 	shop_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	shop_box.add_theme_constant_override("separation", 6)
-	scroll.add_child(shop_box)
+	shop_box.add_theme_constant_override("separation", 8)
+	_shop_scroll.add_child(shop_box)
+	_place_shop_fade()
 
 	var bottom := HBoxContainer.new()
 	bottom.name = "BottomBar"
+	bottom.add_theme_constant_override("separation", 8)
 	column.add_child(bottom)
 	var scoop := Button.new()
 	scoop.name = "ScoopButton"
@@ -306,6 +339,8 @@ func _build() -> void:
 	raid.name = "RaidButton"
 	raid.text = "Raid the towns"
 	raid.theme_type_variation = &"BattleButton"
+	raid.icon = load("res://assets/ui/icons/glyph_fist_battle.png") as Texture2D
+	raid.expand_icon = true
 	raid.pressed.connect(func() -> void: raid_requested.emit())
 	bottom.add_child(raid)
 	var crew := Button.new()
@@ -320,6 +355,10 @@ func _build() -> void:
 	rebirth.theme_type_variation = &"SecondaryButton"
 	rebirth.pressed.connect(func() -> void: rebirth_requested.emit())
 	bottom.add_child(rebirth)
+	_fit_kit_button(scoop)
+	_fit_kit_button(raid)
+	_fit_kit_button(crew)
+	_fit_kit_button(rebirth)
 	var settings_button := Button.new()
 	settings_button.name = "SettingsButton"
 	settings_button.text = ""
@@ -368,7 +407,6 @@ func _layout_iso() -> void:
 	var origin := Vector2(24.0, 260.0)
 	if field.size.x > span.x + 80.0:
 		origin.x = (field.size.x - span.x) * 0.5
-	# Diamond pitch is taller than the old half-step. Pull the stack up so the bottom row stays in the field.
 	var bottom := span.y - foot.y + plot_size.y
 	if origin.y + bottom > field.size.y - 8.0:
 		origin.y = maxf(foot.y, field.size.y - bottom - 8.0)
@@ -563,35 +601,135 @@ func _fly(index: int, texture: Texture2D, target: Control) -> void:
 func _rebuild_shop() -> void:
 	for child in shop_box.get_children():
 		child.queue_free()
+	var divider := Color("53381a")
 	for id in catalog.upgrade_order:
+		var upgrade: Dictionary = catalog.upgrades[id]
 		var offer := RowCopy.shop(catalog, state, id, settings.tooltips, settings.number_format)
-		var row := VBoxContainer.new()
+		var row := Control.new()
 		row.name = "Upgrade_%s" % id
+		row.custom_minimum_size = Vector2(0, SHOP_ROW)
 		row.mouse_filter = Control.MOUSE_FILTER_STOP
-		row.tooltip_text = offer.tip
-		var header := Label.new()
-		header.text = offer.title
-		header.add_theme_color_override("font_color", Color("f0e2c8"))
-		row.add_child(header)
-		var blurb := Label.new()
-		blurb.text = offer.body
-		blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		blurb.clip_text = false
-		blurb.add_theme_color_override("font_color", Color("b3a18c"))
-		row.add_child(blurb)
+		row.tooltip_text = str(upgrade.description) if settings.tooltips else ""
+		var body := HBoxContainer.new()
+		body.set_anchors_preset(PRESET_FULL_RECT)
+		body.add_theme_constant_override("separation", 12)
+		row.add_child(body)
+		var badge := TextureRect.new()
+		badge.custom_minimum_size = Vector2(48, 48)
+		badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		badge.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		var icon_path := str(UPGRADE_ICONS.get(id, UPGRADE_ICONS["extra_plot"]))
+		badge.texture = load(icon_path) as Texture2D
+		body.add_child(badge)
+		var middle := VBoxContainer.new()
+		middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		middle.add_theme_constant_override("separation", 4)
+		body.add_child(middle)
+		var title_row := HBoxContainer.new()
+		title_row.add_theme_constant_override("separation", 8)
+		middle.add_child(title_row)
+		var name := Label.new()
+		name.text = str(upgrade.name)
+		name.add_theme_font_size_override("font_size", 22)
+		name.add_theme_color_override("font_color", Color("f8efda"))
+		title_row.add_child(name)
+		var level := Label.new()
+		level.theme_type_variation = &"ShopMuted"
+		level.text = "Lv %d" % Farm.level(state, id)
+		title_row.add_child(level)
+		var effect := Label.new()
+		effect.theme_type_variation = &"ShopMuted"
+		var blurb := str(upgrade.description)
+		if blurb.length() > 30:
+			blurb = blurb.substr(0, 30)
+		effect.text = blurb
+		effect.clip_text = true
+		middle.add_child(effect)
+		var price_col := VBoxContainer.new()
+		price_col.add_theme_constant_override("separation", 4)
+		body.add_child(price_col)
+		var price := Farm.cost(catalog, state, id)
 		var button := Button.new()
 		button.name = "Buy_%s" % id
-		button.text = offer.button
-		button.theme_type_variation = &"PrimaryFlat"
-		button.disabled = offer.disabled
-		button.tooltip_text = offer.tip
+		button.theme_type_variation = &"ShopPriceButton"
+		button.custom_minimum_size = Vector2(128, 56)
+		if price < 0.0:
+			button.text = "Maxed"
+			button.disabled = true
+		else:
+			var currency := str(upgrade.currency)
+			button.text = BigNumber.format(price, settings.number_format)
+			button.icon = BRAIN_TEX if currency == "brains" else COIN_TEX
+			button.expand_icon = true
+		price_col.add_child(button)
+		button.disabled = price < 0.0 or not Farm.can_buy(catalog, state, id)
+		button.tooltip_text = row.tooltip_text
 		if settings.hold_to_confirm:
 			button.button_down.connect(_hold_start.bind(id))
 			button.button_up.connect(_hold_cancel)
 		else:
 			button.pressed.connect(_on_buy.bind(id))
-		row.add_child(button)
+		var ratio := 1.0
+		if price > 0.0:
+			var purse := str(upgrade.currency)
+			var have := state.brains if purse == "brains" else state.coins
+			ratio = clampf(have / price, 0.0, 1.0)
+		var progress := Control.new()
+		progress.custom_minimum_size = Vector2(128, 4)
+		var bg := ColorRect.new()
+		bg.set_anchors_preset(PRESET_FULL_RECT)
+		bg.color = Color("150801")
+		progress.add_child(bg)
+		var fg := ColorRect.new()
+		fg.color = Color("ffe14d")
+		fg.size = Vector2(128.0 * ratio, 4.0)
+		progress.add_child(fg)
+		price_col.add_child(progress)
 		shop_box.add_child(row)
+		var rule := ColorRect.new()
+		rule.custom_minimum_size = Vector2(0, 2)
+		rule.color = divider
+		shop_box.add_child(rule)
+
+
+func _place_shop_fade() -> void:
+	if _shop_host == null or _shop_scroll == null or _shop_fade == null:
+		return
+	_shop_scroll.position = Vector2.ZERO
+	_shop_scroll.size = _shop_host.size
+	_shop_fade.position = Vector2(0.0, maxf(0.0, _shop_host.size.y - SHOP_FADE))
+	_shop_fade.size = Vector2(_shop_host.size.x, SHOP_FADE)
+
+
+func _shop_fade_tex() -> Texture2D:
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 1.0])
+	gradient.colors = PackedColorArray([Color("1a120b", 0.0), Color("1a120b")])
+	var tex := GradientTexture2D.new()
+	tex.gradient = gradient
+	tex.width = 4
+	tex.height = int(SHOP_FADE)
+	tex.fill_from = Vector2(0.5, 0.0)
+	tex.fill_to = Vector2(0.5, 1.0)
+	return tex
+
+
+func _fit_kit_button(button: Button) -> void:
+	if button == null:
+		return
+	var font := button.get_theme_font("font")
+	var px := button.get_theme_font_size("font")
+	if font == null:
+		return
+	var width := ShellTheme.kit_button_width(font, px, button.text)
+	button.custom_minimum_size = Vector2(width, float(ShellTheme.KIT_HEIGHT))
+
+
+func _fit_bar_buttons() -> void:
+	_fit_kit_button(find_child("ScoopButton", true, false) as Button)
+	_fit_kit_button(find_child("RaidButton", true, false) as Button)
+	_fit_kit_button(find_child("CrewButton", true, false) as Button)
+	_fit_kit_button(find_child("RebirthButton", true, false) as Button)
 
 
 func _on_buy(id: String) -> void:

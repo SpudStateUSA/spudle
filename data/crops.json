@@ -2,7 +2,7 @@
   {
     "id": "shambler_russet",
     "name": "Shambler Russet",
-    "grow_seconds": 90,
+    "grow_seconds": 120,
     "brains": 2,
     "coins": 4,
     "rarity": "common"
@@ -10,7 +10,7 @@
   {
     "id": "red_rot",
     "name": "Red Rot",
-    "grow_seconds": 60,
+    "grow_seconds": 70,
     "brains": 3,
     "coins": 3,
     "rarity": "uncommon"
@@ -18,7 +18,7 @@
   {
     "id": "sweet_ghoul",
     "name": "Sweet Ghoul",
-    "grow_seconds": 45,
+    "grow_seconds": 52,
     "brains": 4,
     "coins": 2,
     "rarity": "rare"
