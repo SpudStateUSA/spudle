@@ -5,6 +5,7 @@ var failed := 0
 var _chrome: Node
 var _chrome_frames := -1
 var _pending_shop: FarmView = null
+var _pending_crew: CrewCard = null
 
 
 func _init() -> void:
@@ -37,6 +38,14 @@ func _process(_delta: float) -> bool:
 		_assert_shop_layout_viewport(_pending_shop)
 		_pending_shop.queue_free()
 		_pending_shop = null
+	if _pending_crew != null:
+		_assert_crew_layout(_pending_crew)
+		_pending_crew.queue_free()
+		_pending_crew = null
+	var lab_header := _chrome.find_child("LabHeader", true, false) as Label
+	if lab_header != null:
+		expect(lab_header.get_theme_font_size("font_size") == 28, "lab header font size is 28 after layout")
+		expect(lab_header.label_settings != null and lab_header.label_settings.font_size == 28, "lab header label settings stay 28")
 	_chrome.free()
 	if failed > 0:
 		print("FAILED %d passed %d" % [failed, passed])
@@ -1412,18 +1421,43 @@ func _test_critic_ui() -> void:
 		expect(crew_font_path.ends_with("LilitaOne-Regular.ttf"), "crew header font is Lilita One")
 	var crew_rows := crew.find_children("CrewCropRow", "HBoxContainer", true, false)
 	expect(crew_rows.size() >= 1, "crew crop row exists")
-	for node in crew_rows:
-		var box := node as HBoxContainer
-		expect(is_equal_approx(box.custom_minimum_size.y, 40.0), "crew crop row pitch is 40px")
-		for child in box.get_children():
-			if child is Label:
-				expect((child as Label).get_theme_font_size("font_size") == 18, "crew crop line is 2px under the duty heading")
-				break
-	for node in crew.find_children("*", "Label", true, false):
-		var duty := node as Label
-		if duty.get_theme_font_size("font_size") == 20:
-			expect(is_equal_approx(duty.custom_minimum_size.y, 40.0), "crew duty row is 40px")
-	crew.free()
+	crew.size = Vector2(1280, 720)
+	_pending_crew = crew
+
+
+func _assert_crew_layout(crew: CrewCard) -> void:
+	var header := crew.find_child("CrewHeader", true, false) as Label
+	expect(header != null, "crew header node exists")
+	if header != null:
+		expect(header.get_theme_font_size("font_size") == 28, "crew header font size is 28 after layout")
+		expect(header.label_settings != null and header.label_settings.font_size == 28, "crew header label settings are 28")
+	var duty := crew.find_child("CrewDuty", true, false) as Label
+	var crop := crew.find_child("CrewCropLabel", true, false) as Label
+	expect(duty != null and crop != null, "crew duty and crop labels exist")
+	if duty != null and crop != null:
+		expect(crop.get_theme_font_size("font_size") == duty.get_theme_font_size("font_size"), "crew child font size matches the parent row")
+		expect(crop.get_theme_font_size("font_size") == 16, "crew body is Nunito 16")
+		var body_font: Font = crop.label_settings.font if crop.label_settings != null else null
+		var body_path := ""
+		if body_font is FontVariation and (body_font as FontVariation).base_font != null:
+			body_path = (body_font as FontVariation).base_font.resource_path
+		elif body_font != null:
+			body_path = body_font.resource_path
+		expect(body_path.ends_with("Nunito-Variable.ttf"), "crew body font is Nunito")
+	for node in crew.find_children("JobPlus_*", "Button", true, false):
+		var button := node as Button
+		if button.get_parent() is Container:
+			(button.get_parent() as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
+		var rect := button.get_global_rect()
+		expect(rect.size.x >= 39.5 and rect.size.y >= 39.5, "stepper button is at least 40px got " + str(rect.size))
+		var font := button.get_theme_font("font")
+		var px := button.get_theme_font_size("font_size")
+		var glyph := font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_CENTER, -1, px)
+		var box := button.get_theme_stylebox("normal")
+		var inner_w := rect.size.x - box.content_margin_left - box.content_margin_right
+		var inner_h := rect.size.y - box.content_margin_top - box.content_margin_bottom
+		expect(glyph.x <= inner_w + 0.5 and glyph.y <= inner_h + 0.5, "stepper glyph sits inside the button got glyph %s inner %s" % [str(glyph), str(Vector2(inner_w, inner_h))])
+		break
 
 
 func _assert_lab_fade(main: Node) -> void:
@@ -1552,7 +1586,7 @@ func _assert_harvest_popup() -> void:
 	if buy != null and Farm.can_buy(shipped, shop_state, "extra_plot"):
 		expect(str(buy.theme_type_variation) == "ShopPriceButton", "shop price uses ShopPriceButton got " + str(buy.theme_type_variation))
 		expect(buy.text.find("Buy") < 0, "shop price button does not say Buy")
-		expect(is_equal_approx(buy.custom_minimum_size.x, 128.0) and is_equal_approx(buy.custom_minimum_size.y, FarmView.SHOP_PRICE_H), "shop price button is 128 by 64")
+		expect(is_equal_approx(buy.custom_minimum_size.x, 128.0) and is_equal_approx(buy.custom_minimum_size.y, 56.0), "shop price button is 128 by 56")
 	var shop_panel := shop_view.find_child("ShopPanel", true, false) as Control
 	expect(shop_panel != null and is_equal_approx(shop_panel.custom_minimum_size.x, 480.0), "shop panel is 480px wide")
 	var shop_list := shop_view.find_child("ShopList", true, false) as VBoxContainer
@@ -1654,8 +1688,9 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 		if icon != null and text_col != null:
 			var icon_rect := icon.get_global_rect()
 			var text_rect := text_col.get_global_rect()
-			expect(not icon_rect.intersects(text_rect), "shop icon does not cover the text for %s icon %s text %s" % [id, str(icon_rect), str(text_rect)])
-			expect(absf(icon_rect.get_center().y - rect.get_center().y) <= 2.0, "shop icon is centered on the price button for %s icon %s price %s" % [id, str(icon_rect), str(rect)])
+			expect(icon_rect.size.x >= 47.5 and icon_rect.size.y >= 47.5, "shop icon is 48px for %s got %s" % [id, str(icon_rect.size)])
+			expect(not icon_rect.intersects(text_rect), "shop icon does not cover the text for %s" % id)
+			expect(absf(icon_rect.get_center().y - rect.get_center().y) <= 2.0, "shop icon is centered on the price button for " + id)
 		for child in row.get_children():
 			if child is VBoxContainer:
 				for sub in (child as VBoxContainer).get_children():

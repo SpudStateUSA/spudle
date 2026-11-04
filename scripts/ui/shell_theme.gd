@@ -5,6 +5,7 @@ const LOCK := Color("ffe14d")
 const INK := Color("f8efda")
 const OUTLINE := Color("150801")
 const FONT_PATH := "res://assets/fonts/LilitaOne-Regular.ttf"
+const BODY_FONT_PATH := "res://assets/fonts/Nunito-Variable.ttf"
 const UI := "res://assets/ui"
 
 const FACE_TOP := 6
@@ -86,6 +87,30 @@ static func style_panel_header(label: Label) -> void:
 	label.add_theme_font_size_override("font_size", 28)
 	label.add_theme_color_override("font_color", INK)
 	label.add_theme_constant_override("outline_size", 4)
+
+
+static func body_font() -> Font:
+	var file := load(BODY_FONT_PATH) as FontFile
+	if file == null:
+		return null
+	var variation := FontVariation.new()
+	variation.base_font = file
+	variation.set_variation_opentype({"wght": 400})
+	return variation
+
+
+static func style_body(label: Label, px: int = 16) -> void:
+	var settings := LabelSettings.new()
+	settings.font_size = px
+	settings.font_color = Color("f0e2c8")
+	settings.outline_size = 0
+	var font := body_font()
+	if font != null:
+		settings.font = font
+		label.add_theme_font_override("font", font)
+	label.label_settings = settings
+	label.add_theme_font_size_override("font_size", px)
+	label.add_theme_color_override("font_color", Color("f0e2c8"))
 
 
 static func style_sized(label: Label, px: int, color: Color, use_lilita: bool) -> void:

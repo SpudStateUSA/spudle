@@ -109,8 +109,9 @@ func _fill() -> void:
 		var full := Workers.job_full(catalog, state, str(job_id))
 		if full != "":
 			heading.text += " " + full
+		heading.name = "CrewDuty"
 		heading.theme_type_variation = &""
-		ShellTheme.style_sized(heading, 20, Color("f0e2c8"), true)
+		ShellTheme.style_body(heading, 16)
 		heading.custom_minimum_size.y = 40
 		heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_list.add_child(heading)
@@ -153,7 +154,8 @@ func _crops_for(job_id: String) -> PackedStringArray:
 func _crop_row(job_id: String, crop_id: String) -> Control:
 	var row := HBoxContainer.new()
 	row.name = "CrewCropRow"
-	row.custom_minimum_size.y = 40
+	row.custom_minimum_size.y = 48
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	row.add_theme_constant_override("separation", 16)
 	var indent := Control.new()
@@ -165,10 +167,11 @@ func _crop_row(job_id: String, crop_id: String) -> Control:
 	if typeof(raw) == TYPE_DICTIONARY:
 		on_job = int(raw.get(crop_id, 0))
 	var name_label := Label.new()
+	name_label.name = "CrewCropLabel"
 	name_label.text = "%s  Pile %d" % [str(crop.name), int(state.army.get(crop_id, 0))]
 	name_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	ShellTheme.style_sized(name_label, 18, Color("f0e2c8"), true)
+	ShellTheme.style_body(name_label, 16)
 	row.add_child(name_label)
 	var step := HBoxContainer.new()
 	step.add_theme_constant_override("separation", 16)
@@ -178,7 +181,8 @@ func _crop_row(job_id: String, crop_id: String) -> Control:
 	minus.name = "JobMinus_%s_%s" % [job_id, crop_id]
 	minus.text = "-"
 	minus.theme_type_variation = &"SecondaryButton"
-	minus.custom_minimum_size = Vector2(36, 36)
+	minus.custom_minimum_size = Vector2(40, 40)
+	minus.size = Vector2(40, 40)
 	minus.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	minus.pressed.connect(_assign.bind(job_id, crop_id, -1))
 	step.add_child(minus)
@@ -192,7 +196,8 @@ func _crop_row(job_id: String, crop_id: String) -> Control:
 	plus.name = "JobPlus_%s_%s" % [job_id, crop_id]
 	plus.text = "+"
 	plus.theme_type_variation = &"SecondaryButton"
-	plus.custom_minimum_size = Vector2(36, 36)
+	plus.custom_minimum_size = Vector2(40, 40)
+	plus.size = Vector2(40, 40)
 	plus.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	plus.pressed.connect(_assign.bind(job_id, crop_id, 1))
 	step.add_child(plus)
@@ -200,19 +205,33 @@ func _crop_row(job_id: String, crop_id: String) -> Control:
 
 
 func _fit_step(button: Button) -> void:
-	button.add_theme_font_size_override("font_size", 18)
+	button.custom_minimum_size = Vector2(40, 40)
+	button.size = Vector2(40, 40)
+	button.clip_text = false
+	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var font := ShellTheme.body_font()
+	if font != null:
+		button.add_theme_font_override("font", font)
+	button.add_theme_font_size_override("font_size", 20)
 	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var src := button.get_theme_stylebox(state_name)
 		if src == null:
 			continue
 		var box := src.duplicate()
-		if box is StyleBox:
-			var style := box as StyleBox
-			style.content_margin_top = 2
-			style.content_margin_bottom = 2
-			style.content_margin_left = 8
-			style.content_margin_right = 8
-			style.expand_margin_bottom = 0
+		if box is StyleBoxTexture:
+			var tex := box as StyleBoxTexture
+			tex.texture_margin_left = 8
+			tex.texture_margin_top = 8
+			tex.texture_margin_right = 8
+			tex.texture_margin_bottom = 8
+			tex.content_margin_left = 2
+			tex.content_margin_top = 2
+			tex.content_margin_right = 2
+			tex.content_margin_bottom = 2
+			tex.expand_margin_bottom = 0
+			tex.expand_margin_top = 0
+			tex.expand_margin_left = 0
+			tex.expand_margin_right = 0
 		button.add_theme_stylebox_override(state_name, box)
 
 

@@ -23,7 +23,7 @@ const SHOP_PANEL_W := 480.0
 const SHOP_PAD := 16.0
 const SHOP_SCROLLBAR := 16.0
 const SHOP_PRICE_W := 128.0
-const SHOP_PRICE_H := 64.0
+const SHOP_PRICE_H := 56.0
 const SHOP_BADGE := 48.0
 const SHOP_GAP := 12.0
 
@@ -36,12 +36,12 @@ static func shop_inner_width() -> float:
 static func shop_text_width() -> float:
 	return shop_inner_width() - SHOP_BADGE - SHOP_GAP - SHOP_PRICE_W - SHOP_PAD
 const UPGRADE_ICONS := {
-	"extra_plot": "res://assets/ui/icons/glyph_seed.png",
-	"faster_rot": "res://assets/ui/icons/glyph_sprout.png",
-	"fatter_yield": "res://assets/ui/icons/glyph_sprout.png",
-	"longer_nap": "res://assets/ui/icons/glyph_shield.png",
-	"extra_gray_matter": "res://assets/ui/icons/glyph_brain.png",
-	"pocket_lint": "res://assets/ui/icons/glyph_coin.png",
+	"extra_plot": "res://assets/ui/icons/icon_seed.png",
+	"faster_rot": "res://assets/ui/icons/icon_sprout.png",
+	"fatter_yield": "res://assets/ui/icons/icon_sprout.png",
+	"longer_nap": "res://assets/ui/icons/icon_shield.png",
+	"extra_gray_matter": "res://assets/ui/icons/icon_brain.png",
+	"pocket_lint": "res://assets/ui/icons/icon_coin.png",
 }
 
 var catalog: Catalog
@@ -651,17 +651,25 @@ func _rebuild_shop() -> void:
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.mouse_filter = Control.MOUSE_FILTER_STOP
 		row.tooltip_text = str(upgrade.description) if settings.tooltips else ""
+		var slot := Control.new()
+		slot.name = "ShopIcon"
+		slot.custom_minimum_size = Vector2(SHOP_BADGE, SHOP_BADGE)
+		slot.size = slot.custom_minimum_size
+		slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		slot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(slot)
 		var badge := TextureRect.new()
-		badge.name = "ShopIcon"
-		badge.custom_minimum_size = Vector2(SHOP_BADGE, SHOP_BADGE)
-		badge.size = badge.custom_minimum_size
-		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		badge.set_anchors_preset(Control.PRESET_FULL_RECT)
+		badge.offset_left = 0
+		badge.offset_top = 0
+		badge.offset_right = 0
+		badge.offset_bottom = 0
 		badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		badge.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		badge.texture = load(str(UPGRADE_ICONS.get(id, UPGRADE_ICONS["extra_plot"]))) as Texture2D
-		row.add_child(badge)
+		slot.add_child(badge)
 		row.add_child(_shop_gap(SHOP_GAP))
 		var text_col := VBoxContainer.new()
 		text_col.name = "ShopTextColumn"
@@ -717,6 +725,25 @@ func _rebuild_shop() -> void:
 		row.add_child(button)
 		row.add_child(_shop_gap(SHOP_PAD))
 		shop_box.add_child(row)
+		_fit_price_button(button)
+
+
+func _fit_price_button(button: Button) -> void:
+	button.custom_minimum_size = Vector2(SHOP_PRICE_W, SHOP_PRICE_H)
+	button.size = Vector2(SHOP_PRICE_W, SHOP_PRICE_H)
+	button.add_theme_constant_override("icon_max_width", 28)
+	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var src := button.get_theme_stylebox(state_name)
+		if src == null:
+			continue
+		var box := src.duplicate()
+		box.content_margin_top = 4
+		box.content_margin_bottom = 4
+		box.content_margin_left = 10
+		box.content_margin_right = 10
+		if box is StyleBox:
+			(box as StyleBox).expand_margin_bottom = 0
+		button.add_theme_stylebox_override(state_name, box)
 
 
 func _shop_gap(width: float) -> Control:
