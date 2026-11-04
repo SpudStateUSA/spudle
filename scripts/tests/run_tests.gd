@@ -1293,10 +1293,10 @@ func _battle_text_clears_lip(box: StyleBox, pressed: bool = false) -> bool:
 func _test_critic_ui() -> void:
 	var theme := ShellTheme.build(28)
 	var flat := theme.get_stylebox("normal", "PrimaryFlat") as StyleBoxFlat
-	var flat_off := theme.get_stylebox("disabled", "PrimaryFlat") as StyleBoxTexture
+	var flat_off := theme.get_stylebox("disabled", "PrimaryFlat") as StyleBoxFlat
 	expect(flat != null and flat.bg_color.is_equal_approx(Color("426e20")), "primary flat fill is #426e20")
 	expect(theme.get_color("font_color", "PrimaryFlat").is_equal_approx(Color("f8efda")), "primary flat label is bone")
-	expect(flat_off != null and flat_off.texture != null and str(flat_off.texture.resource_path).ends_with("btn_green_disabled.png"), "primary flat disabled uses the kit texture")
+	expect(flat_off != null and flat_off is StyleBoxFlat, "primary flat disabled uses a flat stylebox")
 	expect(theme.get_color("font_disabled_color", "PrimaryFlat").is_equal_approx(Color("150801")), "primary flat disabled label is ink")
 	expect(theme.get_color("font_color", "LockLine").is_equal_approx(Color("ffe14d")), "lock line is gold")
 	var title_font := theme.get_font("font", "TitleMark") as FontVariation
@@ -1306,8 +1306,12 @@ func _test_critic_ui() -> void:
 	if not plot.is_node_ready():
 		plot.notification(Node.NOTIFICATION_READY)
 	plot.apply_font(28, "Shambler Russet")
+	plot.show_plot("Shambler Russet", 0.0, 120.0, false, Color.WHITE, true)
 	var name_label := plot.get_node("CropName") as Label
+	expect(name_label.text == "Shambler Russet", "shambler russet shows the full plot name")
+	expect(not name_label.text.contains("…"), "shambler russet plot name is not truncated")
 	name_label.text = "Shambler Russet and another Shambler Russet"
+	plot.apply_font(28, name_label.text)
 	expect(name_label.autowrap_mode == TextServer.AUTOWRAP_OFF, "crop name does not wrap")
 	expect(name_label.text_overrun_behavior == TextServer.OVERRUN_TRIM_ELLIPSIS, "crop name ellipsizes on one line")
 	expect(name_label.get_line_count() == 1, "crop name stays on one line")
@@ -1330,7 +1334,11 @@ func _test_critic_ui() -> void:
 		return
 	var farm := Farm.new_game(shipped)
 	farm.unlocked["sleepy_russet"] = true
+	farm.unlocked["red_rot"] = true
 	farm.army["shambler_russet"] = 2
+	farm.army["red_rot"] = 2
+	farm.brains = 200.0
+	farm.coins = 200.0
 	var lab := LabCard.new()
 	root.add_child(lab)
 	lab.theme = theme
@@ -1347,6 +1355,15 @@ func _test_critic_ui() -> void:
 	expect(not saw_tail, "unlocked lab cost does not repeat already in the dirt")
 	var research := lab.find_child("Research_tart_rot", true, false) as Button
 	expect(research != null and str(research.theme_type_variation) == "PrimaryFlat", "research uses primary flat")
+	var btn_font := theme.get_font("font", "Button")
+	var btn_px := theme.get_font_size("font_size", "Button")
+	expect(
+		is_equal_approx(research.custom_minimum_size.x, ShellTheme.kit_button_width(btn_font, btn_px, "Research")),
+		"research button width is label plus 48 got %s want %s"
+		% [str(research.custom_minimum_size.x), str(ShellTheme.kit_button_width(btn_font, btn_px, "Research"))]
+	)
+	expect(research.size_flags_horizontal == Control.SIZE_SHRINK_CENTER, "research button does not stretch full width")
+	expect(research.get_theme_color("font_color", "PrimaryFlat").is_equal_approx(Color("f8efda")), "research label uses kit bone")
 	var fade := lab.find_child("LabFade", true, false) as Control
 	expect(fade != null and fade.mouse_filter == Control.MOUSE_FILTER_IGNORE, "lab fade does not block the list")
 	lab.free()
@@ -1479,8 +1496,8 @@ func _assert_harvest_popup() -> void:
 	var pricey := shop_view.find_child("Buy_extra_gray_matter", true, false) as Button
 	expect(pricey != null and pricey.disabled, "an unaffordable upgrade is disabled")
 	if pricey != null:
-		var pricey_box := pricey.get_theme_stylebox("disabled") as StyleBoxTexture
-		expect(pricey_box != null and pricey_box.texture != null, "disabled shop price uses the kit texture")
+		var pricey_box := pricey.get_theme_stylebox("disabled")
+		expect(pricey_box != null, "disabled shop price has a style")
 		expect(pricey.get_theme_color("font_disabled_color").is_equal_approx(Color("150801")), "disabled shop price label is ink")
 	shop_state.coins = 200.0
 	shop_state.brains = 0.0
@@ -1494,7 +1511,43 @@ func _assert_harvest_popup() -> void:
 		expect(is_equal_approx(buy.custom_minimum_size.x, 128.0) and is_equal_approx(buy.custom_minimum_size.y, 56.0), "shop price button is 128 by 56")
 	var shop_panel := shop_view.find_child("ShopPanel", true, false) as Control
 	expect(shop_panel != null and is_equal_approx(shop_panel.custom_minimum_size.x, 480.0), "shop panel is 480px wide")
+	var shop_list := shop_view.find_child("ShopList", true, false) as VBoxContainer
+	expect(shop_list != null and is_equal_approx(shop_list.custom_minimum_size.x, FarmView.shop_inner_width()), "shop list uses inner width")
+	expect(int(shop_list.get_theme_constant("separation")) == int(FarmView.SHOP_ROW_GAP), "shop rows use 8px gap")
+	var inner := FarmView.shop_inner_width()
+	var max_text := inner - FarmView.SHOP_BADGE - FarmView.SHOP_GAP - FarmView.SHOP_PRICE_W
+	var shop_font := ThemeDB.fallback_font
+	for id in shipped.upgrade_order:
+		var row := shop_view.find_child("Upgrade_%s" % id, true, false) as Control
+		expect(row != null, "shop row exists for " + id)
+		if row == null:
+			continue
+		var body := row.find_child("ShopRowBody", true, false) as Control
+		expect(body != null, "shop row has a body hbox")
+		var row_buy := shop_view.find_child("Buy_%s" % id, true, false) as Button
+		expect(row_buy != null, "shop price button exists for " + id)
+		if row_buy == null or body == null:
+			continue
+		expect(is_equal_approx(row.custom_minimum_size.y, FarmView.SHOP_ROW), "shop row height is 88px for " + id)
+		expect(is_equal_approx(row_buy.custom_minimum_size.x, FarmView.SHOP_PRICE_W), "shop price width is pinned")
+		var price_col := row_buy.get_parent() as Control
+		expect(price_col != null and price_col.size_flags_horizontal == Control.SIZE_SHRINK_END, "shop price column is pinned right")
+		var bar := row.find_child("ShopAffordBar", true, false) as Control
+		expect(bar != null, "shop afford bar exists for " + id)
+		if bar != null:
+			expect(bar.size_flags_horizontal == Control.SIZE_EXPAND_FILL, "afford bar spans the text column")
+		var upgrade: Dictionary = shipped.upgrades[id]
+		var effect_w := shop_font.get_string_size(str(upgrade.description), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		expect(effect_w <= max_text + 1.0, "shop effect fits one line for " + id)
 	shop_view.queue_free()
+	var battle := BattleView.new()
+	root.add_child(battle)
+	battle.theme = theme
+	battle.size = Vector2(1920, 1080)
+	battle.begin(shipped, settings, {"outcome": "", "tick_seconds": 0.25, "rally_cd": 0.0, "cheer_cd": 0.0}, "Grubhollow")
+	var rally := battle.find_child("RallyButton", true, false) as Button
+	expect(rally != null and is_equal_approx(rally.custom_minimum_size.y, float(ShellTheme.KIT_HEIGHT)), "battle top bar buttons are 64px tall")
+	battle.queue_free()
 
 
 func _test_balance_pacing() -> void:

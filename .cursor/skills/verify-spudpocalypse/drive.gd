@@ -248,10 +248,19 @@ func _process(_delta: float) -> bool:
 		return false
 	if phase == "wait_lab":
 		if shown("LabCard"):
-			go("wait_research")
+			go("lab_scroll_shot")
 			return false
 		if _age() > 3.0:
 			die("lab card did not open")
+		return false
+	if phase == "lab_scroll_shot":
+		var scroll := main.find_child("LabScroll", true, false) as ScrollContainer
+		if scroll != null:
+			var bar := scroll.get_v_scroll_bar()
+			if bar.max_value > 0.0:
+				scroll.scroll_vertical = int(bar.max_value * 0.45)
+		_shot("lab-scrolled-%dx%d" % [size.x, size.y])
+		go("wait_research")
 		return false
 	if phase == "wait_research":
 		_try_scoop_cycle()

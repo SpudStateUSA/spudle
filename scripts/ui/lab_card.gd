@@ -70,7 +70,7 @@ func _build() -> void:
 	_card.add_child(column)
 	var title := Label.new()
 	title.text = "Mutation lab"
-	title.add_theme_color_override("font_color", Color("f0e2c8"))
+	ShellTheme.style_panel_header(title)
 	column.add_child(title)
 	_note = Label.new()
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -156,13 +156,16 @@ func _fill() -> void:
 		lock.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lock.clip_text = false
 		block.add_child(lock)
+		var action := HBoxContainer.new()
+		action.alignment = BoxContainer.ALIGNMENT_END
+		block.add_child(action)
 		var button := Button.new()
 		button.name = "Research_" + str(recipe_id)
-		button.text = "Research"
 		button.theme_type_variation = &"PrimaryFlat"
 		button.disabled = reason != ""
 		button.pressed.connect(_research.bind(str(recipe_id)))
-		block.add_child(button)
+		ShellTheme.fit_primary_button(button, get_theme(), "Research", 56.0)
+		action.add_child(button)
 		_list.add_child(block)
 
 

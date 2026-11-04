@@ -4,3 +4,4 @@
 export_credentials.cfg
 build/
 .DS_Store
+docs/proof/**/*.import

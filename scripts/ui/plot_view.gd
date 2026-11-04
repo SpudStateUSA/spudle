@@ -75,6 +75,21 @@ func apply_font(font_px: int, sample: String) -> void:
 	crop_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	crop_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	crop_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var label_px := font_px
+	var font := crop_name.get_theme_font("font")
+	if font == null:
+		font = ThemeDB.fallback_font
+	while label_px > 18:
+		var need := font.get_string_size(sample, HORIZONTAL_ALIGNMENT_CENTER, -1, label_px).x
+		if need <= plot.x - 2.0:
+			break
+		label_px -= 1
+	crop_name.add_theme_font_size_override("font_size", label_px)
+	var fitted := font.get_string_size(sample, HORIZONTAL_ALIGNMENT_CENTER, -1, label_px).x
+	if fitted <= plot.x - 2.0:
+		crop_name.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	else:
+		crop_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	potato.centered = true
 	potato.scale = Vector2(scale, scale)
 	potato.offset = ShellLayout.diamond_offset()

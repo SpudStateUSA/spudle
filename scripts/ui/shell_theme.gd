@@ -46,12 +46,46 @@ static func build(font_px: int) -> Theme:
 	theme.set_color("font_color", "ShopMuted", Color("b3a18c"))
 	theme.set_color("font_outline_color", "ShopMuted", OUTLINE)
 	theme.set_constant("outline_size", "ShopMuted", 4)
+	theme.set_type_variation("ShopTitleLine", "Label")
+	theme.set_font("font", "ShopTitleLine", theme.default_font)
+	theme.set_font_size("font_size", "ShopTitleLine", 22)
+	theme.set_color("font_color", "ShopTitleLine", INK)
+	theme.set_color("font_outline_color", "ShopTitleLine", OUTLINE)
+	theme.set_constant("outline_size", "ShopTitleLine", 4)
+	theme.set_type_variation("ShopLevel", "Label")
+	theme.set_font("font", "ShopLevel", ThemeDB.fallback_font)
+	theme.set_font_size("font_size", "ShopLevel", 14)
+	theme.set_color("font_color", "ShopLevel", Color("b3a18c"))
+	theme.set_constant("outline_size", "ShopLevel", 0)
+	theme.set_type_variation("ShopEffect", "Label")
+	theme.set_font("font", "ShopEffect", ThemeDB.fallback_font)
+	theme.set_font_size("font_size", "ShopEffect", 16)
+	theme.set_color("font_color", "ShopEffect", Color("b3a18c"))
+	theme.set_constant("outline_size", "ShopEffect", 0)
 	return theme
+
+
+static func style_panel_header(label: Label) -> void:
+	label.add_theme_font_size_override("font_size", 28)
+	label.add_theme_color_override("font_color", INK)
+	var base := load(FONT_PATH) as FontFile
+	if base != null:
+		label.add_theme_font("font", base)
 
 
 static func kit_button_width(font: Font, font_px: int, label: String) -> float:
 	var size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, -1, font_px)
 	return maxf(size.x + float(SIDE * 2), 96.0)
+
+
+static func fit_primary_button(button: Button, theme: Theme, label: String, height: float = 56.0) -> void:
+	var font := theme.get_font("font", "Button")
+	var px := theme.get_font_size("font_size", "Button")
+	if px < 1:
+		px = theme.default_font_size
+	button.text = label
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	button.custom_minimum_size = Vector2(kit_button_width(font, px, label), height)
 
 
 static func face_center_y(button_height: float, pressed: bool) -> float:
@@ -107,6 +141,7 @@ static func _button_set(
 			mb,
 		)
 		_apply_kit_margins(box, state_name)
+		box.expand_margin_bottom = -6
 		if type_name == "OptionButton":
 			box.content_margin_right = 48
 		theme.set_stylebox(state_name, type_name, box)
@@ -140,6 +175,13 @@ static func _panels(theme: Theme) -> void:
 	plain.content_margin_bottom = 24
 	theme.set_type_variation("PlainPanel", "Panel")
 	theme.set_stylebox("panel", "PlainPanel", plain)
+	var shop_panel := _tex("%s/panels/panel_plain.png" % UI, 32, 32, 32, 32)
+	shop_panel.content_margin_left = 16
+	shop_panel.content_margin_right = 16
+	shop_panel.content_margin_top = 16
+	shop_panel.content_margin_bottom = 16
+	theme.set_type_variation("ShopPanel", "Panel")
+	theme.set_stylebox("panel", "ShopPanel", shop_panel)
 	var tip := _tex("%s/panels/tooltip.png" % UI, 32, 32, 32, 32)
 	tip.content_margin_left = 24
 	tip.content_margin_right = 24
@@ -207,8 +249,14 @@ static func _flat_primary(theme: Theme) -> void:
 			box.content_margin_top = FACE_TOP
 			box.content_margin_bottom = FACE_BOTTOM
 		theme.set_stylebox(state_name, "PrimaryFlat", box)
-	var disabled := _tex("%s/buttons/btn_green_disabled.png" % UI, 32, 32, 32, 32)
-	_apply_kit_margins(disabled, "disabled")
+	var disabled := StyleBoxFlat.new()
+	disabled.bg_color = Color("8a7f6c")
+	disabled.set_corner_radius_all(16)
+	disabled.content_margin_left = SIDE
+	disabled.content_margin_right = SIDE
+	disabled.content_margin_top = FACE_TOP
+	disabled.content_margin_bottom = FACE_BOTTOM
+	disabled.expand_margin_bottom = 0
 	theme.set_stylebox("disabled", "PrimaryFlat", disabled)
 	theme.set_color("font_color", "PrimaryFlat", INK)
 	theme.set_color("font_hover_color", "PrimaryFlat", INK)

@@ -50,7 +50,7 @@ func _build() -> void:
 	_card.add_child(column)
 	var title := Label.new()
 	title.text = "The crew"
-	title.add_theme_color_override("font_color", Color("f0e2c8"))
+	ShellTheme.style_panel_header(title)
 	column.add_child(title)
 	_note = Label.new()
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -133,8 +133,13 @@ func _crops_for(job_id: String) -> PackedStringArray:
 	return ids
 
 
-func _crop_row(job_id: String, crop_id: String) -> HBoxContainer:
+func _crop_row(job_id: String, crop_id: String) -> Control:
+	var wrap := MarginContainer.new()
+	wrap.add_theme_constant_override("margin_left", 24)
 	var line := HBoxContainer.new()
+	line.custom_minimum_size.y = 40
+	line.add_theme_constant_override("separation", 16)
+	wrap.add_child(line)
 	var crop: Dictionary = catalog.crops[crop_id]
 	var on_job := 0
 	var raw = state.crew.get(job_id, null)
@@ -145,25 +150,29 @@ func _crop_row(job_id: String, crop_id: String) -> HBoxContainer:
 	name_label.size_flags_horizontal = SIZE_EXPAND_FILL
 	name_label.add_theme_color_override("font_color", Color("f0e2c8"))
 	line.add_child(name_label)
+	var step := HBoxContainer.new()
+	step.add_theme_constant_override("separation", 16)
+	step.alignment = BoxContainer.ALIGNMENT_END
+	line.add_child(step)
 	var minus := Button.new()
 	minus.name = "JobMinus_%s_%s" % [job_id, crop_id]
 	minus.text = "-"
 	minus.theme_type_variation = &"SecondaryButton"
 	minus.pressed.connect(_assign.bind(job_id, crop_id, -1))
-	line.add_child(minus)
+	step.add_child(minus)
 	var count := Label.new()
 	count.text = str(on_job)
-	count.custom_minimum_size = Vector2(36, 0)
+	count.custom_minimum_size = Vector2(28, 0)
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	count.add_theme_color_override("font_color", Color("f0e2c8"))
-	line.add_child(count)
+	step.add_child(count)
 	var plus := Button.new()
 	plus.name = "JobPlus_%s_%s" % [job_id, crop_id]
 	plus.text = "+"
 	plus.theme_type_variation = &"SecondaryButton"
 	plus.pressed.connect(_assign.bind(job_id, crop_id, 1))
-	line.add_child(plus)
-	return line
+	step.add_child(plus)
+	return wrap
 
 
 func _assign(job_id: String, crop_id: String, delta: int) -> void:

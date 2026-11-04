@@ -47,6 +47,7 @@ func begin(next_catalog: Catalog, next_settings: GameSettings, next_sim: Diction
 	visible = true
 	_set_results_visible(false)
 	_speed.text = "Speed %sx" % str(_speeds()[0])
+	_fit_top_bar()
 	_spawn()
 	_sync(false)
 
@@ -87,6 +88,7 @@ func cycle_speed() -> void:
 	var speeds := _speeds()
 	_speed_i = (_speed_i + 1) % speeds.size()
 	_speed.text = "Speed %sx" % str(speeds[_speed_i])
+	_fit_top_bar()
 
 
 func show_results(receipt: Dictionary) -> void:
@@ -449,3 +451,19 @@ func _type_name(id: String) -> String:
 	if row.is_empty():
 		return id
 	return str(row.get("name", id))
+
+
+func _fit_top_bar() -> void:
+	for node_name in ["RallyButton", "CheerButton", "SpeedButton", "SkipButton"]:
+		var button := find_child(node_name, true, false) as Button
+		if button == null:
+			continue
+		var label := button.text
+		if label == "":
+			label = node_name
+		var font := button.get_theme_font("font")
+		var px := button.get_theme_font_size("font_size")
+		if px < 1:
+			px = 28
+		var width := ShellTheme.kit_button_width(font, px, label)
+		button.custom_minimum_size = Vector2(width, float(ShellTheme.KIT_HEIGHT))

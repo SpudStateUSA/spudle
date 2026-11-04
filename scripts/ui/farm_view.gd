@@ -18,6 +18,17 @@ const PILL_TEX := preload("res://assets/ui/controls/resource_pill.png")
 const LOGO_TEX := preload("res://assets/ui/logo/logo_title.png")
 const SHOP_FADE := 24.0
 const SHOP_ROW := 88.0
+const SHOP_ROW_GAP := 8.0
+const SHOP_PANEL_W := 480.0
+const SHOP_PAD := 16.0
+const SHOP_SCROLLBAR := 16.0
+const SHOP_PRICE_W := 128.0
+const SHOP_BADGE := 48.0
+const SHOP_GAP := 12.0
+
+
+static func shop_inner_width() -> float:
+	return SHOP_PANEL_W - SHOP_PAD * 2.0 - SHOP_SCROLLBAR
 const UPGRADE_ICONS := {
 	"extra_plot": "res://assets/ui/icons/glyph_seed.png",
 	"faster_rot": "res://assets/ui/icons/glyph_sprout.png",
@@ -280,22 +291,22 @@ func _build() -> void:
 
 	var shop_panel := Panel.new()
 	shop_panel.name = "ShopPanel"
-	shop_panel.custom_minimum_size = Vector2(480, 0)
+	shop_panel.theme_type_variation = &"ShopPanel"
+	shop_panel.custom_minimum_size = Vector2(SHOP_PANEL_W, 0)
 	shop_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	shake_inner.add_child(shop_panel)
 	var shop_col := VBoxContainer.new()
 	shop_col.set_anchors_preset(PRESET_FULL_RECT)
 	shop_col.offset_left = 16
 	shop_col.offset_top = 16
-	shop_col.offset_right = -24
+	shop_col.offset_right = -SHOP_PAD
 	shop_col.offset_bottom = -16
 	shop_col.add_theme_constant_override("separation", 16)
 	shop_panel.add_child(shop_col)
 	var shop_title := Label.new()
 	shop_title.name = "ShopTitle"
 	shop_title.text = "Questionable improvements"
-	shop_title.add_theme_font_size_override("font_size", 28)
-	shop_title.add_theme_color_override("font_color", Color("f8efda"))
+	ShellTheme.style_panel_header(shop_title)
 	shop_col.add_child(shop_title)
 	var shop_rule := ColorRect.new()
 	shop_rule.custom_minimum_size = Vector2(0, 2)
@@ -322,7 +333,8 @@ func _build() -> void:
 	shop_box = VBoxContainer.new()
 	shop_box.name = "ShopList"
 	shop_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	shop_box.add_theme_constant_override("separation", 8)
+	shop_box.add_theme_constant_override("separation", SHOP_ROW_GAP)
+	shop_box.custom_minimum_size.x = shop_inner_width()
 	_shop_scroll.add_child(shop_box)
 	_place_shop_fade()
 
@@ -601,58 +613,70 @@ func _fly(index: int, texture: Texture2D, target: Control) -> void:
 func _rebuild_shop() -> void:
 	for child in shop_box.get_children():
 		child.queue_free()
-	var divider := Color("53381a")
 	for id in catalog.upgrade_order:
 		var upgrade: Dictionary = catalog.upgrades[id]
-		var offer := RowCopy.shop(catalog, state, id, settings.tooltips, settings.number_format)
 		var row := Control.new()
 		row.name = "Upgrade_%s" % id
 		row.custom_minimum_size = Vector2(0, SHOP_ROW)
 		row.mouse_filter = Control.MOUSE_FILTER_STOP
 		row.tooltip_text = str(upgrade.description) if settings.tooltips else ""
 		var body := HBoxContainer.new()
+		body.name = "ShopRowBody"
 		body.set_anchors_preset(PRESET_FULL_RECT)
-		body.add_theme_constant_override("separation", 12)
+		body.add_theme_constant_override("separation", SHOP_GAP)
 		row.add_child(body)
 		var badge := TextureRect.new()
-		badge.custom_minimum_size = Vector2(48, 48)
+		badge.custom_minimum_size = Vector2(SHOP_BADGE, SHOP_BADGE)
+		badge.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		badge.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		var icon_path := str(UPGRADE_ICONS.get(id, UPGRADE_ICONS["extra_plot"]))
 		badge.texture = load(icon_path) as Texture2D
 		body.add_child(badge)
 		var middle := VBoxContainer.new()
+		middle.name = "ShopTextColumn"
 		middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		middle.size_flags_stretch_ratio = 1.0
 		middle.add_theme_constant_override("separation", 4)
 		body.add_child(middle)
 		var title_row := HBoxContainer.new()
+		title_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		title_row.add_theme_constant_override("separation", 8)
 		middle.add_child(title_row)
 		var name := Label.new()
+		name.theme_type_variation = &"ShopTitleLine"
 		name.text = str(upgrade.name)
-		name.add_theme_font_size_override("font_size", 22)
-		name.add_theme_color_override("font_color", Color("f8efda"))
+		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name.clip_text = true
+		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		title_row.add_child(name)
 		var level := Label.new()
-		level.theme_type_variation = &"ShopMuted"
+		level.theme_type_variation = &"ShopLevel"
 		level.text = "Lv %d" % Farm.level(state, id)
+		level.size_flags_horizontal = Control.SIZE_SHRINK_END
 		title_row.add_child(level)
 		var effect := Label.new()
-		effect.theme_type_variation = &"ShopMuted"
-		var blurb := str(upgrade.description)
-		if blurb.length() > 30:
-			blurb = blurb.substr(0, 30)
-		effect.text = blurb
-		effect.clip_text = true
+		effect.theme_type_variation = &"ShopEffect"
+		effect.text = str(upgrade.description)
+		effect.autowrap_mode = TextServer.AUTOWRAP_OFF
+		effect.clip_text = false
+		effect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		middle.add_child(effect)
-		var price_col := VBoxContainer.new()
-		price_col.add_theme_constant_override("separation", 4)
-		body.add_child(price_col)
+		var ratio := 1.0
 		var price := Farm.cost(catalog, state, id)
+		if price > 0.0:
+			var purse := str(upgrade.currency)
+			var have := state.brains if purse == "brains" else state.coins
+			ratio = clampf(have / price, 0.0, 1.0)
+		middle.add_child(_shop_afford_bar(ratio))
+		var price_col := VBoxContainer.new()
+		price_col.size_flags_horizontal = Control.SIZE_SHRINK_END
+		price_col.alignment = BoxContainer.ALIGNMENT_CENTER
+		body.add_child(price_col)
 		var button := Button.new()
 		button.name = "Buy_%s" % id
 		button.theme_type_variation = &"ShopPriceButton"
-		button.custom_minimum_size = Vector2(128, 56)
+		button.custom_minimum_size = Vector2(SHOP_PRICE_W, 56)
 		if price < 0.0:
 			button.text = "Maxed"
 			button.disabled = true
@@ -669,27 +693,32 @@ func _rebuild_shop() -> void:
 			button.button_up.connect(_hold_cancel)
 		else:
 			button.pressed.connect(_on_buy.bind(id))
-		var ratio := 1.0
-		if price > 0.0:
-			var purse := str(upgrade.currency)
-			var have := state.brains if purse == "brains" else state.coins
-			ratio = clampf(have / price, 0.0, 1.0)
-		var progress := Control.new()
-		progress.custom_minimum_size = Vector2(128, 4)
-		var bg := ColorRect.new()
-		bg.set_anchors_preset(PRESET_FULL_RECT)
-		bg.color = Color("150801")
-		progress.add_child(bg)
-		var fg := ColorRect.new()
-		fg.color = Color("ffe14d")
-		fg.size = Vector2(128.0 * ratio, 4.0)
-		progress.add_child(fg)
-		price_col.add_child(progress)
 		shop_box.add_child(row)
-		var rule := ColorRect.new()
-		rule.custom_minimum_size = Vector2(0, 2)
-		rule.color = divider
-		shop_box.add_child(rule)
+
+
+func _shop_afford_bar(ratio: float) -> Control:
+	var bar := Control.new()
+	bar.name = "ShopAffordBar"
+	bar.custom_minimum_size = Vector2(0, 4)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var bg := ColorRect.new()
+	bg.name = "Track"
+	bg.set_anchors_preset(PRESET_FULL_RECT)
+	bg.color = Color("53381a")
+	bar.add_child(bg)
+	var fg := ColorRect.new()
+	fg.name = "Fill"
+	fg.color = Color("ffe14d")
+	fg.anchor_left = 0.0
+	fg.anchor_top = 0.0
+	fg.anchor_bottom = 1.0
+	fg.anchor_right = clampf(ratio, 0.0, 1.0)
+	fg.offset_left = 0.0
+	fg.offset_top = 0.0
+	fg.offset_right = 0.0
+	fg.offset_bottom = 0.0
+	bar.add_child(fg)
+	return bar
 
 
 func _place_shop_fade() -> void:
