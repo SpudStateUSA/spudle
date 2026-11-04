@@ -467,3 +467,12 @@ func _fit_top_bar() -> void:
 			px = 28
 		var width := ShellTheme.kit_button_width(font, px, label)
 		button.custom_minimum_size = Vector2(width, float(ShellTheme.KIT_HEIGHT))
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+			var src := button.get_theme_stylebox(state_name)
+			if src == null:
+				continue
+			var box := src.duplicate()
+			if box is StyleBox:
+				(box as StyleBox).expand_margin_bottom = 0
+			button.add_theme_stylebox_override(state_name, box)

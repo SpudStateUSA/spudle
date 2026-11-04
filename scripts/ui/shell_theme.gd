@@ -72,16 +72,37 @@ static func build(font_px: int) -> Theme:
 
 
 static func style_panel_header(label: Label) -> void:
-	label.theme_type_variation = &"PanelHeader"
+	# LabelSettings is what the label paints. Theme overrides alone were losing to the shell theme.
+	var base := load(FONT_PATH) as FontFile
+	var settings := LabelSettings.new()
+	settings.font_size = 28
+	settings.font_color = INK
+	settings.outline_size = 4
+	settings.outline_color = OUTLINE
+	if base != null:
+		settings.font = base
+		label.add_theme_font_override("font", base)
+	label.label_settings = settings
 	label.add_theme_font_size_override("font_size", 28)
 	label.add_theme_color_override("font_color", INK)
 	label.add_theme_constant_override("outline_size", 4)
-	var base := load(FONT_PATH) as FontFile
-	if base != null:
-		var variation := FontVariation.new()
-		variation.base_font = base
-		variation.spacing_glyph = int(round(28.0 * 0.06))
-		label.add_theme_font_override("font", variation)
+
+
+static func style_sized(label: Label, px: int, color: Color, use_lilita: bool) -> void:
+	var settings := LabelSettings.new()
+	settings.font_size = px
+	settings.font_color = color
+	settings.outline_size = 0
+	if use_lilita:
+		var base := load(FONT_PATH) as FontFile
+		if base != null:
+			settings.font = base
+			label.add_theme_font_override("font", base)
+		settings.outline_size = 4
+		settings.outline_color = OUTLINE
+	label.label_settings = settings
+	label.add_theme_font_size_override("font_size", px)
+	label.add_theme_color_override("font_color", color)
 
 
 static func kit_button_width(font: Font, font_px: int, label: String) -> float:
@@ -89,7 +110,7 @@ static func kit_button_width(font: Font, font_px: int, label: String) -> float:
 	return maxf(size.x + float(SIDE * 2), 96.0)
 
 
-static func fit_primary_button(button: Button, theme: Theme, label: String, height: float = 56.0) -> void:
+static func fit_primary_button(button: Button, theme: Theme, label: String, height: float = 64.0) -> void:
 	var font := theme.get_font("font", "Button")
 	var px := theme.get_font_size("font_size", "Button")
 	if px < 1:
@@ -260,13 +281,8 @@ static func _flat_primary(theme: Theme) -> void:
 			box.content_margin_top = FACE_TOP
 			box.content_margin_bottom = FACE_BOTTOM
 		theme.set_stylebox(state_name, "PrimaryFlat", box)
-	var disabled := StyleBoxFlat.new()
-	disabled.bg_color = Color("8a7f6c")
-	disabled.set_corner_radius_all(16)
-	disabled.content_margin_left = SIDE
-	disabled.content_margin_right = SIDE
-	disabled.content_margin_top = FACE_TOP
-	disabled.content_margin_bottom = FACE_BOTTOM
+	var disabled := _tex("%s/buttons/btn_soil_disabled.png" % UI, 32, 32, 32, 32)
+	_apply_kit_margins(disabled, "disabled")
 	disabled.expand_margin_bottom = 0
 	theme.set_stylebox("disabled", "PrimaryFlat", disabled)
 	theme.set_color("font_color", "PrimaryFlat", INK)

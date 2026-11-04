@@ -13,7 +13,7 @@
   {
     "id": "faster_rot",
     "name": "Fast rot",
-    "description": "Plots finish sooner.",
+    "description": "Faster.",
     "currency": "brains",
     "base_cost": 50,
     "cost_growth": 1.55,
@@ -24,7 +24,7 @@
   {
     "id": "fatter_yield",
     "name": "Wetter yield",
-    "description": "Harvests pay more.",
+    "description": "More pay.",
     "currency": "coins",
     "base_cost": 60,
     "cost_growth": 1.6,
@@ -35,7 +35,7 @@
   {
     "id": "longer_nap",
     "name": "Deep nap",
-    "description": "+1 hr away.",
+    "description": "+1 hour.",
     "currency": "brains",
     "base_cost": 100,
     "cost_growth": 1.75,
@@ -46,7 +46,7 @@
   {
     "id": "extra_gray_matter",
     "name": "Gray matter",
-    "description": "+brains per scoop.",
+    "description": "+brains.",
     "currency": "brains",
     "base_cost": 30,
     "cost_growth": 1.5,
@@ -57,7 +57,7 @@
   {
     "id": "pocket_lint",
     "name": "Pocket lint",
-    "description": "+coins per scoop.",
+    "description": "+coins.",
     "currency": "coins",
     "base_cost": 30,
     "cost_growth": 1.5,

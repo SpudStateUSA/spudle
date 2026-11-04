@@ -25,6 +25,7 @@ func open(next_catalog: Catalog, next_state: FarmState, next_settings: GameSetti
 		_build()
 	visible = true
 	_note.text = ""
+	_note.visible = false
 	_fill()
 	_fit_card()
 	PanelMotion.reveal(_card, settings)
@@ -66,12 +67,17 @@ func _build() -> void:
 	column.offset_top = 24
 	column.offset_right = -28
 	column.offset_bottom = -24
-	column.add_theme_constant_override("separation", 8)
+	column.add_theme_constant_override("separation", 0)
 	_card.add_child(column)
 	var title := Label.new()
+	title.name = "LabHeader"
 	title.text = "Mutation lab"
 	ShellTheme.style_panel_header(title)
 	column.add_child(title)
+	var header_gap := Control.new()
+	header_gap.custom_minimum_size.y = 16
+	header_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(header_gap)
 	_note = Label.new()
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.add_theme_color_override("font_color", Color("b3a18c"))
@@ -164,7 +170,7 @@ func _fill() -> void:
 		button.theme_type_variation = &"PrimaryFlat"
 		button.disabled = reason != ""
 		button.pressed.connect(_research.bind(str(recipe_id)))
-		ShellTheme.fit_primary_button(button, get_theme(), "Research", 56.0)
+		ShellTheme.fit_primary_button(button, get_theme(), "Research", float(ShellTheme.KIT_HEIGHT))
 		action.add_child(button)
 		_list.add_child(block)
 
@@ -210,6 +216,7 @@ func _fit_card() -> void:
 func _research(recipe_id: String) -> void:
 	var result := Lab.research(catalog, state, recipe_id)
 	_note.text = str(result.reason)
+	_note.visible = _note.text != ""
 	_fill()
 	if bool(result.ok):
 		changed.emit()

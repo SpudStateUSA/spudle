@@ -49,16 +49,23 @@ func _build() -> void:
 	column.offset_top = 24
 	column.offset_right = -28
 	column.offset_bottom = -24
-	column.add_theme_constant_override("separation", 8)
+	column.add_theme_constant_override("separation", 0)
 	_card.add_child(column)
 	var title := Label.new()
 	_title = title
+	title.name = "CrewHeader"
 	title.text = "The crew"
 	ShellTheme.style_panel_header(title)
 	column.add_child(title)
+	var header_gap := Control.new()
+	header_gap.name = "CrewHeaderGap"
+	header_gap.custom_minimum_size.y = 16
+	header_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(header_gap)
 	_note = Label.new()
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.add_theme_color_override("font_color", Color("b3a18c"))
+	_note.visible = false
 	column.add_child(_note)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
@@ -102,12 +109,16 @@ func _fill() -> void:
 		var full := Workers.job_full(catalog, state, str(job_id))
 		if full != "":
 			heading.text += " " + full
-		heading.theme_type_variation = &"ShopMuted"
-		heading.add_theme_font_size_override("font_size", 22)
-		heading.add_theme_color_override("font_color", Color("f0e2c8"))
+		heading.theme_type_variation = &""
+		ShellTheme.style_sized(heading, 20, Color("f0e2c8"), true)
+		heading.custom_minimum_size.y = 40
+		heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		_list.add_child(heading)
 		for crop_id in _crops_for(str(job_id)):
-			_list.add_child(_crop_row(str(job_id), crop_id))
+			var crop_row := _crop_row(str(job_id), crop_id)
+			_list.add_child(crop_row)
+			for button in crop_row.find_children("*", "Button", true, false):
+				_fit_step(button as Button)
 
 
 func _fit_card() -> void:
@@ -141,6 +152,7 @@ func _crops_for(job_id: String) -> PackedStringArray:
 
 func _crop_row(job_id: String, crop_id: String) -> Control:
 	var row := HBoxContainer.new()
+	row.name = "CrewCropRow"
 	row.custom_minimum_size.y = 40
 	row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	row.add_theme_constant_override("separation", 16)
@@ -155,7 +167,8 @@ func _crop_row(job_id: String, crop_id: String) -> Control:
 	var name_label := Label.new()
 	name_label.text = "%s  Pile %d" % [str(crop.name), int(state.army.get(crop_id, 0))]
 	name_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	name_label.add_theme_color_override("font_color", Color("f0e2c8"))
+	name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ShellTheme.style_sized(name_label, 18, Color("f0e2c8"), true)
 	row.add_child(name_label)
 	var step := HBoxContainer.new()
 	step.add_theme_constant_override("separation", 16)
@@ -165,6 +178,8 @@ func _crop_row(job_id: String, crop_id: String) -> Control:
 	minus.name = "JobMinus_%s_%s" % [job_id, crop_id]
 	minus.text = "-"
 	minus.theme_type_variation = &"SecondaryButton"
+	minus.custom_minimum_size = Vector2(36, 36)
+	minus.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	minus.pressed.connect(_assign.bind(job_id, crop_id, -1))
 	step.add_child(minus)
 	var count := Label.new()
@@ -177,14 +192,34 @@ func _crop_row(job_id: String, crop_id: String) -> Control:
 	plus.name = "JobPlus_%s_%s" % [job_id, crop_id]
 	plus.text = "+"
 	plus.theme_type_variation = &"SecondaryButton"
+	plus.custom_minimum_size = Vector2(36, 36)
+	plus.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	plus.pressed.connect(_assign.bind(job_id, crop_id, 1))
 	step.add_child(plus)
 	return row
 
 
+func _fit_step(button: Button) -> void:
+	button.add_theme_font_size_override("font_size", 18)
+	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var src := button.get_theme_stylebox(state_name)
+		if src == null:
+			continue
+		var box := src.duplicate()
+		if box is StyleBox:
+			var style := box as StyleBox
+			style.content_margin_top = 2
+			style.content_margin_bottom = 2
+			style.content_margin_left = 8
+			style.content_margin_right = 8
+			style.expand_margin_bottom = 0
+		button.add_theme_stylebox_override(state_name, box)
+
+
 func _assign(job_id: String, crop_id: String, delta: int) -> void:
 	var result := Workers.assign(catalog, state, job_id, crop_id, delta)
 	_note.text = str(result.reason)
+	_note.visible = _note.text != ""
 	_fill()
 	if bool(result.ok):
 		changed.emit()

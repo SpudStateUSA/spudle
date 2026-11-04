@@ -1298,10 +1298,12 @@ func _battle_text_clears_lip(box: StyleBox, pressed: bool = false) -> bool:
 func _test_critic_ui() -> void:
 	var theme := ShellTheme.build(28)
 	var flat := theme.get_stylebox("normal", "PrimaryFlat") as StyleBoxFlat
-	var flat_off := theme.get_stylebox("disabled", "PrimaryFlat") as StyleBoxFlat
+	var flat_off := theme.get_stylebox("disabled", "PrimaryFlat") as StyleBoxTexture
 	expect(flat != null and flat.bg_color.is_equal_approx(Color("426e20")), "primary flat fill is #426e20")
 	expect(theme.get_color("font_color", "PrimaryFlat").is_equal_approx(Color("f8efda")), "primary flat label is bone")
-	expect(flat_off != null and flat_off is StyleBoxFlat, "primary flat disabled uses a flat stylebox")
+	expect(flat_off != null and flat_off.texture != null and str(flat_off.texture.resource_path).ends_with("btn_soil_disabled.png"), "primary flat disabled uses the kit soil texture")
+	if flat_off != null:
+		expect(is_equal_approx(flat_off.expand_margin_bottom, 0.0), "primary flat disabled does not shrink the face")
 	expect(theme.get_color("font_disabled_color", "PrimaryFlat").is_equal_approx(Color("150801")), "primary flat disabled label is ink")
 	expect(theme.get_color("font_color", "LockLine").is_equal_approx(Color("ffe14d")), "lock line is gold")
 	var title_font := theme.get_font("font", "TitleMark") as FontVariation
@@ -1368,13 +1370,17 @@ func _test_critic_ui() -> void:
 		% [str(research.custom_minimum_size.x), str(ShellTheme.kit_button_width(btn_font, btn_px, "Research"))]
 	)
 	expect(research.size_flags_horizontal == Control.SIZE_SHRINK_CENTER, "research button does not stretch full width")
+	expect(is_equal_approx(research.custom_minimum_size.y, float(ShellTheme.KIT_HEIGHT)), "research button is 64px tall")
 	expect(research.get_theme_color("font_color", "PrimaryFlat").is_equal_approx(Color("f8efda")), "research label uses kit bone")
 	var crew_title := lab.find_child("PanelHeader", true, false)
 	for node in lab.find_children("*", "Label", true, false):
 		var label := node as Label
 		if label.text == "Mutation lab":
-			expect(str(label.theme_type_variation) == "PanelHeader", "lab header uses PanelHeader")
-			expect(label.get_theme_font_size("font_size", "PanelHeader") == 28, "lab header is 28px")
+			expect(label.get_theme_font_size("font_size") == 28, "lab header is 28px")
+			expect(label.label_settings != null and label.label_settings.font_size == 28, "lab header label settings are 28px")
+			var lab_font: Font = label.label_settings.font if label.label_settings != null else null
+			var lab_path := lab_font.resource_path if lab_font != null else ""
+			expect(lab_path.ends_with("LilitaOne-Regular.ttf"), "lab header font is Lilita One")
 			break
 	var fade := lab.find_child("LabFade", true, false) as Control
 	expect(fade != null and fade.mouse_filter == Control.MOUSE_FILTER_IGNORE, "lab fade does not block the list")
@@ -1399,17 +1405,24 @@ func _test_critic_ui() -> void:
 			break
 	expect(crew_title_label != null, "crew title exists")
 	if crew_title_label != null:
-		expect(str(crew_title_label.theme_type_variation) == "PanelHeader", "crew header uses PanelHeader")
-		expect(crew_title_label.get_theme_font_size("font_size") == 28, "crew header is 28px")
-		var crew_hdr_font := crew_title_label.get_theme_font("font")
-		var crew_font_path := ""
-		if crew_hdr_font is FontVariation:
-			var fv := crew_hdr_font as FontVariation
-			if fv.base_font != null:
-				crew_font_path = fv.base_font.resource_path
-		elif crew_hdr_font != null:
-			crew_font_path = crew_hdr_font.resource_path
+		expect(crew_title_label.get_theme_font_size("font_size") == 28, "crew header is 28px on the rendered label")
+		expect(crew_title_label.label_settings != null and crew_title_label.label_settings.font_size == 28, "crew header label settings are 28px")
+		var crew_hdr_font: Font = crew_title_label.label_settings.font if crew_title_label.label_settings != null else null
+		var crew_font_path := crew_hdr_font.resource_path if crew_hdr_font != null else ""
 		expect(crew_font_path.ends_with("LilitaOne-Regular.ttf"), "crew header font is Lilita One")
+	var crew_rows := crew.find_children("CrewCropRow", "HBoxContainer", true, false)
+	expect(crew_rows.size() >= 1, "crew crop row exists")
+	for node in crew_rows:
+		var box := node as HBoxContainer
+		expect(is_equal_approx(box.custom_minimum_size.y, 40.0), "crew crop row pitch is 40px")
+		for child in box.get_children():
+			if child is Label:
+				expect((child as Label).get_theme_font_size("font_size") == 18, "crew crop line is 2px under the duty heading")
+				break
+	for node in crew.find_children("*", "Label", true, false):
+		var duty := node as Label
+		if duty.get_theme_font_size("font_size") == 20:
+			expect(is_equal_approx(duty.custom_minimum_size.y, 40.0), "crew duty row is 40px")
 	crew.free()
 
 
@@ -1539,7 +1552,7 @@ func _assert_harvest_popup() -> void:
 	if buy != null and Farm.can_buy(shipped, shop_state, "extra_plot"):
 		expect(str(buy.theme_type_variation) == "ShopPriceButton", "shop price uses ShopPriceButton got " + str(buy.theme_type_variation))
 		expect(buy.text.find("Buy") < 0, "shop price button does not say Buy")
-		expect(is_equal_approx(buy.custom_minimum_size.x, 128.0) and is_equal_approx(buy.custom_minimum_size.y, 56.0), "shop price button is 128 by 56")
+		expect(is_equal_approx(buy.custom_minimum_size.x, 128.0) and is_equal_approx(buy.custom_minimum_size.y, FarmView.SHOP_PRICE_H), "shop price button is 128 by 64")
 	var shop_panel := shop_view.find_child("ShopPanel", true, false) as Control
 	expect(shop_panel != null and is_equal_approx(shop_panel.custom_minimum_size.x, 480.0), "shop panel is 480px wide")
 	var shop_list := shop_view.find_child("ShopList", true, false) as VBoxContainer
@@ -1572,6 +1585,7 @@ func _assert_harvest_popup() -> void:
 	battle.begin(shipped, settings, {"outcome": "", "tick_seconds": 0.25, "rally_cd": 0.0, "cheer_cd": 0.0}, "Grubhollow")
 	var rally := battle.find_child("RallyButton", true, false) as Button
 	expect(rally != null and is_equal_approx(rally.custom_minimum_size.y, float(ShellTheme.KIT_HEIGHT)), "battle top bar buttons are 64px tall")
+	expect(rally != null and is_equal_approx(rally.get_theme_stylebox("normal").expand_margin_bottom, 0.0), "battle top bar face is not shrunk")
 	battle.queue_free()
 
 
@@ -1620,6 +1634,8 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 		expect(row != null and button != null, "layout row and price for " + id)
 		if row == null or button == null:
 			continue
+		if row is Container:
+			(row as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
 		var row_w := row.size.x
 		expect(row_w >= list_w - 1.0, "shop row spans list width for " + id)
 		expect(button.size.x <= FarmView.SHOP_PRICE_W + 1.0, "price button width for " + id)
@@ -1632,18 +1648,31 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 			aligned_x = rect.position.x
 		else:
 			expect(absf(rect.position.x - aligned_x) <= 1.5, "price buttons share one column for " + id)
+		var icon := row.find_child("ShopIcon", true, false) as Control
+		var text_col := row.find_child("ShopTextColumn", true, false) as Control
+		expect(icon != null and text_col != null, "shop icon and text column for " + id)
+		if icon != null and text_col != null:
+			var icon_rect := icon.get_global_rect()
+			var text_rect := text_col.get_global_rect()
+			expect(not icon_rect.intersects(text_rect), "shop icon does not cover the text for %s icon %s text %s" % [id, str(icon_rect), str(text_rect)])
+			expect(absf(icon_rect.get_center().y - rect.get_center().y) <= 2.0, "shop icon is centered on the price button for %s icon %s price %s" % [id, str(icon_rect), str(rect)])
 		for child in row.get_children():
 			if child is VBoxContainer:
 				for sub in (child as VBoxContainer).get_children():
 					if sub is Label and str((sub as Label).theme_type_variation) == "ShopTitleLine":
 						var name := sub as Label
+						expect(name.get_theme_font_size("font_size") == 22, "shop name is Lilita 22 for " + id)
 						expect(not name.text.contains("…"), "layout shop name not ellipsized for " + id)
 						var font := name.get_theme_font("font")
 						var px := name.get_theme_font_size("font_size")
 						var need := font.get_string_size(name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 						expect(need <= FarmView.shop_text_width() + 1.0, "layout shop name fits for " + id)
-						break
-				break
+					if sub is Label and str((sub as Label).theme_type_variation) == "ShopEffect":
+						var effect := sub as Label
+						expect(effect.get_theme_font_size("font_size") == 16, "shop effect is 16px for " + id)
+						var effect_font := effect.get_theme_font("font")
+						var effect_need := effect_font.get_string_size(effect.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+						expect(effect_need <= text_col.size.x + 1.0, "shop effect fits one line for " + id)
 
 
 func _has_size(rows: Array[Vector2i], x: int, y: int) -> bool:

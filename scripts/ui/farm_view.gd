@@ -23,6 +23,7 @@ const SHOP_PANEL_W := 480.0
 const SHOP_PAD := 16.0
 const SHOP_SCROLLBAR := 16.0
 const SHOP_PRICE_W := 128.0
+const SHOP_PRICE_H := 64.0
 const SHOP_BADGE := 48.0
 const SHOP_GAP := 12.0
 
@@ -33,7 +34,7 @@ static func shop_inner_width() -> float:
 
 
 static func shop_text_width() -> float:
-	return shop_inner_width() - SHOP_BADGE - SHOP_GAP - SHOP_PRICE_W
+	return shop_inner_width() - SHOP_BADGE - SHOP_GAP - SHOP_PRICE_W - SHOP_PAD
 const UPGRADE_ICONS := {
 	"extra_plot": "res://assets/ui/icons/glyph_seed.png",
 	"faster_rot": "res://assets/ui/icons/glyph_sprout.png",
@@ -638,30 +639,35 @@ func _rebuild_shop() -> void:
 		child.queue_free()
 	if shop_box != null:
 		shop_box.custom_minimum_size.x = list_w
-	var text_w := list_w - SHOP_BADGE - SHOP_GAP - SHOP_PRICE_W
+	var text_w := list_w - SHOP_BADGE - SHOP_GAP - SHOP_PRICE_W - SHOP_PAD
 	for id in catalog.upgrade_order:
 		var upgrade: Dictionary = catalog.upgrades[id]
 		var level_n := Farm.level(state, id)
-		var row := Control.new()
+		var row := HBoxContainer.new()
 		row.name = "Upgrade_%s" % id
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_theme_constant_override("separation", 0)
 		row.custom_minimum_size = Vector2(list_w, SHOP_ROW)
-		row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		row.clip_contents = true
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.mouse_filter = Control.MOUSE_FILTER_STOP
 		row.tooltip_text = str(upgrade.description) if settings.tooltips else ""
 		var badge := TextureRect.new()
+		badge.name = "ShopIcon"
 		badge.custom_minimum_size = Vector2(SHOP_BADGE, SHOP_BADGE)
-		badge.position = Vector2(0.0, (SHOP_ROW - SHOP_BADGE) * 0.5)
+		badge.size = badge.custom_minimum_size
+		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		badge.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		badge.texture = load(str(UPGRADE_ICONS.get(id, UPGRADE_ICONS["extra_plot"]))) as Texture2D
 		row.add_child(badge)
-		var text_left := SHOP_BADGE + SHOP_GAP
+		row.add_child(_shop_gap(SHOP_GAP))
 		var text_col := VBoxContainer.new()
 		text_col.name = "ShopTextColumn"
-		text_col.position = Vector2(text_left, 8.0)
-		text_col.custom_minimum_size = Vector2(text_w, SHOP_ROW - 16.0)
-		text_col.size = text_col.custom_minimum_size
+		text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		text_col.custom_minimum_size = Vector2(text_w, 0)
 		text_col.add_theme_constant_override("separation", 4)
 		row.add_child(text_col)
 		var name := Label.new()
@@ -670,12 +676,15 @@ func _rebuild_shop() -> void:
 		name.autowrap_mode = TextServer.AUTOWRAP_OFF
 		name.clip_text = false
 		name.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		ShellTheme.style_sized(name, 22, ShellTheme.INK, true)
 		text_col.add_child(name)
 		var effect := Label.new()
 		effect.theme_type_variation = &"ShopEffect"
 		effect.text = "Lv %d · %s" % [level_n, str(upgrade.description)]
 		effect.autowrap_mode = TextServer.AUTOWRAP_OFF
 		effect.clip_text = false
+		effect.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		ShellTheme.style_sized(effect, 16, Color("b3a18c"), false)
 		text_col.add_child(effect)
 		var price := Farm.cost(catalog, state, id)
 		var ratio := 1.0
@@ -687,17 +696,9 @@ func _rebuild_shop() -> void:
 		var button := Button.new()
 		button.name = "Buy_%s" % id
 		button.theme_type_variation = &"ShopPriceButton"
-		button.custom_minimum_size = Vector2(SHOP_PRICE_W, 56)
-		button.size = button.custom_minimum_size
-		button.anchor_left = 1.0
-		button.anchor_right = 1.0
-		button.anchor_top = 0.5
-		button.anchor_bottom = 0.5
-		button.offset_left = -SHOP_PRICE_W - SHOP_PAD
-		button.offset_right = -SHOP_PAD
-		button.offset_top = -28.0
-		button.offset_bottom = 28.0
-		button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		button.custom_minimum_size = Vector2(SHOP_PRICE_W, SHOP_PRICE_H)
+		button.size_flags_horizontal = Control.SIZE_SHRINK_END
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if price < 0.0:
 			button.text = "Maxed"
 			button.disabled = true
@@ -706,7 +707,6 @@ func _rebuild_shop() -> void:
 			button.text = BigNumber.format(price, settings.number_format)
 			button.icon = BRAIN_TEX if currency == "brains" else COIN_TEX
 			button.expand_icon = true
-		row.add_child(button)
 		button.disabled = price < 0.0 or not Farm.can_buy(catalog, state, id)
 		button.tooltip_text = row.tooltip_text
 		if settings.hold_to_confirm:
@@ -714,7 +714,16 @@ func _rebuild_shop() -> void:
 			button.button_up.connect(_hold_cancel)
 		else:
 			button.pressed.connect(_on_buy.bind(id))
+		row.add_child(button)
+		row.add_child(_shop_gap(SHOP_PAD))
 		shop_box.add_child(row)
+
+
+func _shop_gap(width: float) -> Control:
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(width, 1)
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return gap
 
 
 func _shop_afford_bar(ratio: float) -> Control:
