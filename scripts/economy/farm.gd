@@ -90,7 +90,10 @@ static func is_ready(catalog: Catalog, state: FarmState, index: int) -> bool:
 
 
 static func advance(catalog: Catalog, state: FarmState, seconds: float) -> void:
-	Workers.retarget(catalog, state)
+	var crew_works := Tutorial.crew_acts(state)
+	if crew_works:
+		Workers.retarget(catalog, state)
+	state.ripened_plots.clear()
 	if seconds <= 0.0:
 		return
 	Raid.tick_wait(state, seconds)
@@ -99,8 +102,12 @@ static func advance(catalog: Catalog, state: FarmState, seconds: float) -> void:
 	for i in n:
 		var plot: Dictionary = state.plots[i]
 		var grow := grow_duration(catalog, state, str(plot.crop_id))
-		plot.elapsed = min(float(plot.elapsed) + seconds, grow)
-	Workers.live_scoop(catalog, state)
+		var before := float(plot.elapsed)
+		plot.elapsed = min(before + seconds, grow)
+		if before + 0.0001 < grow and float(plot.elapsed) + 0.0001 >= grow:
+			state.ripened_plots.append(i)
+	if crew_works:
+		Workers.live_scoop(catalog, state)
 
 
 static func collect_plot(catalog: Catalog, state: FarmState, index: int) -> Dictionary:
@@ -255,6 +262,7 @@ static func to_dict(state: FarmState) -> Dictionary:
 		"lab_tutorial_done": state.lab_tutorial_done,
 		"rebirth_tutorial_done": state.rebirth_tutorial_done,
 		"tutorial_badges": state.tutorial_badges.duplicate(true),
+		"tutorial_offer": state.tutorial_offer,
 	}
 
 

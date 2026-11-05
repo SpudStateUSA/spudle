@@ -86,9 +86,14 @@ static func center_on(card: Control, width: float) -> void:
 			if tree == null:
 				return
 			card.set_meta("center_wait", true)
+			var card_id := card.get_instance_id()
 			tree.process_frame.connect(func() -> void:
-				card.remove_meta("center_wait")
-				center_on(card, width)
+				var waiting := instance_from_id(card_id) as Control
+				if waiting == null:
+					return
+				if waiting.has_meta("center_wait"):
+					waiting.remove_meta("center_wait")
+				center_on(waiting, width)
 			, CONNECT_ONE_SHOT)
 		return
 	card.anchor_left = 0.5

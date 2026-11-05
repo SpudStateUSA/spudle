@@ -143,6 +143,7 @@ static func first_rebirth_seconds(cat: Catalog, limit_seconds: int) -> float:
 	var step := float(data.get("step_seconds", 1))
 	var order := buy_order(cat)
 	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
 	var t := 0.0
 	while t < float(limit_seconds):
 		if Rebirth.preview(cat, state) >= 1:
@@ -157,6 +158,7 @@ static func region_first_raid_seconds(cat: Catalog, region_id: String, limit_sec
 	var step := float(data.get("step_seconds", 1))
 	var order := buy_order(cat)
 	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
 	if region_id == "cinder_terrace":
 		var rebirth_limit := 0.0
 		while rebirth_limit < float(limit_seconds):
@@ -245,6 +247,7 @@ static func upgrade_tier_ratios(cat: Catalog, upgrade_id: String, max_level: int
 	var order := buy_order(cat)
 	var durations: Array = []
 	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
 	var t := 0.0
 	var last_level := 0
 	var since_buy := 0.0

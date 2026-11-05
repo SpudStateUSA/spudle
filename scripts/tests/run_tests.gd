@@ -4,6 +4,8 @@ var passed := 0
 var failed := 0
 var _chrome: Node
 var _chrome_frames := -1
+var _play = null
+var _play_started := false
 var _pending_shop: FarmView = null
 var _pending_crew: CrewCard = null
 var _pending_battle: BattleView = null
@@ -19,7 +21,20 @@ func _init() -> void:
 	_chrome_frames = 0
 
 
-func _process(_delta: float) -> bool:
+func _process(delta: float) -> bool:
+	if _play != null:
+		if _play.tick(delta):
+			_play = null
+			if failed > 0:
+				print("FAILED %d passed %d" % [failed, passed])
+				quit(1)
+			else:
+				print("OK %d tests" % passed)
+				quit(0)
+			return true
+		return false
+	if _play_started:
+		return false
 	if _chrome_frames < 0:
 		return false
 	_chrome_frames += 1
@@ -68,13 +83,20 @@ func _process(_delta: float) -> bool:
 		expect(lab_header.get_theme_font_size("font_size") == 28, "lab header font size is 28 after layout")
 		expect(lab_header.label_settings != null and lab_header.label_settings.font_size == 28, "lab header label settings stay 28")
 	_chrome.free()
+	_play_started = true
 	if failed > 0:
 		print("FAILED %d passed %d" % [failed, passed])
 		quit(1)
-	else:
-		print("OK %d tests" % passed)
-		quit(0)
-	return true
+		return true
+	var play_script: GDScript = load("res://scripts/tests/tutorial_play.gd")
+	if play_script == null:
+		expect(false, "tutorial play script loads")
+		print("FAILED %d passed %d" % [failed, passed])
+		quit(1)
+		return true
+	_play = play_script.new()
+	_play.setup(self)
+	return false
 
 
 func _run() -> void:
@@ -1026,6 +1048,7 @@ func _test_crew_and_lab() -> void:
 	expect_near(scoop.brains, 0.0, "an empty crew does not scoop")
 	expect(Farm.is_ready(cat, scoop, 0), "the plot is still ready")
 	scoop.army["shambler_russet"] = 1
+	Tutorial.finish(scoop)
 	expect(bool(Workers.assign(cat, scoop, "harvest", "shambler_russet", 1).ok), "a scooper is hired")
 	Farm.advance(cat, scoop, 1.0)
 	expect_near(scoop.brains, 2.0, "one scooper harvests the first ready plot")
@@ -1043,6 +1066,7 @@ func _test_crew_and_lab() -> void:
 	expect_near(away.coins, float(expected.coins), "harvest workers do not add extra coins")
 
 	var seeded := Farm.new_game(cat)
+	Tutorial.finish(seeded)
 	var old_elapsed := 45.0
 	seeded.plots[0].elapsed = old_elapsed
 	var old_crop := str(seeded.plots[0].crop_id)
@@ -2126,26 +2150,71 @@ func _test_tutorial() -> void:
 	Tutorial.consider_mini(cat, mini)
 	expect(mini.tutorial_mini == "rebirth", "the rebirth mini starts when an eye is ready")
 	expect(not Tutorial.skip(mini), "a first-run mini cannot be skipped")
+	var broke := Farm.new_game(cat)
+	broke.tutorial_done = true
+	broke.brains = 0.0
+	broke.coins = 0.0
+	Tutorial.consider_mini(cat, broke)
+	expect(broke.tutorial_mini == "lab", "the lab lesson starts once a parent is unlocked")
+	var held := Farm.new_game(cat)
+	held.army["shambler_russet"] = 1
+	expect(bool(Workers.assign(cat, held, "harvest", "shambler_russet", 1).ok), "the lesson hires a scooper")
+	var grow := Farm.grow_duration(cat, held, str(held.plots[0].crop_id))
+	Farm.advance(cat, held, grow)
+	expect(Farm.is_ready(cat, held, 0), "crew does not scoop before the scoop lesson")
+	expect(held.ripened_plots.has(0), "a ripe plot is an event from the farm")
+	expect_near(held.brains, 0.0, "the ripe event does not pay the crew early")
+	held.tutorial_step = Tutorial.STEPS.size()
+	held.tutorial_done = true
+	Farm.advance(cat, held, 0.2)
+	expect(not Farm.is_ready(cat, held, 0), "crew scoops again after the scoop lesson")
+	var veteran := {
+		"version": 4,
+		"brains": 12,
+		"coins": 4,
+		"grown": 6,
+		"army": {"shambler_russet": 2},
+		"crew": {"harvest": {"shambler_russet": 1}},
+		"plots": [{"crop_id": "shambler_russet", "elapsed": 0}],
+	}
+	var kept := Farm.from_dict(cat, veteran)
+	expect(kept != null and kept.tutorial_done and kept.tutorial_offer, "a progressed save is not forced through the tutorial")
+	expect(kept.grown == 6 and Workers.count(kept, "harvest") == 1, "a progressed save keeps the crew and the harvests")
+	Tutorial.decline_offer(kept)
+	expect(not kept.tutorial_offer and kept.lab_tutorial_done, "Not now dismisses the offer")
+	var taking := Farm.from_dict(cat, veteran)
+	Tutorial.accept_offer(taking)
+	expect(not taking.tutorial_offer and taking.tutorial_replay and not taking.tutorial_done, "Take tutorial replays and allows skip")
+	expect(Tutorial.skip_allowed(taking), "the replay can be skipped")
 
 
 func _assert_tutorial_next() -> void:
 	var overlay := TutorialOverlay.new()
 	root.add_child(overlay)
 	overlay.size = Vector2(1280, 720)
+	var spot := Control.new()
+	root.add_child(spot)
+	spot.custom_minimum_size = Vector2(80, 48)
+	spot.size = Vector2(80, 48)
+	spot.position = Vector2(400, 360)
 	var hits := [0]
+	var fallbacks := [0]
 	overlay.acknowledged.connect(func() -> void: hits[0] += 1)
+	overlay.fallback_next.connect(func() -> void: fallbacks[0] += 1)
 	var tables: Array = [Tutorial.STEPS, Tutorial.LAB_STEPS, Tutorial.REBIRTH_STEPS]
 	for table in tables:
 		for step in table:
-			overlay.follow(step, 1, 8, false, null)
+			overlay.follow(step, 1, 8, false, spot)
 			var next := overlay.find_child("TutorialNext", true, false) as Button
+			var card := overlay.find_child("TutorialCard", true, false) as Control
 			var step_id := str(step.get("id", ""))
 			var ack := str(step.get("event", "")) == "acknowledge"
-			expect(next != null, step_id + " has a Next button")
-			if next == null:
+			expect(next != null and card != null, step_id + " has a Next button on the card")
+			if next == null or card == null:
 				continue
 			expect(next.text == "Next", step_id + " labels the button Next")
 			expect(next.visible == ack, step_id + " shows Next only on an acknowledge step")
+			expect(card.z_index > 0, step_id + " keeps the card above the dim")
 			if not ack:
 				continue
 			expect(next.is_visible_in_tree(), step_id + " renders a visible Next button")
@@ -2157,7 +2226,14 @@ func _assert_tutorial_next() -> void:
 				key.keycode = keycode
 				overlay._unhandled_input(key)
 			expect(hits[0] == before + 2, step_id + " advances on Space and Enter")
+	overlay.follow(Tutorial.STEPS[1], 2, 8, false, null)
+	var missing_next := overlay.find_child("TutorialNext", true, false) as Button
+	expect(missing_next != null and missing_next.visible, "a missing target shows Next")
+	var before_fallback := int(fallbacks[0])
+	missing_next.pressed.emit()
+	expect(fallbacks[0] == before_fallback + 1, "Next moves a step with no target")
 	overlay.queue_free()
+	spot.queue_free()
 
 
 func _assert_round5(host: Node) -> void:

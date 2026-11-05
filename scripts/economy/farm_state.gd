@@ -28,6 +28,8 @@ var tutorial_focus: String = ""
 var lab_tutorial_done: bool = false
 var rebirth_tutorial_done: bool = false
 var tutorial_badges: Dictionary = {}
+var tutorial_offer: bool = false
+var ripened_plots: Array[int] = []
 
 
 func clone() -> FarmState:
@@ -57,6 +59,8 @@ func clone() -> FarmState:
 	copy.lab_tutorial_done = lab_tutorial_done
 	copy.rebirth_tutorial_done = rebirth_tutorial_done
 	copy.tutorial_badges = tutorial_badges.duplicate(true)
+	copy.tutorial_offer = tutorial_offer
+	copy.ripened_plots = ripened_plots.duplicate()
 	copy.rebirth_levels = rebirth_levels.duplicate(true)
 	if active_raid == null:
 		copy.active_raid = null

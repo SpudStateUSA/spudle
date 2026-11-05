@@ -4,7 +4,14 @@ class_name SaveGame
 const DEFAULT_PATH := "user://spudpocalypse_save.json"
 
 
-static func write(state: FarmState, path: String = DEFAULT_PATH) -> bool:
+static func active_path() -> String:
+	var custom := OS.get_environment("SPUD_SAVE")
+	return custom if custom != "" else DEFAULT_PATH
+
+
+static func write(state: FarmState, path: String = "") -> bool:
+	if path == "":
+		path = active_path()
 	# The live file is replaced only after the temp file is fully written.
 	# A crash mid-write leaves the previous save, or the .bak copy, readable.
 	var payload := JSON.stringify(Farm.to_dict(state), "\t")
@@ -31,7 +38,9 @@ static func write(state: FarmState, path: String = DEFAULT_PATH) -> bool:
 	return true
 
 
-static func read_dict(path: String = DEFAULT_PATH) -> Variant:
+static func read_dict(path: String = "") -> Variant:
+	if path == "":
+		path = active_path()
 	for candidate in [path, path + ".tmp", path + ".bak"]:
 		var parsed = _parse_file(candidate)
 		if parsed is Dictionary:
@@ -39,7 +48,9 @@ static func read_dict(path: String = DEFAULT_PATH) -> Variant:
 	return null
 
 
-static func load_or_new(catalog: Catalog, path: String = DEFAULT_PATH) -> FarmState:
+static func load_or_new(catalog: Catalog, path: String = "") -> FarmState:
+	if path == "":
+		path = active_path()
 	var data = read_dict(path)
 	if data == null:
 		return Farm.new_game(catalog)

@@ -3,6 +3,8 @@ class_name RaidPicker
 
 signal march(town_id: String, squad: Dictionary)
 signal closed
+signal town_chosen
+signal fighter_added
 
 const MODAL_POS := Vector2(360, 120)
 const MODAL_SIZE := Vector2(1200, 820)
@@ -384,10 +386,14 @@ func fighter_count() -> int:
 func _select_town(id: String) -> void:
 	_town_picked = true
 	_town = id
-	_fill()
+	town_chosen.emit()
+	# Rebuild after the pressed signal returns. Freeing the clicked row mid-signal
+	# locks the button and drops the click.
+	call_deferred("_fill")
 
 
 func _change(id: String, delta: int) -> void:
+	var before := _squad_total()
 	var have := int(state.army.get(id, 0))
 	var next := clampi(int(_squad.get(id, 0)) + delta, 0, have)
 	var others := _squad_total() - int(_squad.get(id, 0))
@@ -398,7 +404,9 @@ func _change(id: String, delta: int) -> void:
 		_squad.erase(id)
 	else:
 		_squad[id] = next
-	_fill()
+	if _squad_total() > before:
+		fighter_added.emit()
+	call_deferred("_fill")
 
 
 func _emit_march() -> void:

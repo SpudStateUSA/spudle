@@ -194,11 +194,15 @@ static func prepare_new(state: FarmState) -> void:
 	state.lab_tutorial_done = false
 	state.rebirth_tutorial_done = false
 	state.tutorial_badges = {}
+	state.tutorial_offer = false
 
 
 static func migrate(state: FarmState, data: Dictionary) -> void:
 	var saved := int(data.get("tutorial_version", 0))
 	if saved < VERSION:
+		if progressed(data):
+			_keep_progress(state)
+			return
 		prepare_new(state)
 		return
 	state.tutorial_version = saved
@@ -211,6 +215,7 @@ static func migrate(state: FarmState, data: Dictionary) -> void:
 	state.tutorial_focus = str(data.get("tutorial_focus", ""))
 	state.lab_tutorial_done = bool(data.get("lab_tutorial_done", false))
 	state.rebirth_tutorial_done = bool(data.get("rebirth_tutorial_done", false))
+	state.tutorial_offer = bool(data.get("tutorial_offer", false))
 	state.tutorial_badges = {}
 	var badges = data.get("tutorial_badges", {})
 	if typeof(badges) == TYPE_DICTIONARY:
@@ -288,6 +293,39 @@ static func skip(state: FarmState) -> bool:
 	state.tutorial_mini = ""
 	state.tutorial_setup = ""
 	return true
+
+
+static func progressed(data: Dictionary) -> bool:
+	if int(data.get("grown", 0)) > 0:
+		return true
+	if _positive_counts(data.get("army", {})):
+		return true
+	if _positive_counts(data.get("upgrade_levels", {})):
+		return true
+	return _crew_counts(data.get("crew", {}))
+
+
+static func accept_offer(state: FarmState) -> void:
+	if state == null:
+		return
+	state.tutorial_offer = false
+	state.lab_tutorial_done = false
+	state.rebirth_tutorial_done = false
+	replay(state)
+
+
+static func decline_offer(state: FarmState) -> void:
+	if state == null:
+		return
+	state.tutorial_offer = false
+	finish(state)
+
+
+static func crew_acts(state: FarmState) -> bool:
+	# The scoop lesson has to see a ripe plot. Minis start after that lesson.
+	if state == null or state.tutorial_done:
+		return true
+	return state.tutorial_step > _index_of("crew_assign")
 
 
 static func replay(state: FarmState) -> void:
@@ -390,7 +428,7 @@ static func consider_mini(catalog: Catalog, state: FarmState) -> void:
 	if state == null or catalog == null or not state.tutorial_done or state.tutorial_mini != "":
 		return
 	if not state.lab_tutorial_done:
-		var recipe := _ready_recipe(catalog, state)
+		var recipe := _lesson_recipe(catalog, state)
 		if recipe != "":
 			state.tutorial_mini = "lab"
 			state.tutorial_mini_step = 0
@@ -461,6 +499,62 @@ static func _index_of(id: String) -> int:
 		if str(STEPS[i].get("id", "")) == id:
 			return i
 	return STEPS.size()
+
+
+static func _keep_progress(state: FarmState) -> void:
+	state.tutorial_version = VERSION
+	state.tutorial_done = true
+	state.tutorial_step = STEPS.size()
+	state.tutorial_replay = false
+	state.tutorial_setup = ""
+	state.tutorial_mini = ""
+	state.tutorial_mini_step = 0
+	state.tutorial_focus = ""
+	state.lab_tutorial_done = true
+	state.rebirth_tutorial_done = true
+	state.tutorial_offer = true
+	state.tutorial_badges = {}
+
+
+static func _positive_counts(raw) -> bool:
+	if typeof(raw) != TYPE_DICTIONARY:
+		return false
+	for key in raw.keys():
+		if int(raw[key]) > 0:
+			return true
+	return false
+
+
+static func _crew_counts(raw) -> bool:
+	if typeof(raw) != TYPE_DICTIONARY:
+		return false
+	for job in raw.keys():
+		var crops = raw[job]
+		if typeof(crops) != TYPE_DICTIONARY:
+			continue
+		for crop_id in crops.keys():
+			if int(crops[crop_id]) > 0:
+				return true
+	return false
+
+
+static func _lesson_recipe(catalog: Catalog, state: FarmState) -> String:
+	var affordable := _ready_recipe(catalog, state)
+	if affordable != "":
+		return affordable
+	for recipe_id in catalog.mutation_order:
+		if bool(state.unlocked.get(str(recipe_id), false)):
+			continue
+		var recipe: Dictionary = catalog.mutations[str(recipe_id)]
+		var parents: Array = recipe.get("parents", [])
+		var ready := true
+		for parent_id in parents:
+			if not bool(state.unlocked.get(str(parent_id), false)):
+				ready = false
+				break
+		if ready:
+			return str(recipe_id)
+	return ""
 
 
 static func _ready_recipe(catalog: Catalog, state: FarmState) -> String:

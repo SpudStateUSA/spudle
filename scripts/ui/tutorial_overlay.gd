@@ -4,6 +4,7 @@ class_name TutorialOverlay
 signal went_back
 signal skipped
 signal acknowledged
+signal fallback_next
 
 var _dim_top: ColorRect
 var _dim_bottom: ColorRect
@@ -20,6 +21,9 @@ var _skip: Button
 var _next: Button
 var _column: VBoxContainer
 var _event := ""
+var _step_id := ""
+var _missing := false
+var _logged_missing := {}
 
 
 func _ready() -> void:
@@ -59,6 +63,8 @@ func _ready() -> void:
 	box.content_margin_top = 12
 	box.content_margin_bottom = 12
 	_card.add_theme_stylebox_override("panel", box)
+	_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	_card.z_index = 10
 	add_child(_card)
 	_column = VBoxContainer.new()
 	_column.add_theme_constant_override("separation", 8)
@@ -96,7 +102,7 @@ func _ready() -> void:
 	_next.name = "TutorialNext"
 	_next.focus_mode = Control.FOCUS_NONE
 	ShellTheme.paint(_next, "primary", "Next")
-	_next.pressed.connect(func() -> void: acknowledged.emit())
+	_next.pressed.connect(_on_next)
 	row.add_child(_next)
 
 
@@ -106,14 +112,21 @@ func hide_mark() -> void:
 
 func follow(step: Dictionary, index: int, total: int, allow_skip: bool, target: Control) -> void:
 	visible = true
+	_step_id = str(step.get("id", ""))
 	_event = str(step.get("event", ""))
 	_title.text = str(step.get("title", ""))
 	_line.text = str(step.get("body", ""))
 	_progress.text = "Step %d of %d" % [index, total]
 	_back.visible = index > 1
 	_skip.visible = allow_skip
-	_next.visible = _event == "acknowledge"
 	_place(target)
+
+
+func _on_next() -> void:
+	if _missing:
+		fallback_next.emit()
+		return
+	acknowledged.emit()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -158,7 +171,11 @@ func _place(target: Control) -> void:
 		_dim_right.size = Vector2.ZERO
 		_hole.visible = false
 		_arrow.visible = false
+		_note_missing()
+		_show_next()
+		_size_card()
 		_card.position = Vector2(48, 48)
+		_raise_card()
 		return
 	_dim_top.position = Vector2.ZERO
 	_dim_top.size = Vector2(bounds.size.x, hole.position.y)
@@ -173,12 +190,10 @@ func _place(target: Control) -> void:
 	_hole.position = hole.position
 	_hole.size = hole.size
 	_arrow.visible = true
-	var card_h := 168.0
-	if _next != null and _next.visible:
-		card_h = 200.0
-	if _column != null:
-		card_h = maxf(card_h, _column.get_combined_minimum_size().y + 24.0)
-	var card_size := Vector2(480, card_h)
+	_missing = false
+	_show_next()
+	_size_card()
+	var card_size := _card.size
 	var card_pos := Vector2(48, 48)
 	if hole.get_center().x < bounds.size.x * 0.5:
 		card_pos.x = bounds.size.x - card_size.x - 48.0
@@ -201,6 +216,43 @@ func _place(target: Control) -> void:
 	else:
 		_arrow.text = "▼"
 		_arrow.position = Vector2(hole.get_center().x - 10.0, hole.position.y - 32.0)
+	_raise_card()
+
+
+func _show_next() -> void:
+	if _next == null:
+		return
+	_next.visible = _event == "acknowledge" or _missing
+
+
+func _size_card() -> void:
+	var card_h := 168.0
+	if _next != null and _next.visible:
+		card_h = 200.0
+	if _column != null:
+		card_h = maxf(card_h, _column.get_combined_minimum_size().y + 24.0)
+	_card.size = Vector2(480, card_h)
+
+
+func _note_missing() -> void:
+	_missing = true
+	if _logged_missing.has(_step_id):
+		return
+	_logged_missing[_step_id] = true
+	push_warning("Tutorial step %s has no target. Next will move on." % _step_id)
+
+
+func _raise_card() -> void:
+	if _card == null:
+		return
+	_card.z_index = 10
+	_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	for dim in [_dim_top, _dim_bottom, _dim_left, _dim_right]:
+		if dim != null:
+			dim.z_index = 0
+	if _hole != null:
+		_hole.z_index = 1
+	move_child(_card, get_child_count() - 1)
 
 
 func _dim() -> ColorRect:

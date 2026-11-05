@@ -1,0 +1,291 @@
+extends RefCounted
+
+var expect: Callable
+var root: Window
+var phase := "fresh"
+var shell: Node
+var age := 0.0
+var empty_for := 0.0
+var step_id := ""
+var step_age := 0.0
+var last_click := 0
+var grow_at := -1
+var grow_ms := -1
+var seen := {}
+var failed := false
+var switching := false
+
+
+func setup(host: SceneTree) -> void:
+	expect = Callable(host, "expect")
+	root = host.root
+	_boot()
+
+
+func tick(delta: float) -> bool:
+	if failed:
+		return true
+	if switching:
+		if shell != null and is_instance_valid(shell):
+			return false
+		shell = null
+		switching = false
+		_boot()
+		return false
+	if shell == null or not is_instance_valid(shell):
+		_fail("the tutorial shell left the tree")
+		return true
+	age += delta
+	if age > 180.0:
+		_fail("the %s tutorial did not finish (last step %s)" % [phase, step_id])
+		return true
+	if _click_title():
+		return false
+	if _click_offer():
+		return false
+	var state: FarmState = shell.get("state")
+	if state == null:
+		return false
+	var step := Tutorial.current(state)
+	if step.is_empty():
+		empty_for += delta
+		if empty_for < 0.75 or not _phase_done(state):
+			return false
+		return _finish_phase(state)
+	empty_for = 0.0
+	_drive(state, step, delta)
+	return failed
+
+
+func _boot() -> void:
+	var path := "user://tutorial_%s.json" % phase
+	OS.set_environment("SPUD_SAVE", path)
+	_clear_save(path)
+	if phase == "progress":
+		_write_veteran(path)
+	age = 0.0
+	empty_for = 0.0
+	step_id = ""
+	step_age = 0.0
+	seen = {}
+	shell = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	shell.name = "PlayShell"
+	root.add_child(shell)
+	if shell.has_method("apply_window_size"):
+		shell.apply_window_size(Vector2i(1280, 720))
+
+
+func _finish_phase(state: FarmState) -> bool:
+	if phase == "fresh":
+		_expect_seen(Tutorial.STEPS)
+		_expect_seen(Tutorial.LAB_STEPS)
+		expect.call(grow_ms >= 0 and grow_ms < 3000, "step 2 completes within 3s on a fresh save (%d ms)" % grow_ms)
+		if failed:
+			return true
+		_drop_shell()
+		phase = "progress"
+		switching = true
+		return false
+	_expect_seen(Tutorial.STEPS)
+	_expect_seen(Tutorial.LAB_STEPS)
+	_expect_seen(Tutorial.REBIRTH_STEPS)
+	expect.call(not state.tutorial_offer, "the progressed run answers the tutorial offer")
+	_drop_shell()
+	return true
+
+
+func _drop_shell() -> void:
+	if shell != null and is_instance_valid(shell):
+		shell.queue_free()
+
+
+func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
+	var id := str(step.get("id", ""))
+	var event_name := str(step.get("event", ""))
+	if id != step_id:
+		step_id = id
+		step_age = 0.0
+		seen[id] = true
+		if phase == "fresh" and id == "grow" and grow_at < 0:
+			grow_at = Time.get_ticks_msec()
+	else:
+		step_age += delta
+	if phase == "fresh" and grow_at >= 0 and id != "grow" and grow_ms < 0:
+		grow_ms = Time.get_ticks_msec() - grow_at
+	var limit := 8.0
+	if id == "grow":
+		limit = 3.0
+	elif id == "results":
+		limit = 50.0
+	if step_age > limit:
+		var target := _click_target(state, event_name)
+		var target_name := ""
+		if target != null:
+			target_name = str(target.name)
+		_fail("step %s did not advance by clicking %s (%s)" % [id, target_name, event_name])
+		return
+	if event_name == "plot_ripe":
+		return
+	if event_name == "scooped_all" and not _any_ready(state):
+		return
+	var target := _click_target(state, event_name)
+	if target == null or not target.is_visible_in_tree():
+		return
+	if target is Button and (target as Button).disabled:
+		return
+	if target.get_global_rect().size.x < 4.0 or target.get_global_rect().size.y < 4.0:
+		return
+	var now := Time.get_ticks_msec()
+	if now - last_click < 350:
+		return
+	last_click = now
+	_click(target)
+
+
+func _click_target(state: FarmState, event_name: String) -> Control:
+	if event_name == "acknowledge":
+		return shell.find_child("TutorialNext", true, false) as Control
+	var name := Tutorial.target_for(state, _ctx())
+	if name == "":
+		return null
+	var node := shell.find_child(name, true, false) as Control
+	if node != null:
+		return node
+	if name.begins_with("JobPlus_harvest"):
+		var rows := shell.find_children("JobPlus_harvest_*", "Button", true, false)
+		if rows.is_empty():
+			return null
+		return rows[0] as Control
+	if name.begins_with("SquadPlus_"):
+		var squad := shell.find_children("SquadPlus_*", "Button", true, false)
+		if squad.is_empty():
+			return null
+		return squad[0] as Control
+	return null
+
+
+func _ctx() -> Dictionary:
+	var battle := shell.find_child("BattleView", true, false)
+	var battle_open := false
+	var results_open := false
+	if battle != null and battle.has_method("showing_results"):
+		results_open = bool(battle.call("showing_results"))
+		battle_open = battle.visible and not results_open
+	return {
+		"crew_open": _shown("CrewCard"),
+		"raid_open": _shown("RaidPicker"),
+		"battle_open": battle_open,
+		"results_open": results_open,
+		"lab_open": _shown("LabCard"),
+		"rebirth_open": _shown("RebirthCard"),
+	}
+
+
+func _click_title() -> bool:
+	if str(shell.get("_screen")) != "title":
+		return false
+	var play := shell.find_child("PlayButton", true, false) as Control
+	if play == null or not play.is_visible_in_tree():
+		return false
+	var now := Time.get_ticks_msec()
+	if now - last_click < 400:
+		return true
+	last_click = now
+	_click(play)
+	return true
+
+
+func _click_offer() -> bool:
+	var take := shell.find_child("TakeTutorial", true, false) as Control
+	if take == null or not take.is_visible_in_tree():
+		return false
+	var now := Time.get_ticks_msec()
+	if now - last_click < 400:
+		return true
+	last_click = now
+	_click(take)
+	return true
+
+
+func _click(node: Control) -> void:
+	var at := node.get_global_rect().get_center()
+	var vp := node.get_viewport()
+	if vp == null:
+		return
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	motion.global_position = at
+	vp.push_input(motion, true)
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	down.position = at
+	down.global_position = at
+	down.button_mask = MOUSE_BUTTON_MASK_LEFT
+	vp.push_input(down, true)
+	var up := down.duplicate() as InputEventMouseButton
+	up.pressed = false
+	up.button_mask = 0
+	vp.push_input(up, true)
+
+
+func _any_ready(state: FarmState) -> bool:
+	var catalog: Catalog = shell.get("catalog")
+	if catalog == null:
+		return false
+	for i in state.plots.size():
+		if Farm.is_ready(catalog, state, i):
+			return true
+	return false
+
+
+func _phase_done(state: FarmState) -> bool:
+	if not state.tutorial_done or state.tutorial_mini != "":
+		return false
+	if phase == "fresh":
+		return state.lab_tutorial_done
+	return state.lab_tutorial_done and state.rebirth_tutorial_done and not state.tutorial_offer
+
+
+func _shown(node_name: String) -> bool:
+	var node := shell.find_child(node_name, true, false) as CanvasItem
+	return node != null and node.visible
+
+
+func _expect_seen(table: Array) -> void:
+	for step in table:
+		var id := str(step.get("id", ""))
+		expect.call(bool(seen.get(id, false)), "%s run reaches %s by a real click" % [phase, id])
+
+
+func _fail(message: String) -> void:
+	failed = true
+	expect.call(false, message)
+
+
+func _clear_save(path: String) -> void:
+	for suffix in ["", ".tmp", ".bak"]:
+		var candidate := path + str(suffix)
+		if FileAccess.file_exists(candidate):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(candidate))
+
+
+func _write_veteran(path: String) -> void:
+	var payload := {
+		"version": 4,
+		"brains": 200,
+		"coins": 120,
+		"grown": 8,
+		"run_brains": 20000.0,
+		"army": {"shambler_russet": 2},
+		"crew": {"harvest": {"shambler_russet": 1}},
+		"plots": [
+			{"crop_id": "shambler_russet", "elapsed": 0},
+			{"crop_id": "red_rot", "elapsed": 0},
+			{"crop_id": "sweet_ghoul", "elapsed": 0},
+			{"crop_id": "shambler_russet", "elapsed": 0},
+		],
+	}
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(payload))
+	file.close()

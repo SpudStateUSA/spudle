@@ -33,6 +33,11 @@ var _pressed: BaseButton
 var _screen := "title"
 var _pending_away: Dictionary = {}
 var _pending_raid: Dictionary = {}
+var offer: Panel
+var offer_card: Panel
+var _offer_open := false
+var _harvest_step := ""
+var _harvest_baseline := 0
 
 
 func _ready() -> void:
@@ -116,6 +121,8 @@ func _ready() -> void:
 	picker.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(picker)
 	picker.march.connect(_on_march)
+	picker.town_chosen.connect(func() -> void: _note_tutorial("town_picked"))
+	picker.fighter_added.connect(func() -> void: _note_tutorial("fighter_added"))
 	picker.closed.connect(func() -> void:
 		picker.visible = false
 		_set_nav("")
@@ -166,6 +173,8 @@ func _ready() -> void:
 	guide.went_back.connect(_on_tutorial_back)
 	guide.skipped.connect(_on_tutorial_skip)
 	guide.acknowledged.connect(_on_tutorial_ack)
+	guide.fallback_next.connect(_on_tutorial_fallback)
+	_build_offer(overlay)
 	# CanvasLayer sits between this Control and the cards, so the theme stops there.
 	_apply_theme()
 	_pending_raid = pending if bool(pending.get("ok", false)) else {}
@@ -736,7 +745,14 @@ func _sync_tutorial() -> void:
 		return
 	if _screen != "farm" or (menu != null and menu.visible):
 		guide.hide_mark()
+		_sync_offer()
 		return
+	if state.tutorial_offer:
+		guide.hide_mark()
+		_sync_offer()
+		return
+	_sync_offer()
+	_watch_harvest()
 	_apply_tutorial_setup()
 	Tutorial.consider_mini(catalog, state)
 	_poll_tutorial()
@@ -746,8 +762,18 @@ func _sync_tutorial() -> void:
 		return
 	var target_name := Tutorial.target_for(state, _tutorial_ctx())
 	var target := _find_tutorial_target(target_name)
+	_uncover(target)
 	var where := Tutorial.progress(state)
 	guide.follow(step, where.x, where.y, Tutorial.skip_allowed(state), target)
+
+
+func _uncover(target: Control) -> void:
+	for card in [crew_card, picker, lab_card, rebirth_card, battle]:
+		if card == null or not card.visible:
+			continue
+		if target != null and (target == card or card.is_ancestor_of(target)):
+			continue
+		card.visible = false
 
 
 func _find_tutorial_target(target_name: String) -> Control:
@@ -771,17 +797,19 @@ func _poll_tutorial() -> void:
 	var step := Tutorial.current(state)
 	if step.is_empty():
 		return
-	var event_name := str(step.get("event", ""))
-	if event_name == "plot_ripe" and not state.plots.is_empty() and Farm.is_ready(catalog, state, 0):
-		_note_tutorial("plot_ripe")
-	elif event_name == "town_picked" and picker != null and picker.visible and picker.player_picked_town():
-		_note_tutorial("town_picked")
-	elif event_name == "fighter_added" and picker != null and picker.visible and picker.fighter_count() > 0:
-		_note_tutorial("fighter_added")
-	elif event_name == "huddled" and battle != null and battle.showing_results():
-		_note_tutorial("huddled")
-	elif event_name == "crew_assigned" and Workers.count(state, "harvest") > 0:
-		_note_tutorial("crew_assigned")
+	if str(step.get("event", "")) != "plot_ripe" or state.ripened_plots.is_empty():
+		return
+	state.ripened_plots.clear()
+	_note_tutorial("plot_ripe")
+
+
+func _watch_harvest() -> void:
+	var step := Tutorial.current(state)
+	var id := str(step.get("id", ""))
+	if id == _harvest_step:
+		return
+	_harvest_step = id
+	_harvest_baseline = Workers.count(state, "harvest")
 
 
 func _apply_tutorial_setup() -> void:
@@ -810,7 +838,7 @@ func _speed_plots(all_plots: bool) -> void:
 	for i in last:
 		var plot: Dictionary = state.plots[i]
 		var grow := Farm.grow_duration(catalog, state, str(plot.get("crop_id", "")))
-		plot["elapsed"] = maxf(float(plot.get("elapsed", 0)), maxf(0.0, grow - 1.2))
+		plot["elapsed"] = maxf(0.0, grow - 1.2)
 		state.plots[i] = plot
 
 
@@ -877,6 +905,15 @@ func _on_tutorial_ack() -> void:
 	_note_tutorial("acknowledge")
 
 
+func _on_tutorial_fallback() -> void:
+	if state == null:
+		return
+	var step := Tutorial.current(state)
+	if step.is_empty():
+		return
+	_note_tutorial(str(step.get("event", "")))
+
+
 func _on_replay_tutorial() -> void:
 	if state == null:
 		return
@@ -887,6 +924,10 @@ func _on_replay_tutorial() -> void:
 
 
 func _on_crew_changed() -> void:
+	var harvest := Workers.count(state, "harvest")
+	if harvest > _harvest_baseline:
+		_note_tutorial("crew_assigned")
+	_harvest_baseline = harvest
 	_stamp_and_save()
 	if view != null:
 		view.refresh()
@@ -1133,6 +1174,67 @@ func _build_confirm(overlay: CanvasLayer) -> void:
 			_commit_buy(id)
 	)
 	row.add_child(yes)
+
+
+func _build_offer(overlay: CanvasLayer) -> void:
+	offer = _dimmer("TutorialOffer")
+	offer.z_index = 90
+	overlay.add_child(offer)
+	offer_card = _dialog_card()
+	offer_card.name = "TutorialOfferCard"
+	offer.add_child(offer_card)
+	var box := _dialog_box(offer_card)
+	var title := Label.new()
+	title.name = "TutorialOfferTitle"
+	title.text = "There's a new tutorial. Take it now?"
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(title)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 12)
+	box.add_child(row)
+	var later := Button.new()
+	later.name = "NotNow"
+	ShellTheme.paint(later, "secondary", "Not now")
+	later.pressed.connect(_decline_tutorial_offer)
+	row.add_child(later)
+	var take := Button.new()
+	take.name = "TakeTutorial"
+	ShellTheme.paint(take, "primary", "Take tutorial")
+	take.pressed.connect(_accept_tutorial_offer)
+	row.add_child(take)
+
+
+func _sync_offer() -> void:
+	if offer == null or state == null:
+		return
+	var show := state.tutorial_offer and _screen == "farm" and (menu == null or not menu.visible)
+	if show == offer.visible and (not show or _offer_open):
+		return
+	offer.visible = show
+	_offer_open = show
+	if show:
+		_present_dialog(offer_card)
+
+
+func _accept_tutorial_offer() -> void:
+	if state == null:
+		return
+	Tutorial.accept_offer(state)
+	if offer != null:
+		offer.visible = false
+	_offer_open = false
+	_stamp_and_save()
+
+
+func _decline_tutorial_offer() -> void:
+	if state == null:
+		return
+	Tutorial.decline_offer(state)
+	if offer != null:
+		offer.visible = false
+	_offer_open = false
+	_stamp_and_save()
 
 
 func _build_notice(overlay: CanvasLayer) -> void:
