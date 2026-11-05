@@ -165,11 +165,47 @@ func _process(_delta: float) -> bool:
 	if phase == "playtest_upgrades":
 		if not shown("RaidPicker") and _age() > 0.25:
 			_shot("upgrades-%dx%d" % [size.x, size.y])
+			main.call("pose_crew")
+			go("playtest_crew")
+			return false
+		if _age() > 3.0:
+			die("raid card stayed open over the shop")
+		return false
+	if phase == "playtest_crew":
+		if shown("CrewCard") and _age() > 0.35:
+			_shot("crew-%dx%d" % [size.x, size.y])
+			main.call("pose_lab")
+			go("playtest_lab")
+			return false
+		if _age() > 4.0:
+			die("crew card did not open")
+		return false
+	if phase == "playtest_lab":
+		if shown("LabCard") and _age() > 0.35:
+			_shot("lab-%dx%d" % [size.x, size.y])
+			main.call("pose_results_card")
+			go("playtest_results")
+			return false
+		if _age() > 4.0:
+			die("lab card did not open")
+		return false
+	if phase == "playtest_results":
+		if shown("ResultsCard") and _age() > 0.35:
+			_shot("results-%dx%d" % [size.x, size.y])
+			main.call("pose_rebirth")
+			go("playtest_rebirth")
+			return false
+		if _age() > 4.0:
+			die("results card did not open")
+		return false
+	if phase == "playtest_rebirth":
+		if shown("RebirthCard") and _age() > 0.35:
+			_shot("rebirth-%dx%d" % [size.x, size.y])
 			print("VERIFY OK playtest")
 			quit(0)
 			return true
-		if _age() > 3.0:
-			die("raid card stayed open over the shop")
+		if _age() > 4.0:
+			die("rebirth card did not open")
 		return false
 	if phase == "open_settings":
 		click(_must("SettingsButton"), "settings")
@@ -596,9 +632,8 @@ func _prove_art() -> void:
 	if panel_tex == null or not str(panel_tex.resource_path).ends_with("panel_frame.png"):
 		die("settings card is not the kit panel")
 	var quit_button := main.find_child("QuitButton", true, false) as Button
-	var quit_box := quit_button.get_theme_stylebox("normal") if quit_button != null else null
-	var quit_tex: Texture2D = (quit_box as StyleBoxTexture).texture if quit_box is StyleBoxTexture else null
-	if quit_tex == null or not str(quit_tex.resource_path).ends_with("btn_danger_normal.png"):
+	var quit_box := quit_button.get_theme_stylebox("normal") as StyleBoxFlat if quit_button != null else null
+	if quit_box == null or not quit_box.bg_color.is_equal_approx(Color("9b3a2e")):
 		die("Quit is not the danger button")
 	print("VERIFY art kit wired")
 

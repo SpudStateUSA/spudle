@@ -35,26 +35,19 @@ func _ready() -> void:
 	logo.custom_minimum_size = Vector2(900, 220)
 	logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(logo)
+	column.add_theme_constant_override("separation", 12)
 	var play := Button.new()
 	play.name = "PlayButton"
-	play.text = "Play"
-	play.custom_minimum_size = Vector2(320, 64)
-	play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ShellTheme.paint(play, "primary", "Play")
 	play.pressed.connect(func() -> void: play_pressed.emit())
 	column.add_child(play)
 	var settings := Button.new()
 	settings.name = "TitleSettingsButton"
-	settings.text = "Settings"
-	settings.theme_type_variation = &"SecondaryButton"
-	settings.custom_minimum_size = Vector2(320, 64)
-	settings.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ShellTheme.paint(settings, "secondary", "Settings")
 	settings.pressed.connect(func() -> void: settings_pressed.emit())
 	column.add_child(settings)
 	var quit := Button.new()
 	quit.name = "TitleQuitButton"
-	quit.text = "Quit"
-	quit.theme_type_variation = &"SecondaryButton"
-	quit.custom_minimum_size = Vector2(320, 64)
-	quit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ShellTheme.paint(quit, "secondary", "Quit game")
 	quit.pressed.connect(func() -> void: quit_pressed.emit())
 	column.add_child(quit)

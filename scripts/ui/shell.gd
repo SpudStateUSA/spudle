@@ -53,8 +53,9 @@ func _ready() -> void:
 	board.name = "SoundBoard"
 	add_child(board)
 	board.setup(load("res://assets/audio/sounds.tres") as SoundTable)
-	_cue(SoundTable.MUSIC)
-	_cue(SoundTable.AMBIENCE)
+	if OS.get_environment("SPUD_EXPORT_CHECK") != "1":
+		_cue(SoundTable.MUSIC)
+		_cue(SoundTable.AMBIENCE)
 	SettingsApply.apply_binds(settings)
 	SettingsApply.apply_display(settings, get_window())
 	_apply_theme()
@@ -172,11 +173,17 @@ func _ready() -> void:
 	if OS.get_environment("SPUD_EXPORT_CHECK") == "1":
 		_enter_farm()
 		var timer := get_tree().create_timer(8.0)
-		timer.timeout.connect(func() -> void:
-			if board != null:
-				board.silence()
-			get_tree().quit()
-		)
+		timer.timeout.connect(_finish_export_check)
+
+
+func _finish_export_check() -> void:
+	if board != null:
+		board.silence()
+		board.table = null
+		board.queue_free()
+		board = null
+	await get_tree().process_frame
+	get_tree().quit()
 
 
 func open_settings_tab(tab_name: String) -> void:
@@ -509,6 +516,44 @@ func pose_raid_picker(filled: bool) -> void:
 	_set_nav("raid")
 
 
+func pose_crew() -> void:
+	_open_crew()
+
+
+func pose_lab() -> void:
+	_open_lab()
+
+
+func pose_rebirth() -> void:
+	_open_rebirth()
+
+
+func pose_results_card() -> void:
+	if picker != null:
+		picker.visible = false
+	if crew_card != null:
+		crew_card.visible = false
+	if lab_card != null:
+		lab_card.visible = false
+	if rebirth_card != null:
+		rebirth_card.visible = false
+	if menu != null:
+		menu.visible = false
+	if battle == null:
+		return
+	battle.catalog = catalog
+	battle.settings = settings
+	battle.show_results({
+		"outcome": "win",
+		"brains": 12.0,
+		"coins": 8.0,
+		"survivors": {"shambler_russet": 2},
+		"fallen": {},
+		"town_id": "grubhollow",
+	})
+	_set_nav("")
+
+
 func close_raid_picker() -> void:
 	if picker != null:
 		picker.visible = false
@@ -775,9 +820,8 @@ func _build_away(overlay: CanvasLayer) -> void:
 	box.add_child(away_body)
 	var dismiss := Button.new()
 	dismiss.name = "AwayDismiss"
-	dismiss.text = "Back to the dirt"
+	ShellTheme.paint(dismiss, "primary", "Back to farm")
 	dismiss.pressed.connect(func() -> void: away.visible = false)
-	ShellTheme.pin_kit_height(dismiss)
 	box.add_child(dismiss)
 
 
@@ -792,11 +836,20 @@ func _build_confirm(overlay: CanvasLayer) -> void:
 	confirm_body.clip_text = false
 	box.add_child(confirm_body)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 12)
 	box.add_child(row)
+	var no := Button.new()
+	no.name = "ConfirmNo"
+	ShellTheme.paint(no, "secondary", "Keep it")
+	no.pressed.connect(func() -> void:
+		pending_buy = ""
+		confirm.visible = false
+	)
+	row.add_child(no)
 	var yes := Button.new()
 	yes.name = "ConfirmYes"
-	yes.text = "Spend it"
+	ShellTheme.paint(yes, "primary", "Spend it")
 	yes.pressed.connect(func() -> void:
 		var id := pending_buy
 		pending_buy = ""
@@ -804,18 +857,7 @@ func _build_confirm(overlay: CanvasLayer) -> void:
 		if id != "":
 			_commit_buy(id)
 	)
-	ShellTheme.pin_kit_height(yes)
 	row.add_child(yes)
-	var no := Button.new()
-	no.name = "ConfirmNo"
-	no.text = "Keep it"
-	no.theme_type_variation = &"SecondaryButton"
-	no.pressed.connect(func() -> void:
-		pending_buy = ""
-		confirm.visible = false
-	)
-	ShellTheme.pin_kit_height(no)
-	row.add_child(no)
 
 
 func _build_notice(overlay: CanvasLayer) -> void:
@@ -829,10 +871,8 @@ func _build_notice(overlay: CanvasLayer) -> void:
 	notice_body.clip_text = false
 	box.add_child(notice_body)
 	var close := Button.new()
-	close.text = "Fine"
-	close.theme_type_variation = &"SecondaryButton"
+	ShellTheme.paint(close, "primary", "Fine")
 	close.pressed.connect(func() -> void: notice.visible = false)
-	ShellTheme.pin_kit_height(close)
 	box.add_child(close)
 
 

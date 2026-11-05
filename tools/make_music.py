@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write a seamless 16 second CC0 music bed and encode it to Ogg Vorbis."""
+"""The shipped bed is the CC0 EmptyCity track. This script must not replace it."""
 
 import math
 import struct
@@ -15,6 +15,7 @@ SECONDS = 16
 
 
 def main() -> None:
+    raise SystemExit("music.ogg is the CC0 EmptyCity track. See docs/ASSET_LICENSES.md.")
     frames = SECONDS * RATE
     # Every frequency completes a whole number of cycles, so the loop has no click.
     tones = (

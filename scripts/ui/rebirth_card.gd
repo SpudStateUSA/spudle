@@ -101,9 +101,7 @@ func _build() -> void:
 	column.add_child(row)
 	var back := Button.new()
 	back.name = "RebirthClose"
-	back.text = "Not yet"
-	back.theme_type_variation = &"SecondaryButton"
-	ShellTheme.pin_kit_height(back, 160)
+	ShellTheme.paint(back, "secondary", "Not yet")
 	back.pressed.connect(func() -> void:
 		visible = false
 		closed.emit()
@@ -111,8 +109,7 @@ func _build() -> void:
 	row.add_child(back)
 	_do = Button.new()
 	_do.name = "DoRebirth"
-	_do.text = "Rebirth"
-	ShellTheme.pin_kit_height(_do, 160)
+	ShellTheme.paint(_do, "primary", "Rebirth now")
 	_do.pressed.connect(_on_rebirth)
 	row.add_child(_do)
 
@@ -135,9 +132,8 @@ func _fill() -> void:
 		gain,
 		BigNumber.format(state.run_brains),
 	]
-	_do.text = "Rebirth"
 	_do.disabled = gain < 1
-	ShellTheme.pin_kit_height(_do, 160)
+	ShellTheme.paint(_do, "primary", "Rebirth now", gain < 1)
 	_note.text = "The field, the crew, the lab, and the town wins reset. Eyes and these upgrades stay."
 	var tips := settings != null and settings.tooltips
 	for id in catalog.rebirth_order:
@@ -161,12 +157,10 @@ func _fill() -> void:
 		block.add_child(action)
 		var button := Button.new()
 		button.name = "RebirthBuy_" + id
-		button.text = offer.button
-		button.theme_type_variation = &"SecondaryButton"
 		button.disabled = offer.disabled
 		button.tooltip_text = offer.tip
 		button.size_flags_horizontal = Control.SIZE_SHRINK_END
-		ShellTheme.pin_kit_height(button, 160)
+		ShellTheme.paint(button, "small", offer.button, offer.disabled)
 		button.pressed.connect(_on_buy.bind(id))
 		action.add_child(button)
 		_list.add_child(block)

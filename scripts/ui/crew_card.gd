@@ -82,13 +82,11 @@ func _build() -> void:
 	column.add_child(row)
 	var back := Button.new()
 	back.name = "CrewClose"
-	back.text = "Back to the dirt"
-	back.theme_type_variation = &"SecondaryButton"
+	ShellTheme.paint(back, "secondary", "Back to farm")
 	back.pressed.connect(func() -> void:
 		visible = false
 		closed.emit()
 	)
-	ShellTheme.pin_kit_height(back)
 	row.add_child(back)
 
 

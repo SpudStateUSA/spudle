@@ -110,13 +110,11 @@ func _build() -> void:
 	column.add_child(row)
 	var back := Button.new()
 	back.name = "LabClose"
-	back.text = "Back to the dirt"
-	back.theme_type_variation = &"SecondaryButton"
+	ShellTheme.paint(back, "secondary", "Close lab")
 	back.pressed.connect(func() -> void:
 		visible = false
 		closed.emit()
 	)
-	ShellTheme.pin_kit_height(back)
 	row.add_child(back)
 
 
@@ -168,10 +166,9 @@ func _fill() -> void:
 		block.add_child(action)
 		var button := Button.new()
 		button.name = "Research_" + str(recipe_id)
-		button.theme_type_variation = &"PrimaryFlat"
 		button.disabled = reason != ""
 		button.pressed.connect(_research.bind(str(recipe_id)))
-		ShellTheme.fit_primary_button(button, get_theme(), "Research", float(ShellTheme.KIT_HEIGHT))
+		ShellTheme.paint(button, "small_primary" if reason == "" else "small", "Research", reason != "")
 		action.add_child(button)
 		_list.add_child(block)
 

@@ -37,6 +37,7 @@ func open(next_catalog: Catalog, next_state: FarmState, next_settings: GameSetti
 		_build()
 	visible = true
 	_fill()
+	_fit_card()
 	PanelMotion.reveal(_card, settings)
 
 
@@ -96,7 +97,7 @@ func _build() -> void:
 	var header_close := Button.new()
 	header_close.name = "RaidHeaderClose"
 	header_close.text = "X"
-	header_close.custom_minimum_size = Vector2(48, 48)
+	ShellTheme.paint(header_close, "icon", "X")
 	header_close.pressed.connect(_close)
 	header.add_child(header_close)
 	var body_top := PAD + HEADER_H
@@ -109,7 +110,7 @@ func _build() -> void:
 	_card.add_child(columns)
 	var left_scroll := ScrollContainer.new()
 	left_scroll.name = "TownScroll"
-	left_scroll.custom_minimum_size = Vector2(440, 0)
+	left_scroll.custom_minimum_size = Vector2(280, 0)
 	left_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	columns.add_child(left_scroll)
@@ -118,12 +119,17 @@ func _build() -> void:
 	_towns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_towns.add_theme_constant_override("separation", 8)
 	left_scroll.add_child(_towns)
+	var right_scroll := ScrollContainer.new()
+	right_scroll.name = "RaidDetailScroll"
+	right_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_scroll.custom_minimum_size = Vector2(360, 0)
+	right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	columns.add_child(right_scroll)
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right.custom_minimum_size = Vector2(664, 0)
 	right.add_theme_constant_override("separation", 8)
-	columns.add_child(right)
+	right_scroll.add_child(right)
 	_detail = VBoxContainer.new()
 	_detail.name = "RaidDetail"
 	_detail.add_theme_constant_override("separation", 8)
@@ -141,7 +147,7 @@ func _build() -> void:
 	footer.position = Vector2(PAD, MODAL_SIZE.y - PAD - FOOTER_H)
 	footer.size = Vector2(MODAL_SIZE.x - PAD * 2.0, FOOTER_H)
 	footer.alignment = BoxContainer.ALIGNMENT_END
-	footer.add_theme_constant_override("separation", 16)
+	footer.add_theme_constant_override("separation", 12)
 	_card.add_child(footer)
 	_hint = Label.new()
 	_hint.name = "SquadHint"
@@ -152,20 +158,51 @@ func _build() -> void:
 	footer.add_child(_hint)
 	var back := Button.new()
 	back.name = "RaidClose"
-	back.text = "Stay home"
-	back.theme_type_variation = &"SecondaryButton"
-	back.custom_minimum_size = Vector2(200, 64)
+	ShellTheme.paint(back, "secondary", "Stay home")
 	back.pressed.connect(_close)
-	_nunito(back, 22, true)
 	footer.add_child(back)
 	_march = Button.new()
 	_march.name = "MarchButton"
-	_march.text = "March"
-	_march.theme_type_variation = &"PrimaryFlat"
-	_march.custom_minimum_size = Vector2(240, 64)
-	_lilita_button(_march, 28)
+	ShellTheme.paint(_march, "primary", "March")
 	_march.pressed.connect(_emit_march)
 	footer.add_child(_march)
+	_fit_card()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		_fit_card()
+
+
+func _fit_card() -> void:
+	if _card == null:
+		return
+	var avail := size
+	if avail.x < 200.0 or avail.y < 200.0:
+		return
+	var card_size := Vector2(minf(MODAL_SIZE.x, avail.x - 48.0), minf(MODAL_SIZE.y, avail.y - 48.0))
+	var card_pos := MODAL_POS
+	if card_pos.x + card_size.x > avail.x or card_pos.y + card_size.y > avail.y:
+		card_pos = (avail - card_size) * 0.5
+	_card.position = card_pos
+	_card.size = card_size
+	_card.custom_minimum_size = card_size
+	var header := _card.find_child("RaidHeader", true, false) as Control
+	if header != null:
+		header.position = Vector2(PAD, PAD)
+		header.size = Vector2(card_size.x - PAD * 2.0, HEADER_H)
+	var columns := _card.find_child("RaidColumns", true, false) as Control
+	var body_top := PAD + HEADER_H
+	var body_h := card_size.y - PAD - HEADER_H - 16.0 - FOOTER_H - PAD
+	if columns != null:
+		columns.position = Vector2(PAD, body_top)
+		columns.custom_minimum_size = Vector2(0, 0)
+		columns.size = Vector2(card_size.x - PAD * 2.0, maxf(80.0, body_h))
+		columns.clip_contents = true
+	var footer := _card.find_child("RaidFooter", true, false) as Control
+	if footer != null:
+		footer.position = Vector2(PAD, card_size.y - PAD - FOOTER_H)
+		footer.size = Vector2(card_size.x - PAD * 2.0, FOOTER_H)
 
 
 func _fill() -> void:
@@ -243,7 +280,7 @@ func _fill() -> void:
 	squad_head.add_child(pile)
 	var unit_scroll := ScrollContainer.new()
 	unit_scroll.name = "UnitScroll"
-	unit_scroll.custom_minimum_size = Vector2(0, 64 * 5)
+	unit_scroll.custom_minimum_size = Vector2(0, 48 * 5)
 	unit_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	unit_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_squad_box.add_child(unit_scroll)
@@ -271,23 +308,11 @@ func _add_town(town: Dictionary) -> void:
 	button.name = "Town_" + id
 	button.text = str(town.get("name", id))
 	button.disabled = not open_town
-	button.custom_minimum_size = Vector2(0, 64)
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_nunito(button, 22 if open_town else 18, true)
-	var fill := Color("426e20") if selected else Color("6b4424")
-	if not open_town:
-		fill = Color(0, 0, 0, 0)
-	var label := Color("b3a18c") if not open_town else Color("f8efda")
-	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var box := StyleBoxFlat.new()
-		box.bg_color = fill
-		if open_town:
-			box.set_corner_radius_all(16)
-		box.content_margin_left = 16
-		box.content_margin_right = 16
-		button.add_theme_stylebox_override(state_name, box)
-		button.add_theme_color_override("font_color" if state_name == "normal" else "font_%s_color" % state_name, label)
-	button.add_theme_constant_override("outline_size", 0)
+	var tier := "row_locked" if not open_town else ("row_on" if selected else "row")
+	ShellTheme.paint(button, tier, button.text)
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if open_town:
 		button.pressed.connect(_select_town.bind(id))
 	_towns.add_child(button)
@@ -304,7 +329,7 @@ func _add_town(town: Dictionary) -> void:
 
 func _unit_row(row: Dictionary, id: String, have: int, cap: int) -> HBoxContainer:
 	var line := HBoxContainer.new()
-	line.custom_minimum_size = Vector2(0, 64)
+	line.custom_minimum_size = Vector2(0, 48)
 	line.add_theme_constant_override("separation", 8)
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	var name_label := Label.new()
@@ -322,10 +347,10 @@ func _unit_row(row: Dictionary, id: String, have: int, cap: int) -> HBoxContaine
 	line.add_child(minus)
 	var count := Label.new()
 	count.text = str(int(_squad.get(id, 0)))
-	count.custom_minimum_size = Vector2(48, 64)
+	count.custom_minimum_size = Vector2(40, 36)
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_lilita(count, 28, Color("f8efda"))
+	_lilita(count, 22, Color("f8efda"))
 	line.add_child(count)
 	var plus := Button.new()
 	plus.name = "SquadPlus_" + id

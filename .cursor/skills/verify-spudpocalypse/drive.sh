@@ -65,7 +65,7 @@ trap cleanup EXIT
 case "$JOURNEY" in
 	doctor) LIMIT=45 ;;
 	harvest) LIMIT=150 ;;
-	playtest) LIMIT=90 ;;
+	playtest) LIMIT=150 ;;
 	rebirth) LIMIT=90 ;;
 	crew) LIMIT=720 ;;
 	milestone) LIMIT=720 ;;

@@ -75,7 +75,6 @@ def main() -> None:
         "rebirth.wav": _tone(392.0, 0.14, 0.3) + _tone(523.0, 0.14, 0.3) + _tone(659.0, 0.18, 0.32),
         "press.wav": _tone(988.0, 0.045, 0.22),
         "panel.wav": _tone(311.0, 0.14, 0.3),
-        "music.wav": _music(8.0),
         "ambience.wav": _drone(8.0),
     }
     for name, samples in cues.items():

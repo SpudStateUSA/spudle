@@ -180,30 +180,239 @@ static func lift_lstar(color: Color, factor: float) -> Color:
 
 
 static func style_stepper(button: Button) -> void:
-	button.custom_minimum_size = Vector2(64, 64)
-	button.size = Vector2(64, 64)
-	button.clip_text = false
-	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var font := load(FONT_PATH) as FontFile
+	paint(button, "stepper")
+
+
+static func paint(button: Button, tier: String, label: String = "", locked: bool = false) -> void:
+	if button == null:
+		return
+	if label != "":
+		button.text = label
+	var spec := _tier_spec(tier)
+	var px := int(spec.px)
+	var font: Font = (load(FONT_PATH) as Font) if bool(spec.lilita) else body_font(800)
 	if font != null:
 		button.add_theme_font_override("font", font)
-	button.add_theme_font_size_override("font_size", 20)
-	for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
-		button.add_theme_color_override(color_name, INK)
+	button.add_theme_font_size_override("font_size", px)
 	button.add_theme_constant_override("outline_size", 0)
+	button.clip_text = false
+	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var text_w := 0.0
+	if font != null and button.text != "":
+		text_w = font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_CENTER, -1, px).x
+	var icon_extra := 0.0
+	if tier == "price" and button.icon != null:
+		icon_extra = 26.0
+		button.add_theme_constant_override("icon_max_width", 20)
+		button.add_theme_constant_override("h_separation", 6)
+	elif button.icon != null and tier != "icon" and tier != "gear" and tier != "stepper":
+		icon_extra = 32.0
+	if locked:
+		icon_extra = 32.0
+		button.icon = _lock_glyph()
+		button.expand_icon = true
+		button.add_theme_constant_override("icon_max_width", 18)
+	var height := float(spec.h)
+	var width := maxf(float(spec.min_w), text_w + float(spec.pad) * 2.0 + icon_extra)
+	if tier == "icon" or tier == "gear" or tier == "stepper":
+		width = height
+	button.custom_minimum_size = Vector2(width, height)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color("6b4424") if state_name == "hover" or state_name == "focus" else Color("5a3617")
-		if state_name == "pressed":
-			box.bg_color = Color("3f2610")
-		if state_name == "disabled":
-			box.bg_color = Color("8a7f6c")
-		box.set_corner_radius_all(32)
-		box.content_margin_left = 4
-		box.content_margin_top = 4
-		box.content_margin_right = 4
-		box.content_margin_bottom = 4
-		button.add_theme_stylebox_override(state_name, box)
+		button.add_theme_stylebox_override(state_name, _tier_box(spec, state_name, tier, locked))
+		var color: Color = spec.color
+		if tier != "row_locked" and (locked or state_name == "disabled"):
+			color = Color("150801")
+		elif tier == "tab" and (state_name == "hover" or state_name == "focus"):
+			color = INK
+		button.add_theme_color_override(_font_state(state_name), color)
+
+
+static func _font_state(state_name: String) -> String:
+	if state_name == "normal":
+		return "font_color"
+	return "font_%s_color" % state_name
+
+
+static func _tier_spec(tier: String) -> Dictionary:
+	var primary := {
+		"h": 48, "pad": 24, "min_w": 128, "px": 22, "radius": 10, "lilita": true,
+		"fill": Color("426e20"), "hover": Color("487826"), "pressed": Color("36591a"),
+		"color": INK, "circle": false, "ghost": false, "indicator": "",
+	}
+	var secondary := {
+		"h": 48, "pad": 20, "min_w": 112, "px": 22, "radius": 10, "lilita": false,
+		"fill": Color("6b4424"), "hover": Color("7d5130"), "pressed": Color("5a3a1e"),
+		"color": INK, "circle": false, "ghost": false, "indicator": "",
+	}
+	match tier:
+		"primary", "small_primary":
+			if tier == "small_primary":
+				primary.h = 36
+				primary.pad = 14
+				primary.min_w = 72
+				primary.px = 18
+				primary.radius = 8
+				primary.lilita = false
+			return primary
+		"secondary":
+			return secondary
+		"danger":
+			secondary.fill = Color("9b3a2e")
+			secondary.hover = Color("b04436")
+			secondary.pressed = Color("7a2e24")
+			return secondary
+		"small":
+			secondary.h = 36
+			secondary.pad = 14
+			secondary.min_w = 72
+			secondary.px = 18
+			secondary.radius = 8
+			return secondary
+		"ghost":
+			return {
+				"h": 36, "pad": 14, "min_w": 72, "px": 18, "radius": 8, "lilita": false,
+				"fill": Color(0, 0, 0, 0), "hover": Color("b3a18c", 0.16), "pressed": Color("b3a18c", 0.28),
+				"color": Color("b3a18c"), "circle": false, "ghost": true, "indicator": "",
+			}
+		"tab":
+			return {
+				"h": 40, "pad": 16, "min_w": 96, "px": 18, "radius": 8, "lilita": false,
+				"fill": Color("2a1d12"), "hover": Color("3a2a1c"), "pressed": Color("24180f"),
+				"color": Color("b3a18c"), "circle": false, "ghost": false, "indicator": "",
+			}
+		"tab_on":
+			return {
+				"h": 40, "pad": 16, "min_w": 96, "px": 18, "radius": 8, "lilita": false,
+				"fill": Color("734d25"), "hover": Color("734d25"), "pressed": Color("5e3e1e"),
+				"color": INK, "circle": false, "ghost": false, "indicator": "left",
+			}
+		"nav":
+			return {
+				"h": 40, "pad": 16, "min_w": 96, "px": 18, "radius": 8, "lilita": false,
+				"fill": Color("6b4424"), "hover": Color("7d5130"), "pressed": Color("5a3a1e"),
+				"color": INK, "circle": false, "ghost": false, "indicator": "",
+			}
+		"nav_on":
+			return {
+				"h": 40, "pad": 16, "min_w": 96, "px": 18, "radius": 8, "lilita": false,
+				"fill": Color("f8efda"), "hover": Color("f8efda"), "pressed": Color("e6dcc4"),
+				"color": OUTLINE, "circle": false, "ghost": false, "indicator": "",
+			}
+		"icon":
+			return {
+				"h": 40, "pad": 0, "min_w": 40, "px": 18, "radius": 20, "lilita": true,
+				"fill": Color("6b4424"), "hover": Color("7d5130"), "pressed": Color("5a3a1e"),
+				"color": INK, "circle": true, "ghost": false, "indicator": "",
+			}
+		"gear":
+			return {
+				"h": 48, "pad": 0, "min_w": 48, "px": 18, "radius": 24, "lilita": true,
+				"fill": Color(0, 0, 0, 0), "hover": Color("ffffff", 0.08), "pressed": Color("ffffff", 0.16),
+				"color": INK, "circle": true, "ghost": true, "indicator": "",
+			}
+		"stepper":
+			return {
+				"h": 36, "pad": 0, "min_w": 36, "px": 22, "radius": 18, "lilita": true,
+				"fill": Color("6b4424"), "hover": Color("7d5130"), "pressed": Color("5a3a1e"),
+				"color": INK, "circle": true, "ghost": false, "indicator": "",
+			}
+		"price":
+			return {
+				"h": 40, "pad": 12, "min_w": 104, "px": 22, "radius": 8, "lilita": true,
+				"fill": Color("8a7f6c"), "hover": Color("9a8e78"), "pressed": Color("756c5c"),
+				"color": OUTLINE, "circle": false, "ghost": false, "indicator": "",
+			}
+		"row_on":
+			return {
+				"h": 44, "pad": 16, "min_w": 0, "px": 22, "radius": 8, "lilita": false,
+				"fill": Color("426e20"), "hover": Color("487826"), "pressed": Color("36591a"),
+				"color": INK, "circle": false, "ghost": false, "indicator": "",
+			}
+		"row_locked":
+			return {
+				"h": 44, "pad": 16, "min_w": 0, "px": 18, "radius": 0, "lilita": false,
+				"fill": Color(0, 0, 0, 0), "hover": Color(0, 0, 0, 0), "pressed": Color(0, 0, 0, 0),
+				"color": Color("b3a18c"), "circle": false, "ghost": true, "indicator": "",
+			}
+		_:
+			return {
+				"h": 44, "pad": 16, "min_w": 0, "px": 22, "radius": 8, "lilita": false,
+				"fill": Color("2a1d12"), "hover": Color("3a2a1c"), "pressed": Color("24180f"),
+				"color": INK, "circle": false, "ghost": false, "indicator": "",
+			}
+
+
+static func _tier_box(spec: Dictionary, state_name: String, _tier: String, locked: bool) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	var fill: Color = spec.fill
+	if _tier != "row_locked" and (locked or state_name == "disabled"):
+		fill = Color("8a7f6c")
+	elif state_name == "hover" or state_name == "focus":
+		fill = spec.hover
+	elif state_name == "pressed":
+		fill = spec.pressed
+	box.bg_color = fill
+	box.draw_center = not bool(spec.ghost) or fill.a > 0.01
+	if state_name == "focus" and not locked:
+		var ring := StyleBoxFlat.new()
+		ring.draw_center = false
+		ring.bg_color = Color(0, 0, 0, 0)
+		ring.border_color = Color("ffe14d")
+		ring.set_border_width_all(2)
+		ring.set_corner_radius_all(int(spec.radius))
+		ring.set_expand_margin_all(4)
+		return ring
+	var radius := int(spec.radius)
+	box.set_corner_radius_all(radius)
+	var pad := float(spec.pad)
+	box.content_margin_left = pad
+	box.content_margin_right = pad
+	var vpad := 4.0
+	if bool(spec.circle):
+		vpad = 0.0
+	if state_name == "pressed":
+		box.content_margin_top = vpad + 2.0
+		box.content_margin_bottom = 0.0
+		box.shadow_size = 0
+		box.shadow_offset = Vector2.ZERO
+	else:
+		box.content_margin_top = vpad
+		box.content_margin_bottom = vpad
+		if not locked and not bool(spec.ghost) and not bool(spec.circle) and state_name != "disabled":
+			box.shadow_color = Color("0d0805")
+			box.shadow_offset = Vector2(0, 3)
+			box.shadow_size = 0
+	if bool(spec.ghost):
+		box.border_color = Color("b3a18c")
+		box.set_border_width_all(2)
+		box.draw_center = fill.a > 0.01
+	elif not locked and state_name != "disabled":
+		box.border_color = OUTLINE
+		box.set_border_width_all(2)
+	if str(spec.indicator) == "left":
+		box.border_color = Color("ffe14d")
+		box.border_width_left = 3
+	return box
+
+
+static func _lock_glyph() -> Texture2D:
+	var image := Image.create(18, 18, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0, 0, 0, 0))
+	var ink := OUTLINE
+	for y in range(7, 16):
+		for x in range(3, 15):
+			image.set_pixel(x, y, ink)
+	for y in range(3, 9):
+		image.set_pixel(5, y, ink)
+		image.set_pixel(6, y, ink)
+		image.set_pixel(11, y, ink)
+		image.set_pixel(12, y, ink)
+	for x in range(5, 13):
+		image.set_pixel(x, 3, ink)
+		image.set_pixel(x, 4, ink)
+	return ImageTexture.create_from_image(image)
 
 
 static func face_center_y(button_height: float, pressed: bool) -> float:
@@ -213,18 +422,36 @@ static func face_center_y(button_height: float, pressed: bool) -> float:
 
 
 static func _buttons(theme: Theme) -> void:
-	# Vertical slice pair stays under the 64px kit height so the caps do not overlap.
-	_button_set(theme, "Button", "btn_green", 32, 16, 32, 16)
+	_install_flat(theme, "Button", "primary")
 	theme.set_type_variation("SecondaryButton", "Button")
-	_button_set(theme, "SecondaryButton", "btn_soil", 32, 16, 32, 16)
+	_install_flat(theme, "SecondaryButton", "secondary")
 	theme.set_type_variation("BattleButton", "Button")
-	_button_set(theme, "BattleButton", "btn_battle", 32, 16, 32, 16)
+	_install_flat(theme, "BattleButton", "secondary")
 	theme.set_type_variation("DangerButton", "Button")
-	_button_set(theme, "DangerButton", "btn_danger", 32, 16, 32, 16)
-	_button_set(theme, "OptionButton", "btn_soil", 32, 16, 32, 16)
+	_install_flat(theme, "DangerButton", "danger")
+	_install_flat(theme, "OptionButton", "secondary")
 	_option_arrow(theme)
 	_flat_primary(theme)
 	_shop_price(theme)
+
+
+static func _install_flat(theme: Theme, type_name: String, tier: String) -> void:
+	var spec := _tier_spec(tier)
+	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var box := _tier_box(spec, state_name, tier, false)
+		if type_name == "OptionButton":
+			box.content_margin_right = 48
+		theme.set_stylebox(state_name, type_name, box)
+	theme.set_color("font_color", type_name, spec.color)
+	theme.set_color("font_hover_color", type_name, spec.color)
+	theme.set_color("font_pressed_color", type_name, spec.color)
+	theme.set_color("font_focus_color", type_name, spec.color)
+	theme.set_color("font_disabled_color", type_name, OUTLINE)
+	theme.set_constant("outline_size", type_name, 0)
+	var font: Font = (load(FONT_PATH) as Font) if bool(spec.lilita) else body_font(800)
+	if font != null:
+		theme.set_font("font", type_name, font)
+	theme.set_font_size("font_size", type_name, int(spec.px))
 
 
 static func _apply_kit_margins(box: StyleBoxTexture, state_name: String) -> void:
@@ -354,31 +581,7 @@ static func _toggle(theme: Theme) -> void:
 
 static func _flat_primary(theme: Theme) -> void:
 	theme.set_type_variation("PrimaryFlat", "Button")
-	var fill := Color("426e20")
-	for state_name in ["normal", "hover", "pressed", "focus"]:
-		var box := StyleBoxFlat.new()
-		box.bg_color = lift_lstar(fill, 1.08) if state_name == "hover" or state_name == "focus" else fill
-		box.set_corner_radius_all(16)
-		box.content_margin_left = SIDE
-		box.content_margin_right = SIDE
-		if state_name == "pressed":
-			box.content_margin_top = PRESSED_TOP
-			box.content_margin_bottom = PRESSED_BOTTOM
-		else:
-			box.content_margin_top = FACE_TOP
-			box.content_margin_bottom = FACE_BOTTOM
-		theme.set_stylebox(state_name, "PrimaryFlat", box)
-	var disabled := _tex("%s/buttons/btn_soil_disabled.png" % UI, 32, 16, 32, 16)
-	_apply_kit_margins(disabled, "disabled")
-	disabled.expand_margin_bottom = 0
-	theme.set_stylebox("disabled", "PrimaryFlat", disabled)
-	theme.set_color("font_color", "PrimaryFlat", INK)
-	theme.set_color("font_hover_color", "PrimaryFlat", INK)
-	theme.set_color("font_pressed_color", "PrimaryFlat", INK)
-	theme.set_color("font_focus_color", "PrimaryFlat", INK)
-	theme.set_color("font_disabled_color", "PrimaryFlat", OUTLINE)
-	theme.set_color("font_outline_color", "PrimaryFlat", OUTLINE)
-	theme.set_constant("outline_size", "PrimaryFlat", 6)
+	_install_flat(theme, "PrimaryFlat", "primary")
 
 
 static func _shop_price(theme: Theme) -> void:

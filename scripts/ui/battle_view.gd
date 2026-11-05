@@ -211,7 +211,7 @@ func _build() -> void:
 	bar.add_child(_speed)
 	var skip_button := Button.new()
 	skip_button.name = "SkipButton"
-	skip_button.text = "Skip"
+	skip_button.text = "Skip battle"
 	skip_button.theme_type_variation = &"SecondaryButton"
 	skip_button.pressed.connect(skip)
 	bar.add_child(skip_button)
@@ -258,12 +258,11 @@ func _build() -> void:
 	results_column.add_child(_results_grid)
 	var dismiss := Button.new()
 	dismiss.name = "ResultsDismiss"
-	dismiss.text = "Back"
+	ShellTheme.paint(dismiss, "primary", "Back to farm")
 	dismiss.pressed.connect(func() -> void:
 		visible = false
 		dismissed.emit()
 	)
-	ShellTheme.pin_kit_height(dismiss)
 	results_column.add_child(dismiss)
 
 
@@ -490,21 +489,4 @@ func _fit_top_bar() -> void:
 		var button := find_child(node_name, true, false) as Button
 		if button == null:
 			continue
-		var label := button.text
-		if label == "":
-			label = node_name
-		var font := button.get_theme_font("font")
-		var px := button.get_theme_font_size("font_size")
-		if px < 1:
-			px = 28
-		var width := ShellTheme.kit_button_width(font, px, label)
-		button.custom_minimum_size = Vector2(width, float(ShellTheme.KIT_HEIGHT))
-		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
-			var src := button.get_theme_stylebox(state_name)
-			if src == null:
-				continue
-			var box := src.duplicate()
-			if box is StyleBox:
-				(box as StyleBox).expand_margin_bottom = 0
-			button.add_theme_stylebox_override(state_name, box)
+		ShellTheme.paint(button, "small", button.text)

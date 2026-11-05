@@ -23,8 +23,8 @@ const SHOP_ROW_GAP := 8.0
 const SHOP_PANEL_W := 480.0
 const SHOP_PAD := 16.0
 const SHOP_SCROLLBAR := 16.0
-const SHOP_PRICE_W := 128.0
-const SHOP_PRICE_H := 56.0
+const SHOP_PRICE_W := 120.0
+const SHOP_PRICE_H := 40.0
 static var _coin_glyph: Texture2D
 const SHOP_BADGE := 48.0
 const SHOP_GAP := 8.0
@@ -364,7 +364,7 @@ func _build() -> void:
 	_bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	_bar.z_index = 6
 	_bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	_bar.add_theme_constant_override("separation", int(NAV_GAP))
+	_bar.add_theme_constant_override("separation", 12)
 	add_child(_bar)
 	var scoop := Button.new()
 	scoop.name = "ScoopButton"
@@ -399,12 +399,13 @@ func _build() -> void:
 	settings_button.icon = GEAR_TEX
 	settings_button.expand_icon = true
 	settings_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	settings_button.custom_minimum_size = Vector2(64, 64)
+	ShellTheme.paint(settings_button, "gear")
+	settings_button.icon = GEAR_TEX
 	settings_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	settings_button.offset_left = -88
+	settings_button.offset_left = -72
 	settings_button.offset_top = 24
 	settings_button.offset_right = -24
-	settings_button.offset_bottom = 88
+	settings_button.offset_bottom = 72
 	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
 		settings_button.add_theme_stylebox_override(state_name, StyleBoxEmpty.new())
 	settings_button.pressed.connect(func() -> void: settings_requested.emit())
@@ -771,23 +772,10 @@ static func coin_glyph() -> Texture2D:
 
 
 func _fit_price_button(button: Button) -> void:
-	button.custom_minimum_size = Vector2(SHOP_PRICE_W, SHOP_PRICE_H)
-	button.size = Vector2(SHOP_PRICE_W, SHOP_PRICE_H)
-	button.add_theme_constant_override("icon_max_width", 24)
-	button.add_theme_constant_override("h_separation", 8)
-	button.expand_icon = true
-	var icon_ink := Color(1, 1, 1, 1)
+	ShellTheme.paint(button, "price")
+	var icon_ink := Color("150801")
 	for icon_color in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color", "icon_disabled_color"]:
 		button.add_theme_color_override(icon_color, icon_ink)
-	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var box := StyleBoxFlat.new()
-		box.bg_color = ShellTheme.PRICE_FACE
-		box.set_corner_radius_all(12)
-		box.content_margin_top = 4
-		box.content_margin_bottom = 4
-		box.content_margin_left = 10
-		box.content_margin_right = 10
-		button.add_theme_stylebox_override(state_name, box)
 
 
 func _shop_gap(width: float) -> Control:
@@ -883,76 +871,30 @@ func _any_ready() -> bool:
 func _paint_scoop(button: Button, ready: bool) -> void:
 	if button == null:
 		return
-	button.custom_minimum_size = Vector2(SCOOP_W, float(ShellTheme.KIT_HEIGHT))
-	button.size = button.custom_minimum_size
-	var fill := Color("426e20")
+	ShellTheme.paint(button, "primary", "Scoop the ripe ones")
+	if not ready:
+		return
 	var wave := sin(float(Time.get_ticks_msec()) / 1000.0 * TAU) * 0.5 + 0.5
 	var glow := Color("ffe14d", 0.55 + 0.45 * wave)
-	_paint_face(button, 28, Color("f8efda"), fill, ready, glow, false)
+	for state_name in ["normal", "hover", "pressed"]:
+		var box := button.get_theme_stylebox(state_name) as StyleBoxFlat
+		if box == null:
+			continue
+		box.border_color = glow
+		box.set_border_width_all(2)
 
 
 func _paint_tab(button: Button, which: String, locked: bool, icon: Texture2D, icon_px: int) -> void:
 	if button == null:
 		return
-	button.custom_minimum_size = Vector2(TAB_W, float(ShellTheme.KIT_HEIGHT))
-	button.size = button.custom_minimum_size
+	var selected := _nav_selected == which
 	button.icon = icon
 	button.expand_icon = icon != null
+	ShellTheme.paint(button, "nav_on" if selected else "nav", button.text, locked and not selected)
+	if icon != null and not locked:
+		button.custom_minimum_size.x += 32.0
 	if icon_px > 0:
 		button.add_theme_constant_override("icon_max_width", icon_px)
-	var selected := _nav_selected == which
-	var label := Color("150801") if selected or locked else Color("f8efda")
-	var fill := Color("6b4424")
-	if selected:
-		fill = Color("f8efda")
-	elif locked:
-		fill = Color("8a7f6c")
-	var lip := Color("ffe14d") if selected else Color(0, 0, 0, 0)
-	_paint_face(button, 24, label, fill, selected, lip, selected or locked)
-	if selected:
-		for state_name in ["normal", "hover", "pressed", "focus"]:
-			var box := button.get_theme_stylebox(state_name) as StyleBoxFlat
-			if box == null:
-				continue
-			box.set_border_width_all(4)
-			box.border_color = Color("ffe14d")
-
-
-func _paint_face(button: Button, px: int, label: Color, fill: Color, edged: bool, edge: Color, locked: bool) -> void:
-	var font := load(ShellTheme.FONT_PATH) as Font
-	if font != null:
-		button.add_theme_font_override("font", font)
-	button.add_theme_font_size_override("font_size", px)
-	button.add_theme_constant_override("outline_size", 0)
-	var hover := ShellTheme.lift_lstar(fill, 1.08)
-	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var box := StyleBoxFlat.new()
-		var face := fill
-		if not locked and (state_name == "hover" or state_name == "focus"):
-			face = hover
-		if state_name == "pressed" and not locked:
-			face = fill
-		box.bg_color = face
-		box.set_corner_radius_all(16)
-		box.content_margin_left = float(ShellTheme.SIDE)
-		box.content_margin_right = float(ShellTheme.SIDE)
-		if state_name == "pressed":
-			box.content_margin_top = float(ShellTheme.PRESSED_TOP)
-			box.content_margin_bottom = float(ShellTheme.PRESSED_BOTTOM)
-		else:
-			box.content_margin_top = float(ShellTheme.FACE_TOP)
-			box.content_margin_bottom = float(ShellTheme.FACE_BOTTOM)
-		if edged and state_name != "disabled":
-			box.set_border_width_all(2)
-			box.border_color = edge
-		button.add_theme_stylebox_override(state_name, box)
-		button.add_theme_color_override(_font_color_name(state_name), label)
-
-
-func _font_color_name(state_name: String) -> String:
-	if state_name == "normal":
-		return "font_color"
-	return "font_%s_color" % state_name
 
 
 func _layout_nav() -> void:
@@ -960,9 +902,10 @@ func _layout_nav() -> void:
 		return
 	var field_rect := field.get_global_rect()
 	var local := get_global_transform().affine_inverse() * field_rect.position
-	var width := SCOOP_W + NAV_GAP + TAB_W * 3.0 + NAV_GAP * 2.0
-	_bar.position = Vector2(local.x, size.y - NAV_BOTTOM - float(ShellTheme.KIT_HEIGHT))
-	_bar.size = Vector2(maxf(field_rect.size.x, width), float(ShellTheme.KIT_HEIGHT))
+	var width := _bar.get_combined_minimum_size().x
+	var bar_h := 48.0
+	_bar.position = Vector2(local.x + maxf(0.0, (field_rect.size.x - width) * 0.5), size.y - NAV_BOTTOM - bar_h)
+	_bar.size = Vector2(width, bar_h)
 
 
 func _lock_icon() -> Texture2D:

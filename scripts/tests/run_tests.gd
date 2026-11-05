@@ -42,6 +42,7 @@ func _process(_delta: float) -> bool:
 	if opened != null:
 		opened.visible = false
 	_assert_shell_chrome(_chrome)
+	_assert_round5(_chrome)
 	_assert_harvest_popup()
 	_assert_iso_hits()
 	if _pending_shop != null:
@@ -518,26 +519,20 @@ func _test_animations() -> void:
 	expect(variation != null and variation.base_font != null, "ShellTheme sets a font variation")
 	expect(variation != null and variation.base_font != null and str(variation.base_font.resource_path).ends_with("LilitaOne-Regular.ttf"), "theme font is Lilita One")
 	expect(variation != null and variation.spacing_glyph == 2, "caps tracking is 6 percent of 28")
-	var green := theme.get_stylebox("normal", "Button") as StyleBoxTexture
-	var soil := theme.get_stylebox("normal", "SecondaryButton") as StyleBoxTexture
-	var battle := theme.get_stylebox("normal", "BattleButton") as StyleBoxTexture
-	var danger := theme.get_stylebox("normal", "DangerButton") as StyleBoxTexture
+	var green := theme.get_stylebox("normal", "Button") as StyleBoxFlat
+	var soil := theme.get_stylebox("normal", "SecondaryButton") as StyleBoxFlat
+	var battle := theme.get_stylebox("normal", "BattleButton") as StyleBoxFlat
+	var danger := theme.get_stylebox("normal", "DangerButton") as StyleBoxFlat
 	var panel := theme.get_stylebox("panel", "Panel") as StyleBoxTexture
-	expect(green != null and green.texture != null and str(green.texture.resource_path).ends_with("btn_green_normal.png"), "primary button is the green kit")
-	expect(green != null and is_equal_approx(green.content_margin_top, 6.0) and is_equal_approx(green.content_margin_bottom, 20.0) and is_equal_approx(green.content_margin_left, 24.0), "green button face margins are 6 and 20")
-	expect(green != null and is_equal_approx(green.expand_margin_bottom, 0.0), "kit buttons do not shrink below 64")
-	expect(soil != null and soil.texture != null and str(soil.texture.resource_path).ends_with("btn_soil_normal.png"), "secondary button is the soil kit")
-	var option := theme.get_stylebox("normal", "OptionButton") as StyleBoxTexture
-	expect(option != null and option.texture != null and str(option.texture.resource_path).ends_with("btn_soil_normal.png"), "option rows stay soil so Resume is the one green")
-	expect(battle != null and battle.texture != null and str(battle.texture.resource_path).ends_with("btn_battle_normal.png"), "battle button is the battle kit")
-	expect(battle != null and is_equal_approx(battle.content_margin_left, 24.0), "battle label uses the same side inset as green")
-	expect(theme.get_icon("icon", "BattleButton") != null, "battle button theme carries the fist icon")
-	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var battle_box := theme.get_stylebox(state_name, "BattleButton")
-		expect(_battle_text_clears_lip(battle_box, state_name == "pressed"), "battle %s text stays above the red lip" % state_name)
-	var pressed := theme.get_stylebox("pressed", "Button") as StyleBoxTexture
-	expect(pressed != null and is_equal_approx(pressed.content_margin_top, 8.0) and is_equal_approx(pressed.content_margin_bottom, 18.0), "pressed green button margins are 8 and 18")
-	expect(danger != null and danger.texture != null and str(danger.texture.resource_path).ends_with("btn_danger_normal.png"), "quit button is the danger kit")
+	expect(green != null and green.bg_color.is_equal_approx(Color("426e20")), "primary button is the flat green")
+	expect(green != null and is_equal_approx(green.content_margin_left, 24.0), "primary side padding is 24")
+	expect(soil != null and soil.bg_color.is_equal_approx(Color("6b4424")), "secondary button is the flat soil")
+	var option := theme.get_stylebox("normal", "OptionButton") as StyleBoxFlat
+	expect(option != null and option.bg_color.is_equal_approx(Color("6b4424")), "option rows are flat soil")
+	expect(battle != null and battle is StyleBoxFlat, "battle button is flat")
+	expect(danger != null and danger.bg_color.is_equal_approx(Color("9b3a2e")), "quit button is the flat danger")
+	var pressed := theme.get_stylebox("pressed", "Button") as StyleBoxFlat
+	expect(pressed != null and pressed.shadow_offset == Vector2.ZERO, "pressed primary drops the shadow")
 	expect(panel != null and panel.texture_margin_left == 48, "panel frame uses the 48px slice")
 	var panel_import := FileAccess.get_file_as_string("res://assets/ui/panels/panel_frame.png.import")
 	var plot_import := FileAccess.get_file_as_string("res://assets/plots/plot_ready.png.import")
@@ -559,14 +554,14 @@ func _assert_shell_chrome(main: Node) -> void:
 	var play := main.find_child("PlayButton", true, false) as Button
 	expect(play != null and play.is_visible_in_tree() and play.text == "Play", "play is on the title")
 	if play != null:
-		var play_box := play.get_theme_stylebox("normal") as StyleBoxTexture
-		expect(play_box != null and play_box.texture != null and str(play_box.texture.resource_path).ends_with("btn_green_normal.png"), "play is the kit green button")
-		expect(str(play.theme_type_variation) == "", "play inherits the Button theme")
+		var play_box := play.get_theme_stylebox("normal") as StyleBoxFlat
+		expect(play_box != null and play_box.bg_color.is_equal_approx(Color("426e20")), "play is the flat primary")
+		expect(play.custom_minimum_size.y <= 48.5, "play is the compact primary")
 		var title_settings := main.find_child("TitleSettingsButton", true, false) as Button
-		var soil_box := title_settings.get_theme_stylebox("normal") as StyleBoxTexture if title_settings != null else null
-		expect(soil_box != null and play_box != null and is_equal_approx(play_box.content_margin_left, soil_box.content_margin_left) and is_equal_approx(play_box.content_margin_top, soil_box.content_margin_top) and is_equal_approx(play_box.content_margin_bottom, soil_box.content_margin_bottom), "play matches the settings button shape")
+		var soil_box := title_settings.get_theme_stylebox("normal") as StyleBoxFlat if title_settings != null else null
+		expect(soil_box != null and soil_box.bg_color.is_equal_approx(Color("6b4424")), "title settings is the flat secondary")
 	var title_quit := main.find_child("TitleQuitButton", true, false) as Button
-	expect(title_quit != null and str(title_quit.theme_type_variation) == "SecondaryButton", "title quit is the soil button")
+	expect(title_quit != null and title_quit.text == "Quit game", "title quit says Quit game")
 	expect(main.find_child("TitleMark", true, false) == null, "title does not repeat the name under the logo")
 	var logo := main.find_child("TitleLogo", true, false) as TextureRect
 	expect(logo != null and logo.texture != null and str(logo.texture.resource_path).ends_with("logo_title.png"), "title logo stays")
@@ -578,10 +573,9 @@ func _assert_shell_chrome(main: Node) -> void:
 		var scoop_box := scoop.get_theme_stylebox("normal") as StyleBoxFlat
 		expect(scoop_box != null and scoop_box.bg_color.is_equal_approx(Color("426e20")), "scoop stays the #426e20 primary")
 	var gear := main.find_child("SettingsButton", true, false) as Button
-	expect(gear != null and gear.text == "" and gear.custom_minimum_size == Vector2(64, 64), "farm settings is a 64px gear")
+	expect(gear != null and gear.text == "" and gear.custom_minimum_size == Vector2(48, 48), "farm settings is a 48px gear")
 	if gear != null and gear.icon != null:
 		expect(str(gear.icon.resource_path).ends_with("icon_gear.png"), "farm settings uses the gear icon")
-		expect(gear.get_theme_stylebox("normal") is StyleBoxEmpty, "farm settings has no soil chrome")
 	var status := main.find_child("Status", true, false) as Label
 	var host := main.find_child("ShakeHost", true, false) as Control
 	expect(status != null and host != null and status.get_parent() == host.get_parent(), "status sits with the field column")
@@ -619,16 +613,16 @@ func _assert_shell_chrome(main: Node) -> void:
 			expect(video_tab.modulate == Color.WHITE and audio_tab.modulate == Color.WHITE, "pause tabs are not dimmed with modulate")
 			var active_box := video_tab.get_theme_stylebox("normal") as StyleBoxFlat
 			var idle_box := audio_tab.get_theme_stylebox("normal") as StyleBoxFlat
-			expect(active_box != null and active_box.bg_color.is_equal_approx(Color("8a5a2b")) and active_box.border_width_bottom == 4, "active pause tab is soil with a green underline")
-			expect(idle_box != null and idle_box.bg_color.is_equal_approx(Color("5a3617")), "inactive pause tab is the dark soil fill")
+			expect(active_box != null and active_box.bg_color.is_equal_approx(Color("734d25")) and active_box.border_width_left == 3, "active pause tab is selected soil with a gold mark")
+			expect(idle_box != null and idle_box.bg_color.is_equal_approx(Color("2a1d12")), "inactive pause tab is the dark fill")
 			expect(video_tab.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "pause tab label is bone")
-			expect(audio_tab.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "inactive pause tab label is bone")
+			expect(audio_tab.get_theme_color("font_color").is_equal_approx(Color("b3a18c")), "inactive pause tab label is soil")
 		var reset_video: Button = null
 		for node in menu.find_children("*", "Button", true, false):
 			var candidate := node as Button
 			if candidate.text == "Reset video":
 				reset_video = candidate
-		expect(reset_video != null and is_equal_approx(reset_video.custom_minimum_size.x, 280.0), "reset video is 280px")
+		expect(reset_video != null and reset_video.custom_minimum_size.y <= 36.5, "reset video is the small tier")
 		if reset_video != null:
 			expect(reset_video.size_flags_horizontal != Control.SIZE_EXPAND_FILL, "reset video is not full width")
 		var resolution := menu.find_child("Resolution", true, false) as OptionButton
@@ -641,13 +635,15 @@ func _assert_shell_chrome(main: Node) -> void:
 	var quit_button := main.find_child("QuitButton", true, false) as Button
 	expect(quit_button != null, "quit button exists")
 	if quit_button != null:
-		var quit_box := quit_button.get_theme_stylebox("normal") as StyleBoxTexture
-		expect(quit_box != null and quit_box.texture != null and str(quit_box.texture.resource_path).ends_with("btn_danger_normal.png"), "quit uses the danger button")
+		var quit_box := quit_button.get_theme_stylebox("normal") as StyleBoxFlat
+		expect(quit_box != null and quit_box.bg_color.is_equal_approx(Color("9b3a2e")), "quit uses the flat danger button")
+		expect(quit_button.text == "Quit game", "quit says Quit game")
 	var resume := main.find_child("SettingsClose", true, false) as Button
 	expect(resume != null, "resume button exists")
 	if resume != null:
-		var resume_box := resume.get_theme_stylebox("normal") as StyleBoxTexture
-		expect(resume_box != null and resume_box.texture != null and str(resume_box.texture.resource_path).ends_with("btn_green_normal.png"), "resume uses the green button")
+		var resume_box := resume.get_theme_stylebox("normal") as StyleBoxFlat
+		expect(resume_box != null and resume_box.bg_color.is_equal_approx(Color("426e20")), "resume uses the flat primary")
+		expect(resume.text == "Resume", "resume stays Resume")
 	var crew := main.find_child("CrewCard", true, false)
 	expect(crew != null, "crew card exists")
 	if crew != null:
@@ -1239,7 +1235,7 @@ func _test_juice() -> void:
 		var cue := table.get_cue(event_name)
 		expect(cue != null and String(cue.bus) == str(buses[event_name]), "bus for " + str(event_name))
 	var music := table.get_cue(SoundTable.MUSIC)
-	expect(music != null and music.loop and music.stream != null and music.stream.get_length() >= 8.0, "music bed is a loop of at least eight seconds")
+	expect(music != null and music.loop and music.stream != null and music.stream.get_length() >= 60.0, "music bed is a loop of at least sixty seconds")
 	expect(music != null and music.stream is AudioStreamOggVorbis, "music bed is an ogg")
 	expect(absf(linear_to_db(GameSettings.defaults().music) + 12.0) < 0.05, "default music bus is about -12 dB")
 	var ambience := table.get_cue(SoundTable.AMBIENCE)
@@ -1334,12 +1330,10 @@ func _battle_text_clears_lip(box: StyleBox, _pressed: bool = false) -> bool:
 func _test_critic_ui() -> void:
 	var theme := ShellTheme.build(28)
 	var flat := theme.get_stylebox("normal", "PrimaryFlat") as StyleBoxFlat
-	var flat_off := theme.get_stylebox("disabled", "PrimaryFlat") as StyleBoxTexture
+	var flat_off := theme.get_stylebox("disabled", "PrimaryFlat") as StyleBoxFlat
 	expect(flat != null and flat.bg_color.is_equal_approx(Color("426e20")), "primary flat fill is #426e20")
 	expect(theme.get_color("font_color", "PrimaryFlat").is_equal_approx(Color("f8efda")), "primary flat label is bone")
-	expect(flat_off != null and flat_off.texture != null and str(flat_off.texture.resource_path).ends_with("btn_soil_disabled.png"), "primary flat disabled uses the kit soil texture")
-	if flat_off != null:
-		expect(is_equal_approx(flat_off.expand_margin_bottom, 0.0), "primary flat disabled does not shrink the face")
+	expect(flat_off != null and flat_off.bg_color.is_equal_approx(Color("8a7f6c")), "primary flat disabled is the grey face")
 	expect(theme.get_color("font_disabled_color", "PrimaryFlat").is_equal_approx(Color("150801")), "primary flat disabled label is ink")
 	expect(theme.get_color("font_color", "LockLine").is_equal_approx(Color("ffe14d")), "lock line is gold")
 	var title_font := theme.get_font("font", "TitleMark") as FontVariation
@@ -1404,17 +1398,10 @@ func _test_critic_ui() -> void:
 	expect(saw_stats, "lab stats are title case with a middle dot")
 	expect(not saw_tail, "unlocked lab cost does not repeat already in the dirt")
 	var research := lab.find_child("Research_tart_rot", true, false) as Button
-	expect(research != null and str(research.theme_type_variation) == "PrimaryFlat", "research uses primary flat")
-	var btn_font := theme.get_font("font", "Button")
-	var btn_px := theme.get_font_size("font_size", "Button")
-	expect(
-		is_equal_approx(research.custom_minimum_size.x, ShellTheme.kit_button_width(btn_font, btn_px, "Research")),
-		"research button width is label plus 48 got %s want %s"
-		% [str(research.custom_minimum_size.x), str(ShellTheme.kit_button_width(btn_font, btn_px, "Research"))]
-	)
-	expect(research.size_flags_horizontal == Control.SIZE_SHRINK_CENTER, "research button does not stretch full width")
-	expect(is_equal_approx(research.custom_minimum_size.y, float(ShellTheme.KIT_HEIGHT)), "research button is 64px tall")
-	expect(research.get_theme_color("font_color", "PrimaryFlat").is_equal_approx(Color("f8efda")), "research label uses kit bone")
+	expect(research != null and research.get_theme_stylebox("normal") is StyleBoxFlat, "research is a flat button")
+	expect(research != null and research.custom_minimum_size.y <= 36.5, "research is the small tier")
+	expect(research != null and research.size_flags_horizontal == Control.SIZE_SHRINK_CENTER, "research button does not stretch full width")
+	expect(research != null and research.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "research label uses bone")
 	var crew_title := lab.find_child("PanelHeader", true, false)
 	for node in lab.find_children("*", "Label", true, false):
 		var label := node as Label
@@ -1464,7 +1451,7 @@ func _test_critic_ui() -> void:
 	battle.size = Vector2(1920, 1080)
 	battle.begin(parked_catalog, parked_settings, {"outcome": "", "tick_seconds": 0.25, "rally_cd": 0.0, "cheer_cd": 0.0}, "Grubhollow")
 	var rally := battle.find_child("RallyButton", true, false) as Button
-	expect(rally != null and is_equal_approx(rally.custom_minimum_size.y, float(ShellTheme.KIT_HEIGHT)), "battle top bar buttons are 64px tall")
+	expect(rally != null and rally.custom_minimum_size.y <= 36.5, "battle top bar buttons are the small tier")
 	expect(rally != null and is_equal_approx(rally.get_theme_stylebox("normal").expand_margin_bottom, 0.0), "battle top bar face is not shrunk")
 	_pending_battle = battle
 	var rebirth := RebirthCard.new()
@@ -1557,9 +1544,9 @@ func _assert_crew_layout(crew: CrewCard) -> void:
 		if button.get_parent() is Container:
 			(button.get_parent() as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
 		var rect := button.get_global_rect()
-		expect(rect.size.x >= 63.5 and rect.size.y >= 63.5, "stepper button is 64px got " + str(rect.size))
+		expect(button.custom_minimum_size.x <= 36.5 and button.custom_minimum_size.y <= 36.5, "stepper button is 36px got " + str(button.custom_minimum_size))
 		expect(button.get_theme_stylebox("normal") is StyleBoxFlat, "stepper is a round flat button")
-		expect(button.get_theme_font_size("font_size") == 20, "stepper glyph is 20px")
+		expect(button.get_theme_font_size("font_size") == 22, "stepper glyph is 22px")
 		expect(button.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "stepper glyph is bone")
 		var step_font := button.get_theme_font("font")
 		var step_path := step_font.resource_path if step_font != null else ""
@@ -1618,9 +1605,8 @@ func _assert_pause_layer(main: Node) -> void:
 	var quit := menu.find_child("QuitButton", true, false) as Button
 	if resume != null and quit != null and resume.get_parent() is Container:
 		(resume.get_parent() as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
-		expect(absf(resume.size.x - quit.size.x) <= 1.0, "resume and quit match widths")
-		expect(quit.get_global_rect().position.x > resume.get_global_rect().position.x, "quit sits to the right of resume")
-		expect(resume.get_global_rect().size.y >= 63.5 and quit.get_global_rect().size.y >= 63.5, "pause footer buttons are 64px")
+		expect(resume.get_global_rect().position.x > quit.get_global_rect().position.x, "resume sits to the right of quit")
+		expect(resume.custom_minimum_size.y <= 48.5 and quit.custom_minimum_size.y <= 48.5, "pause footer buttons are compact")
 		if card != null:
 			expect(quit.get_global_rect().end.x <= card.get_global_rect().end.x - 20.0, "resume and quit sit on the right")
 	var dim := menu.find_child("SettingsDim", true, false) as ColorRect
@@ -1645,9 +1631,7 @@ func _assert_kit_buttons() -> void:
 		expect(button != null, node_name + " exists for kit height")
 		if button == null:
 			continue
-		expect(button.custom_minimum_size.y >= 63.5, node_name + " kit height is 64")
-		if button.is_visible_in_tree():
-			expect(button.get_global_rect().size.y >= 63.5, node_name + " is 64px tall got " + str(button.get_global_rect().size.y))
+		expect(button.custom_minimum_size.y <= 48.5 and button.custom_minimum_size.y >= 39.5, node_name + " is a compact tier")
 	var title_bg := _chrome.find_child("TitleBackground", true, false) as ColorRect
 	var farm_bg := _chrome.find_child("Background", true, false) as ColorRect
 	expect(title_bg != null and farm_bg != null and title_bg.color.is_equal_approx(farm_bg.color) and title_bg.color.is_equal_approx(ShellTheme.SCENE_BG), "title and farm share one dark background")
@@ -1673,7 +1657,7 @@ func _assert_kit_buttons() -> void:
 		expect(results_dim != null and results_dim.color.is_equal_approx(ShellTheme.SCRIM), "results scrim is 60 percent #0d0805")
 		for node_name in ["RallyButton", "CheerButton", "SpeedButton", "SkipButton", "ResultsDismiss"]:
 			var button := _pending_battle.find_child(node_name, true, false) as Button
-			expect(button != null and button.get_global_rect().size.y >= 63.5, node_name + " is 64px tall got " + str(button.get_global_rect().size if button != null else Vector2.ZERO))
+			expect(button != null and button.custom_minimum_size.y <= 48.5, node_name + " is compact got " + str(button.custom_minimum_size if button != null else Vector2.ZERO))
 		var results_title := _pending_battle.find_child("ResultsTitle", true, false) as Label
 		expect(results_title != null and results_title.get_theme_font_size("font_size") == 28, "results title is Lilita 28")
 		var grid := _pending_battle.find_child("ResultsGrid", true, false) as GridContainer
@@ -1683,13 +1667,13 @@ func _assert_kit_buttons() -> void:
 		var later := _pending_rebirth.find_child("RebirthClose", true, false) as Button
 		if again != null and later != null and again.get_parent() is Container:
 			(again.get_parent() as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
-		expect(again != null and absf(again.get_global_rect().size.x - 160.0) <= 1.0 and again.get_global_rect().size.y >= 63.5, "rebirth button is 160 by 64")
-		expect(later != null and absf(later.get_global_rect().size.x - 160.0) <= 1.0 and later.get_global_rect().size.y >= 63.5, "not yet is 160 by 64")
+		expect(again != null and again.text == "Rebirth now" and again.custom_minimum_size.y <= 48.5, "rebirth now is the compact primary")
+		expect(later != null and later.text == "Not yet" and later.custom_minimum_size.y <= 48.5, "not yet is the compact secondary")
 		if again != null and later != null:
 			expect(again.get_global_rect().position.x > later.get_global_rect().position.x, "rebirth sits to the right of not yet")
 		var spend := _pending_rebirth.find_child("RebirthBuy_old_soil", true, false) as Button
 		expect(spend != null and spend.text == "Spend 1 eye", "rebirth spend says 1 eye")
-		expect(spend != null and absf(spend.custom_minimum_size.x - 160.0) <= 1.0, "rebirth spend is 160px")
+		expect(spend != null and spend.custom_minimum_size.y <= 36.5, "rebirth spend is the small tier")
 		expect(spend != null and spend.size_flags_horizontal != Control.SIZE_EXPAND_FILL, "rebirth spend is not full width")
 		var fade := _pending_rebirth.find_child("RebirthFade", true, false) as Control
 		expect(fade != null and fade.mouse_filter == Control.MOUSE_FILTER_IGNORE, "rebirth list fades instead of hard clipping")
@@ -1849,7 +1833,7 @@ func _assert_harvest_popup() -> void:
 		expect(pricey_box != null, "disabled shop price has a style")
 		expect(pricey.get_theme_color("font_disabled_color").is_equal_approx(Color("150801")), "disabled shop price label is ink")
 		expect(pricey.get_theme_color("icon_disabled_color").a == 1.0, "disabled shop coin is full opacity")
-		expect(pricey.get_theme_constant("icon_max_width") == 24, "disabled shop coin is 24px")
+		expect(pricey.get_theme_constant("icon_max_width") == 20, "disabled shop coin is 20px")
 	shop_state.coins = 200.0
 	shop_state.brains = 0.0
 	expect(Farm.can_buy(shipped, shop_state, "extra_plot"), "200 coins can buy extra plot")
@@ -1859,11 +1843,11 @@ func _assert_harvest_popup() -> void:
 	if buy != null and Farm.can_buy(shipped, shop_state, "extra_plot"):
 		expect(str(buy.theme_type_variation) == "ShopPriceButton", "shop price uses ShopPriceButton got " + str(buy.theme_type_variation))
 		expect(buy.text.find("Buy") < 0, "shop price button does not say Buy")
-		expect(is_equal_approx(buy.custom_minimum_size.x, 128.0) and is_equal_approx(buy.custom_minimum_size.y, 56.0), "shop price button is 128 by 56")
+		expect(buy.custom_minimum_size.y <= 40.5 and buy.custom_minimum_size.x >= 104.0, "shop price button is the price tier")
 		var face := buy.get_theme_stylebox("normal") as StyleBoxFlat
 		expect(face != null and face.bg_color.is_equal_approx(Color("8a7f6c")), "shop price face is one #8a7f6c fill")
-		expect(buy.get_theme_constant("icon_max_width") == 24, "shop coin is 24px")
-		expect(buy.get_theme_constant("h_separation") == 8, "shop coin has an 8px gap")
+		expect(buy.get_theme_constant("icon_max_width") == 20, "shop coin is 20px")
+		expect(buy.get_theme_constant("h_separation") == 6, "shop coin has a 6px gap")
 		expect(buy.expand_icon, "shop coin expands to the icon slot")
 		expect(buy.get_theme_color("icon_normal_color").a == 1.0, "shop coin is full opacity")
 		expect(buy.icon != null and buy.icon.get_width() < 100 and buy.icon.get_width() > 40, "shop coin texture is trimmed to the glyph got %s" % str(buy.icon.get_width() if buy.icon != null else 0))
@@ -1943,16 +1927,16 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 			(row as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
 		var row_w := row.size.x
 		expect(row_w >= list_w - 1.0, "shop row spans list width for " + id)
-		expect(button.size.x <= FarmView.SHOP_PRICE_W + 1.0, "price button width for " + id)
+		expect(button.custom_minimum_size.y <= FarmView.SHOP_PRICE_H + 1.0, "price button height for " + id)
 		expect(button.position.x + button.size.x <= row_w + 1.0, "price inside row for " + id)
 		expect(button.position.x + button.size.x <= row_w - FarmView.SHOP_PAD + 1.0, "price has row right margin for " + id)
 		var rect := button.get_global_rect()
 		if scroll != null:
 			expect(rect.end.x <= safe_right + 1.5, "price button clears scroll right edge for " + id)
 		if aligned_x < 0.0:
-			aligned_x = rect.position.x
+			aligned_x = rect.end.x
 		else:
-			expect(absf(rect.position.x - aligned_x) <= 1.5, "price buttons share one column for " + id)
+			expect(absf(rect.end.x - aligned_x) <= 1.5, "price buttons share a right edge for " + id)
 		var icon := row.find_child("ShopIcon", true, false) as Control
 		var text_col := row.find_child("ShopTextColumn", true, false) as Control
 		expect(icon != null and text_col != null, "shop icon and text column for " + id)
@@ -2045,31 +2029,35 @@ func _test_playtest() -> void:
 	expect(again != null and not again.tutorial_done and again.tutorial_step == 3, "version 5 keeps the tutorial step")
 	var old := Farm.from_dict(cat, {"version": 4, "brains": 1, "coins": 1, "plots": []})
 	expect(old != null and old.tutorial_done, "a version 4 save does not restart the tutorial")
-	if _chrome == null:
+
+
+func _assert_round5(host: Node) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "" or host == null:
 		return
-	var scoop := _chrome.find_child("ScoopButton", true, false) as Button
-	var raid := _chrome.find_child("RaidButton", true, false) as Button
-	var crew := _chrome.find_child("CrewButton", true, false) as Button
-	var rebirth := _chrome.find_child("RebirthButton", true, false) as Button
+	var scoop := host.find_child("ScoopButton", true, false) as Button
+	var raid := host.find_child("RaidButton", true, false) as Button
+	var crew := host.find_child("CrewButton", true, false) as Button
+	var rebirth := host.find_child("RebirthButton", true, false) as Button
 	expect(scoop != null and raid != null and crew != null and rebirth != null, "bottom nav buttons exist")
 	if scoop == null:
 		return
 	var scoop_box := scoop.get_theme_stylebox("normal")
 	expect(scoop_box.content_margin_left >= 24.0 and scoop_box.content_margin_right >= 24.0, "scoop side padding is at least 24px")
-	expect(is_equal_approx(scoop.custom_minimum_size.x, 320.0) and scoop.custom_minimum_size.y >= 64.0, "scoop is 320 by 64")
-	expect(scoop.get_theme_font_size("font_size") == 28, "scoop label is 28px")
+	expect(scoop.custom_minimum_size.y <= 48.5 and scoop.custom_minimum_size.x >= 128.0, "scoop is the compact primary")
+	expect(scoop.get_theme_font_size("font_size") == 22, "scoop label is Lilita 22")
 	var scoop_font := scoop.get_theme_font("font")
-	var scoop_text := scoop_font.get_string_size(scoop.text, HORIZONTAL_ALIGNMENT_CENTER, -1, 28).x
-	expect((scoop.custom_minimum_size.x - scoop_text) * 0.5 >= 24.0, "measured scoop side padding is at least 24px")
+	var scoop_text := scoop_font.get_string_size(scoop.text, HORIZONTAL_ALIGNMENT_CENTER, -1, 22).x
+	expect(scoop.custom_minimum_size.x + 0.5 >= scoop_text + scoop_box.content_margin_left + scoop_box.content_margin_right, "scoop label fits the button")
 	var scoop_fill := (scoop.get_theme_stylebox("normal") as StyleBoxFlat).bg_color
 	expect(scoop_fill.is_equal_approx(Color("426e20")), "scoop fill stays #426e20")
 	for tab in [raid, crew, rebirth]:
-		expect(is_equal_approx(tab.custom_minimum_size.x, 220.0) and tab.custom_minimum_size.y >= 64.0, tab.name + " is 220 by 64")
-		expect(tab.get_theme_font_size("font_size") == 24, tab.name + " label is 24px")
+		expect(tab.custom_minimum_size.y <= 40.5 and tab.custom_minimum_size.x >= 96.0, tab.name + " is the nav tier")
+		expect(tab.get_theme_font_size("font_size") == 18, tab.name + " label is 18px")
 		var tab_box: StyleBox = tab.get_theme_stylebox("normal")
-		expect(tab_box.content_margin_left >= 24.0 and tab_box.content_margin_right >= 24.0, tab.name + " side padding is at least 24px")
+		expect(tab_box.content_margin_left >= 16.0 and tab_box.content_margin_right >= 16.0, tab.name + " side padding is the nav pad")
 	expect(raid.icon != null, "raid tab shows the fist")
-	var view := _chrome.find_child("FarmView", true, false) as FarmView
+	var view := host.find_child("FarmView", true, false) as FarmView
 	if view != null:
 		view.set_nav_selected("crew")
 		var selected := (crew.get_theme_stylebox("normal") as StyleBoxFlat).bg_color
@@ -2093,7 +2081,8 @@ func _test_playtest() -> void:
 		var stay_rect := stay.get_global_rect()
 		expect(march_rect.end.x <= 1528.5 and march_rect.end.y <= 908.5, "march stays inside the raid card got " + str(march_rect))
 		expect(stay_rect.end.x <= 1528.5 and stay_rect.end.y <= 908.5, "stay home stays inside the raid card got " + str(stay_rect))
-		expect(march.custom_minimum_size.y >= 64.0 and stay.custom_minimum_size.y >= 64.0, "raid footer buttons are 64px")
+		expect(march.custom_minimum_size.y <= 48.5 and stay.custom_minimum_size.y <= 48.5, "raid footer buttons are compact")
+		expect(stay.text == "Stay home", "stay home label stays")
 		expect(march.disabled, "an empty squad cannot march")
 	var hint := picker.find_child("SquadHint", true, false) as Label
 	expect(hint != null and hint.visible and hint.text == "Add a crew member to march.", "empty squad hint is shown")
@@ -2106,7 +2095,67 @@ func _test_playtest() -> void:
 		var locked_box := locked.get_theme_stylebox("disabled") as StyleBoxFlat
 		expect(locked_box != null and not locked_box.bg_color.is_equal_approx(Color("ffe14d")), "locked town fill is not yellow")
 	expect(lock_line != null and lock_line.get_theme_color("font_color").is_equal_approx(Color("b3a18c")), "lock line is soil not gold")
+	expect(grub.custom_minimum_size.y <= 44.5, "town rows are 44px")
+	var stepper := picker.find_child("SquadPlus_shambler_russet", true, false) as Button
+	expect(stepper != null and stepper.custom_minimum_size.y <= 36.5, "raid steppers are 36px")
+	_assert_flat_buttons(picker)
+	_assert_labels_fit(picker)
+	for window in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]:
+		picker.size = window
+		picker.notification(Control.NOTIFICATION_RESIZED)
+		var modal := picker.find_child("RaidCard", true, false) as Control
+		expect(modal != null and modal.get_global_rect().end.x <= picker.get_global_rect().end.x + 1.0 and modal.get_global_rect().end.y <= picker.get_global_rect().end.y + 1.0, "raid card stays inside %s" % str(window))
+		if modal == null:
+			continue
+		for node in modal.find_children("*", "Control", true, false):
+			var control := node as Control
+			if not control.visible or _inside_scroll(control):
+				continue
+			var rect := control.get_global_rect()
+			if rect.size.x < 1.0 or rect.size.y < 1.0:
+				continue
+			var bounds := modal.get_global_rect().grow(2.0)
+			expect(bounds.encloses(rect), "%s stays inside the raid card at %s got %s" % [control.name, str(window), str(rect)])
 	picker.queue_free()
+	_assert_flat_buttons(host)
+	_assert_labels_fit(host)
+
+
+func _inside_scroll(node: Node) -> bool:
+	var parent := node.get_parent()
+	while parent != null:
+		if parent is ScrollContainer:
+			return true
+		parent = parent.get_parent()
+	return false
+
+
+func _assert_flat_buttons(root_node: Node) -> void:
+	if root_node == null:
+		return
+	for node in root_node.find_children("*", "Button", true, false):
+		var button := node as Button
+		for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+			expect(not (button.get_theme_stylebox(state_name) is StyleBoxTexture), button.name + " " + state_name + " is not a texture style")
+
+
+func _assert_labels_fit(root_node: Node) -> void:
+	if root_node == null:
+		return
+	for node in root_node.find_children("*", "Button", true, false):
+		var button := node as Button
+		if button.text == "" or button is OptionButton or button is CheckButton:
+			continue
+		var font := button.get_theme_font("font")
+		var px := button.get_theme_font_size("font_size")
+		var box := button.get_theme_stylebox("normal")
+		if font == null or box == null or px < 1:
+			continue
+		var text_w := font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_CENTER, -1, px).x
+		var pad := box.content_margin_left + box.content_margin_right
+		var extra := 32.0 if button.icon != null and button.custom_minimum_size.x > button.custom_minimum_size.y + 8.0 else 0.0
+		var width := maxf(button.custom_minimum_size.x, button.size.x)
+		expect(text_w + pad + extra <= width + 1.0, button.name + " label fits got text %s pad %s width %s" % [str(text_w), str(pad), str(width)])
 
 
 func _has_size(rows: Array[Vector2i], x: int, y: int) -> bool:

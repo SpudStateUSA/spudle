@@ -127,7 +127,7 @@ func _build() -> void:
 		button.name = "Tab_" + tab_name
 		button.text = tab_name.capitalize()
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ShellTheme.pin_kit_height(button)
+		ShellTheme.paint(button, "tab")
 		button.pressed.connect(show_tab.bind(tab_name))
 		tabs.add_child(button)
 		tab_buttons[tab_name] = button
@@ -152,27 +152,23 @@ func _build() -> void:
 	actions.name = "SettingsActions"
 	actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	actions.alignment = BoxContainer.ALIGNMENT_END
-	actions.add_theme_constant_override("separation", 8)
+	actions.add_theme_constant_override("separation", 12)
 	column.add_child(actions)
+	var quit := Button.new()
+	quit.name = "QuitButton"
+	ShellTheme.paint(quit, "danger", "Quit game")
+	quit.pressed.connect(func() -> void: quit_requested.emit())
+	actions.add_child(quit)
 	var replay := Button.new()
 	replay.name = "ReplayTutorial"
-	replay.text = "Replay"
-	ShellTheme.pin_kit_height(replay, 160)
+	ShellTheme.paint(replay, "secondary", "Replay tutorial")
 	replay.pressed.connect(func() -> void: replay_requested.emit())
 	actions.add_child(replay)
 	var close := Button.new()
 	close.name = "SettingsClose"
-	close.text = "Resume"
-	ShellTheme.pin_kit_height(close, 160)
+	ShellTheme.paint(close, "primary", "Resume")
 	close.pressed.connect(func() -> void: closed.emit())
 	actions.add_child(close)
-	var quit := Button.new()
-	quit.name = "QuitButton"
-	quit.text = "Quit"
-	quit.theme_type_variation = &"DangerButton"
-	ShellTheme.pin_kit_height(quit, 160)
-	quit.pressed.connect(func() -> void: quit_requested.emit())
-	actions.add_child(quit)
 
 
 func _fill() -> void:
@@ -341,10 +337,10 @@ func _fit_key_chip(button: Button) -> void:
 	for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
 		button.add_theme_color_override(color_name, ShellTheme.INK)
 	button.add_theme_constant_override("outline_size", 0)
-	var font := button.get_theme_font("font")
-	var px := button.get_theme_font_size("font_size")
-	if px < 1:
-		px = 18
+	var font := ShellTheme.body_font(700)
+	button.add_theme_font_override("font", font)
+	var px := 18
+	button.add_theme_font_size_override("font_size", px)
 	var text_w := 0.0
 	if font != null:
 		text_w = font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
@@ -405,8 +401,8 @@ func _labeled(label_text: String, control: Control) -> void:
 	label.add_theme_color_override("font_color", Color("f0e2c8"))
 	row.add_child(label)
 	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if control is Button:
-		ShellTheme.pin_kit_height(control)
+	if control is Button and not (control is OptionButton):
+		ShellTheme.paint(control as Button, "small")
 	row.add_child(control)
 	content.add_child(row)
 
@@ -414,42 +410,20 @@ func _labeled(label_text: String, control: Control) -> void:
 func _paint_tabs() -> void:
 	for key in tab_buttons.keys():
 		var button := tab_buttons[key] as Button
-		var active := str(key) == tab
-		button.modulate = Color.WHITE
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color("8a5a2b") if active else Color("5a3617")
-		box.set_corner_radius_all(8)
-		box.content_margin_left = 16
-		box.content_margin_right = 16
-		box.content_margin_top = 10
-		box.content_margin_bottom = 10
-		if active:
-			box.border_color = Color("7fc24a")
-			box.border_width_bottom = 4
-		for state_name in ["normal", "hover", "pressed", "focus", "disabled"]:
-			button.add_theme_stylebox_override(state_name, box)
-		for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
-			button.add_theme_color_override(color_name, Color("f8efda"))
-		button.add_theme_color_override("font_outline_color", Color("150801"))
-		button.add_theme_constant_override("outline_size", 6)
+		ShellTheme.paint(button, "tab_on" if str(key) == tab else "tab", button.text)
 
 
 func _reset(label_text: String, on_reset: Callable, width: float = -1.0) -> void:
 	var button := Button.new()
 	button.text = label_text
-	button.theme_type_variation = &"SecondaryButton"
+	ShellTheme.paint(button, "small", label_text)
 	button.pressed.connect(func() -> void:
 		on_reset.call()
 		changed.emit()
 		call_deferred("_fill")
 	)
-	if width > 0.0:
-		button.custom_minimum_size = Vector2(width, float(ShellTheme.KIT_HEIGHT))
-		button.size_flags_horizontal = Control.SIZE_SHRINK_END
-		var row := HBoxContainer.new()
-		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.alignment = BoxContainer.ALIGNMENT_END
-		row.add_child(button)
-		content.add_child(row)
-		return
-	content.add_child(button)
+	var row := HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_child(button)
+	content.add_child(row)

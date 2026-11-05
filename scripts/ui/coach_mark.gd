@@ -22,8 +22,8 @@ func _ready() -> void:
 	_card = Panel.new()
 	_card.name = "CoachCard"
 	_card.position = Vector2(24, 248)
-	_card.custom_minimum_size = Vector2(760, 88)
-	_card.size = Vector2(760, 88)
+	_card.custom_minimum_size = Vector2(920, 88)
+	_card.size = Vector2(920, 88)
 	var face := StyleBoxFlat.new()
 	face.bg_color = Color("1a120b")
 	face.border_color = Color("734d25")
@@ -38,16 +38,15 @@ func _ready() -> void:
 	_line = Label.new()
 	_line.name = "CoachLine"
 	_line.position = Vector2(16, 12)
-	_line.size = Vector2(580, 64)
+	_line.size = Vector2(560, 64)
 	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	ShellTheme.style_body(_line, 22, true, Color("f8efda"))
 	_card.add_child(_line)
 	var skip := Button.new()
 	skip.name = "CoachSkip"
-	skip.text = "Skip"
-	skip.position = Vector2(620, 20)
-	skip.custom_minimum_size = Vector2(112, 48)
+	ShellTheme.paint(skip, "ghost", "Skip tutorial")
+	skip.position = Vector2(740, 26)
 	skip.pressed.connect(func() -> void: skipped.emit())
 	_card.add_child(skip)
 

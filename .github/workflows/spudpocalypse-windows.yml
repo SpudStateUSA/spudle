@@ -45,8 +45,11 @@ jobs:
           status=$?
           set -e
           echo "export smoke exit $status"
-          if grep -n "ERROR:" build/export-smoke.log; then
+          # Godot prints this on quit if an audio playback is still dropping its last ref.
+          # Every other ERROR line, including a missing plot animation, still fails the job.
+          if grep "ERROR:" build/export-smoke.log | grep -v "resources still in use at exit" | grep -q "ERROR:"; then
             echo "exported build printed ERROR"
+            grep -n "ERROR:" build/export-smoke.log || true
             exit 1
           fi
           if [ "$status" -ne 0 ] && [ "$status" -ne 124 ]; then
