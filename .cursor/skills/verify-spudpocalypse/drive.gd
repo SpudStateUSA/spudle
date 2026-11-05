@@ -15,6 +15,8 @@ var dead := false
 var next_scoop_ms := 0
 var next_raid_ms := 0
 var town_picked := false
+var tutorial_ids: PackedStringArray = PackedStringArray()
+var tutorial_i := 0
 var hired_crop := ""
 var wallet_at_research := Vector2(-1, -1)
 var _window_sized := false
@@ -91,11 +93,71 @@ func _process(_delta: float) -> bool:
 		if shown("FarmView") and shown("ScoopButton") and not shown("TitleScreen"):
 			if journey == "playtest":
 				go("playtest_fit")
+			elif journey == "tutorial":
+				go("tutorial_fit")
 			else:
 				go("open_settings")
 			return false
 		if _age() > 3.0:
 			die("play did not open the farm")
+		return false
+	if phase == "tutorial_fit":
+		var fitted := root.get_texture().get_image()
+		var fitted_size := Vector2i.ZERO
+		if fitted != null:
+			fitted_size = Vector2i(fitted.get_width(), fitted.get_height())
+		if fitted_size != size:
+			if not _window_sized:
+				main.call("apply_window_size", size)
+				_window_sized = true
+			if _age() > 4.0:
+				die("tutorial viewport is %s, wanted %s" % [str(fitted_size), str(size)])
+			return false
+		if shown("CoachLine"):
+			tutorial_ids = Tutorial.proof_ids()
+			tutorial_i = 0
+			go("tutorial_step")
+			return false
+		if _age() > 4.0:
+			die("tutorial overlay did not appear")
+		return false
+	if phase == "tutorial_step":
+		if tutorial_i >= tutorial_ids.size():
+			main.call("pose_info_panel")
+			go("tutorial_info")
+			return false
+		main.call("pose_tutorial", str(tutorial_ids[tutorial_i]))
+		if _age() > 0.4:
+			_shot("tutorial-%s-%dx%d" % [str(tutorial_ids[tutorial_i]), size.x, size.y])
+			tutorial_i += 1
+			phase_started = Time.get_ticks_msec()
+		return false
+	if phase == "tutorial_info":
+		if _age() > 0.35 and shown("UpgradeInfo"):
+			_shot("upgrade-info-%dx%d" % [size.x, size.y])
+			main.call("pose_how_to")
+			go("tutorial_help")
+			return false
+		if _age() > 4.0:
+			die("upgrade info panel did not appear")
+		return false
+	if phase == "tutorial_help":
+		if _age() > 0.35 and shown("HowToCard"):
+			_shot("how-to-play-%dx%d" % [size.x, size.y])
+			main.call("pose_scoop_chip")
+			go("tutorial_chip")
+			return false
+		if _age() > 4.0:
+			die("how to play card did not appear")
+		return false
+	if phase == "tutorial_chip":
+		if _age() > 0.35 and shown("ScoopChip"):
+			_shot("scoop-chip-%dx%d" % [size.x, size.y])
+			print("VERIFY OK tutorial")
+			quit(0)
+			return true
+		if _age() > 4.0:
+			die("scoop chip did not appear")
 		return false
 	if phase == "playtest_fit":
 		var fitted := root.get_texture().get_image()

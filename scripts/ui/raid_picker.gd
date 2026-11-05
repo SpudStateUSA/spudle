@@ -14,6 +14,7 @@ var catalog: Catalog
 var state: FarmState
 var settings: GameSettings
 var _town := ""
+var _town_picked := false
 var _squad: Dictionary = {}
 var _card: Panel
 var _towns: VBoxContainer
@@ -29,6 +30,7 @@ func open(next_catalog: Catalog, next_state: FarmState, next_settings: GameSetti
 	settings = next_settings
 	_squad = {}
 	_town = ""
+	_town_picked = false
 	for town in catalog.towns:
 		if Raid.town_unlocked(catalog, state, town):
 			_town = str(town.get("id", ""))
@@ -367,7 +369,20 @@ func _close() -> void:
 	closed.emit()
 
 
+func chosen_town() -> String:
+	return _town
+
+
+func player_picked_town() -> bool:
+	return _town_picked
+
+
+func fighter_count() -> int:
+	return _squad_total()
+
+
 func _select_town(id: String) -> void:
+	_town_picked = true
 	_town = id
 	_fill()
 

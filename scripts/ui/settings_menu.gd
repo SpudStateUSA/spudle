@@ -148,6 +148,12 @@ func _build() -> void:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_color_override("font_color", Color("b3a18c"))
 	column.add_child(note)
+	var help := Button.new()
+	help.name = "HowToPlay"
+	help.size_flags_horizontal = Control.SIZE_SHRINK_END
+	ShellTheme.paint(help, "secondary", "How to play")
+	help.pressed.connect(_open_help)
+	column.add_child(help)
 	var actions := HBoxContainer.new()
 	actions.name = "SettingsActions"
 	actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -427,3 +433,82 @@ func _reset(label_text: String, on_reset: Callable, width: float = -1.0) -> void
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.add_child(button)
 	content.add_child(row)
+
+
+const HELP_LINES: Array[Dictionary] = [
+	{"icon": "res://assets/ui/icons/glyph_sprout.png", "text": "Plots ripen on their own. A full bar is ready."},
+	{"icon": "res://assets/ui/icons/glyph_seed.png", "text": "Scoop a ripe plot. The spud joins your pile."},
+	{"icon": "res://assets/ui/icons/glyph_coin.png", "text": "Coins and brains buy upgrades and new plots."},
+	{"icon": "res://assets/ui/icons/glyph_crew.png", "text": "Crew on Scoop duty harvests while you are busy."},
+	{"icon": "res://assets/ui/icons/glyph_fist.png", "text": "Raids spend the pile. Wins pay, then the town waits."},
+	{"icon": "res://assets/ui/icons/glyph_flask.png", "text": "The lab breeds crops. Rebirth keeps a few bonuses."},
+]
+
+
+func open_help() -> void:
+	_open_help()
+
+
+func _open_help() -> void:
+	var existing := get_node_or_null("HowToCard")
+	if existing != null:
+		existing.visible = true
+		return
+	var card := Control.new()
+	card.name = "HowToCard"
+	card.set_anchors_preset(Control.PRESET_FULL_RECT)
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	card.z_index = 4
+	add_child(card)
+	var dim := ColorRect.new()
+	dim.color = ShellTheme.SCRIM
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	card.add_child(dim)
+	var panel := PanelContainer.new()
+	panel.name = "HowToPanel"
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.offset_left = -360
+	panel.offset_top = -280
+	panel.offset_right = 360
+	panel.offset_bottom = 280
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("2a1d12")
+	box.border_color = Color("150801")
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(10)
+	box.content_margin_left = 24
+	box.content_margin_right = 24
+	box.content_margin_top = 20
+	box.content_margin_bottom = 20
+	panel.add_theme_stylebox_override("panel", box)
+	card.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	panel.add_child(column)
+	var title := Label.new()
+	title.name = "HowToTitle"
+	title.text = "How to play"
+	ShellTheme.style_sized(title, 28, Color("f8efda"), true)
+	column.add_child(title)
+	for line in HELP_LINES:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		var icon := TextureRect.new()
+		icon.custom_minimum_size = Vector2(28, 28)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture = load(str(line.get("icon", ""))) as Texture2D
+		row.add_child(icon)
+		var label := Label.new()
+		label.text = str(line.get("text", ""))
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ShellTheme.style_body(label, 18, false, Color("f8efda"))
+		row.add_child(label)
+		column.add_child(row)
+	var back := Button.new()
+	back.name = "HowToClose"
+	ShellTheme.paint(back, "primary", "Back")
+	back.pressed.connect(func() -> void: card.visible = false)
+	column.add_child(back)

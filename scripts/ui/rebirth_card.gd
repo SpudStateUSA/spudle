@@ -18,6 +18,7 @@ var _do: Button
 var _list_host: Control
 var _scroll: ScrollContainer
 var _fade: TextureRect
+var _info: InfoPanel
 var _grown_height := 0.0
 
 
@@ -135,30 +136,42 @@ func _fill() -> void:
 	_do.disabled = gain < 1
 	ShellTheme.paint(_do, "primary", "Rebirth now", gain < 1)
 	_note.text = "The field, the crew, the lab, and the town wins reset. Eyes and these upgrades stay."
-	var tips := settings != null and settings.tooltips
 	for id in catalog.rebirth_order:
-		var offer := RowCopy.rebirth(catalog, state, id, tips)
-		var block := VBoxContainer.new()
+		var offer := RowCopy.rebirth(catalog, state, id, false)
+		var block := HBoxContainer.new()
 		block.name = "RebirthUpgrade_" + id
 		block.mouse_filter = Control.MOUSE_FILTER_STOP
-		block.tooltip_text = offer.tip
+		block.add_theme_constant_override("separation", 12)
+		var row_id := str(id)
+		if _info == null:
+			_info = InfoPanel.new()
+			_info.name = "RebirthInfo"
+			add_child(_info)
+		var badge := InfoPanel.badge(preload("res://assets/ui/icons/icon_shield.png"), "RebirthIcon_" + row_id)
+		InfoPanel.bind(badge, self, _info, func() -> String:
+			return UpgradeInfo.rebirth(catalog, state, catalog.rebirth[row_id])
+		)
+		block.add_child(badge)
+		var text := VBoxContainer.new()
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		block.add_child(text)
 		var header := Label.new()
 		header.text = offer.title
 		header.add_theme_color_override("font_color", Color("f0e2c8"))
-		block.add_child(header)
+		text.add_child(header)
 		var blurb := Label.new()
 		blurb.text = offer.body
 		blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		blurb.clip_text = false
 		blurb.add_theme_color_override("font_color", Color("b3a18c"))
-		block.add_child(blurb)
+		text.add_child(blurb)
 		var action := HBoxContainer.new()
 		action.alignment = BoxContainer.ALIGNMENT_END
-		block.add_child(action)
+		text.add_child(action)
 		var button := Button.new()
 		button.name = "RebirthBuy_" + id
 		button.disabled = offer.disabled
-		button.tooltip_text = offer.tip
+		button.tooltip_text = ""
 		button.size_flags_horizontal = Control.SIZE_SHRINK_END
 		ShellTheme.paint(button, "small", offer.button, offer.disabled)
 		button.pressed.connect(_on_buy.bind(id))

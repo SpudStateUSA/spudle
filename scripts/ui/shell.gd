@@ -11,7 +11,7 @@ var crew_card: CrewCard
 var lab_card: LabCard
 var rebirth_card: RebirthCard
 var battle: BattleView
-var coach_mark: CoachMark
+var guide: TutorialOverlay
 var away: Panel
 var away_body: Label
 var confirm: Panel
@@ -87,6 +87,7 @@ func _ready() -> void:
 	view.raid_requested.connect(_on_raid_button)
 	view.crew_requested.connect(_open_crew)
 	view.rebirth_requested.connect(_open_rebirth)
+	view.lab_requested.connect(_open_lab)
 	view.settings_requested.connect(_toggle_settings)
 	var overlay := CanvasLayer.new()
 	overlay.name = "Overlay"
@@ -135,7 +136,7 @@ func _ready() -> void:
 	lab_card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(lab_card)
 	lab_card.closed.connect(func() -> void: lab_card.visible = false)
-	lab_card.changed.connect(_on_crew_changed)
+	lab_card.changed.connect(_on_lab_changed)
 	rebirth_card = RebirthCard.new()
 	rebirth_card.name = "RebirthCard"
 	rebirth_card.visible = false
@@ -154,15 +155,17 @@ func _ready() -> void:
 	overlay.add_child(battle)
 	battle.finished.connect(_on_battle_finished)
 	battle.hit_landed.connect(func() -> void: _cue(SoundTable.HIT))
-	battle.dismissed.connect(func() -> void: battle.visible = false)
-	coach_mark = CoachMark.new()
-	coach_mark.name = "CoachMark"
-	coach_mark.visible = false
-	coach_mark.z_index = 40
-	coach_mark.set_anchors_preset(Control.PRESET_FULL_RECT)
-	overlay.add_child(coach_mark)
-	coach_mark.dismissed.connect(_on_coach_dismiss)
-	coach_mark.skipped.connect(_on_coach_skip)
+	battle.dismissed.connect(_on_results_dismiss)
+	battle.rallied.connect(func() -> void: _note_tutorial("huddled"))
+	guide = TutorialOverlay.new()
+	guide.name = "TutorialOverlay"
+	guide.visible = false
+	guide.z_index = 40
+	guide.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(guide)
+	guide.went_back.connect(_on_tutorial_back)
+	guide.skipped.connect(_on_tutorial_skip)
+	guide.acknowledged.connect(_on_tutorial_ack)
 	# CanvasLayer sits between this Control and the cards, so the theme stops there.
 	_apply_theme()
 	_pending_raid = pending if bool(pending.get("ok", false)) else {}
@@ -239,7 +242,7 @@ func _process(delta: float) -> void:
 		battle.paused = paused
 	if view != null:
 		view.refresh()
-	_sync_coach()
+	_sync_tutorial()
 	_track_pointer()
 	if capture:
 		return
@@ -296,13 +299,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			_raise_pause()
 		return
 	if event.is_action_pressed("collect_all"):
-		_on_scoop()
+		if _tutorial_allows("scooped_all"):
+			_on_scoop()
 	elif event.is_action_pressed("open_upgrades"):
 		view.set_status("The shop is the row of questionable improvements.")
 	elif event.is_action_pressed("open_mutation_lab"):
-		_open_lab()
+		if _tutorial_allows("lab_opened"):
+			_open_lab()
 	elif event.is_action_pressed("open_workers"):
-		_open_crew()
+		if _tutorial_allows("crew_opened") or _tutorial_allows("crew_assigned"):
+			_open_crew()
 	elif event.is_action_pressed("open_buildings"):
 		_show_notice("The outbuildings are boarded up.")
 	elif event.is_action_pressed("toggle_pause"):
@@ -315,11 +321,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			sim_scale = 1.0 if sim_scale > 1.5 else 2.0
 			view.set_status("Time is %sx." % str(int(sim_scale)))
 	elif event.is_action_pressed("start_or_skip_battle"):
-		_on_battle_key()
+		if _tutorial_allows("marched") or _tutorial_allows("results_seen"):
+			_on_battle_key()
 	elif event.is_action_pressed("screenshot"):
 		_save_screenshot()
 	elif event.is_action_pressed("ability_1"):
-		if _battle_running():
+		if _battle_running() and _tutorial_allows("huddled"):
 			battle.press_rally()
 	elif event.is_action_pressed("ability_2"):
 		if _battle_running():
@@ -400,6 +407,8 @@ func _on_raid_button() -> void:
 	picker.open(catalog, state, settings)
 	_set_nav("raid")
 	_cue(SoundTable.PANEL)
+	Tutorial.ack_badge(state, "raid")
+	_note_tutorial("raid_opened")
 
 
 func _on_battle_key() -> void:
@@ -424,6 +433,7 @@ func _on_march(town_id: String, squad: Dictionary) -> void:
 	var sim := Raid.make_sim(catalog, state, squad, town)
 	_stamp_and_save()
 	battle.begin(catalog, settings, sim, str(town.get("name", town_id)))
+	_note_tutorial("marched")
 
 
 func pose_battle_shot() -> void:
@@ -475,9 +485,130 @@ func pose_battle_shot() -> void:
 func skip_tutorial() -> void:
 	if state == null:
 		return
-	Coach.skip(state)
-	_sync_coach()
+	Tutorial.finish(state)
+	_sync_tutorial()
 	_stamp_and_save()
+
+
+func pose_tutorial(step_id: String) -> void:
+	if state == null or catalog == null:
+		return
+	_hide_cards()
+	if view != null:
+		view.dismiss_upgrade_info()
+	if menu != null:
+		menu.visible = false
+	Tutorial.prepare_new(state)
+	var placed := false
+	for i in Tutorial.STEPS.size():
+		if str(Tutorial.STEPS[i].get("id", "")) == step_id:
+			state.tutorial_step = i
+			placed = true
+			break
+	if not placed:
+		state.tutorial_done = true
+		state.lab_tutorial_done = true
+		state.rebirth_tutorial_done = true
+		if step_id.begins_with("lab"):
+			state.lab_tutorial_done = false
+			state.tutorial_mini = "lab"
+			state.tutorial_focus = "sleepy_russet"
+			state.brains = maxf(state.brains, 200.0)
+			state.coins = maxf(state.coins, 200.0)
+			state.tutorial_mini_step = 0 if step_id == "lab_open" else 1
+		elif step_id.begins_with("rebirth"):
+			state.rebirth_tutorial_done = false
+			state.tutorial_mini = "rebirth"
+			state.run_brains = maxf(state.run_brains, 20000.0)
+			state.tutorial_mini_step = 0 if step_id == "rebirth_open" else 1
+	state.tutorial_setup = ""
+	if step_id.begins_with("raid") or step_id == "huddle" or step_id == "results":
+		_arm_raid()
+	if step_id == "crew_assign" or step_id == "scoop_chip":
+		state.army["shambler_russet"] = maxi(int(state.army.get("shambler_russet", 0)), 4)
+	_apply_tutorial_setup()
+	if step_id == "grow" and not state.plots.is_empty():
+		var plot: Dictionary = state.plots[0]
+		plot["elapsed"] = Farm.grow_duration(catalog, state, str(plot.get("crop_id", ""))) * 0.45
+		state.plots[0] = plot
+	if step_id == "scoop_one" and not state.plots.is_empty():
+		var ripe: Dictionary = state.plots[0]
+		ripe["elapsed"] = Farm.grow_duration(catalog, state, str(ripe.get("crop_id", "")))
+		state.plots[0] = ripe
+	if step_id == "crew_assign":
+		_open_crew()
+	elif step_id == "raid_town" or step_id == "raid_fighter" or step_id == "raid_march":
+		_on_raid_button()
+		if step_id == "raid_march" and picker != null:
+			picker._change("shambler_russet", 1)
+	elif step_id == "huddle":
+		pose_battle_shot()
+	elif step_id == "results":
+		pose_results_card()
+	elif step_id == "lab_research":
+		_open_lab()
+	elif step_id == "rebirth_stay":
+		_open_rebirth()
+	if view != null:
+		view.refresh()
+	_sync_tutorial()
+
+
+func pose_info_panel() -> void:
+	if state == null or view == null:
+		return
+	_hide_cards()
+	Tutorial.finish(state)
+	if menu != null:
+		menu.visible = false
+	view.refresh()
+	view.show_upgrade_info("faster_rot")
+
+
+func pose_how_to() -> void:
+	if menu == null:
+		return
+	_hide_cards()
+	if view != null:
+		view.dismiss_upgrade_info()
+	Tutorial.finish(state)
+	menu.visible = true
+	menu.show_tab("gameplay")
+	_raise_pause()
+	menu.open_help()
+	if guide != null:
+		guide.hide_mark()
+
+
+func pose_scoop_chip() -> void:
+	if state == null or catalog == null or view == null:
+		return
+	_hide_cards()
+	view.dismiss_upgrade_info()
+	Tutorial.finish(state)
+	for system in Tutorial.SYSTEMS:
+		Tutorial.ack_badge(state, system)
+	if menu != null:
+		menu.visible = false
+	var need := Farm.plot_count(catalog, state)
+	state.army["shambler_russet"] = maxi(int(state.army.get("shambler_russet", 0)), need)
+	for _i in need:
+		Workers.assign(catalog, state, "harvest", "shambler_russet", 1)
+	view.refresh()
+	_sync_tutorial()
+
+
+func _hide_cards() -> void:
+	if picker != null:
+		picker.visible = false
+	if crew_card != null:
+		crew_card.visible = false
+	if lab_card != null:
+		lab_card.visible = false
+	if rebirth_card != null:
+		rebirth_card.visible = false
+	if battle != null:
+		battle.visible = false
 
 
 func pose_ready_crop() -> void:
@@ -573,61 +704,169 @@ func _set_nav(which: String) -> void:
 		view.set_nav_selected(which)
 
 
-func _coach_context() -> Dictionary:
-	var ripe := false
-	var can_upgrade := false
-	var crew_ready := false
-	if catalog != null and state != null:
-		for i in state.plots.size():
-			if Farm.is_ready(catalog, state, i):
-				ripe = true
-				break
-		for id in catalog.upgrade_order:
-			if Farm.can_buy(catalog, state, id):
-				can_upgrade = true
-				break
-		crew_ready = Raid.army_total(state) > 0
+func _tutorial_ctx() -> Dictionary:
 	return {
-		"ripe": ripe,
-		"can_upgrade": can_upgrade,
-		"crew_ready": crew_ready,
+		"crew_open": crew_card != null and crew_card.visible,
 		"raid_open": picker != null and picker.visible,
+		"battle_open": battle != null and battle.visible and not battle.showing_results(),
 		"results_open": battle != null and battle.showing_results(),
-		"rebirth_ready": catalog != null and state != null and Rebirth.preview(catalog, state) >= 1,
+		"lab_open": lab_card != null and lab_card.visible,
+		"rebirth_open": rebirth_card != null and rebirth_card.visible,
 	}
 
 
-func _sync_coach() -> void:
-	if coach_mark == null or state == null or _screen != "farm":
+func _sync_tutorial() -> void:
+	if guide == null or state == null or catalog == null:
 		return
-	if menu != null and menu.visible:
-		coach_mark.hide_mark()
+	if _screen != "farm" or (menu != null and menu.visible):
+		guide.hide_mark()
 		return
-	if not Coach.active(state, _coach_context()):
-		coach_mark.hide_mark()
+	_apply_tutorial_setup()
+	Tutorial.consider_mini(catalog, state)
+	_poll_tutorial()
+	var step := Tutorial.current(state)
+	if step.is_empty():
+		guide.hide_mark()
 		return
-	coach_mark.show_line(Coach.line(state.tutorial_step))
+	var target_name := Tutorial.target_for(state, _tutorial_ctx())
+	var target := _find_tutorial_target(target_name)
+	var where := Tutorial.progress(state)
+	guide.follow(step, where.x, where.y, Tutorial.skip_allowed(state), target)
 
 
-func _on_coach_dismiss() -> void:
+func _find_tutorial_target(target_name: String) -> Control:
+	if target_name == "":
+		return null
+	var node := find_child(target_name, true, false) as Control
+	if node != null:
+		return node
+	if target_name.begins_with("JobPlus_harvest"):
+		for child in find_children("JobPlus_harvest_*", "Button", true, false):
+			return child as Control
+	if target_name.begins_with("SquadPlus_"):
+		for child in find_children("SquadPlus_*", "Button", true, false):
+			return child as Control
+	return null
+
+
+func _poll_tutorial() -> void:
+	if state == null or catalog == null:
+		return
+	var step := Tutorial.current(state)
+	if step.is_empty():
+		return
+	var event_name := str(step.get("event", ""))
+	if event_name == "plot_ripe" and not state.plots.is_empty() and Farm.is_ready(catalog, state, 0):
+		_note_tutorial("plot_ripe")
+	elif event_name == "town_picked" and picker != null and picker.visible and picker.player_picked_town():
+		_note_tutorial("town_picked")
+	elif event_name == "fighter_added" and picker != null and picker.visible and picker.fighter_count() > 0:
+		_note_tutorial("fighter_added")
+	elif event_name == "huddled" and battle != null and battle.showing_results():
+		_note_tutorial("huddled")
+	elif event_name == "crew_assigned" and Workers.count(state, "harvest") > 0:
+		_note_tutorial("crew_assigned")
+
+
+func _apply_tutorial_setup() -> void:
+	var setup := Tutorial.take_setup(state)
+	if setup == "":
+		return
+	match setup:
+		"speed_crop":
+			_speed_plots(false)
+		"speed_all":
+			_speed_plots(true)
+		"grant_upgrade":
+			_grant_cost("extra_gray_matter")
+		"grant_plot":
+			_grant_cost("extra_plot")
+		"arm_raid":
+			_arm_raid()
+		"grant_research":
+			_grant_research()
+
+
+func _speed_plots(all_plots: bool) -> void:
+	if state.plots.is_empty():
+		return
+	var last := state.plots.size() if all_plots else 1
+	for i in last:
+		var plot: Dictionary = state.plots[i]
+		var grow := Farm.grow_duration(catalog, state, str(plot.get("crop_id", "")))
+		plot["elapsed"] = maxf(float(plot.get("elapsed", 0)), maxf(0.0, grow - 1.2))
+		state.plots[i] = plot
+
+
+func _grant_cost(id: String) -> void:
+	var price := Farm.cost(catalog, state, id)
+	if price < 0.0:
+		return
+	var upgrade: Dictionary = catalog.upgrades[id]
+	if str(upgrade.get("currency", "")) == "brains":
+		state.brains = maxf(state.brains, price)
+	else:
+		state.coins = maxf(state.coins, price)
+
+
+func _arm_raid() -> void:
+	if not catalog.rules.has("battle"):
+		return
+	var rules: Dictionary = catalog.rules.battle
+	state.grown = maxi(state.grown, int(rules.get("unlock_grown", 1)))
+	state.raid_wait = 0.0
+	var crop_id := "shambler_russet"
+	if not state.plots.is_empty():
+		crop_id = str(state.plots[0].get("crop_id", crop_id))
+	state.army[crop_id] = maxi(int(state.army.get(crop_id, 0)), 4)
+
+
+func _grant_research() -> void:
+	var recipe_id := state.tutorial_focus
+	if recipe_id == "" or not catalog.mutations.has(recipe_id):
+		return
+	var recipe: Dictionary = catalog.mutations[recipe_id]
+	state.brains = maxf(state.brains, float(recipe.get("brains", 0)))
+	state.coins = maxf(state.coins, float(recipe.get("coins", 0)))
+
+
+func _tutorial_allows(event_name: String) -> bool:
+	if state == null or not Tutorial.active(state):
+		return true
+	return str(Tutorial.current(state).get("event", "")) == event_name
+
+
+func _note_tutorial(event_name: String) -> void:
 	if state == null:
 		return
-	Coach.dismiss(state)
-	_sync_coach()
+	if Tutorial.on_event(state, event_name):
+		_stamp_and_save()
+
+
+func _on_tutorial_back() -> void:
+	if state == null:
+		return
+	Tutorial.back(state)
 	_stamp_and_save()
 
 
-func _on_coach_skip() -> void:
-	skip_tutorial()
+func _on_tutorial_skip() -> void:
+	if state == null:
+		return
+	if Tutorial.skip(state):
+		_stamp_and_save()
+
+
+func _on_tutorial_ack() -> void:
+	_note_tutorial("acknowledge")
 
 
 func _on_replay_tutorial() -> void:
 	if state == null:
 		return
-	Coach.replay(state)
+	Tutorial.replay(state)
 	if menu != null:
 		menu.visible = false
-	_sync_coach()
 	_stamp_and_save()
 
 
@@ -635,6 +874,17 @@ func _on_crew_changed() -> void:
 	_stamp_and_save()
 	if view != null:
 		view.refresh()
+
+
+func _on_lab_changed() -> void:
+	_on_crew_changed()
+	_note_tutorial("researched")
+
+
+func _on_results_dismiss() -> void:
+	if battle != null:
+		battle.visible = false
+	_note_tutorial("results_seen")
 
 
 func _open_crew() -> void:
@@ -651,6 +901,8 @@ func _open_crew() -> void:
 	crew_card.open(catalog, state, settings)
 	_set_nav("crew")
 	_cue(SoundTable.PANEL)
+	Tutorial.ack_badge(state, "crew")
+	_note_tutorial("crew_opened")
 
 
 func _open_rebirth() -> void:
@@ -667,6 +919,8 @@ func _open_rebirth() -> void:
 	rebirth_card.open(catalog, state, settings)
 	_set_nav("rebirth")
 	_cue(SoundTable.PANEL)
+	Tutorial.ack_badge(state, "rebirth")
+	_note_tutorial("rebirth_opened")
 
 
 func _open_lab() -> void:
@@ -682,6 +936,8 @@ func _open_lab() -> void:
 		battle.visible = false
 	lab_card.open(catalog, state, settings)
 	_cue(SoundTable.PANEL)
+	Tutorial.ack_badge(state, "lab")
+	_note_tutorial("lab_opened")
 
 
 func _on_battle_finished(sim: Dictionary) -> void:
@@ -708,6 +964,7 @@ func _on_collect(index: int) -> void:
 	_cue(SoundTable.HARVEST)
 	view.set_status("Scooped a %s." % str(catalog.crops[str(result.crop_id)].name))
 	_stamp_and_save()
+	_note_tutorial("scooped_one")
 
 
 func _on_scoop() -> void:
@@ -719,6 +976,7 @@ func _on_scoop() -> void:
 	_cue(SoundTable.HARVEST)
 	view.set_status("Scooped %d. The eyes were decorative. Probably." % int(result.count))
 	_stamp_and_save()
+	_note_tutorial("scooped_all")
 
 
 func _on_buy(id: String) -> void:
@@ -747,6 +1005,7 @@ func _commit_buy(id: String) -> void:
 	view.punch_wallet()
 	view.set_status("%s is now level %d." % [str(catalog.upgrades[id].name), before + 1])
 	_stamp_and_save()
+	_note_tutorial("bought_plot" if id == "extra_plot" else "bought_upgrade")
 
 
 func _stamp_and_save() -> void:

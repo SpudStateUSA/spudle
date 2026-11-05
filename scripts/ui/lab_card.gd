@@ -15,6 +15,7 @@ var _note: Label
 var _list_host: Control
 var _scroll: ScrollContainer
 var _fade: TextureRect
+var _info: InfoPanel
 
 
 func open(next_catalog: Catalog, next_state: FarmState, next_settings: GameSettings) -> void:
@@ -132,16 +133,30 @@ func _fill() -> void:
 	for recipe_id in catalog.mutation_order:
 		var recipe: Dictionary = catalog.mutations[recipe_id]
 		var crop: Dictionary = catalog.crops[recipe_id]
-		var block := VBoxContainer.new()
+		var block := HBoxContainer.new()
+		block.add_theme_constant_override("separation", 12)
+		var badge := InfoPanel.badge(preload("res://assets/ui/icons/icon_flask.png"), "LabIcon_" + str(recipe_id))
+		var recipe_key := str(recipe_id)
+		if _info == null:
+			_info = InfoPanel.new()
+			_info.name = "LabInfo"
+			add_child(_info)
+		InfoPanel.bind(badge, self, _info, func() -> String:
+			return UpgradeInfo.lab(catalog, recipe_key)
+		)
+		block.add_child(badge)
+		var text := VBoxContainer.new()
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		block.add_child(text)
 		var heading := Label.new()
 		heading.text = str(crop.name)
 		heading.add_theme_color_override("font_color", Color("f0e2c8"))
-		block.add_child(heading)
+		text.add_child(heading)
 		var blurb := Label.new()
 		blurb.text = str(recipe.blurb)
 		blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		blurb.add_theme_color_override("font_color", Color("b3a18c"))
-		block.add_child(blurb)
+		text.add_child(blurb)
 		var cost := Label.new()
 		cost.text = "%d brains, %d coins. %s · %s" % [
 			int(recipe.brains),
@@ -151,7 +166,7 @@ func _fill() -> void:
 		]
 		cost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		cost.add_theme_color_override("font_color", Color("f0e2c8"))
-		block.add_child(cost)
+		text.add_child(cost)
 		var reason := Lab.block(catalog, state, str(recipe_id))
 		var lock := Label.new()
 		lock.name = "Block_" + str(recipe_id)
@@ -160,10 +175,10 @@ func _fill() -> void:
 		lock.visible = reason != ""
 		lock.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lock.clip_text = false
-		block.add_child(lock)
+		text.add_child(lock)
 		var action := HBoxContainer.new()
 		action.alignment = BoxContainer.ALIGNMENT_END
-		block.add_child(action)
+		text.add_child(action)
 		var button := Button.new()
 		button.name = "Research_" + str(recipe_id)
 		button.disabled = reason != ""

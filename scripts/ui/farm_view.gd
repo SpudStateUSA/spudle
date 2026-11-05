@@ -7,6 +7,7 @@ signal scoop_requested
 signal raid_requested
 signal crew_requested
 signal rebirth_requested
+signal lab_requested
 signal settings_requested
 
 const PLOT_SCENE := preload("res://scenes/plot.tscn")
@@ -16,6 +17,8 @@ const SEED_TEX := preload("res://assets/ui/icons/glyph_seed.png")
 const GEAR_TEX := preload("res://assets/ui/icons/icon_gear.png")
 const PILL_TEX := preload("res://assets/ui/controls/resource_pill.png")
 const FIST_TEX := preload("res://assets/ui/icons/glyph_fist_battle.png")
+const FLASK_TEX := preload("res://assets/ui/icons/icon_flask.png")
+const SHIELD_TEX := preload("res://assets/ui/icons/icon_shield.png")
 const LOGO_TEX := preload("res://assets/ui/logo/logo_title.png")
 const SHOP_FADE := 24.0
 const SHOP_ROW := 88.0
@@ -59,6 +62,11 @@ var brain_count: Label
 var coin_count: Label
 var eye_count: Label
 var resource_pill: PanelContainer
+var info_panel: InfoPanel
+var _pinned_upgrade := ""
+var _rebuilding_shop := false
+var _scoop_chip: Button
+var _nav_tip: Label
 var status_label: Label
 var shop_box: VBoxContainer
 var _shop_host: Control
@@ -193,9 +201,14 @@ func refresh() -> void:
 	_layout_iso()
 	_rebuild_shop()
 	_style_nav()
+	if _pinned_upgrade != "":
+		_present_upgrade_info(_pinned_upgrade)
 
 
 func _build() -> void:
+	info_panel = InfoPanel.new()
+	info_panel.name = "UpgradeInfo"
+	add_child(info_panel)
 	var bg := ColorRect.new()
 	bg.name = "Background"
 	bg.color = ShellTheme.SCENE_BG
@@ -269,9 +282,16 @@ func _build() -> void:
 	counts.add_child(coin_icon)
 	coin_count = _hud_count("CoinCount", Color("ffe14d"))
 	counts.add_child(coin_count)
-	counts.add_child(_hud_icon("EyeIcon", SEED_TEX))
+	var eye_icon := _hud_icon("EyeIcon", SEED_TEX)
+	counts.add_child(eye_icon)
 	eye_count = _hud_count("EyeCount", Color("f8efda"))
 	counts.add_child(eye_count)
+	_tip(brain_icon, "Brains. Some upgrades and the lab take these.")
+	_tip(brain_count, "Brains. Some upgrades and the lab take these.")
+	_tip(coin_icon, "Coins. Plots and some upgrades take these.")
+	_tip(coin_count, "Coins. Plots and some upgrades take these.")
+	_tip(eye_icon, "Eyes. Rebirth banks these, and they stay.")
+	_tip(eye_count, "Eyes. Rebirth banks these, and they stay.")
 	top.add_child(resource_pill)
 	var gear_gap := Control.new()
 	gear_gap.custom_minimum_size = Vector2(72, 0)
@@ -386,11 +406,29 @@ func _build() -> void:
 	crew.text = "Crew"
 	crew.pressed.connect(func() -> void: crew_requested.emit())
 	_bar.add_child(crew)
+	var lab := Button.new()
+	lab.name = "LabButton"
+	lab.text = "Lab"
+	lab.pressed.connect(func() -> void: lab_requested.emit())
+	_bar.add_child(lab)
 	var rebirth := Button.new()
 	rebirth.name = "RebirthButton"
 	rebirth.text = "Rebirth"
 	rebirth.pressed.connect(func() -> void: rebirth_requested.emit())
 	_bar.add_child(rebirth)
+	_scoop_chip = Button.new()
+	_scoop_chip.name = "ScoopChip"
+	_scoop_chip.visible = false
+	_scoop_chip.disabled = true
+	_scoop_chip.mouse_filter = Control.MOUSE_FILTER_STOP
+	ShellTheme.paint(_scoop_chip, "small", "Crew is scooping", true)
+	_bar.add_child(_scoop_chip)
+	_nav_tip = Label.new()
+	_nav_tip.name = "NavTip"
+	_nav_tip.visible = false
+	_nav_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ShellTheme.style_body(_nav_tip, 16, false, Color("ffe14d"))
+	add_child(_nav_tip)
 	_style_nav()
 	var settings_button := Button.new()
 	settings_button.name = "SettingsButton"
@@ -648,9 +686,15 @@ func _rebuild_shop() -> void:
 	var layout_key := sig + "|%.1f" % list_w
 	if layout_key == _shop_sig and shop_box.get_child_count() > 0:
 		return
+	if _rebuilding_shop:
+		return
+	_rebuilding_shop = true
+	if info_panel != null:
+		info_panel.hide_tip()
 	_shop_sig = layout_key
 	for child in shop_box.get_children():
-		child.queue_free()
+		shop_box.remove_child(child)
+		child.free()
 	if shop_box != null:
 		shop_box.custom_minimum_size.x = list_w
 	var text_w := list_w - SHOP_BADGE - SHOP_GAP - SHOP_PRICE_W - SHOP_PAD
@@ -664,26 +708,15 @@ func _rebuild_shop() -> void:
 		row.custom_minimum_size = Vector2(list_w, SHOP_ROW)
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.mouse_filter = Control.MOUSE_FILTER_STOP
-		row.tooltip_text = str(upgrade.description) if settings.tooltips else ""
-		var slot := Control.new()
-		slot.name = "ShopIcon"
-		slot.custom_minimum_size = Vector2(SHOP_BADGE, SHOP_BADGE)
-		slot.size = slot.custom_minimum_size
-		slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		slot.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(slot)
-		var badge := TextureRect.new()
-		badge.set_anchors_preset(Control.PRESET_FULL_RECT)
-		badge.offset_left = 0
-		badge.offset_top = 0
-		badge.offset_right = 0
-		badge.offset_bottom = 0
-		badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		badge.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		badge.texture = load(str(UPGRADE_ICONS.get(id, UPGRADE_ICONS["extra_plot"]))) as Texture2D
-		slot.add_child(badge)
+		row.tooltip_text = ""
+		var badge := InfoPanel.badge(load(str(UPGRADE_ICONS.get(id, UPGRADE_ICONS["extra_plot"]))) as Texture2D, "ShopIcon")
+		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var upgrade_id := str(id)
+		InfoPanel.bind(badge, self, info_panel, func() -> String:
+			return UpgradeInfo.shop(catalog, state, catalog.upgrades[upgrade_id])
+		)
+		row.add_child(badge)
 		row.add_child(_shop_gap(SHOP_GAP))
 		var text_col := VBoxContainer.new()
 		text_col.name = "ShopTextColumn"
@@ -701,15 +734,15 @@ func _rebuild_shop() -> void:
 		level.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		ShellTheme.style_body(level, 18, false, Color("b3a18c"))
 		title_row.add_child(level)
-		var name := Label.new()
-		name.theme_type_variation = &"ShopTitleLine"
-		name.text = str(upgrade.name)
-		name.autowrap_mode = TextServer.AUTOWRAP_OFF
-		name.clip_text = false
-		name.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ShellTheme.style_sized(name, 22, ShellTheme.INK, true)
-		title_row.add_child(name)
+		var title_label := Label.new()
+		title_label.theme_type_variation = &"ShopTitleLine"
+		title_label.text = str(upgrade.name)
+		title_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		title_label.clip_text = false
+		title_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ShellTheme.style_sized(title_label, 22, ShellTheme.INK, true)
+		title_row.add_child(title_label)
 		var effect := Label.new()
 		effect.theme_type_variation = &"ShopEffect"
 		effect.text = UpgradeCopy.line(upgrade)
@@ -741,7 +774,7 @@ func _rebuild_shop() -> void:
 			button.icon = _trimmed_icon(BRAIN_TEX) if currency == "brains" else coin_glyph()
 			button.expand_icon = true
 		button.disabled = price < 0.0 or not Farm.can_buy(catalog, state, id)
-		button.tooltip_text = row.tooltip_text
+		button.tooltip_text = ""
 		if settings.hold_to_confirm:
 			button.button_down.connect(_hold_start.bind(id))
 			button.button_up.connect(_hold_cancel)
@@ -750,7 +783,9 @@ func _rebuild_shop() -> void:
 		row.add_child(button)
 		row.add_child(_shop_gap(SHOP_PAD))
 		shop_box.add_child(row)
+		row.name = "Upgrade_%s" % str(id)
 		_fit_price_button(button)
+	_rebuilding_shop = false
 
 
 static func coin_glyph() -> Texture2D:
@@ -843,21 +878,40 @@ func _style_nav() -> void:
 	var scoop := find_child("ScoopButton", true, false) as Button
 	var raid := find_child("RaidButton", true, false) as Button
 	var crew := find_child("CrewButton", true, false) as Button
+	var lab := find_child("LabButton", true, false) as Button
 	var rebirth := find_child("RebirthButton", true, false) as Button
 	var ready := _any_ready()
+	var covered := _crew_covers_plots()
+	var teaching_scoop := false
+	if state != null and not state.tutorial_done:
+		var step: Dictionary = Tutorial.current(state)
+		teaching_scoop = str(step.get("id", "")) == "scoop_all"
+	if scoop != null:
+		scoop.visible = not covered or teaching_scoop
+	if _scoop_chip != null:
+		_scoop_chip.visible = covered and not teaching_scoop
 	_paint_scoop(scoop, ready)
 	_paint_tab(raid, "raid", false, _trimmed_icon(FIST_TEX), 20)
 	_paint_tab(crew, "crew", false, null, 0)
+	_paint_tab(lab, "lab", false, null, 0)
 	var locked := catalog != null and state != null and Rebirth.preview(catalog, state) < 1
 	var show_lock := locked and _nav_selected != "rebirth"
 	_paint_tab(rebirth, "rebirth", locked, _lock_icon() if show_lock else null, 20)
-	if locked and rebirth != null:
+	_show_system(raid, "raid", "Spend the pile on a town.")
+	_show_system(crew, "crew", "Put spuds to work.")
+	_show_system(lab, "lab", "Breed a new crop.")
+	var rebirth_tip := "Start over and keep a few bonuses."
+	if locked:
 		var minimum := 15000
-		if catalog.rules.has("rebirth"):
+		if catalog != null and catalog.rules.has("rebirth"):
 			minimum = int(catalog.rules.rebirth.get("min_brains", minimum))
-		rebirth.tooltip_text = "Need %d brains this life." % minimum
-	elif rebirth != null:
-		rebirth.tooltip_text = ""
+		rebirth_tip = "Need %d brains this life." % minimum
+	_show_system(rebirth, "rebirth", rebirth_tip)
+	_tip(scoop, "Scoop every ripe plot.")
+	if _nav_tip != null:
+		var fresh := "" if state == null else Tutorial.fresh_tip(state)
+		_nav_tip.text = fresh
+		_nav_tip.visible = fresh != ""
 	_layout_nav()
 
 
@@ -909,6 +963,81 @@ func _layout_nav() -> void:
 	var bar_h := 48.0
 	_bar.position = Vector2(local.x + maxf(0.0, (field_rect.size.x - width) * 0.5), size.y - NAV_BOTTOM - bar_h)
 	_bar.size = Vector2(width, bar_h)
+	if _nav_tip != null and _nav_tip.visible:
+		_nav_tip.position = Vector2(_bar.position.x, _bar.position.y - 24.0)
+		_nav_tip.size = Vector2(width, 20.0)
+
+
+func dismiss_upgrade_info() -> void:
+	_pinned_upgrade = ""
+	if info_panel == null:
+		return
+	info_panel.locked = false
+	info_panel.hide_tip()
+
+
+func show_upgrade_info(id: String) -> void:
+	_pinned_upgrade = id
+	if info_panel != null:
+		info_panel.locked = true
+	_present_upgrade_info(id)
+
+
+func _present_upgrade_info(id: String) -> void:
+	if info_panel == null or catalog == null or state == null or shop_box == null:
+		return
+	var row: Control = null
+	for child in shop_box.get_children():
+		if str(child.name) == "Upgrade_%s" % id and not child.is_queued_for_deletion():
+			row = child as Control
+			break
+	if row == null:
+		return
+	var badge := row.find_child("ShopIcon", true, false) as Control
+	if badge == null:
+		return
+	info_panel.show_at(badge, UpgradeInfo.shop(catalog, state, catalog.upgrades[id]), self)
+	move_child(info_panel, get_child_count() - 1)
+
+
+func _crew_covers_plots() -> bool:
+	if catalog == null or state == null:
+		return false
+	var plots := Farm.plot_count(catalog, state)
+	return plots > 0 and Workers.count(state, "harvest") >= plots
+
+
+func _show_system(button: Button, system: String, tip_text: String) -> void:
+	if button == null:
+		return
+	button.visible = state == null or Tutorial.system_visible(state, system)
+	_tip(button, tip_text)
+	_mark_new(button, state != null and button.visible and Tutorial.badge_due(state, system))
+
+
+func _mark_new(button: Button, show: bool) -> void:
+	var mark := button.get_node_or_null("NewBadge") as Label
+	if not show:
+		if mark != null:
+			mark.visible = false
+		return
+	if mark == null:
+		mark = Label.new()
+		mark.name = "NewBadge"
+		mark.text = "New"
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mark.z_index = 2
+		ShellTheme.style_body(mark, 14, true, Color("ffe14d"))
+		button.add_child(mark)
+	mark.visible = true
+	mark.position = Vector2(maxf(0.0, button.custom_minimum_size.x - 36.0), -8.0)
+
+
+func _tip(control: Control, text: String) -> void:
+	if control == null:
+		return
+	var enabled := settings != null and settings.tooltips
+	control.tooltip_text = text if enabled else ""
 
 
 func _lock_icon() -> Texture2D:

@@ -98,6 +98,7 @@ func _run() -> void:
 	_test_save_fixture()
 	_test_critic_ui()
 	_test_playtest()
+	_test_tutorial()
 
 
 func expect(cond: bool, name: String) -> void:
@@ -1294,8 +1295,8 @@ func _test_juice() -> void:
 		var loaded := Farm.from_dict(plots_cat, {"version": version, "brains": 4, "coins": 1, "plots": []})
 		expect(loaded != null, "version %d fixture loads" % version)
 		expect_near(loaded.brains, 4.0, "version %d keeps brains" % version)
-		if version < 5:
-			expect(loaded.tutorial_done, "version %d skips the tutorial" % version)
+		expect(not loaded.tutorial_done and loaded.tutorial_step == 0, "version %d restarts the guided tutorial" % version)
+		expect(loaded.tutorial_version == Tutorial.VERSION, "version %d adopts the tutorial version" % version)
 	var band := ShellLayout.name_box(28, "Shambler Russet")
 	expect(is_equal_approx(band.y, 36.0), "font 28 name band is one line")
 	var long_name := ShellLayout.name_box(28, "Shambler Russet Shambler Russet")
@@ -1997,18 +1998,18 @@ func _test_playtest() -> void:
 				if pixel.r > 0.6 and pixel.g < 0.35 and pixel.b < 0.4 and pixel.a > 0.5:
 					red = true
 		expect(not red, "battle button has no red stripe")
-	for step in Coach.LINES.size():
-		var words := Coach.words(Coach.line(step))
-		expect(words > 0 and words <= 12, "coach line %d is at most 12 words (%d)" % [step, words])
 	var fresh := FarmState.new()
-	expect(Coach.active(fresh, {}), "a new game shows the first coach mark")
-	Coach.dismiss(fresh)
-	expect(not Coach.active(fresh, {}), "the scoop mark waits for a ripe crop")
-	expect(Coach.active(fresh, {"ripe": true}), "a ripe crop shows the scoop mark")
-	Coach.skip(fresh)
-	expect(fresh.tutorial_done and not Coach.active(fresh, {"ripe": true, "raid_open": true}), "skip ends the tutorial")
-	Coach.replay(fresh)
-	expect(not fresh.tutorial_done and fresh.tutorial_step == 0, "replay starts the tutorial over")
+	Tutorial.prepare_new(fresh)
+	expect(Tutorial.active(fresh), "a new game starts the guided tutorial")
+	expect(str(Tutorial.current(fresh).get("id", "")) == "welcome", "the first step is the farm")
+	expect(not Tutorial.on_event(fresh, "plot_ripe"), "the welcome step ignores a ripe plot")
+	expect(Tutorial.on_event(fresh, "acknowledge"), "the welcome step advances on its event")
+	expect(fresh.tutorial_step == 1, "acknowledge moves to the grow step")
+	Tutorial.back(fresh)
+	expect(fresh.tutorial_step == 0, "back returns to the previous step")
+	expect(not Tutorial.skip(fresh), "the first run has no skip")
+	Tutorial.replay(fresh)
+	expect(fresh.tutorial_replay and Tutorial.skip(fresh) and fresh.tutorial_done, "replay can skip")
 	var cat := Catalog.load_dir("res://data")
 	expect(cat.error == "", "playtest catalog loads")
 	if cat.error != "":
@@ -2028,9 +2029,102 @@ func _test_playtest() -> void:
 	round_state.tutorial_done = false
 	round_state.tutorial_step = 3
 	var again := Farm.from_dict(cat, Farm.to_dict(round_state))
-	expect(again != null and not again.tutorial_done and again.tutorial_step == 3, "version 5 keeps the tutorial step")
+	expect(again != null and not again.tutorial_done and again.tutorial_step == 3, "a current save keeps the tutorial step")
+	expect(again.tutorial_version == Tutorial.VERSION, "a current save keeps the tutorial version")
 	var old := Farm.from_dict(cat, {"version": 4, "brains": 1, "coins": 1, "plots": []})
-	expect(old != null and old.tutorial_done, "a version 4 save does not restart the tutorial")
+	expect(old != null and not old.tutorial_done and old.tutorial_step == 0, "a version 4 save restarts the guided tutorial")
+
+
+func _test_tutorial() -> void:
+	var cat := Catalog.load_dir("res://data")
+	expect(cat.error == "", "tutorial catalog loads")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	expect(not Tutorial.system_visible(state, "raid"), "raid stays hidden until its step")
+	expect(not Tutorial.system_visible(state, "crew"), "crew stays hidden until its step")
+	expect(not Tutorial.system_visible(state, "lab"), "lab stays hidden until its step")
+	expect(not Tutorial.system_visible(state, "rebirth"), "rebirth stays hidden until its step")
+	for step in Tutorial.STEPS:
+		expect(str(Tutorial.current(state).get("id", "")) == str(step.get("id", "")), "tutorial is on " + str(step.get("id", "")))
+		var body := str(step.get("body", ""))
+		var lines := body.split("\n", false)
+		expect(str(step.get("title", "")) != "" and lines.size() >= 1 and lines.size() <= 2, "step copy is one or two lines for " + str(step.get("id", "")))
+		expect(str(step.get("target", "")) != "" and str(step.get("event", "")) != "", "step has a target and an event for " + str(step.get("id", "")))
+		expect(not Tutorial.on_event(state, "not-this-step"), "a different event does not advance " + str(step.get("id", "")))
+		expect(Tutorial.on_event(state, str(step.get("event", ""))), "the step event advances " + str(step.get("id", "")))
+	expect(state.tutorial_done, "the last step finishes the tutorial")
+	expect(Tutorial.system_visible(state, "raid") and Tutorial.system_visible(state, "lab"), "finished tutorial shows the systems")
+	var raid_state := Farm.new_game(cat)
+	for i in Tutorial.STEPS.size():
+		if str(Tutorial.STEPS[i].get("id", "")) == "raid_open":
+			raid_state.tutorial_step = i
+	expect(Tutorial.badge_due(raid_state, "raid"), "raid shows a new badge when it appears")
+	expect(Tutorial.fresh_tip(raid_state) != "", "a new system has a one-line tip")
+	Tutorial.ack_badge(raid_state, "raid")
+	expect(not Tutorial.badge_due(raid_state, "raid"), "the new badge is one time")
+	var offline := Farm.new_game(cat)
+	var before_brains := offline.brains
+	var report := Farm.apply_offline(cat, offline, 200.0)
+	expect(int(report.cycles) > 0, "offline time completes a cycle")
+	expect(Raid.army_total(offline) > 0, "offline harvest adds spuds to the pile")
+	expect(Raid.army_total(offline) <= Workers.stock_cap(cat, offline), "offline harvest respects the pile cap")
+	expect(offline.brains > before_brains, "offline harvest still pays brains")
+	var full := Farm.new_game(cat)
+	full.army["shambler_russet"] = Workers.stock_cap(cat, full)
+	var piled := Raid.army_total(full)
+	var paid := full.brains
+	Farm.apply_offline(cat, full, 400.0)
+	expect(Raid.army_total(full) == piled, "a full pile does not grow while away")
+	expect(full.brains > paid, "a full pile still pays brains and coins")
+	for id in cat.upgrade_order:
+		var upgrade: Dictionary = cat.upgrades[id]
+		var text := UpgradeInfo.shop(cat, state, upgrade)
+		expect(text.contains("Lost on rebirth."), id + " says the upgrade is lost on rebirth")
+		expect(text.contains("Level"), id + " info names the level")
+		var effect := str(upgrade.get("effect", ""))
+		var marker := ""
+		match effect:
+			"plot_slots":
+				marker = "One more plot"
+			"grow_speed":
+				marker = "15%"
+			"yield_mult":
+				marker = "20%"
+			"offline_seconds":
+				marker = "1 hour"
+			"brain_flat", "coin_flat":
+				marker = "0.5"
+		expect(marker != "" and text.contains(marker), id + " info uses its effect numbers")
+	for id in cat.rebirth_order:
+		var row: Dictionary = cat.rebirth[id]
+		var text := UpgradeInfo.rebirth(cat, state, row)
+		expect(text.contains("Stays after a rebirth."), id + " stays after a rebirth")
+		expect(text.contains("Level"), id + " info names the level")
+		var marker := ""
+		match str(row.get("effect", "")):
+			"grow_speed":
+				marker = "50%"
+			"yield_mult":
+				marker = "20%"
+			"start_brains":
+				marker = "25"
+		expect(marker != "" and text.contains(marker), id + " info uses its effect numbers")
+	var lab_text := UpgradeInfo.lab(cat, "sleepy_russet")
+	expect(lab_text.contains("Sleepy Russet") and lab_text.contains("Lost on rebirth."), "lab info names the crop and the rebirth rule")
+	var mini := Farm.new_game(cat)
+	mini.tutorial_done = true
+	mini.brains = 500.0
+	mini.coins = 500.0
+	Tutorial.consider_mini(cat, mini)
+	expect(mini.tutorial_mini == "lab", "the lab mini starts when a recipe is affordable")
+	expect(Tutorial.on_event(mini, "lab_opened"), "opening the lab advances the mini")
+	expect(Tutorial.on_event(mini, "researched"), "research finishes the lab mini")
+	expect(mini.lab_tutorial_done and mini.tutorial_mini == "", "the lab mini does not repeat")
+	mini.run_brains = 20000.0
+	Tutorial.consider_mini(cat, mini)
+	expect(mini.tutorial_mini == "rebirth", "the rebirth mini starts when an eye is ready")
+	expect(not Tutorial.skip(mini), "a first-run mini cannot be skipped")
 
 
 func _assert_round5(host: Node) -> void:

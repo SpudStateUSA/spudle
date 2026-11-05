@@ -14,7 +14,7 @@ static func shop(catalog: Catalog, state: FarmState, id: String, tooltips: bool,
 	var upgrade: Dictionary = catalog.upgrades[id]
 	offer.title = "%s  lv %d" % [str(upgrade.name), Farm.level(state, id)]
 	offer.body = UpgradeCopy.line(upgrade)
-	offer.tip = offer.body if tooltips else ""
+	offer.tip = ""
 	var price := Farm.cost(catalog, state, id)
 	if price < 0.0:
 		offer.button = "Maxed"
@@ -31,7 +31,7 @@ static func rebirth(catalog: Catalog, state: FarmState, id: String, tooltips: bo
 	var row: Dictionary = catalog.rebirth[id]
 	offer.title = "%s  lv %d" % [str(row.name), Rebirth.level(state, id)]
 	offer.body = str(row.description)
-	offer.tip = offer.body if tooltips else ""
+	offer.tip = ""
 	var price := Rebirth.cost(catalog, state, id)
 	if price < 0:
 		offer.button = "Maxed"

@@ -11,6 +11,7 @@ static func new_game(catalog: Catalog) -> FarmState:
 	state.crew = {}
 	state.unlocked = _read_unlocks(catalog, null)
 	_ensure_plots(catalog, state)
+	Tutorial.prepare_new(state)
 	return state
 
 
@@ -245,6 +246,15 @@ static func to_dict(state: FarmState) -> Dictionary:
 		"run_brains": state.run_brains,
 		"tutorial_done": state.tutorial_done,
 		"tutorial_step": state.tutorial_step,
+		"tutorial_version": state.tutorial_version,
+		"tutorial_replay": state.tutorial_replay,
+		"tutorial_setup": state.tutorial_setup,
+		"tutorial_mini": state.tutorial_mini,
+		"tutorial_mini_step": state.tutorial_mini_step,
+		"tutorial_focus": state.tutorial_focus,
+		"lab_tutorial_done": state.lab_tutorial_done,
+		"rebirth_tutorial_done": state.rebirth_tutorial_done,
+		"tutorial_badges": state.tutorial_badges.duplicate(true),
 	}
 
 
@@ -264,12 +274,7 @@ static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 	state.eyes = maxi(0, int(data.get("eyes", 0)))
 	state.rebirths = maxi(0, int(data.get("rebirths", 0)))
 	state.run_brains = maxf(0.0, float(data.get("run_brains", 0)))
-	if version < 5:
-		state.tutorial_done = true
-		state.tutorial_step = Coach.LINES.size()
-	else:
-		state.tutorial_done = bool(data.get("tutorial_done", false))
-		state.tutorial_step = maxi(0, int(data.get("tutorial_step", 0)))
+	Tutorial.migrate(state, data)
 	var rebirth_levels = data.get("rebirth_levels", {})
 	if typeof(rebirth_levels) == TYPE_DICTIONARY:
 		for key in rebirth_levels.keys():

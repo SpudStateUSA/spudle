@@ -1,0 +1,177 @@
+extends Control
+class_name TutorialOverlay
+
+signal went_back
+signal skipped
+signal acknowledged
+
+var _dim_top: ColorRect
+var _dim_bottom: ColorRect
+var _dim_left: ColorRect
+var _dim_right: ColorRect
+var _hole: Button
+var _arrow: Label
+var _card: PanelContainer
+var _title: Label
+var _line: Label
+var _progress: Label
+var _back: Button
+var _skip: Button
+var _event := ""
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dim_top = _dim()
+	_dim_bottom = _dim()
+	_dim_left = _dim()
+	_dim_right = _dim()
+	_hole = Button.new()
+	_hole.name = "TutorialHole"
+	_hole.text = ""
+	_hole.flat = true
+	_hole.focus_mode = Control.FOCUS_NONE
+	var empty := StyleBoxEmpty.new()
+	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+		_hole.add_theme_stylebox_override(state_name, empty)
+	_hole.pressed.connect(func() -> void: acknowledged.emit())
+	add_child(_hole)
+	_arrow = Label.new()
+	_arrow.name = "TutorialArrow"
+	_arrow.text = "▼"
+	_arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ShellTheme.style_sized(_arrow, 28, Color("ffe14d"), true)
+	add_child(_arrow)
+	_card = PanelContainer.new()
+	_card.name = "TutorialCard"
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("2a1d12")
+	box.border_color = Color("150801")
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(10)
+	box.content_margin_left = 16
+	box.content_margin_right = 16
+	box.content_margin_top = 12
+	box.content_margin_bottom = 12
+	_card.add_theme_stylebox_override("panel", box)
+	add_child(_card)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	_card.add_child(column)
+	_title = Label.new()
+	_title.name = "TutorialTitle"
+	ShellTheme.style_sized(_title, 22, Color("f8efda"), true)
+	column.add_child(_title)
+	_line = Label.new()
+	_line.name = "CoachLine"
+	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_line.custom_minimum_size = Vector2(420, 0)
+	ShellTheme.style_body(_line, 18, false, Color("f8efda"))
+	column.add_child(_line)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 12)
+	column.add_child(row)
+	_progress = Label.new()
+	_progress.name = "TutorialProgress"
+	_progress.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ShellTheme.style_body(_progress, 16, false, Color("b3a18c"))
+	row.add_child(_progress)
+	_back = Button.new()
+	_back.name = "TutorialBack"
+	ShellTheme.paint(_back, "small", "Back")
+	_back.pressed.connect(func() -> void: went_back.emit())
+	row.add_child(_back)
+	_skip = Button.new()
+	_skip.name = "CoachSkip"
+	ShellTheme.paint(_skip, "ghost", "Skip tutorial")
+	_skip.pressed.connect(func() -> void: skipped.emit())
+	row.add_child(_skip)
+
+
+func hide_mark() -> void:
+	visible = false
+
+
+func follow(step: Dictionary, index: int, total: int, allow_skip: bool, target: Control) -> void:
+	visible = true
+	_event = str(step.get("event", ""))
+	_title.text = str(step.get("title", ""))
+	_line.text = str(step.get("body", ""))
+	_progress.text = "Step %d of %d" % [index, total]
+	_back.visible = index > 1
+	_skip.visible = allow_skip
+	_place(target)
+
+
+func _place(target: Control) -> void:
+	var bounds := Rect2(Vector2.ZERO, size)
+	if size.x < 2.0 or size.y < 2.0:
+		bounds = Rect2(Vector2.ZERO, get_viewport_rect().size)
+	var hole := Rect2()
+	var has_hole := target != null and target.is_visible_in_tree()
+	if has_hole:
+		var rect := target.get_global_rect()
+		if str(target.name).contains("Icon"):
+			var center := rect.get_center()
+			rect = Rect2(center - Vector2(24, 24), Vector2(48, 48))
+		var origin := get_global_rect().position
+		hole = Rect2(rect.position - origin, rect.size).grow(8.0)
+		hole = hole.intersection(Rect2(Vector2.ZERO, bounds.size))
+		if hole.size.x < 4.0 or hole.size.y < 4.0:
+			has_hole = false
+	if not has_hole:
+		_dim_top.position = Vector2.ZERO
+		_dim_top.size = bounds.size
+		_dim_bottom.size = Vector2.ZERO
+		_dim_left.size = Vector2.ZERO
+		_dim_right.size = Vector2.ZERO
+		_hole.visible = false
+		_arrow.visible = false
+		_card.position = Vector2(48, 48)
+		return
+	_dim_top.position = Vector2.ZERO
+	_dim_top.size = Vector2(bounds.size.x, hole.position.y)
+	_dim_bottom.position = Vector2(0, hole.end.y)
+	_dim_bottom.size = Vector2(bounds.size.x, maxf(0.0, bounds.size.y - hole.end.y))
+	_dim_left.position = Vector2(0, hole.position.y)
+	_dim_left.size = Vector2(hole.position.x, hole.size.y)
+	_dim_right.position = Vector2(hole.end.x, hole.position.y)
+	_dim_right.size = Vector2(maxf(0.0, bounds.size.x - hole.end.x), hole.size.y)
+	var eat := _event == "acknowledge"
+	_hole.visible = eat
+	_hole.position = hole.position
+	_hole.size = hole.size
+	_arrow.visible = true
+	var card_size := Vector2(480, 168)
+	var card_pos := Vector2(48, 48)
+	if hole.get_center().x < bounds.size.x * 0.5:
+		card_pos.x = bounds.size.x - card_size.x - 48.0
+	if hole.get_center().y < bounds.size.y * 0.45:
+		card_pos.y = minf(bounds.size.y - card_size.y - 48.0, hole.end.y + 28.0)
+	else:
+		card_pos.y = maxf(48.0, hole.position.y - card_size.y - 28.0)
+	_card.position = card_pos
+	_card.size = card_size
+	if card_pos.y > hole.end.y and hole.size.y < 140.0:
+		var side := hole.position.x - 32.0
+		_arrow.text = "▶"
+		if side < 8.0:
+			side = hole.end.x + 4.0
+			_arrow.text = "◀"
+		_arrow.position = Vector2(side, hole.get_center().y - 16.0)
+	elif card_pos.y > hole.end.y:
+		_arrow.text = "▲"
+		_arrow.position = Vector2(hole.get_center().x - 10.0, hole.end.y + 4.0)
+	else:
+		_arrow.text = "▼"
+		_arrow.position = Vector2(hole.get_center().x - 10.0, hole.position.y - 32.0)
+
+
+func _dim() -> ColorRect:
+	var rect := ColorRect.new()
+	rect.color = Color(0.05, 0.03, 0.02, 0.72)
+	rect.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(rect)
+	return rect

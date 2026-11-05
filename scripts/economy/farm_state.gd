@@ -19,6 +19,15 @@ var rebirths: int = 0
 var run_brains: float = 0.0
 var tutorial_done: bool = false
 var tutorial_step: int = 0
+var tutorial_version: int = 0
+var tutorial_replay: bool = false
+var tutorial_setup: String = ""
+var tutorial_mini: String = ""
+var tutorial_mini_step: int = 0
+var tutorial_focus: String = ""
+var lab_tutorial_done: bool = false
+var rebirth_tutorial_done: bool = false
+var tutorial_badges: Dictionary = {}
 
 
 func clone() -> FarmState:
@@ -39,6 +48,15 @@ func clone() -> FarmState:
 	copy.run_brains = run_brains
 	copy.tutorial_done = tutorial_done
 	copy.tutorial_step = tutorial_step
+	copy.tutorial_version = tutorial_version
+	copy.tutorial_replay = tutorial_replay
+	copy.tutorial_setup = tutorial_setup
+	copy.tutorial_mini = tutorial_mini
+	copy.tutorial_mini_step = tutorial_mini_step
+	copy.tutorial_focus = tutorial_focus
+	copy.lab_tutorial_done = lab_tutorial_done
+	copy.rebirth_tutorial_done = rebirth_tutorial_done
+	copy.tutorial_badges = tutorial_badges.duplicate(true)
 	copy.rebirth_levels = rebirth_levels.duplicate(true)
 	if active_raid == null:
 		copy.active_raid = null

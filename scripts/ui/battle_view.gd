@@ -3,6 +3,7 @@ class_name BattleView
 
 signal finished(sim: Dictionary)
 signal dismissed
+signal rallied
 signal hit_landed
 
 var catalog: Catalog
@@ -76,6 +77,7 @@ func press_rally() -> void:
 	if sim.is_empty() or float(sim.rally_cd) > 0.0 or str(sim.outcome) != "":
 		return
 	_want_rally = true
+	rallied.emit()
 
 
 func press_cheer() -> void:
