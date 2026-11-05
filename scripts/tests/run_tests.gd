@@ -11,10 +11,23 @@ var _pending_crew: CrewCard = null
 var _pending_battle: BattleView = null
 var _pending_rebirth: RebirthCard = null
 var _pending_plot: PlotView = null
+var _settings_queue: Array = []
+var _settings_menu: SettingsMenu = null
+var _settings_wait := 0
+var _settings_active := false
+var _settings_window := Vector2i.ZERO
 
 
 func _init() -> void:
 	_run()
+	if _settings_queue.is_empty():
+		_boot_chrome()
+	else:
+		_settings_active = true
+		_settings_wait = 0
+
+
+func _boot_chrome() -> void:
 	var packed := load("res://scenes/main.tscn") as PackedScene
 	_chrome = packed.instantiate()
 	root.add_child(_chrome)
@@ -22,6 +35,11 @@ func _init() -> void:
 
 
 func _process(delta: float) -> bool:
+	if _settings_active:
+		if _tick_settings_layout():
+			_settings_active = false
+			_boot_chrome()
+		return false
 	if _play != null:
 		if _play.tick(delta):
 			_play = null
@@ -110,6 +128,7 @@ func _run() -> void:
 	_test_shipped_catalog()
 	_test_number_modes()
 	_test_settings_round_trip()
+	_test_settings_menu_layout()
 	_test_keybinds()
 	_test_scale_and_palette()
 	_test_animations()
@@ -430,6 +449,105 @@ func _test_settings_round_trip() -> void:
 	expect(master_idx >= 0 and music_idx >= 0, "master and music buses exist")
 	expect(is_equal_approx(AudioServer.get_bus_volume_db(master_idx), linear_to_db(fresh.master)), "master volume is applied")
 	DirAccess.remove_absolute(path)
+
+
+func _test_settings_menu_layout() -> void:
+	for window in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440)]:
+		for tab_name in SettingsMenu.TABS:
+			_settings_queue.append({"window": window, "tab": tab_name})
+
+
+func _tick_settings_layout() -> bool:
+	if _settings_wait > 0:
+		_settings_wait -= 1
+		return false
+	if _settings_queue.is_empty():
+		if _settings_menu != null:
+			_settings_menu.queue_free()
+			_settings_menu = null
+		return true
+	var job: Dictionary = _settings_queue[0]
+	var window: Vector2i = job.window
+	var tab_name: String = job.tab
+	if _settings_menu == null or _settings_window != window:
+		if _settings_menu != null:
+			_settings_menu.queue_free()
+		_settings_window = window
+		root.size = window
+		_settings_menu = SettingsMenu.new()
+		_settings_menu.name = "LayoutMenu"
+		_settings_menu.theme = ShellTheme.build(28)
+		root.add_child(_settings_menu)
+		_settings_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_settings_menu.size = window
+		_settings_menu.setup(GameSettings.defaults(), window)
+		_settings_wait = 1
+		return false
+	_settings_menu.show_tab(tab_name)
+	_assert_settings_tab_layout(_settings_menu, tab_name, window)
+	_settings_queue.remove_at(0)
+	_settings_wait = 1
+	return false
+
+
+func _assert_settings_tab_layout(menu: SettingsMenu, tab_name: String, window: Vector2i) -> void:
+	var inner := menu.inner_bounds()
+	var view := menu.get_viewport_rect().size
+	expect(inner.size.x > 100.0 and inner.size.y > 100.0, "settings inner bounds exist for %s at %s" % [tab_name, str(window)])
+	var card := menu.find_child("SettingsCard", true, false) as Control
+	if card != null:
+		expect(absf(card.get_global_rect().get_center().x - view.x * 0.5) <= 6.0, "settings card is centered on tab %s at %s" % [tab_name, str(window)])
+		expect(card.size.y <= view.y - 40.0, "settings card fits vertically on tab %s at %s" % [tab_name, str(window)])
+		expect(card.size.x >= 719.0 and card.size.x <= 921.0, "settings card width is sensible on tab %s at %s got %s" % [tab_name, str(window), str(card.size.x)])
+	var scroll := menu.find_child("SettingsScroll", true, false) as Control
+	var tabs := menu.find_child("SettingsTabs", true, false) as Control
+	var clip := scroll.get_global_rect() if scroll != null else inner
+	if scroll != null and tabs != null:
+		expect(scroll.size.x > tabs.size.x + 16.0, "settings scroll fills beside tabs on %s at %s" % [tab_name, str(window)])
+	for node in menu.find_children("Tab_*", "Button", true, false):
+		var tab_btn := node as Button
+		expect(tab_btn.custom_minimum_size.y >= 39.5 and tab_btn.custom_minimum_size.y <= 41.0, tab_btn.name + " is 40px tall on tab %s" % tab_name)
+		expect(tab_btn.get_theme_font_size("font_size") == 18, tab_btn.name + " uses the menu tab type scale")
+	var resume := menu.find_child("SettingsClose", true, false) as Button
+	var help := menu.find_child("HowToPlay", true, false) as Button
+	var footer := menu.find_child("SettingsFooter", true, false) as Control
+	if resume != null and help != null and footer != null:
+		expect(help.get_parent() == footer and resume.get_parent() == footer, "pause footer is one row on tab %s" % tab_name)
+		expect(resume.get_global_rect().position.x > help.get_global_rect().position.x, "resume sits right of how to play on tab %s" % tab_name)
+	for node in menu.find_children("*", "Control", true, false):
+		var piece := node as Control
+		if not piece.visible or piece.size.x < 1.0 or piece.size.y < 1.0:
+			continue
+		if piece.name in ["SettingsDim", "SettingsMargin", "SettingsColumn", "SettingsBody", "SettingsScroll", "SettingsContent", "SettingsTabs", "SettingsCard"]:
+			continue
+		if piece is ScrollContainer:
+			continue
+		if _inside_scroll(piece):
+			var rect := piece.get_global_rect()
+			if rect.size.x < 1.0 or rect.size.y < 1.0:
+				continue
+			if not clip.intersects(rect):
+				continue
+			expect(inner.position.x - 1.0 <= rect.position.x, "%s sits inside the card on tab %s at %s" % [piece.name, tab_name, str(window)])
+			expect(rect.end.x <= inner.end.x + 1.0, "%s stays inside the card on tab %s at %s" % [piece.name, tab_name, str(window)])
+			if piece is Label:
+				var label := piece as Label
+				expect(not label.clip_text, "label %s is not clipped on tab %s" % [label.name, tab_name])
+				expect(not label.text.contains("…"), "label %s is not ellipsized on tab %s" % [label.name, tab_name])
+			continue
+		var rect := piece.get_global_rect()
+		if rect.size.x < 1.0 or rect.size.y < 1.0:
+			continue
+		if not inner.grow(-2.0).encloses(rect):
+			expect(false, "%s leaks outside the pause card on tab %s at %s got %s in %s" % [piece.name, tab_name, str(window), str(rect), str(inner)])
+		if piece is Label:
+			var label := piece as Label
+			expect(not label.clip_text, "label %s is not clipped on tab %s" % [label.name, tab_name])
+			expect(not label.text.contains("…"), "label %s is not ellipsized on tab %s" % [label.name, tab_name])
+		if piece is HSlider:
+			expect(rect.end.x <= inner.end.x + 0.5, "slider %s stays inside the card on tab %s" % [piece.name, tab_name])
+		if piece is CheckButton:
+			expect(rect.end.x <= inner.end.x + 0.5, "toggle stays inside the card on tab %s" % tab_name)
 
 
 func _test_keybinds() -> void:
@@ -1607,9 +1725,10 @@ func _assert_pause_layer(main: Node) -> void:
 	expect(menu.z_index > lab.z_index, "pause draws above the lab")
 	expect(menu.get_index() > lab.get_index(), "pause is the top overlay sibling")
 	var card := menu.find_child("SettingsCard", true, false) as Control
-	expect(card != null and absf(card.size.x - 880.0) <= 1.0, "pause card is 880px wide got %s" % str(card.size if card != null else Vector2.ZERO))
+	expect(card != null and card.size.x >= 719.0 and card.size.x <= 921.0, "pause card width fits the kit got %s" % str(card.size if card != null else Vector2.ZERO))
 	var scroll := menu.find_child("SettingsScroll", true, false) as Control
-	expect(scroll != null and absf(scroll.size.x - 480.0) <= 1.0, "controls column is 480px got %s" % str(scroll.size if scroll != null else Vector2.ZERO))
+	var tab_col := menu.find_child("SettingsTabs", true, false) as Control
+	expect(scroll != null and tab_col != null and scroll.size.x > tab_col.size.x + 16.0, "settings scroll fills beside tabs got scroll %s tabs %s" % [str(scroll.size if scroll != null else Vector2.ZERO), str(tab_col.size if tab_col != null else Vector2.ZERO)])
 	var body := menu.find_child("SettingsBody", true, false) as BoxContainer
 	expect(body != null and int(body.get_theme_constant("separation")) == 24, "pause tabs have a 24px gap")
 	var label := menu.find_child("BindLabel_collect_all", true, false) as Label
@@ -1629,12 +1748,15 @@ func _assert_pause_layer(main: Node) -> void:
 		_assert_key_chip(escape)
 	var resume := menu.find_child("SettingsClose", true, false) as Button
 	var quit := menu.find_child("QuitButton", true, false) as Button
-	if resume != null and quit != null and resume.get_parent() is Container:
-		(resume.get_parent() as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
+	var footer := menu.find_child("SettingsFooter", true, false) as Control
+	if resume != null and quit != null and footer != null:
+		if footer is Container:
+			(footer as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
+		expect(resume.get_parent() == footer and quit.get_parent() == footer, "pause footer is one row")
 		expect(resume.get_global_rect().position.x > quit.get_global_rect().position.x, "resume sits to the right of quit")
 		expect(resume.custom_minimum_size.y <= 48.5 and quit.custom_minimum_size.y <= 48.5, "pause footer buttons are compact")
 		if card != null:
-			expect(quit.get_global_rect().end.x <= card.get_global_rect().end.x - 20.0, "resume and quit sit on the right")
+			expect(quit.get_global_rect().end.x <= card.get_global_rect().end.x - 20.0, "footer buttons sit inside the card")
 	var dim := menu.find_child("SettingsDim", true, false) as ColorRect
 	expect(dim != null and dim.color.is_equal_approx(ShellTheme.SCRIM), "pause scrim is 60 percent #0d0805")
 	var was_paused := bool(main.get("paused"))
