@@ -153,11 +153,20 @@ func _process(_delta: float) -> bool:
 	if phase == "tutorial_chip":
 		if _age() > 0.35 and shown("ScoopChip"):
 			_shot("scoop-chip-%dx%d" % [size.x, size.y])
+			main.call("pose_bottom_nav")
+			go("tutorial_nav")
+			return false
+		if _age() > 4.0:
+			die("scoop chip did not appear")
+		return false
+	if phase == "tutorial_nav":
+		if _age() > 0.35 and shown("RebirthButton") and shown("RaidButton"):
+			_shot("farm-nav-%dx%d" % [size.x, size.y])
 			print("VERIFY OK tutorial")
 			quit(0)
 			return true
 		if _age() > 4.0:
-			die("scoop chip did not appear")
+			die("bottom nav did not appear")
 		return false
 	if phase == "playtest_fit":
 		var fitted := root.get_texture().get_image()

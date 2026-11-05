@@ -43,6 +43,7 @@ func _process(_delta: float) -> bool:
 		opened.visible = false
 	_assert_shell_chrome(_chrome)
 	_assert_round5(_chrome)
+	_assert_tutorial_next()
 	_assert_harvest_popup()
 	_assert_iso_hits()
 	if _pending_shop != null:
@@ -2127,6 +2128,38 @@ func _test_tutorial() -> void:
 	expect(not Tutorial.skip(mini), "a first-run mini cannot be skipped")
 
 
+func _assert_tutorial_next() -> void:
+	var overlay := TutorialOverlay.new()
+	root.add_child(overlay)
+	overlay.size = Vector2(1280, 720)
+	var hits := [0]
+	overlay.acknowledged.connect(func() -> void: hits[0] += 1)
+	var tables: Array = [Tutorial.STEPS, Tutorial.LAB_STEPS, Tutorial.REBIRTH_STEPS]
+	for table in tables:
+		for step in table:
+			overlay.follow(step, 1, 8, false, null)
+			var next := overlay.find_child("TutorialNext", true, false) as Button
+			var step_id := str(step.get("id", ""))
+			var ack := str(step.get("event", "")) == "acknowledge"
+			expect(next != null, step_id + " has a Next button")
+			if next == null:
+				continue
+			expect(next.text == "Next", step_id + " labels the button Next")
+			expect(next.visible == ack, step_id + " shows Next only on an acknowledge step")
+			if not ack:
+				continue
+			expect(next.is_visible_in_tree(), step_id + " renders a visible Next button")
+			var before := int(hits[0])
+			for keycode in [KEY_SPACE, KEY_ENTER]:
+				var key := InputEventKey.new()
+				key.pressed = true
+				key.echo = false
+				key.keycode = keycode
+				overlay._unhandled_input(key)
+			expect(hits[0] == before + 2, step_id + " advances on Space and Enter")
+	overlay.queue_free()
+
+
 func _assert_round5(host: Node) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "" or host == null:
@@ -2156,12 +2189,21 @@ func _assert_round5(host: Node) -> void:
 	expect(raid.get_theme_constant("icon_max_width") == 20, "raid fist is 20px")
 	_expect_icon_untinted(raid, 1.0)
 	var view := host.find_child("FarmView", true, false) as FarmView
+	var nav_fill := Color("6b4424")
+	for tab in [raid, crew]:
+		var fill := (tab.get_theme_stylebox("normal") as StyleBoxFlat).bg_color
+		expect(fill.is_equal_approx(nav_fill), tab.name + " uses the enabled nav fill")
 	if view != null:
 		view.set_nav_selected("crew")
 		var selected := (crew.get_theme_stylebox("normal") as StyleBoxFlat).bg_color
-		expect(selected.is_equal_approx(Color("f8efda")), "selected tab face is bone")
-		expect(crew.get_theme_color("font_color").is_equal_approx(Color("150801")), "selected tab label is ink")
+		expect(selected.is_equal_approx(nav_fill), "a selected nav button keeps the enabled fill")
+		expect(crew.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "enabled nav label is bone")
 		view.set_nav_selected("")
+	expect(rebirth.disabled, "rebirth is muted until this life can bank an eye")
+	var muted := rebirth.get_theme_stylebox("disabled") as StyleBoxFlat
+	expect(muted != null and muted.bg_color.is_equal_approx(Color("3a2a1c")), "muted nav fill is the dark brown")
+	expect(not muted.bg_color.is_equal_approx(nav_fill), "muted nav is quieter than the enabled fill")
+	expect(rebirth.tooltip_text.contains("brains"), "the muted rebirth tooltip is the lock reason")
 	var picker := RaidPicker.new()
 	root.add_child(picker)
 	picker.theme = ShellTheme.build(28)

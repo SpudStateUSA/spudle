@@ -76,7 +76,6 @@ var field: Control
 var shake_inner: Control
 var _bar: HBoxContainer
 var _nav_selected := ""
-var _lock_tex: Texture2D
 var brain_icon: TextureRect
 var coin_icon: TextureRect
 var _numbers: Array[Control] = []
@@ -895,8 +894,7 @@ func _style_nav() -> void:
 	_paint_tab(crew, "crew", false, null, 0)
 	_paint_tab(lab, "lab", false, null, 0)
 	var locked := catalog != null and state != null and Rebirth.preview(catalog, state) < 1
-	var show_lock := locked and _nav_selected != "rebirth"
-	_paint_tab(rebirth, "rebirth", locked, _lock_icon() if show_lock else null, 20)
+	_paint_tab(rebirth, "rebirth", locked, null, 0)
 	_show_system(raid, "raid", "Spend the pile on a town.")
 	_show_system(crew, "crew", "Put spuds to work.")
 	_show_system(lab, "lab", "Breed a new crop.")
@@ -940,18 +938,38 @@ func _paint_scoop(button: Button, ready: bool) -> void:
 		box.set_border_width_all(2)
 
 
-func _paint_tab(button: Button, which: String, locked: bool, icon: Texture2D, icon_px: int) -> void:
+func _paint_tab(button: Button, _which: String, muted: bool, icon: Texture2D, icon_px: int) -> void:
 	if button == null:
 		return
-	var selected := _nav_selected == which
-	button.icon = icon
-	button.expand_icon = icon != null
-	ShellTheme.paint(button, "nav_on" if selected else "nav", button.text, locked and not selected)
-	if icon != null and not locked:
+	button.disabled = muted
+	button.icon = null if muted else icon
+	button.expand_icon = button.icon != null
+	ShellTheme.paint(button, "nav", button.text, false)
+	if button.icon != null:
 		button.custom_minimum_size.x += 32.0
-	if icon_px > 0:
+	if icon_px > 0 and button.icon != null:
 		button.add_theme_constant_override("icon_max_width", icon_px)
 		ShellTheme.keep_icon_colors(button, 1.0)
+	if muted:
+		_mute_nav(button)
+
+
+func _mute_nav(button: Button) -> void:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("3a2a1c")
+	box.border_color = Color("150801")
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(8)
+	box.content_margin_left = 16
+	box.content_margin_right = 16
+	box.content_margin_top = 4
+	box.content_margin_bottom = 4
+	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+		button.add_theme_stylebox_override(state_name, box.duplicate())
+		button.add_theme_color_override(
+			"font_color" if state_name == "normal" else "font_%s_color" % state_name,
+			Color("b3a18c")
+		)
 
 
 func _layout_nav() -> void:
@@ -1038,27 +1056,6 @@ func _tip(control: Control, text: String) -> void:
 		return
 	var enabled := settings != null and settings.tooltips
 	control.tooltip_text = text if enabled else ""
-
-
-func _lock_icon() -> Texture2D:
-	if _lock_tex != null:
-		return _lock_tex
-	var image := Image.create(20, 20, false, Image.FORMAT_RGBA8)
-	image.fill(Color(0, 0, 0, 0))
-	var ink := Color("150801")
-	for y in range(8, 18):
-		for x in range(4, 16):
-			image.set_pixel(x, y, ink)
-	for y in range(3, 10):
-		image.set_pixel(6, y, ink)
-		image.set_pixel(7, y, ink)
-		image.set_pixel(12, y, ink)
-		image.set_pixel(13, y, ink)
-	for x in range(6, 14):
-		image.set_pixel(x, 3, ink)
-		image.set_pixel(x, 4, ink)
-	_lock_tex = ImageTexture.create_from_image(image)
-	return _lock_tex
 
 
 func _on_buy(id: String) -> void:

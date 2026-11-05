@@ -17,10 +17,14 @@ var _line: Label
 var _progress: Label
 var _back: Button
 var _skip: Button
+var _next: Button
+var _column: VBoxContainer
 var _event := ""
 
 
 func _ready() -> void:
+	if _next != null:
+		return
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_dim_top = _dim()
@@ -56,23 +60,23 @@ func _ready() -> void:
 	box.content_margin_bottom = 12
 	_card.add_theme_stylebox_override("panel", box)
 	add_child(_card)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8)
-	_card.add_child(column)
+	_column = VBoxContainer.new()
+	_column.add_theme_constant_override("separation", 8)
+	_card.add_child(_column)
 	_title = Label.new()
 	_title.name = "TutorialTitle"
 	ShellTheme.style_sized(_title, 22, Color("f8efda"), true)
-	column.add_child(_title)
+	_column.add_child(_title)
 	_line = Label.new()
 	_line.name = "CoachLine"
 	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_line.custom_minimum_size = Vector2(420, 0)
 	ShellTheme.style_body(_line, 18, false, Color("f8efda"))
-	column.add_child(_line)
+	_column.add_child(_line)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.add_theme_constant_override("separation", 12)
-	column.add_child(row)
+	_column.add_child(row)
 	_progress = Label.new()
 	_progress.name = "TutorialProgress"
 	_progress.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -88,6 +92,12 @@ func _ready() -> void:
 	ShellTheme.paint(_skip, "ghost", "Skip tutorial")
 	_skip.pressed.connect(func() -> void: skipped.emit())
 	row.add_child(_skip)
+	_next = Button.new()
+	_next.name = "TutorialNext"
+	_next.focus_mode = Control.FOCUS_NONE
+	ShellTheme.paint(_next, "primary", "Next")
+	_next.pressed.connect(func() -> void: acknowledged.emit())
+	row.add_child(_next)
 
 
 func hide_mark() -> void:
@@ -102,7 +112,26 @@ func follow(step: Dictionary, index: int, total: int, allow_skip: bool, target: 
 	_progress.text = "Step %d of %d" % [index, total]
 	_back.visible = index > 1
 	_skip.visible = allow_skip
+	_next.visible = _event == "acknowledge"
 	_place(target)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _ack_key(event):
+		return
+	acknowledged.emit()
+	get_viewport().set_input_as_handled()
+
+
+func _ack_key(event: InputEvent) -> bool:
+	if not visible or _event != "acknowledge" or not event is InputEventKey:
+		return false
+	var key := event as InputEventKey
+	if not key.pressed or key.echo:
+		return false
+	if key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER or key.keycode == KEY_SPACE:
+		return true
+	return event.is_action_pressed("ui_accept")
 
 
 func _place(target: Control) -> void:
@@ -144,7 +173,12 @@ func _place(target: Control) -> void:
 	_hole.position = hole.position
 	_hole.size = hole.size
 	_arrow.visible = true
-	var card_size := Vector2(480, 168)
+	var card_h := 168.0
+	if _next != null and _next.visible:
+		card_h = 200.0
+	if _column != null:
+		card_h = maxf(card_h, _column.get_combined_minimum_size().y + 24.0)
+	var card_size := Vector2(480, card_h)
 	var card_pos := Vector2(48, 48)
 	if hole.get_center().x < bounds.size.x * 0.5:
 		card_pos.x = bounds.size.x - card_size.x - 48.0

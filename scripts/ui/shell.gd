@@ -580,6 +580,22 @@ func pose_how_to() -> void:
 		guide.hide_mark()
 
 
+func pose_bottom_nav() -> void:
+	if state == null or view == null:
+		return
+	_hide_cards()
+	view.dismiss_upgrade_info()
+	Tutorial.finish(state)
+	state.run_brains = 0.0
+	for system in Tutorial.SYSTEMS:
+		Tutorial.ack_badge(state, system)
+	if menu != null:
+		menu.visible = false
+	view.set_nav_selected("")
+	view.refresh()
+	_sync_tutorial()
+
+
 func pose_scoop_chip() -> void:
 	if state == null or catalog == null or view == null:
 		return

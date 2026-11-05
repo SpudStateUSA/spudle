@@ -3,6 +3,7 @@ class_name InfoPanel
 
 var _label: Label
 var locked := false
+var _waiting_layout := false
 
 
 func _ready() -> void:
@@ -49,21 +50,23 @@ func show_at(anchor: Control, text: String, host: Control) -> void:
 		)
 	size = Vector2(width, maxf(text_size.y, 48.0) + 28.0)
 	custom_minimum_size = size
-	var rect := anchor.get_global_rect()
 	var origin := host.get_global_rect().position
-	var local := rect.position - origin
+	var row := anchor.get_parent() as Control
+	var row_rect := (row if row != null else anchor).get_global_rect()
+	if row_rect.size.y < 4.0 and not _waiting_layout:
+		_waiting_layout = true
+		call_deferred("show_at", anchor, text, host)
+		return
+	_waiting_layout = false
 	var shop := host.find_child("ShopPanel", true, false) as Control
-	var limit := host.size.x - 16.0
-	if shop != null:
-		limit = minf(limit, shop.get_global_rect().position.x - origin.x - 12.0)
-	var x := local.x + rect.size.x + 8.0
-	if x + width > limit:
-		x = limit - width
-	x = maxf(16.0, x)
-	var y := local.y
-	if y + size.y > host.size.y - 16.0:
-		y = maxf(16.0, host.size.y - size.y - 16.0)
-	position = Vector2(x, y)
+	var beside_shop := shop != null and shop.is_ancestor_of(anchor) and shop.get_global_rect().size.x > 8.0
+	var x := row_rect.position.x - origin.x - width - 12.0
+	if beside_shop:
+		x = shop.get_global_rect().position.x - origin.x - width - 12.0
+	var y := row_rect.position.y - origin.y
+	var max_x := maxf(16.0, host.size.x - width - 16.0)
+	var max_y := maxf(16.0, host.size.y - size.y - 16.0)
+	position = Vector2(clampf(x, 16.0, max_x), clampf(y, 16.0, max_y))
 
 
 func hide_tip() -> void:
