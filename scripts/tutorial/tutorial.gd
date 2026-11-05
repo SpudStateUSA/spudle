@@ -195,6 +195,7 @@ static func prepare_new(state: FarmState) -> void:
 	state.rebirth_tutorial_done = false
 	state.tutorial_badges = {}
 	state.tutorial_offer = false
+	state.tutorial_sim_hold = false
 
 
 static func migrate(state: FarmState, data: Dictionary) -> void:
@@ -222,6 +223,10 @@ static func migrate(state: FarmState, data: Dictionary) -> void:
 		for key in badges.keys():
 			if bool(badges[key]):
 				state.tutorial_badges[str(key)] = true
+	if data.has("tutorial_sim_hold"):
+		state.tutorial_sim_hold = bool(data.get("tutorial_sim_hold", false))
+	else:
+		sync_sim_hold(state)
 
 
 static func active(state: FarmState) -> bool:
@@ -258,75 +263,73 @@ static func on_event(state: FarmState, event_name: String) -> bool:
 	if step.is_empty() or str(step.get("event", "")) != event_name:
 		return false
 	_advance(state)
+	sync_sim_hold(state)
 	return true
 
 
-static func catch_up(catalog: Catalog, state: FarmState, ctx: Dictionary, marks: Dictionary) -> bool:
-	if state == null or catalog == null:
-		return false
+static func sync_sim_hold(state: FarmState) -> void:
+	if state == null:
+		return
+	state.tutorial_sim_hold = active(state) and not state.tutorial_offer
+
+
+static func pulse_key(state: FarmState) -> String:
+	if state == null or not state.tutorial_sim_hold:
+		return ""
+	if not state.tutorial_done:
+		return "m:%d" % state.tutorial_step
+	if state.tutorial_mini == "lab":
+		return "l:%d" % state.tutorial_mini_step
+	if state.tutorial_mini == "rebirth":
+		return "r:%d" % state.tutorial_mini_step
+	return ""
+
+
+static func pulse_step_sim(catalog: Catalog, state: FarmState) -> void:
+	if catalog == null or state == null:
+		return
 	var step := current(state)
 	if step.is_empty():
-		return false
-	var event_name := str(step.get("event", ""))
-	if event_name == "" or event_name == "acknowledge":
-		return false
-	match event_name:
-		"raid_opened":
-			if bool(ctx.get("raid_open", false)):
-				return on_event(state, "raid_opened")
-		"plot_ripe":
-			if not state.ripened_plots.is_empty():
-				return false
-			if Farm.is_ready(catalog, state, 0):
-				return on_event(state, "plot_ripe")
-		"scooped_one":
-			if Raid.army_total(state) > int(marks.get("army", 0)):
-				return on_event(state, "scooped_one")
-		"scooped_all":
-			if Raid.army_total(state) > int(marks.get("army", 0)) and not _any_ready(catalog, state):
-				return on_event(state, "scooped_all")
-		"bought_upgrade":
-			if Farm.level(state, "extra_gray_matter") > int(marks.get("gray_level", 0)):
-				return on_event(state, "bought_upgrade")
-		"bought_plot":
-			if Farm.plot_count(catalog, state) > int(marks.get("plot_count", 0)):
-				return on_event(state, "bought_plot")
-		"crew_assigned":
-			if int(marks.get("harvest", 0)) < int(ctx.get("harvest", 0)):
-				return on_event(state, "crew_assigned")
-		"town_picked":
-			if bool(ctx.get("town_picked", false)) or _raid_resolved(ctx):
-				return on_event(state, "town_picked")
-		"fighter_added":
-			if _raid_resolved(ctx):
-				return on_event(state, "fighter_added")
-			if int(ctx.get("fighter_count", 0)) > int(marks.get("squad", 0)):
-				return on_event(state, "fighter_added")
-		"marched":
-			if _raid_resolved(ctx):
-				return on_event(state, "marched")
-		"huddled":
-			if bool(ctx.get("results_open", false)) or bool(ctx.get("battle_resolved", false)):
-				return on_event(state, "huddled")
-		"results_seen":
-			if str(step.get("id", "")) == "results" and not bool(ctx.get("results_open", false)) and bool(marks.get("saw_results", false)):
-				return on_event(state, "results_seen")
-		"researched":
-			var focus := str(state.tutorial_focus)
-			if focus != "" and bool(state.unlocked.get(focus, false)):
-				return on_event(state, "researched")
-	return false
+		return
+	var id := str(step.get("id", ""))
+	var event := str(step.get("event", ""))
+	if id == "grow" and event == "plot_ripe":
+		_pulse_plots_to_ripe(catalog, state, 1)
+		if Farm.is_ready(catalog, state, 0):
+			state.ripened_plots.clear()
+			on_event(state, "plot_ripe")
+	elif id == "scoop_all" and event == "scooped_all":
+		_pulse_plots_to_ripe(catalog, state, Farm.plot_count(catalog, state))
 
 
-static func _raid_resolved(ctx: Dictionary) -> bool:
-	return bool(ctx.get("battle_active", false)) or bool(ctx.get("battle_resolved", false))
-
-
-static func _any_ready(catalog: Catalog, state: FarmState) -> bool:
-	for i in state.plots.size():
+static func _pulse_plots_to_ripe(catalog: Catalog, state: FarmState, count: int) -> void:
+	var n := mini(count, Farm.plot_count(catalog, state))
+	var max_left := 0.0
+	for i in n:
 		if Farm.is_ready(catalog, state, i):
-			return true
-	return false
+			continue
+		var plot: Dictionary = state.plots[i]
+		var grow := Farm.grow_duration(catalog, state, str(plot.get("crop_id", "")))
+		max_left = maxf(max_left, maxf(0.0, grow - float(plot.elapsed)))
+	if max_left > 0.0:
+		Farm.advance(catalog, state, max_left, true)
+
+
+static func sim_progress_snapshot(state: FarmState) -> Dictionary:
+	if state == null:
+		return {}
+	return {
+		"tutorial_step": state.tutorial_step,
+		"tutorial_done": state.tutorial_done,
+		"tutorial_mini": state.tutorial_mini,
+		"tutorial_mini_step": state.tutorial_mini_step,
+		"brains": state.brains,
+		"coins": state.coins,
+		"army": state.army.duplicate(true),
+		"plots": state.plots.duplicate(true),
+		"raid_wait": state.raid_wait,
+		"grown": state.grown,
+	}
 
 
 static func back(state: FarmState) -> void:
@@ -340,6 +343,7 @@ static func back(state: FarmState) -> void:
 	if state.tutorial_step > 0:
 		state.tutorial_step -= 1
 		state.tutorial_setup = ""
+	sync_sim_hold(state)
 
 
 static func skip_allowed(state: FarmState) -> bool:
@@ -360,6 +364,7 @@ static func skip(state: FarmState) -> bool:
 		state.rebirth_tutorial_done = true
 	state.tutorial_mini = ""
 	state.tutorial_setup = ""
+	sync_sim_hold(state)
 	return true
 
 
@@ -406,6 +411,7 @@ static func replay(state: FarmState) -> void:
 	state.tutorial_setup = ""
 	state.tutorial_mini = ""
 	state.tutorial_mini_step = 0
+	sync_sim_hold(state)
 
 
 static func finish(state: FarmState) -> void:
@@ -420,6 +426,7 @@ static func finish(state: FarmState) -> void:
 	state.tutorial_mini_step = 0
 	state.lab_tutorial_done = true
 	state.rebirth_tutorial_done = true
+	sync_sim_hold(state)
 
 
 static func take_setup(state: FarmState) -> String:

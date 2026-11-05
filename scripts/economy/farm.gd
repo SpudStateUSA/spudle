@@ -1,7 +1,11 @@
 extends RefCounted
 class_name Farm
 
-const SAVE_VERSION := 5
+const SAVE_VERSION := 6
+
+
+static func sim_hold(state: FarmState) -> bool:
+	return state != null and state.tutorial_sim_hold
 
 
 static func new_game(catalog: Catalog) -> FarmState:
@@ -89,7 +93,9 @@ static func is_ready(catalog: Catalog, state: FarmState, index: int) -> bool:
 	return float(plot.elapsed) + 0.0001 >= grow
 
 
-static func advance(catalog: Catalog, state: FarmState, seconds: float) -> void:
+static func advance(catalog: Catalog, state: FarmState, seconds: float, ignore_sim_hold: bool = false) -> void:
+	if not ignore_sim_hold and sim_hold(state):
+		return
 	var crew_works := Tutorial.crew_acts(state)
 	if crew_works:
 		Workers.retarget(catalog, state)
@@ -183,6 +189,14 @@ static func buy(catalog: Catalog, state: FarmState, id: String) -> Dictionary:
 
 
 static func apply_offline(catalog: Catalog, state: FarmState, seconds: float) -> Dictionary:
+	if sim_hold(state):
+		return {
+			"applied_seconds": 0.0,
+			"capped": false,
+			"brains": 0.0,
+			"coins": 0.0,
+			"cycles": 0,
+		}
 	var cap := offline_cap(catalog, state)
 	var applied := seconds
 	var capped := false
@@ -224,6 +238,15 @@ static func apply_offline(catalog: Catalog, state: FarmState, seconds: float) ->
 
 
 static func resume(catalog: Catalog, state: FarmState, now_unix: int) -> Dictionary:
+	if sim_hold(state):
+		state.saved_at = now_unix
+		return {
+			"applied_seconds": 0.0,
+			"capped": false,
+			"brains": 0.0,
+			"coins": 0.0,
+			"cycles": 0,
+		}
 	var gap := 0
 	if state.saved_at > 0 and now_unix > state.saved_at:
 		gap = now_unix - state.saved_at
@@ -263,6 +286,7 @@ static func to_dict(state: FarmState) -> Dictionary:
 		"rebirth_tutorial_done": state.rebirth_tutorial_done,
 		"tutorial_badges": state.tutorial_badges.duplicate(true),
 		"tutorial_offer": state.tutorial_offer,
+		"tutorial_sim_hold": state.tutorial_sim_hold,
 	}
 
 
