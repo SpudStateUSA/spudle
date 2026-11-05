@@ -38,6 +38,8 @@ var offer_card: Panel
 var _offer_open := false
 var _harvest_step := ""
 var _harvest_baseline := 0
+var _tutorial_mark_step := ""
+var _tutorial_marks := {}
 
 
 func _ready() -> void:
@@ -285,7 +287,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("settings_back"):
 		if battle != null and battle.showing_results():
-			battle.visible = false
+			_on_results_dismiss()
 		elif picker != null and picker.visible:
 			picker.visible = false
 		elif _battle_running():
@@ -730,13 +732,21 @@ func _set_nav(which: String) -> void:
 
 
 func _tutorial_ctx() -> Dictionary:
+	var battle_active := battle != null and battle.visible
+	var results_open := battle != null and battle.showing_results()
+	var town_picked := picker != null and picker.player_picked_town()
+	var fighter_count := picker.fighter_count() if picker != null else 0
 	return {
 		"crew_open": crew_card != null and crew_card.visible,
 		"raid_open": picker != null and picker.visible,
-		"battle_open": battle != null and battle.visible and not battle.showing_results(),
-		"results_open": battle != null and battle.showing_results(),
+		"battle_open": battle_active and not results_open,
+		"results_open": results_open,
 		"lab_open": lab_card != null and lab_card.visible,
 		"rebirth_open": rebirth_card != null and rebirth_card.visible,
+		"harvest": Workers.count(state, "harvest"),
+		"town_picked": town_picked,
+		"fighter_count": fighter_count,
+		"battle_active": battle_active or results_open,
 	}
 
 
@@ -753,9 +763,11 @@ func _sync_tutorial() -> void:
 		return
 	_sync_offer()
 	_watch_harvest()
+	_watch_tutorial_marks()
 	_apply_tutorial_setup()
 	Tutorial.consider_mini(catalog, state)
 	_poll_tutorial()
+	_catch_up_tutorial()
 	var step := Tutorial.current(state)
 	if step.is_empty():
 		guide.hide_mark()
@@ -801,6 +813,33 @@ func _poll_tutorial() -> void:
 		return
 	state.ripened_plots.clear()
 	_note_tutorial("plot_ripe")
+
+
+func _watch_tutorial_marks() -> void:
+	if state == null or catalog == null:
+		return
+	var step := Tutorial.current(state)
+	var id := str(step.get("id", ""))
+	if id == _tutorial_mark_step:
+		if id == "results" and battle != null and battle.showing_results():
+			_tutorial_marks["saw_results"] = true
+		return
+	_tutorial_mark_step = id
+	_tutorial_marks = {
+		"army": Raid.army_total(state),
+		"gray_level": Farm.level(state, "extra_gray_matter"),
+		"plot_count": Farm.plot_count(catalog, state),
+		"harvest": Workers.count(state, "harvest"),
+		"saw_results": battle != null and battle.showing_results(),
+	}
+
+
+func _catch_up_tutorial() -> void:
+	if state == null or catalog == null:
+		return
+	var ctx := _tutorial_ctx()
+	if Tutorial.catch_up(catalog, state, ctx, _tutorial_marks):
+		_stamp_and_save()
 
 
 func _watch_harvest() -> void:

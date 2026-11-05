@@ -141,6 +141,7 @@ func _run() -> void:
 	_test_critic_ui()
 	_test_playtest()
 	_test_tutorial()
+	_test_tutorial_catch_up()
 
 
 func expect(cond: bool, name: String) -> void:
@@ -2308,6 +2309,57 @@ func _test_tutorial() -> void:
 	Tutorial.accept_offer(taking)
 	expect(not taking.tutorial_offer and taking.tutorial_replay and not taking.tutorial_done, "Take tutorial replays and allows skip")
 	expect(Tutorial.skip_allowed(taking), "the replay can be skipped")
+
+
+func _test_tutorial_catch_up() -> void:
+	var cat := Catalog.load_dir("res://data")
+	expect(cat.error == "", "catch-up catalog loads")
+	if cat.error != "":
+		return
+	var grow_state := Farm.new_game(cat)
+	grow_state.tutorial_step = 1
+	var grow_time := Farm.grow_duration(cat, grow_state, str(grow_state.plots[0].crop_id))
+	Farm.advance(cat, grow_state, grow_time)
+	grow_state.ripened_plots.clear()
+	expect(Tutorial.catch_up(cat, grow_state, {}, {}), "a ready plot catch-up finishes grow")
+	expect(str(Tutorial.current(grow_state).get("id", "")) == "scoop_one", "grow catch-up lands on scoop one")
+	var scoop := Farm.new_game(cat)
+	scoop.tutorial_step = 2
+	scoop.army["shambler_russet"] = 2
+	var marks := {"army": 0}
+	expect(Tutorial.catch_up(cat, scoop, {}, marks), "a bigger pile catch-up finishes scoop one")
+	expect(str(Tutorial.current(scoop).get("id", "")) == "pile", "scoop one catch-up lands on pile")
+	var upgrade := Farm.new_game(cat)
+	for i in Tutorial.STEPS.size():
+		if str(Tutorial.STEPS[i].get("id", "")) == "buy_upgrade":
+			upgrade.tutorial_step = i
+			break
+	upgrade.brains = 100.0
+	Farm.buy(cat, upgrade, "extra_gray_matter")
+	expect(Tutorial.catch_up(cat, upgrade, {}, {"gray_level": 0}), "an bought upgrade catch-up advances the step")
+	expect(str(Tutorial.current(upgrade).get("id", "")) == "buy_plot", "upgrade catch-up lands on buy plot")
+	var huddle := Farm.new_game(cat)
+	for i in Tutorial.STEPS.size():
+		if str(Tutorial.STEPS[i].get("id", "")) == "huddle":
+			huddle.tutorial_step = i
+			break
+	expect(Tutorial.catch_up(cat, huddle, {"results_open": true}, {}), "results showing catch-up skips huddle")
+	expect(str(Tutorial.current(huddle).get("id", "")) == "results", "huddle catch-up lands on results")
+	var results := Farm.new_game(cat)
+	for i in Tutorial.STEPS.size():
+		if str(Tutorial.STEPS[i].get("id", "")) == "results":
+			results.tutorial_step = i
+			break
+	expect(Tutorial.catch_up(cat, results, {"results_open": false}, {"saw_results": true}), "a dismissed receipt catch-up advances results")
+	expect(str(Tutorial.current(results).get("id", "")) == "away", "results catch-up lands on away")
+	var lab := Farm.new_game(cat)
+	lab.tutorial_done = true
+	lab.tutorial_mini = "lab"
+	lab.tutorial_mini_step = 1
+	lab.tutorial_focus = "sleepy_russet"
+	lab.unlocked["sleepy_russet"] = true
+	expect(Tutorial.catch_up(cat, lab, {}, {}), "an unlocked recipe catch-up finishes the lab mini")
+	expect(lab.lab_tutorial_done and lab.tutorial_mini == "", "lab catch-up clears the mini")
 
 
 func _assert_tutorial_next() -> void:

@@ -261,6 +261,65 @@ static func on_event(state: FarmState, event_name: String) -> bool:
 	return true
 
 
+static func catch_up(catalog: Catalog, state: FarmState, ctx: Dictionary, marks: Dictionary) -> bool:
+	if state == null or catalog == null:
+		return false
+	var step := current(state)
+	if step.is_empty():
+		return false
+	var event_name := str(step.get("event", ""))
+	if event_name == "" or event_name == "acknowledge":
+		return false
+	match event_name:
+		"plot_ripe":
+			if not state.ripened_plots.is_empty():
+				return false
+			if Farm.is_ready(catalog, state, 0):
+				return on_event(state, "plot_ripe")
+		"scooped_one":
+			if Raid.army_total(state) > int(marks.get("army", 0)):
+				return on_event(state, "scooped_one")
+		"scooped_all":
+			if Raid.army_total(state) > int(marks.get("army", 0)) and not _any_ready(catalog, state):
+				return on_event(state, "scooped_all")
+		"bought_upgrade":
+			if Farm.level(state, "extra_gray_matter") > int(marks.get("gray_level", 0)):
+				return on_event(state, "bought_upgrade")
+		"bought_plot":
+			if Farm.plot_count(catalog, state) > int(marks.get("plot_count", 0)):
+				return on_event(state, "bought_plot")
+		"crew_assigned":
+			if int(marks.get("harvest", 0)) < int(ctx.get("harvest", 0)):
+				return on_event(state, "crew_assigned")
+		"town_picked":
+			if bool(ctx.get("town_picked", false)):
+				return on_event(state, "town_picked")
+		"fighter_added":
+			if int(ctx.get("fighter_count", 0)) > 0:
+				return on_event(state, "fighter_added")
+		"marched":
+			if bool(ctx.get("battle_active", false)):
+				return on_event(state, "marched")
+		"huddled":
+			if bool(ctx.get("results_open", false)):
+				return on_event(state, "huddled")
+		"results_seen":
+			if str(step.get("id", "")) == "results" and not bool(ctx.get("results_open", false)) and bool(marks.get("saw_results", false)):
+				return on_event(state, "results_seen")
+		"researched":
+			var focus := str(state.tutorial_focus)
+			if focus != "" and bool(state.unlocked.get(focus, false)):
+				return on_event(state, "researched")
+	return false
+
+
+static func _any_ready(catalog: Catalog, state: FarmState) -> bool:
+	for i in state.plots.size():
+		if Farm.is_ready(catalog, state, i):
+			return true
+	return false
+
+
 static func back(state: FarmState) -> void:
 	if state == null:
 		return
@@ -381,8 +440,10 @@ static func target_for(state: FarmState, ctx: Dictionary) -> String:
 		return "RaidButton"
 	if event_name == "huddled" and not bool(ctx.get("battle_open", false)):
 		return "RaidButton"
-	if event_name == "results_seen" and not bool(ctx.get("results_open", false)):
-		return "RallyButton"
+	if event_name == "huddled" and bool(ctx.get("results_open", false)):
+		return "ResultsDismiss"
+	if event_name == "results_seen" and bool(ctx.get("results_open", false)):
+		return "ResultsDismiss"
 	if event_name == "researched" and not bool(ctx.get("lab_open", false)):
 		return "LabButton"
 	if event_name == "acknowledge" and state.tutorial_mini == "rebirth" and not bool(ctx.get("rebirth_open", false)):

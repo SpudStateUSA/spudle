@@ -68,3 +68,22 @@ jobs:
         with:
           name: Spudpocalypse-unsigned-windows
           path: build/Spudpocalypse.exe
+
+  tutorial-slow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot
+        run: |
+          mkdir -p /tmp/godot
+          curl -sL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/4.7-stable/Godot_v4.7-stable_linux.x86_64.zip"
+          unzip -qo /tmp/godot.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot_v4.7-stable_linux.x86_64
+
+      - name: Import and slow tutorial test
+        run: |
+          GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64
+          $GODOT --headless --path . --import --quit
+          $GODOT --headless --path . --script res://scripts/tests/run_tutorial_slow.gd

@@ -14,6 +14,7 @@ var grow_ms := -1
 var seen := {}
 var failed := false
 var switching := false
+var max_age := 180.0
 
 
 func setup(host: SceneTree) -> void:
@@ -36,7 +37,7 @@ func tick(delta: float) -> bool:
 		_fail("the tutorial shell left the tree")
 		return true
 	age += delta
-	if age > 180.0:
+	if age > max_age:
 		_fail("the %s tutorial did not finish (last step %s)" % [phase, step_id])
 		return true
 	if _click_title():
