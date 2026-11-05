@@ -448,17 +448,11 @@ static func target_for(state: FarmState, ctx: Dictionary) -> String:
 	var event_name := str(step.get("event", ""))
 	if event_name == "crew_assigned" and not bool(ctx.get("crew_open", false)):
 		return "CrewButton"
-	if event_name == "town_picked" and not bool(ctx.get("raid_open", false)):
+	if event_name in ["town_picked", "fighter_added", "marched"] and not bool(ctx.get("raid_open", false)):
 		return "RaidButton"
-	if event_name == "fighter_added" and not bool(ctx.get("raid_open", false)):
+	if event_name == "huddled" and not bool(ctx.get("battle_open", false)) and not bool(ctx.get("results_open", false)):
 		return "RaidButton"
-	if event_name == "marched" and not bool(ctx.get("raid_open", false)):
-		return "RaidButton"
-	if event_name == "huddled" and not bool(ctx.get("battle_open", false)):
-		return "RaidButton"
-	if event_name == "huddled" and bool(ctx.get("results_open", false)):
-		return "ResultsDismiss"
-	if event_name == "results_seen" and bool(ctx.get("results_open", false)):
+	if event_name in ["huddled", "results_seen"] and bool(ctx.get("results_open", false)):
 		return "ResultsDismiss"
 	if event_name == "researched" and not bool(ctx.get("lab_open", false)):
 		return "LabButton"

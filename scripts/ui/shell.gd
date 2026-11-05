@@ -749,15 +749,13 @@ func _tutorial_ctx() -> Dictionary:
 func _sync_tutorial() -> void:
 	if guide == null or state == null or catalog == null:
 		return
+	_sync_offer()
 	if _screen != "farm" or (menu != null and menu.visible):
 		guide.hide_mark()
-		_sync_offer()
 		return
 	if state.tutorial_offer:
 		guide.hide_mark()
-		_sync_offer()
 		return
-	_sync_offer()
 	Tutorial.sync_sim_hold(state)
 	if not Farm.sim_hold(state):
 		_tutorial_pulse_key = ""
@@ -765,7 +763,6 @@ func _sync_tutorial() -> void:
 	_apply_tutorial_setup()
 	_tutorial_pulse_step_sim()
 	Tutorial.consider_mini(catalog, state)
-	_poll_tutorial()
 	var step := Tutorial.current(state)
 	if step.is_empty():
 		guide.hide_mark()
@@ -799,18 +796,6 @@ func _find_tutorial_target(target_name: String) -> Control:
 		for child in find_children("SquadPlus_*", "Button", true, false):
 			return child as Control
 	return null
-
-
-func _poll_tutorial() -> void:
-	if state == null or catalog == null:
-		return
-	var step := Tutorial.current(state)
-	if step.is_empty():
-		return
-	if str(step.get("event", "")) != "plot_ripe" or state.ripened_plots.is_empty():
-		return
-	state.ripened_plots.clear()
-	_note_tutorial("plot_ripe")
 
 
 func _tutorial_pulse_step_sim() -> void:

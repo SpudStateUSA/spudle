@@ -321,8 +321,11 @@ func _spawn() -> void:
 		title = find_child("BattleTown", true, false)
 	if title is Label:
 		(title as Label).text = _town_name
-	_rally.text = str(catalog.rules.battle.rally.name)
-	_cheer.text = str(catalog.rules.battle.cheer.name)
+	var battle_rules: Dictionary = catalog.rules.get("battle", {})
+	var rally: Dictionary = battle_rules.get("rally", {})
+	var cheer: Dictionary = battle_rules.get("cheer", {})
+	_rally.text = str(rally.get("name", "Huddle"))
+	_cheer.text = str(cheer.get("name", "Cheer"))
 	if not sim.has("units"):
 		return
 	for unit in sim.units:
