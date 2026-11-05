@@ -271,6 +271,9 @@ static func catch_up(catalog: Catalog, state: FarmState, ctx: Dictionary, marks:
 	if event_name == "" or event_name == "acknowledge":
 		return false
 	match event_name:
+		"raid_opened":
+			if bool(ctx.get("raid_open", false)):
+				return on_event(state, "raid_opened")
 		"plot_ripe":
 			if not state.ripened_plots.is_empty():
 				return false
@@ -292,16 +295,18 @@ static func catch_up(catalog: Catalog, state: FarmState, ctx: Dictionary, marks:
 			if int(marks.get("harvest", 0)) < int(ctx.get("harvest", 0)):
 				return on_event(state, "crew_assigned")
 		"town_picked":
-			if bool(ctx.get("town_picked", false)):
+			if bool(ctx.get("town_picked", false)) or _raid_resolved(ctx):
 				return on_event(state, "town_picked")
 		"fighter_added":
-			if int(ctx.get("fighter_count", 0)) > 0:
+			if _raid_resolved(ctx):
+				return on_event(state, "fighter_added")
+			if int(ctx.get("fighter_count", 0)) > int(marks.get("squad", 0)):
 				return on_event(state, "fighter_added")
 		"marched":
-			if bool(ctx.get("battle_active", false)):
+			if _raid_resolved(ctx):
 				return on_event(state, "marched")
 		"huddled":
-			if bool(ctx.get("results_open", false)):
+			if bool(ctx.get("results_open", false)) or bool(ctx.get("battle_resolved", false)):
 				return on_event(state, "huddled")
 		"results_seen":
 			if str(step.get("id", "")) == "results" and not bool(ctx.get("results_open", false)) and bool(marks.get("saw_results", false)):
@@ -311,6 +316,10 @@ static func catch_up(catalog: Catalog, state: FarmState, ctx: Dictionary, marks:
 			if focus != "" and bool(state.unlocked.get(focus, false)):
 				return on_event(state, "researched")
 	return false
+
+
+static func _raid_resolved(ctx: Dictionary) -> bool:
+	return bool(ctx.get("battle_active", false)) or bool(ctx.get("battle_resolved", false))
 
 
 static func _any_ready(catalog: Catalog, state: FarmState) -> bool:

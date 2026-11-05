@@ -732,21 +732,26 @@ func _set_nav(which: String) -> void:
 
 
 func _tutorial_ctx() -> Dictionary:
-	var battle_active := battle != null and battle.visible
+	var battle_visible := battle != null and battle.visible
 	var results_open := battle != null and battle.showing_results()
+	var battle_open := battle_visible and not results_open
+	var battle_resolved := false
+	if battle != null and not battle.sim.is_empty():
+		battle_resolved = str(battle.sim.get("outcome", "")) != ""
 	var town_picked := picker != null and picker.player_picked_town()
 	var fighter_count := picker.fighter_count() if picker != null else 0
 	return {
 		"crew_open": crew_card != null and crew_card.visible,
 		"raid_open": picker != null and picker.visible,
-		"battle_open": battle_active and not results_open,
+		"battle_open": battle_open,
 		"results_open": results_open,
 		"lab_open": lab_card != null and lab_card.visible,
 		"rebirth_open": rebirth_card != null and rebirth_card.visible,
 		"harvest": Workers.count(state, "harvest"),
 		"town_picked": town_picked,
 		"fighter_count": fighter_count,
-		"battle_active": battle_active or results_open,
+		"battle_active": battle_open or results_open,
+		"battle_resolved": battle_resolved,
 	}
 
 
@@ -825,11 +830,13 @@ func _watch_tutorial_marks() -> void:
 			_tutorial_marks["saw_results"] = true
 		return
 	_tutorial_mark_step = id
+	var squad := picker.fighter_count() if picker != null else 0
 	_tutorial_marks = {
 		"army": Raid.army_total(state),
 		"gray_level": Farm.level(state, "extra_gray_matter"),
 		"plot_count": Farm.plot_count(catalog, state),
 		"harvest": Workers.count(state, "harvest"),
+		"squad": squad,
 		"saw_results": battle != null and battle.showing_results(),
 	}
 
@@ -838,7 +845,11 @@ func _catch_up_tutorial() -> void:
 	if state == null or catalog == null:
 		return
 	var ctx := _tutorial_ctx()
-	if Tutorial.catch_up(catalog, state, ctx, _tutorial_marks):
+	var guard := 0
+	while guard < 12 and Tutorial.catch_up(catalog, state, ctx, _tutorial_marks):
+		guard += 1
+		ctx = _tutorial_ctx()
+	if guard > 0:
 		_stamp_and_save()
 
 
@@ -980,7 +991,16 @@ func _on_lab_changed() -> void:
 func _on_results_dismiss() -> void:
 	if battle != null:
 		battle.visible = false
-	_note_tutorial("results_seen")
+	if state == null:
+		return
+	var step := Tutorial.current(state)
+	if step.is_empty():
+		return
+	match str(step.get("event", "")):
+		"huddled":
+			_note_tutorial("huddled")
+		"results_seen":
+			_note_tutorial("results_seen")
 
 
 func _open_crew() -> void:

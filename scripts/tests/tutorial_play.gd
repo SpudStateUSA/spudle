@@ -167,11 +167,21 @@ func _click_target(state: FarmState, event_name: String) -> Control:
 
 func _ctx() -> Dictionary:
 	var battle := shell.find_child("BattleView", true, false)
-	var battle_open := false
+	var battle_visible: bool = battle != null and bool(battle.visible)
 	var results_open := false
-	if battle != null and battle.has_method("showing_results"):
-		results_open = bool(battle.call("showing_results"))
-		battle_open = battle.visible and not results_open
+	var battle_resolved := false
+	if battle != null:
+		if battle.has_method("showing_results"):
+			results_open = bool(battle.call("showing_results"))
+		var sim = battle.get("sim")
+		if sim is Dictionary and not sim.is_empty():
+			battle_resolved = str(sim.get("outcome", "")) != ""
+	var battle_open: bool = battle_visible and not results_open
+	var picker := shell.find_child("RaidPicker", true, false)
+	var town_picked := picker != null and picker.has_method("player_picked_town") and bool(picker.call("player_picked_town"))
+	var fighter_count := 0
+	if picker != null and picker.has_method("fighter_count"):
+		fighter_count = int(picker.call("fighter_count"))
 	return {
 		"crew_open": _shown("CrewCard"),
 		"raid_open": _shown("RaidPicker"),
@@ -179,6 +189,10 @@ func _ctx() -> Dictionary:
 		"results_open": results_open,
 		"lab_open": _shown("LabCard"),
 		"rebirth_open": _shown("RebirthCard"),
+		"town_picked": town_picked,
+		"fighter_count": fighter_count,
+		"battle_active": battle_open or results_open,
+		"battle_resolved": battle_resolved,
 	}
 
 

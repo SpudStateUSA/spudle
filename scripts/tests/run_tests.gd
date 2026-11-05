@@ -2360,6 +2360,34 @@ func _test_tutorial_catch_up() -> void:
 	lab.unlocked["sleepy_russet"] = true
 	expect(Tutorial.catch_up(cat, lab, {}, {}), "an unlocked recipe catch-up finishes the lab mini")
 	expect(lab.lab_tutorial_done and lab.tutorial_mini == "", "lab catch-up clears the mini")
+	var raid_open := Farm.new_game(cat)
+	for i in Tutorial.STEPS.size():
+		if str(Tutorial.STEPS[i].get("id", "")) == "raid_open":
+			raid_open.tutorial_step = i
+			break
+	expect(Tutorial.catch_up(cat, raid_open, {"raid_open": true}, {}), "an open raid picker catch-up finishes raid open")
+	expect(str(Tutorial.current(raid_open).get("id", "")) == "raid_town", "raid open catch-up lands on raid town")
+	var raid_town := Farm.new_game(cat)
+	for i in Tutorial.STEPS.size():
+		if str(Tutorial.STEPS[i].get("id", "")) == "raid_town":
+			raid_town.tutorial_step = i
+			break
+	expect(Tutorial.catch_up(cat, raid_town, {"battle_resolved": true}, {}), "a finished fight catch-up skips raid town")
+	expect(str(Tutorial.current(raid_town).get("id", "")) == "raid_fighter", "raid town catch-up lands on raid fighter")
+	var raid_march := Farm.new_game(cat)
+	for i in Tutorial.STEPS.size():
+		if str(Tutorial.STEPS[i].get("id", "")) == "raid_march":
+			raid_march.tutorial_step = i
+			break
+	expect(Tutorial.catch_up(cat, raid_march, {"battle_active": true}, {}), "an active battle catch-up finishes march")
+	expect(str(Tutorial.current(raid_march).get("id", "")) == "huddle", "raid march catch-up lands on huddle")
+	var huddle_resolved := Farm.new_game(cat)
+	for i in Tutorial.STEPS.size():
+		if str(Tutorial.STEPS[i].get("id", "")) == "huddle":
+			huddle_resolved.tutorial_step = i
+			break
+	expect(Tutorial.catch_up(cat, huddle_resolved, {"battle_resolved": true}, {}), "a resolved battle catch-up skips huddle")
+	expect(str(Tutorial.current(huddle_resolved).get("id", "")) == "results", "battle resolved catch-up lands on results")
 
 
 func _assert_tutorial_next() -> void:
