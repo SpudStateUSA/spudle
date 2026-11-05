@@ -17,6 +17,8 @@ var eyes: int = 0
 var rebirth_levels: Dictionary = {}
 var rebirths: int = 0
 var run_brains: float = 0.0
+var tutorial_done: bool = false
+var tutorial_step: int = 0
 
 
 func clone() -> FarmState:
@@ -35,6 +37,8 @@ func clone() -> FarmState:
 	copy.eyes = eyes
 	copy.rebirths = rebirths
 	copy.run_brains = run_brains
+	copy.tutorial_done = tutorial_done
+	copy.tutorial_step = tutorial_step
 	copy.rebirth_levels = rebirth_levels.duplicate(true)
 	if active_raid == null:
 		copy.active_raid = null

@@ -34,6 +34,32 @@ jobs:
           mkdir -p build
           $GODOT --headless --path . --export-release "Windows Desktop" build/Spudpocalypse.exe
 
+      - name: Export Linux and fail on ERROR
+        run: |
+          GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64
+          mkdir -p build
+          $GODOT --headless --path . --export-release "Linux" build/Spudpocalypse.x86_64
+          chmod +x build/Spudpocalypse.x86_64
+          set +e
+          SPUD_EXPORT_CHECK=1 timeout 12 ./build/Spudpocalypse.x86_64 --headless --audio-driver Dummy > build/export-smoke.log 2>&1
+          status=$?
+          set -e
+          echo "export smoke exit $status"
+          if grep -n "ERROR:" build/export-smoke.log; then
+            echo "exported build printed ERROR"
+            exit 1
+          fi
+          if [ "$status" -ne 0 ] && [ "$status" -ne 124 ]; then
+            exit "$status"
+          fi
+
+      - name: Upload export smoke log
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: export-smoke-log
+          path: build/export-smoke.log
+
       - name: Upload unsigned exe
         uses: actions/upload-artifact@v4
         with:

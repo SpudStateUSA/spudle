@@ -15,6 +15,7 @@ const COIN_TEX := preload("res://assets/ui/icons/glyph_coin.png")
 const SEED_TEX := preload("res://assets/ui/icons/glyph_seed.png")
 const GEAR_TEX := preload("res://assets/ui/icons/icon_gear.png")
 const PILL_TEX := preload("res://assets/ui/controls/resource_pill.png")
+const FIST_TEX := preload("res://assets/ui/icons/glyph_fist_battle.png")
 const LOGO_TEX := preload("res://assets/ui/logo/logo_title.png")
 const SHOP_FADE := 24.0
 const SHOP_ROW := 88.0
@@ -26,7 +27,11 @@ const SHOP_PRICE_W := 128.0
 const SHOP_PRICE_H := 56.0
 static var _coin_glyph: Texture2D
 const SHOP_BADGE := 48.0
-const SHOP_GAP := 12.0
+const SHOP_GAP := 8.0
+const SCOOP_W := 320.0
+const TAB_W := 220.0
+const NAV_GAP := 16.0
+const NAV_BOTTOM := 48.0
 
 
 static func shop_inner_width() -> float:
@@ -61,6 +66,9 @@ var _shop_scroll: ScrollContainer
 var _shop_fade: TextureRect
 var field: Control
 var shake_inner: Control
+var _bar: HBoxContainer
+var _nav_selected := ""
+var _lock_tex: Texture2D
 var brain_icon: TextureRect
 var coin_icon: TextureRect
 var _numbers: Array[Control] = []
@@ -184,7 +192,7 @@ func refresh() -> void:
 		)
 	_layout_iso()
 	_rebuild_shop()
-	_fit_bar_buttons()
+	_style_nav()
 
 
 func _build() -> void:
@@ -297,6 +305,7 @@ func _build() -> void:
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	field.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	field.resized.connect(_layout_iso)
+	field.resized.connect(_layout_nav)
 	shake_inner.add_child(field)
 
 	var shop_panel := Panel.new()
@@ -350,39 +359,39 @@ func _build() -> void:
 	_shop_scroll.add_child(shop_box)
 	_place_shop_fade()
 
-	var bottom := HBoxContainer.new()
-	bottom.name = "BottomBar"
-	bottom.add_theme_constant_override("separation", 8)
-	column.add_child(bottom)
+	_bar = HBoxContainer.new()
+	_bar.name = "BottomBar"
+	_bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	_bar.z_index = 6
+	_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	_bar.add_theme_constant_override("separation", int(NAV_GAP))
+	add_child(_bar)
 	var scoop := Button.new()
 	scoop.name = "ScoopButton"
 	scoop.text = "Scoop the ripe ones"
 	scoop.pressed.connect(func() -> void: scoop_requested.emit())
-	bottom.add_child(scoop)
+	_bar.add_child(scoop)
 	var raid := Button.new()
 	raid.name = "RaidButton"
-	raid.text = "Raid the towns"
-	raid.theme_type_variation = &"BattleButton"
-	raid.icon = load("res://assets/ui/icons/glyph_fist_battle.png") as Texture2D
+	raid.text = "Raid"
+	raid.icon = FIST_TEX
 	raid.expand_icon = true
+	raid.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	raid.add_theme_constant_override("icon_max_width", 24)
+	raid.add_theme_constant_override("h_separation", 8)
 	raid.pressed.connect(func() -> void: raid_requested.emit())
-	bottom.add_child(raid)
+	_bar.add_child(raid)
 	var crew := Button.new()
 	crew.name = "CrewButton"
-	crew.text = "The crew"
-	crew.theme_type_variation = &"SecondaryButton"
+	crew.text = "Crew"
 	crew.pressed.connect(func() -> void: crew_requested.emit())
-	bottom.add_child(crew)
+	_bar.add_child(crew)
 	var rebirth := Button.new()
 	rebirth.name = "RebirthButton"
 	rebirth.text = "Rebirth"
-	rebirth.theme_type_variation = &"SecondaryButton"
 	rebirth.pressed.connect(func() -> void: rebirth_requested.emit())
-	bottom.add_child(rebirth)
-	_fit_kit_button(scoop)
-	_fit_kit_button(raid)
-	_fit_kit_button(crew)
-	_fit_kit_button(rebirth)
+	_bar.add_child(rebirth)
+	_style_nav()
 	var settings_button := Button.new()
 	settings_button.name = "SettingsButton"
 	settings_button.text = ""
@@ -682,21 +691,32 @@ func _rebuild_shop() -> void:
 		text_col.custom_minimum_size = Vector2(text_w, 0)
 		text_col.add_theme_constant_override("separation", 4)
 		row.add_child(text_col)
+		var title_row := HBoxContainer.new()
+		title_row.add_theme_constant_override("separation", 8)
+		text_col.add_child(title_row)
+		var level := Label.new()
+		level.name = "ShopLevel"
+		level.text = "Lv %d" % level_n
+		level.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		ShellTheme.style_body(level, 18, false, Color("b3a18c"))
+		title_row.add_child(level)
 		var name := Label.new()
 		name.theme_type_variation = &"ShopTitleLine"
 		name.text = str(upgrade.name)
 		name.autowrap_mode = TextServer.AUTOWRAP_OFF
 		name.clip_text = false
 		name.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		ShellTheme.style_sized(name, 22, ShellTheme.INK, true)
-		text_col.add_child(name)
+		title_row.add_child(name)
 		var effect := Label.new()
 		effect.theme_type_variation = &"ShopEffect"
-		effect.text = "Lv %d · %s" % [level_n, str(upgrade.description)]
-		effect.autowrap_mode = TextServer.AUTOWRAP_OFF
+		effect.text = UpgradeCopy.line(upgrade)
+		effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		effect.custom_minimum_size = Vector2(text_w, 24)
 		effect.clip_text = false
 		effect.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-		ShellTheme.style_sized(effect, 16, Color("b3a18c"), false)
+		ShellTheme.style_body(effect, 18, false, Color("b3a18c"))
 		text_col.add_child(effect)
 		var price := Farm.cost(catalog, state, id)
 		var ratio := 1.0
@@ -824,22 +844,146 @@ func _shop_fade_tex() -> Texture2D:
 	return tex
 
 
-func _fit_kit_button(button: Button) -> void:
+func set_nav_selected(which: String) -> void:
+	_nav_selected = which
+	_style_nav()
+
+
+func _style_nav() -> void:
+	var scoop := find_child("ScoopButton", true, false) as Button
+	var raid := find_child("RaidButton", true, false) as Button
+	var crew := find_child("CrewButton", true, false) as Button
+	var rebirth := find_child("RebirthButton", true, false) as Button
+	var ready := _any_ready()
+	_paint_scoop(scoop, ready)
+	_paint_tab(raid, "raid", false, FIST_TEX, 24)
+	_paint_tab(crew, "crew", false, null, 0)
+	var locked := catalog != null and state != null and Rebirth.preview(catalog, state) < 1
+	var show_lock := locked and _nav_selected != "rebirth"
+	_paint_tab(rebirth, "rebirth", locked, _lock_icon() if show_lock else null, 20)
+	if locked and rebirth != null:
+		var minimum := 15000
+		if catalog.rules.has("rebirth"):
+			minimum = int(catalog.rules.rebirth.get("min_brains", minimum))
+		rebirth.tooltip_text = "Need %d brains this life." % minimum
+	elif rebirth != null:
+		rebirth.tooltip_text = ""
+	_layout_nav()
+
+
+func _any_ready() -> bool:
+	if catalog == null or state == null:
+		return false
+	for i in state.plots.size():
+		if Farm.is_ready(catalog, state, i):
+			return true
+	return false
+
+
+func _paint_scoop(button: Button, ready: bool) -> void:
 	if button == null:
 		return
-	var font := button.get_theme_font("font")
-	var px := button.get_theme_font_size("font")
-	if font == null:
+	button.custom_minimum_size = Vector2(SCOOP_W, float(ShellTheme.KIT_HEIGHT))
+	button.size = button.custom_minimum_size
+	var fill := Color("426e20")
+	var wave := sin(float(Time.get_ticks_msec()) / 1000.0 * TAU) * 0.5 + 0.5
+	var glow := Color("ffe14d", 0.55 + 0.45 * wave)
+	_paint_face(button, 28, Color("f8efda"), fill, ready, glow, false)
+
+
+func _paint_tab(button: Button, which: String, locked: bool, icon: Texture2D, icon_px: int) -> void:
+	if button == null:
 		return
-	var width := ShellTheme.kit_button_width(font, px, button.text)
-	button.custom_minimum_size = Vector2(width, float(ShellTheme.KIT_HEIGHT))
+	button.custom_minimum_size = Vector2(TAB_W, float(ShellTheme.KIT_HEIGHT))
+	button.size = button.custom_minimum_size
+	button.icon = icon
+	button.expand_icon = icon != null
+	if icon_px > 0:
+		button.add_theme_constant_override("icon_max_width", icon_px)
+	var selected := _nav_selected == which
+	var label := Color("150801") if selected or locked else Color("f8efda")
+	var fill := Color("6b4424")
+	if selected:
+		fill = Color("f8efda")
+	elif locked:
+		fill = Color("8a7f6c")
+	var lip := Color("ffe14d") if selected else Color(0, 0, 0, 0)
+	_paint_face(button, 24, label, fill, selected, lip, selected or locked)
+	if selected:
+		for state_name in ["normal", "hover", "pressed", "focus"]:
+			var box := button.get_theme_stylebox(state_name) as StyleBoxFlat
+			if box == null:
+				continue
+			box.set_border_width_all(4)
+			box.border_color = Color("ffe14d")
 
 
-func _fit_bar_buttons() -> void:
-	_fit_kit_button(find_child("ScoopButton", true, false) as Button)
-	_fit_kit_button(find_child("RaidButton", true, false) as Button)
-	_fit_kit_button(find_child("CrewButton", true, false) as Button)
-	_fit_kit_button(find_child("RebirthButton", true, false) as Button)
+func _paint_face(button: Button, px: int, label: Color, fill: Color, edged: bool, edge: Color, locked: bool) -> void:
+	var font := load(ShellTheme.FONT_PATH) as Font
+	if font != null:
+		button.add_theme_font_override("font", font)
+	button.add_theme_font_size_override("font_size", px)
+	button.add_theme_constant_override("outline_size", 0)
+	var hover := ShellTheme.lift_lstar(fill, 1.08)
+	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var box := StyleBoxFlat.new()
+		var face := fill
+		if not locked and (state_name == "hover" or state_name == "focus"):
+			face = hover
+		if state_name == "pressed" and not locked:
+			face = fill
+		box.bg_color = face
+		box.set_corner_radius_all(16)
+		box.content_margin_left = float(ShellTheme.SIDE)
+		box.content_margin_right = float(ShellTheme.SIDE)
+		if state_name == "pressed":
+			box.content_margin_top = float(ShellTheme.PRESSED_TOP)
+			box.content_margin_bottom = float(ShellTheme.PRESSED_BOTTOM)
+		else:
+			box.content_margin_top = float(ShellTheme.FACE_TOP)
+			box.content_margin_bottom = float(ShellTheme.FACE_BOTTOM)
+		if edged and state_name != "disabled":
+			box.set_border_width_all(2)
+			box.border_color = edge
+		button.add_theme_stylebox_override(state_name, box)
+		button.add_theme_color_override(_font_color_name(state_name), label)
+
+
+func _font_color_name(state_name: String) -> String:
+	if state_name == "normal":
+		return "font_color"
+	return "font_%s_color" % state_name
+
+
+func _layout_nav() -> void:
+	if _bar == null or field == null:
+		return
+	var field_rect := field.get_global_rect()
+	var local := get_global_transform().affine_inverse() * field_rect.position
+	var width := SCOOP_W + NAV_GAP + TAB_W * 3.0 + NAV_GAP * 2.0
+	_bar.position = Vector2(local.x, size.y - NAV_BOTTOM - float(ShellTheme.KIT_HEIGHT))
+	_bar.size = Vector2(maxf(field_rect.size.x, width), float(ShellTheme.KIT_HEIGHT))
+
+
+func _lock_icon() -> Texture2D:
+	if _lock_tex != null:
+		return _lock_tex
+	var image := Image.create(20, 20, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0, 0, 0, 0))
+	var ink := Color("150801")
+	for y in range(8, 18):
+		for x in range(4, 16):
+			image.set_pixel(x, y, ink)
+	for y in range(3, 10):
+		image.set_pixel(6, y, ink)
+		image.set_pixel(7, y, ink)
+		image.set_pixel(12, y, ink)
+		image.set_pixel(13, y, ink)
+	for x in range(6, 14):
+		image.set_pixel(x, 3, ink)
+		image.set_pixel(x, 4, ink)
+	_lock_tex = ImageTexture.create_from_image(image)
+	return _lock_tex
 
 
 func _on_buy(id: String) -> void:

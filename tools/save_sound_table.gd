@@ -10,7 +10,7 @@ func _init() -> void:
 	cues.append(_cue(SoundTable.REBIRTH, &"SFX", "res://assets/audio/rebirth.wav", false, 0.0))
 	cues.append(_cue(SoundTable.PRESS, &"UI", "res://assets/audio/press.wav", false, 0.0))
 	cues.append(_cue(SoundTable.PANEL, &"UI", "res://assets/audio/panel.wav", false, 0.0))
-	cues.append(_cue(SoundTable.MUSIC, &"Music", "res://assets/audio/music.wav", true, 0.0))
+	cues.append(_cue(SoundTable.MUSIC, &"Music", "res://assets/audio/music.ogg", true, 0.0))
 	cues.append(_cue(SoundTable.AMBIENCE, &"Ambience", "res://assets/audio/ambience.wav", true, 0.0))
 	table.cues = cues
 	var err := ResourceSaver.save(table, "res://assets/audio/sounds.tres")

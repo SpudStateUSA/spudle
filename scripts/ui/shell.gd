@@ -11,6 +11,7 @@ var crew_card: CrewCard
 var lab_card: LabCard
 var rebirth_card: RebirthCard
 var battle: BattleView
+var coach_mark: CoachMark
 var away: Panel
 var away_body: Label
 var confirm: Panel
@@ -106,19 +107,26 @@ func _ready() -> void:
 		get_tree().quit()
 	)
 	menu.changed.connect(_on_settings_changed)
+	menu.replay_requested.connect(_on_replay_tutorial)
 	picker = RaidPicker.new()
 	picker.name = "RaidPicker"
 	picker.visible = false
 	picker.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(picker)
 	picker.march.connect(_on_march)
-	picker.closed.connect(func() -> void: picker.visible = false)
+	picker.closed.connect(func() -> void:
+		picker.visible = false
+		_set_nav("")
+	)
 	crew_card = CrewCard.new()
 	crew_card.name = "CrewCard"
 	crew_card.visible = false
 	crew_card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(crew_card)
-	crew_card.closed.connect(func() -> void: crew_card.visible = false)
+	crew_card.closed.connect(func() -> void:
+		crew_card.visible = false
+		_set_nav("")
+	)
 	crew_card.changed.connect(_on_crew_changed)
 	lab_card = LabCard.new()
 	lab_card.name = "LabCard"
@@ -132,7 +140,10 @@ func _ready() -> void:
 	rebirth_card.visible = false
 	rebirth_card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(rebirth_card)
-	rebirth_card.closed.connect(func() -> void: rebirth_card.visible = false)
+	rebirth_card.closed.connect(func() -> void:
+		rebirth_card.visible = false
+		_set_nav("")
+	)
 	rebirth_card.changed.connect(_on_crew_changed)
 	rebirth_card.reborn.connect(func(_eyes: int) -> void: _cue(SoundTable.REBIRTH))
 	battle = BattleView.new()
@@ -143,6 +154,14 @@ func _ready() -> void:
 	battle.finished.connect(_on_battle_finished)
 	battle.hit_landed.connect(func() -> void: _cue(SoundTable.HIT))
 	battle.dismissed.connect(func() -> void: battle.visible = false)
+	coach_mark = CoachMark.new()
+	coach_mark.name = "CoachMark"
+	coach_mark.visible = false
+	coach_mark.z_index = 40
+	coach_mark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(coach_mark)
+	coach_mark.dismissed.connect(_on_coach_dismiss)
+	coach_mark.skipped.connect(_on_coach_skip)
 	# CanvasLayer sits between this Control and the cards, so the theme stops there.
 	_apply_theme()
 	_pending_raid = pending if bool(pending.get("ok", false)) else {}
@@ -150,6 +169,14 @@ func _ready() -> void:
 	if capture:
 		_enter_farm()
 		view.pose_for_shot()
+	if OS.get_environment("SPUD_EXPORT_CHECK") == "1":
+		_enter_farm()
+		var timer := get_tree().create_timer(8.0)
+		timer.timeout.connect(func() -> void:
+			if board != null:
+				board.silence()
+			get_tree().quit()
+		)
 
 
 func open_settings_tab(tab_name: String) -> void:
@@ -205,6 +232,7 @@ func _process(delta: float) -> void:
 		battle.paused = paused
 	if view != null:
 		view.refresh()
+	_sync_coach()
 	_track_pointer()
 	if capture:
 		return
@@ -216,6 +244,8 @@ func _process(delta: float) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		if board != null:
+			board.silence()
 		_stamp_and_save()
 		get_tree().quit()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -361,6 +391,7 @@ func _on_raid_button() -> void:
 	if rebirth_card != null:
 		rebirth_card.visible = false
 	picker.open(catalog, state, settings)
+	_set_nav("raid")
 	_cue(SoundTable.PANEL)
 
 
@@ -434,12 +465,125 @@ func pose_battle_shot() -> void:
 	battle.hold = true
 
 
+func skip_tutorial() -> void:
+	if state == null:
+		return
+	Coach.skip(state)
+	_sync_coach()
+	_stamp_and_save()
+
+
+func pose_ready_crop() -> void:
+	if catalog == null or state == null or state.plots.is_empty() or view == null:
+		return
+	var plot: Dictionary = state.plots[0]
+	plot["elapsed"] = Farm.grow_duration(catalog, state, str(plot.get("crop_id", "")))
+	state.plots[0] = plot
+	view.refresh()
+
+
+func pose_raid_picker(filled: bool) -> void:
+	if catalog == null or state == null or picker == null or not catalog.rules.has("battle"):
+		return
+	var rules: Dictionary = catalog.rules.battle
+	state.grown = maxi(state.grown, int(rules.unlock_grown))
+	state.raid_wait = 0.0
+	var size := int(rules.squad_size)
+	for row in catalog.zombie_types:
+		if typeof(row) != TYPE_DICTIONARY or not bool(row.get("playable", false)):
+			continue
+		var id := str(row.get("id", ""))
+		if int(state.army.get(id, 0)) < size:
+			state.army[id] = size
+	if menu != null:
+		menu.visible = false
+	if crew_card != null:
+		crew_card.visible = false
+	if lab_card != null:
+		lab_card.visible = false
+	if rebirth_card != null:
+		rebirth_card.visible = false
+	picker.open(catalog, state, settings)
+	if filled:
+		picker.fill_for_pose()
+	_set_nav("raid")
+
+
+func close_raid_picker() -> void:
+	if picker != null:
+		picker.visible = false
+	_set_nav("")
+
+
 func pose_results_shot() -> void:
 	if battle == null or battle.sim.is_empty():
 		return
 	battle.hold = false
 	if str(battle.sim.get("outcome", "")) == "" or state.active_raid != null:
 		battle.skip()
+
+
+func _set_nav(which: String) -> void:
+	if view != null:
+		view.set_nav_selected(which)
+
+
+func _coach_context() -> Dictionary:
+	var ripe := false
+	var can_upgrade := false
+	var crew_ready := false
+	if catalog != null and state != null:
+		for i in state.plots.size():
+			if Farm.is_ready(catalog, state, i):
+				ripe = true
+				break
+		for id in catalog.upgrade_order:
+			if Farm.can_buy(catalog, state, id):
+				can_upgrade = true
+				break
+		crew_ready = Raid.army_total(state) > 0
+	return {
+		"ripe": ripe,
+		"can_upgrade": can_upgrade,
+		"crew_ready": crew_ready,
+		"raid_open": picker != null and picker.visible,
+		"results_open": battle != null and battle.showing_results(),
+		"rebirth_ready": catalog != null and state != null and Rebirth.preview(catalog, state) >= 1,
+	}
+
+
+func _sync_coach() -> void:
+	if coach_mark == null or state == null or _screen != "farm":
+		return
+	if menu != null and menu.visible:
+		coach_mark.hide_mark()
+		return
+	if not Coach.active(state, _coach_context()):
+		coach_mark.hide_mark()
+		return
+	coach_mark.show_line(Coach.line(state.tutorial_step))
+
+
+func _on_coach_dismiss() -> void:
+	if state == null:
+		return
+	Coach.dismiss(state)
+	_sync_coach()
+	_stamp_and_save()
+
+
+func _on_coach_skip() -> void:
+	skip_tutorial()
+
+
+func _on_replay_tutorial() -> void:
+	if state == null:
+		return
+	Coach.replay(state)
+	if menu != null:
+		menu.visible = false
+	_sync_coach()
+	_stamp_and_save()
 
 
 func _on_crew_changed() -> void:
@@ -460,6 +604,7 @@ func _open_crew() -> void:
 	if battle != null and battle.showing_results():
 		battle.visible = false
 	crew_card.open(catalog, state, settings)
+	_set_nav("crew")
 	_cue(SoundTable.PANEL)
 
 
@@ -475,6 +620,7 @@ func _open_rebirth() -> void:
 	if battle != null and battle.showing_results():
 		battle.visible = false
 	rebirth_card.open(catalog, state, settings)
+	_set_nav("rebirth")
 	_cue(SoundTable.PANEL)
 
 

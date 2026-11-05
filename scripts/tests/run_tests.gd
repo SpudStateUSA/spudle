@@ -96,6 +96,7 @@ func _run() -> void:
 	_test_balance_pacing()
 	_test_save_fixture()
 	_test_critic_ui()
+	_test_playtest()
 
 
 func expect(cond: bool, name: String) -> void:
@@ -574,8 +575,8 @@ func _assert_shell_chrome(main: Node) -> void:
 	expect(wallet == null or not wallet.is_visible_in_tree(), "wallet is not on the title")
 	var scoop := main.find_child("ScoopButton", true, false) as Button
 	if scoop != null:
-		var scoop_box := scoop.get_theme_stylebox("normal") as StyleBoxTexture
-		expect(scoop_box != null and scoop_box.texture != null and str(scoop_box.texture.resource_path).ends_with("btn_green_normal.png"), "scoop stays the kit green button")
+		var scoop_box := scoop.get_theme_stylebox("normal") as StyleBoxFlat
+		expect(scoop_box != null and scoop_box.bg_color.is_equal_approx(Color("426e20")), "scoop stays the #426e20 primary")
 	var gear := main.find_child("SettingsButton", true, false) as Button
 	expect(gear != null and gear.text == "" and gear.custom_minimum_size == Vector2(64, 64), "farm settings is a 64px gear")
 	if gear != null and gear.icon != null:
@@ -957,7 +958,7 @@ func _test_crew_and_lab() -> void:
 	expect(bool(Workers.assign(cat, writer, "guard", "shambler_russet", 1).ok), "a guard can be assigned before saving")
 	writer.unlocked["sleepy_russet"] = true
 	var blob := Farm.to_dict(writer)
-	expect(int(blob.version) == 4, "saves are written as version 4")
+	expect(int(blob.version) == 5, "saves are written as version 5")
 	expect(old.eyes == 0 and old.rebirths == 0, "a version 1 save has no rebirth")
 	expect(mid.eyes == 0 and mid.rebirths == 0, "a version 2 save has no rebirth")
 	var round_trip := Farm.from_dict(cat, blob)
@@ -1239,6 +1240,8 @@ func _test_juice() -> void:
 		expect(cue != null and String(cue.bus) == str(buses[event_name]), "bus for " + str(event_name))
 	var music := table.get_cue(SoundTable.MUSIC)
 	expect(music != null and music.loop and music.stream != null and music.stream.get_length() >= 8.0, "music bed is a loop of at least eight seconds")
+	expect(music != null and music.stream is AudioStreamOggVorbis, "music bed is an ogg")
+	expect(absf(linear_to_db(GameSettings.defaults().music) + 12.0) < 0.05, "default music bus is about -12 dB")
 	var ambience := table.get_cue(SoundTable.AMBIENCE)
 	expect(ambience != null and ambience.loop and String(ambience.bus) == "Ambience" and ambience.stream != null and ambience.stream.get_length() >= 8.0, "ambience bed is a loop of at least eight seconds")
 	var broken := SoundTable.new()
@@ -1290,11 +1293,13 @@ func _test_juice() -> void:
 	expect(rows.size() == 2, "two ripe plots return two plot entries")
 	var summed := float(rows[0].brains) + float(rows[1].brains)
 	expect_near(summed, float(scooped.brains), "plot entries sum to the collected brains")
-	expect(Farm.SAVE_VERSION == 4, "save version stays 4")
-	for version in [1, 2, 3, 4]:
+	expect(Farm.SAVE_VERSION == 5, "save version is 5")
+	for version in [1, 2, 3, 4, 5]:
 		var loaded := Farm.from_dict(plots_cat, {"version": version, "brains": 4, "coins": 1, "plots": []})
 		expect(loaded != null, "version %d fixture loads" % version)
 		expect_near(loaded.brains, 4.0, "version %d keeps brains" % version)
+		if version < 5:
+			expect(loaded.tutorial_done, "version %d skips the tutorial" % version)
 	var band := ShellLayout.name_box(28, "Shambler Russet")
 	expect(is_equal_approx(band.y, 36.0), "font 28 name band is one line")
 	var long_name := ShellLayout.name_box(28, "Shambler Russet Shambler Russet")
@@ -1304,6 +1309,8 @@ func _test_juice() -> void:
 	var bigger := ShellLayout.name_box(64, "Shambler Russet")
 	expect(bigger.y > band.y, "a larger font grows the one-line band")
 	expect(is_equal_approx(ShellLayout.plot_size(bigger).y - plot.y, bigger.y - band.y), "the plot grows by only the extra band")
+	var step := ShellLayout.pitch(band)
+	expect(step.x >= band.x + 16.0, "same-y plot names keep a 16px gap")
 	var home := ShellLayout.hero(Vector2(1920, 1080), Vector2(1200, 800))
 	expect(is_equal_approx(home.x, 48.0) and is_equal_approx(home.y, 764.0), "the 16:9 hero stays at x 48 and the bottom offset")
 	var wide := ShellLayout.hero(Vector2(2560, 1080), Vector2(1840, 800))
@@ -1317,14 +1324,11 @@ func _test_juice() -> void:
 	expect(not GameSettings.allows_shake(quiet), "reduced flashing closes the shake gate")
 
 
-func _battle_text_clears_lip(box: StyleBox, pressed: bool = false) -> bool:
+func _battle_text_clears_lip(box: StyleBox, _pressed: bool = false) -> bool:
 	var tex := box as StyleBoxTexture
 	if tex == null:
 		return false
-	if not is_equal_approx(tex.texture_margin_bottom, 24.0):
-		return false
-	var bottom := 18.0 if pressed else 20.0
-	return is_equal_approx(tex.content_margin_bottom, bottom)
+	return tex.texture_margin_top + tex.texture_margin_bottom < float(ShellTheme.KIT_HEIGHT)
 
 
 func _test_critic_ui() -> void:
@@ -1553,7 +1557,7 @@ func _assert_crew_layout(crew: CrewCard) -> void:
 		if button.get_parent() is Container:
 			(button.get_parent() as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
 		var rect := button.get_global_rect()
-		expect(rect.size.x >= 43.5 and rect.size.y >= 43.5, "stepper button is 44px got " + str(rect.size))
+		expect(rect.size.x >= 63.5 and rect.size.y >= 63.5, "stepper button is 64px got " + str(rect.size))
 		expect(button.get_theme_stylebox("normal") is StyleBoxFlat, "stepper is a round flat button")
 		expect(button.get_theme_font_size("font_size") == 20, "stepper glyph is 20px")
 		expect(button.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "stepper glyph is bone")
@@ -1958,6 +1962,14 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 			expect(icon_rect.size.x >= 47.5 and icon_rect.size.y >= 47.5, "shop icon is 48px for %s got %s" % [id, str(icon_rect.size)])
 			expect(not icon_rect.intersects(text_rect), "shop icon does not cover the text for %s" % id)
 			expect(absf(icon_rect.get_center().y - rect.get_center().y) <= 2.0, "shop icon is centered on the price button for " + id)
+		var title_line := row.find_child("ShopTitleLine", true, false) as Label
+		if title_line != null:
+			expect(title_line.get_theme_font_size("font_size") == 22, "shop name is Lilita 22 for " + id)
+			expect(not title_line.text.contains("…"), "layout shop name not ellipsized for " + id)
+			var title_font := title_line.get_theme_font("font")
+			var title_px := title_line.get_theme_font_size("font_size")
+			var title_need := title_font.get_string_size(title_line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, title_px).x
+			expect(title_need <= FarmView.shop_text_width() + 1.0, "layout shop name fits for " + id)
 		for child in row.get_children():
 			if child is VBoxContainer:
 				for sub in (child as VBoxContainer).get_children():
@@ -1971,10 +1983,130 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 						expect(need <= FarmView.shop_text_width() + 1.0, "layout shop name fits for " + id)
 					if sub is Label and str((sub as Label).theme_type_variation) == "ShopEffect":
 						var effect := sub as Label
-						expect(effect.get_theme_font_size("font_size") == 16, "shop effect is 16px for " + id)
+						expect(effect.get_theme_font_size("font_size") == 18, "shop effect is 18px for " + id)
+						expect(effect.text == UpgradeCopy.line(view.catalog.upgrades[id]), "shop effect comes from the upgrade numbers for " + id)
 						var effect_font := effect.get_theme_font("font")
-						var effect_need := effect_font.get_string_size(effect.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+						var effect_need := effect_font.get_string_size(effect.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 						expect(effect_need <= text_col.size.x + 1.0, "shop effect fits one line for " + id)
+
+
+func _test_playtest() -> void:
+	var frames := PlotSheets.build()
+	for state_name in PlotSheets.SHEETS.keys():
+		expect(frames.has_animation(state_name), "plot sheets include " + str(state_name))
+		var spec: Dictionary = PlotSheets.SHEETS[state_name]
+		expect(frames.get_frame_count(str(state_name)) == int(spec.frames), "plot %s frame count" % str(state_name))
+	for path in DirAccess.get_files_at("res://assets/ui/buttons"):
+		if not path.ends_with(".png.import"):
+			continue
+		var text := FileAccess.get_file_as_string("res://assets/ui/buttons/" + path)
+		expect(text.contains("mipmaps/generate=false"), path + " has mipmaps off")
+	var battle_image := Image.load_from_file(ProjectSettings.globalize_path("res://assets/ui/buttons/btn_battle_normal.png"))
+	expect(battle_image != null, "battle button image loads")
+	if battle_image != null:
+		var red := false
+		for y in range(100, mini(112, battle_image.get_height())):
+			for x in range(battle_image.get_width()):
+				var pixel := battle_image.get_pixel(x, y)
+				if pixel.r > 0.6 and pixel.g < 0.35 and pixel.b < 0.4 and pixel.a > 0.5:
+					red = true
+		expect(not red, "battle button has no red stripe")
+	for step in Coach.LINES.size():
+		var words := Coach.words(Coach.line(step))
+		expect(words > 0 and words <= 12, "coach line %d is at most 12 words (%d)" % [step, words])
+	var fresh := FarmState.new()
+	expect(Coach.active(fresh, {}), "a new game shows the first coach mark")
+	Coach.dismiss(fresh)
+	expect(not Coach.active(fresh, {}), "the scoop mark waits for a ripe crop")
+	expect(Coach.active(fresh, {"ripe": true}), "a ripe crop shows the scoop mark")
+	Coach.skip(fresh)
+	expect(fresh.tutorial_done and not Coach.active(fresh, {"ripe": true, "raid_open": true}), "skip ends the tutorial")
+	Coach.replay(fresh)
+	expect(not fresh.tutorial_done and fresh.tutorial_step == 0, "replay starts the tutorial over")
+	var cat := Catalog.load_dir("res://data")
+	expect(cat.error == "", "playtest catalog loads")
+	if cat.error != "":
+		return
+	for id in cat.upgrade_order:
+		var upgrade: Dictionary = cat.upgrades[id]
+		var sentence := UpgradeCopy.line(upgrade)
+		expect(sentence.length() <= 28, "upgrade line stays short for " + id)
+		var per := float(upgrade.per_level)
+		if str(upgrade.effect) == "grow_speed":
+			expect(sentence.contains(str(int(round(per * 100.0)))), "grow line uses per_level")
+		elif str(upgrade.effect) == "plot_slots":
+			expect(sentence == "One more plot.", "extra plot line")
+		elif str(upgrade.effect) == "brain_flat":
+			expect(sentence.contains("0.5"), "brain line uses per_level")
+	var round_state := Farm.new_game(cat)
+	round_state.tutorial_done = false
+	round_state.tutorial_step = 3
+	var again := Farm.from_dict(cat, Farm.to_dict(round_state))
+	expect(again != null and not again.tutorial_done and again.tutorial_step == 3, "version 5 keeps the tutorial step")
+	var old := Farm.from_dict(cat, {"version": 4, "brains": 1, "coins": 1, "plots": []})
+	expect(old != null and old.tutorial_done, "a version 4 save does not restart the tutorial")
+	if _chrome == null:
+		return
+	var scoop := _chrome.find_child("ScoopButton", true, false) as Button
+	var raid := _chrome.find_child("RaidButton", true, false) as Button
+	var crew := _chrome.find_child("CrewButton", true, false) as Button
+	var rebirth := _chrome.find_child("RebirthButton", true, false) as Button
+	expect(scoop != null and raid != null and crew != null and rebirth != null, "bottom nav buttons exist")
+	if scoop == null:
+		return
+	var scoop_box := scoop.get_theme_stylebox("normal")
+	expect(scoop_box.content_margin_left >= 24.0 and scoop_box.content_margin_right >= 24.0, "scoop side padding is at least 24px")
+	expect(is_equal_approx(scoop.custom_minimum_size.x, 320.0) and scoop.custom_minimum_size.y >= 64.0, "scoop is 320 by 64")
+	expect(scoop.get_theme_font_size("font_size") == 28, "scoop label is 28px")
+	var scoop_font := scoop.get_theme_font("font")
+	var scoop_text := scoop_font.get_string_size(scoop.text, HORIZONTAL_ALIGNMENT_CENTER, -1, 28).x
+	expect((scoop.custom_minimum_size.x - scoop_text) * 0.5 >= 24.0, "measured scoop side padding is at least 24px")
+	var scoop_fill := (scoop.get_theme_stylebox("normal") as StyleBoxFlat).bg_color
+	expect(scoop_fill.is_equal_approx(Color("426e20")), "scoop fill stays #426e20")
+	for tab in [raid, crew, rebirth]:
+		expect(is_equal_approx(tab.custom_minimum_size.x, 220.0) and tab.custom_minimum_size.y >= 64.0, tab.name + " is 220 by 64")
+		expect(tab.get_theme_font_size("font_size") == 24, tab.name + " label is 24px")
+		var tab_box: StyleBox = tab.get_theme_stylebox("normal")
+		expect(tab_box.content_margin_left >= 24.0 and tab_box.content_margin_right >= 24.0, tab.name + " side padding is at least 24px")
+	expect(raid.icon != null, "raid tab shows the fist")
+	var view := _chrome.find_child("FarmView", true, false) as FarmView
+	if view != null:
+		view.set_nav_selected("crew")
+		var selected := (crew.get_theme_stylebox("normal") as StyleBoxFlat).bg_color
+		expect(selected.is_equal_approx(Color("f8efda")), "selected tab face is bone")
+		expect(crew.get_theme_color("font_color").is_equal_approx(Color("150801")), "selected tab label is ink")
+		view.set_nav_selected("")
+	var picker := RaidPicker.new()
+	root.add_child(picker)
+	picker.theme = ShellTheme.build(28)
+	picker.size = Vector2(1920, 1080)
+	var raid_state := Farm.new_game(cat)
+	raid_state.grown = 99
+	raid_state.army["shambler_russet"] = 4
+	picker.open(cat, raid_state, GameSettings.defaults())
+	var march := picker.find_child("MarchButton", true, false) as Button
+	var stay := picker.find_child("RaidClose", true, false) as Button
+	var card := picker.find_child("RaidCard", true, false) as Control
+	expect(card != null and march != null and stay != null, "raid card has march and stay home")
+	if march != null and stay != null:
+		var march_rect := march.get_global_rect()
+		var stay_rect := stay.get_global_rect()
+		expect(march_rect.end.x <= 1528.5 and march_rect.end.y <= 908.5, "march stays inside the raid card got " + str(march_rect))
+		expect(stay_rect.end.x <= 1528.5 and stay_rect.end.y <= 908.5, "stay home stays inside the raid card got " + str(stay_rect))
+		expect(march.custom_minimum_size.y >= 64.0 and stay.custom_minimum_size.y >= 64.0, "raid footer buttons are 64px")
+		expect(march.disabled, "an empty squad cannot march")
+	var hint := picker.find_child("SquadHint", true, false) as Label
+	expect(hint != null and hint.visible and hint.text == "Add a crew member to march.", "empty squad hint is shown")
+	var grub := picker.find_child("Town_grubhollow", true, false) as Button
+	expect(grub != null and not grub.disabled, "grubhollow is a selectable town")
+	var locked := picker.find_child("Town_kiln_row", true, false) as Button
+	var lock_line := picker.find_child("Lock_kiln_row", true, false) as Label
+	expect(locked != null and locked.disabled, "a locked town is not a yellow pill")
+	if locked != null:
+		var locked_box := locked.get_theme_stylebox("disabled") as StyleBoxFlat
+		expect(locked_box != null and not locked_box.bg_color.is_equal_approx(Color("ffe14d")), "locked town fill is not yellow")
+	expect(lock_line != null and lock_line.get_theme_color("font_color").is_equal_approx(Color("b3a18c")), "lock line is soil not gold")
+	picker.queue_free()
 
 
 func _has_size(rows: Array[Vector2i], x: int, y: int) -> bool:

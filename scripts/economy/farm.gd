@@ -1,7 +1,7 @@
 extends RefCounted
 class_name Farm
 
-const SAVE_VERSION := 4
+const SAVE_VERSION := 5
 
 
 static func new_game(catalog: Catalog) -> FarmState:
@@ -243,6 +243,8 @@ static func to_dict(state: FarmState) -> Dictionary:
 		"rebirth_levels": state.rebirth_levels.duplicate(true),
 		"rebirths": state.rebirths,
 		"run_brains": state.run_brains,
+		"tutorial_done": state.tutorial_done,
+		"tutorial_step": state.tutorial_step,
 	}
 
 
@@ -262,6 +264,12 @@ static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 	state.eyes = maxi(0, int(data.get("eyes", 0)))
 	state.rebirths = maxi(0, int(data.get("rebirths", 0)))
 	state.run_brains = maxf(0.0, float(data.get("run_brains", 0)))
+	if version < 5:
+		state.tutorial_done = true
+		state.tutorial_step = Coach.LINES.size()
+	else:
+		state.tutorial_done = bool(data.get("tutorial_done", false))
+		state.tutorial_step = maxi(0, int(data.get("tutorial_step", 0)))
 	var rebirth_levels = data.get("rebirth_levels", {})
 	if typeof(rebirth_levels) == TYPE_DICTIONARY:
 		for key in rebirth_levels.keys():

@@ -89,10 +89,87 @@ func _process(_delta: float) -> bool:
 		return false
 	if phase == "wait_farm":
 		if shown("FarmView") and shown("ScoopButton") and not shown("TitleScreen"):
-			go("open_settings")
+			if journey == "playtest":
+				go("playtest_fit")
+			else:
+				go("open_settings")
 			return false
 		if _age() > 3.0:
 			die("play did not open the farm")
+		return false
+	if phase == "playtest_fit":
+		var fitted := root.get_texture().get_image()
+		var fitted_size := Vector2i.ZERO
+		if fitted != null:
+			fitted_size = Vector2i(fitted.get_width(), fitted.get_height())
+		if fitted_size != size:
+			if not _window_sized:
+				main.call("apply_window_size", size)
+				_window_sized = true
+			if _age() > 4.0:
+				die("playtest viewport is %s, wanted %s" % [str(fitted_size), str(size)])
+			return false
+		if shown("CoachLine"):
+			_shot("coach-%dx%d" % [size.x, size.y])
+			main.call("pose_ready_crop")
+			go("playtest_farm")
+			return false
+		if _age() > 4.0:
+			die("coach mark did not appear")
+		return false
+	if phase == "playtest_farm":
+		if _age() > 0.35:
+			_shot("farm-%dx%d" % [size.x, size.y])
+			_shot("farm-nav-%dx%d" % [size.x, size.y])
+			main.call("skip_tutorial")
+			main.call("open_settings_tab", "audio")
+			go("playtest_audio")
+			return false
+		return false
+	if phase == "playtest_audio":
+		if shown("SettingsMenu") and _label_visible("Music") and _age() > 0.3:
+			_shot("settings-audio-%dx%d" % [size.x, size.y])
+			click(_must("SettingsClose"), "close settings")
+			go("playtest_raid_empty")
+			return false
+		if _age() > 4.0:
+			die("audio settings did not show the music slider")
+		return false
+	if phase == "playtest_raid_empty":
+		if not shown("SettingsMenu"):
+			main.call("pose_raid_picker", false)
+			go("playtest_raid_empty_shot")
+			return false
+		if _age() > 3.0:
+			die("settings stayed open before the raid card")
+		return false
+	if phase == "playtest_raid_empty_shot":
+		if shown("RaidPicker") and shown("MarchButton") and _age() > 0.4:
+			_shot("battle-empty-%dx%d" % [size.x, size.y])
+			main.call("pose_raid_picker", true)
+			go("playtest_raid_filled")
+			return false
+		if _age() > 4.0:
+			die("empty raid card did not open")
+		return false
+	if phase == "playtest_raid_filled":
+		if _age() > 0.4:
+			var march := _must("MarchButton")
+			if march.disabled:
+				die("filled squad left March disabled")
+			_shot("battle-filled-%dx%d" % [size.x, size.y])
+			main.call("close_raid_picker")
+			go("playtest_upgrades")
+			return false
+		return false
+	if phase == "playtest_upgrades":
+		if not shown("RaidPicker") and _age() > 0.25:
+			_shot("upgrades-%dx%d" % [size.x, size.y])
+			print("VERIFY OK playtest")
+			quit(0)
+			return true
+		if _age() > 3.0:
+			die("raid card stayed open over the shop")
 		return false
 	if phase == "open_settings":
 		click(_must("SettingsButton"), "settings")
@@ -503,7 +580,7 @@ func _prove_art() -> void:
 	var ready_tex := potato.sprite_frames.get_frame_texture("ready", 0) as AtlasTexture
 	if ready_tex == null or ready_tex.atlas == null or not str(ready_tex.atlas.resource_path).ends_with("plot_ready.png"):
 		die("plot ready animation is not plot_ready")
-	if potato.sprite_frames.get_frame_count("grow") != 6:
+	if not potato.sprite_frames.has_animation("grow") or potato.sprite_frames.get_frame_count("grow") != 6:
 		die("plot grow sheet frame count is wrong")
 	var hero := main.find_child("HeroRig", true, false) as Node2D
 	if hero == null:

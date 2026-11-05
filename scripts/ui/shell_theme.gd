@@ -164,6 +164,48 @@ static func fit_primary_button(button: Button, theme: Theme, label: String, heig
 	button.custom_minimum_size = Vector2(kit_button_width(font, px, label), height)
 
 
+static func lift_lstar(color: Color, factor: float) -> Color:
+	var lin := color.srgb_to_linear()
+	var y := 0.2126 * lin.r + 0.7152 * lin.g + 0.0722 * lin.b
+	y = maxf(y, 0.0001)
+	var lstar := (116.0 * pow(y, 1.0 / 3.0) - 16.0) if y > 0.008856 else (y * 903.3)
+	var next := clampf(lstar * factor, 1.0, 100.0)
+	var scale := next / maxf(lstar, 0.001)
+	return Color(
+		clampf(lin.r * scale, 0.0, 1.0),
+		clampf(lin.g * scale, 0.0, 1.0),
+		clampf(lin.b * scale, 0.0, 1.0),
+		color.a
+	).linear_to_srgb()
+
+
+static func style_stepper(button: Button) -> void:
+	button.custom_minimum_size = Vector2(64, 64)
+	button.size = Vector2(64, 64)
+	button.clip_text = false
+	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var font := load(FONT_PATH) as FontFile
+	if font != null:
+		button.add_theme_font_override("font", font)
+	button.add_theme_font_size_override("font_size", 20)
+	for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
+		button.add_theme_color_override(color_name, INK)
+	button.add_theme_constant_override("outline_size", 0)
+	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color("6b4424") if state_name == "hover" or state_name == "focus" else Color("5a3617")
+		if state_name == "pressed":
+			box.bg_color = Color("3f2610")
+		if state_name == "disabled":
+			box.bg_color = Color("8a7f6c")
+		box.set_corner_radius_all(32)
+		box.content_margin_left = 4
+		box.content_margin_top = 4
+		box.content_margin_right = 4
+		box.content_margin_bottom = 4
+		button.add_theme_stylebox_override(state_name, box)
+
+
 static func face_center_y(button_height: float, pressed: bool) -> float:
 	var top := float(PRESSED_TOP if pressed else FACE_TOP)
 	var bottom := float(PRESSED_BOTTOM if pressed else FACE_BOTTOM)
@@ -171,14 +213,15 @@ static func face_center_y(button_height: float, pressed: bool) -> float:
 
 
 static func _buttons(theme: Theme) -> void:
-	_button_set(theme, "Button", "btn_green", 32, 32, 32, 32)
+	# Vertical slice pair stays under the 64px kit height so the caps do not overlap.
+	_button_set(theme, "Button", "btn_green", 32, 16, 32, 16)
 	theme.set_type_variation("SecondaryButton", "Button")
-	_button_set(theme, "SecondaryButton", "btn_soil", 32, 32, 32, 32)
+	_button_set(theme, "SecondaryButton", "btn_soil", 32, 16, 32, 16)
 	theme.set_type_variation("BattleButton", "Button")
-	_button_set(theme, "BattleButton", "btn_battle", 112, 32, 32, 24)
+	_button_set(theme, "BattleButton", "btn_battle", 32, 16, 32, 16)
 	theme.set_type_variation("DangerButton", "Button")
-	_button_set(theme, "DangerButton", "btn_danger", 32, 32, 32, 32)
-	_button_set(theme, "OptionButton", "btn_soil", 32, 32, 32, 32)
+	_button_set(theme, "DangerButton", "btn_danger", 32, 16, 32, 16)
+	_button_set(theme, "OptionButton", "btn_soil", 32, 16, 32, 16)
 	_option_arrow(theme)
 	_flat_primary(theme)
 	_shop_price(theme)
@@ -314,7 +357,7 @@ static func _flat_primary(theme: Theme) -> void:
 	var fill := Color("426e20")
 	for state_name in ["normal", "hover", "pressed", "focus"]:
 		var box := StyleBoxFlat.new()
-		box.bg_color = fill
+		box.bg_color = lift_lstar(fill, 1.08) if state_name == "hover" or state_name == "focus" else fill
 		box.set_corner_radius_all(16)
 		box.content_margin_left = SIDE
 		box.content_margin_right = SIDE
@@ -325,7 +368,7 @@ static func _flat_primary(theme: Theme) -> void:
 			box.content_margin_top = FACE_TOP
 			box.content_margin_bottom = FACE_BOTTOM
 		theme.set_stylebox(state_name, "PrimaryFlat", box)
-	var disabled := _tex("%s/buttons/btn_soil_disabled.png" % UI, 32, 32, 32, 32)
+	var disabled := _tex("%s/buttons/btn_soil_disabled.png" % UI, 32, 16, 32, 16)
 	_apply_kit_margins(disabled, "disabled")
 	disabled.expand_margin_bottom = 0
 	theme.set_stylebox("disabled", "PrimaryFlat", disabled)

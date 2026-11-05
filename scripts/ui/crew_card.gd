@@ -206,28 +206,7 @@ func _crop_row(job_id: String, crop_id: String) -> Control:
 
 
 func _fit_step(button: Button) -> void:
-	button.custom_minimum_size = Vector2(44, 44)
-	button.size = Vector2(44, 44)
-	button.clip_text = false
-	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var font := load(ShellTheme.FONT_PATH) as FontFile
-	if font != null:
-		button.add_theme_font_override("font", font)
-	button.add_theme_font_size_override("font_size", 20)
-	for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
-		button.add_theme_color_override(color_name, ShellTheme.INK)
-	button.add_theme_constant_override("outline_size", 0)
-	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color("6b4424") if state_name == "hover" or state_name == "focus" else Color("5a3617")
-		if state_name == "pressed":
-			box.bg_color = Color("3f2610")
-		box.set_corner_radius_all(22)
-		box.content_margin_left = 4
-		box.content_margin_top = 4
-		box.content_margin_right = 4
-		box.content_margin_bottom = 4
-		button.add_theme_stylebox_override(state_name, box)
+	ShellTheme.style_stepper(button)
 
 
 func _assign(job_id: String, crop_id: String, delta: int) -> void:

@@ -4,6 +4,7 @@ class_name SettingsMenu
 signal closed
 signal changed
 signal quit_requested
+signal replay_requested
 
 const TABS: PackedStringArray = ["audio", "video", "controls", "gameplay", "accessibility"]
 
@@ -153,6 +154,12 @@ func _build() -> void:
 	actions.alignment = BoxContainer.ALIGNMENT_END
 	actions.add_theme_constant_override("separation", 8)
 	column.add_child(actions)
+	var replay := Button.new()
+	replay.name = "ReplayTutorial"
+	replay.text = "Replay"
+	ShellTheme.pin_kit_height(replay, 160)
+	replay.pressed.connect(func() -> void: replay_requested.emit())
+	actions.add_child(replay)
 	var close := Button.new()
 	close.name = "SettingsClose"
 	close.text = "Resume"

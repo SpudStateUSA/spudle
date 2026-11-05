@@ -23,9 +23,9 @@ func _ready() -> void:
 	flat = true
 	focus_mode = FOCUS_NONE
 	pressed.connect(func() -> void: pressed_plot.emit())
-	texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	texture_filter = TEXTURE_FILTER_LINEAR
 	soil.visible = false
-	potato.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	potato.texture_filter = TEXTURE_FILTER_LINEAR
 	potato.sprite_frames = PlotSheets.build()
 	potato.animation_finished.connect(_on_anim_finished)
 	_base = potato.position
@@ -211,7 +211,7 @@ func _set_mode(mode: String) -> void:
 
 
 func _scrub_grow(ratio: float) -> void:
-	if potato.sprite_frames == null:
+	if potato.sprite_frames == null or not potato.sprite_frames.has_animation("grow"):
 		return
 	var count := potato.sprite_frames.get_frame_count("grow")
 	potato.pause()

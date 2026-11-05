@@ -56,6 +56,26 @@ func play(event: StringName) -> void:
 		player.play()
 
 
+func silence() -> void:
+	for key in _beds.keys():
+		var bed := _beds[key] as AudioStreamPlayer
+		if bed == null:
+			continue
+		bed.stop()
+		bed.stream = null
+	_beds.clear()
+	_bed_source.clear()
+	for player in _pool:
+		if player == null:
+			continue
+		player.stop()
+		player.stream = null
+
+
+func _exit_tree() -> void:
+	silence()
+
+
 func _play_bed(cue: SoundCue) -> void:
 	var key := String(cue.event)
 	var bed := _beds.get(key) as AudioStreamPlayer
@@ -67,14 +87,13 @@ func _play_bed(cue: SoundCue) -> void:
 		_beds[key] = bed
 	if bed.playing and _bed_source.get(key) == cue.stream:
 		return
-	var playback := cue.stream.duplicate() as AudioStream
-	if playback is AudioStreamWAV:
-		(playback as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
-	elif playback is AudioStreamOggVorbis:
-		(playback as AudioStreamOggVorbis).loop = true
+	if cue.stream is AudioStreamWAV:
+		(cue.stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+	elif cue.stream is AudioStreamOggVorbis:
+		(cue.stream as AudioStreamOggVorbis).loop = true
 	bed.bus = String(cue.bus)
 	bed.volume_db = 0.0
 	_bed_source[key] = cue.stream
-	bed.stream = playback
+	bed.stream = cue.stream
 	if bed.is_inside_tree():
 		bed.play()

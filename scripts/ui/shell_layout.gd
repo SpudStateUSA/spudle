@@ -54,7 +54,10 @@ static func pitch(box: Vector2) -> Vector2:
 	var diamond := diamond_size()
 	var extra := maxf(0.0, box.y - BASE_BAND)
 	var dy := diamond.y + GAP + BAR + GAP + extra
-	return Vector2(diamond.x, dy * 2.0)
+	# Same-y neighbors sit a full step apart. The name is wider than the mound,
+	# so the step has to clear the name box plus a 16px gap.
+	var span := maxf(diamond.x, box.x + 16.0)
+	return Vector2(span, dy * 2.0)
 
 
 static func hero(canvas: Vector2, field_size: Vector2) -> Vector2:

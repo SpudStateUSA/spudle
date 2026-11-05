@@ -24,7 +24,7 @@ const DEFAULT_BINDS := {
 }
 
 var master := 0.8
-var music := 0.7
+var music := 0.25118864315
 var sfx := 0.8
 var ui_volume := 0.8
 var ambience := 0.6

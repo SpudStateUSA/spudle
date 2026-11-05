@@ -13,7 +13,7 @@ static func shop(catalog: Catalog, state: FarmState, id: String, tooltips: bool,
 	var offer := Offer.new()
 	var upgrade: Dictionary = catalog.upgrades[id]
 	offer.title = "%s  lv %d" % [str(upgrade.name), Farm.level(state, id)]
-	offer.body = str(upgrade.description)
+	offer.body = UpgradeCopy.line(upgrade)
 	offer.tip = offer.body if tooltips else ""
 	var price := Farm.cost(catalog, state, id)
 	if price < 0.0:
