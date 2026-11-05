@@ -1,0 +1,134 @@
+extends RefCounted
+
+class_name SettingsTests
+
+static func _test_settings_round_trip(host) -> void:
+	var path := "/tmp/spudpocalypse-settings.cfg"
+	DirAccess.remove_absolute(path)
+	var settings := GameSettings.defaults()
+	settings.master = 0.25
+	settings.music = 0.4
+	settings.muted = true
+	settings.mute_unfocused = false
+	settings.window_mode = "borderless"
+	settings.resolution = Vector2i(1920, 1080)
+	settings.vsync = false
+	settings.fps_cap = 144
+	settings.ui_scale = 1.5
+	settings.screen_shake = false
+	settings.reduced_flashing = true
+	settings.number_format = "engineering"
+	settings.autosave_seconds = 40.0
+	settings.confirm_large_spend = false
+	settings.large_spend_threshold = 2500.0
+	settings.show_offline_popup = false
+	settings.tooltips = false
+	settings.text_size = "large"
+	settings.colorblind = true
+	settings.hold_to_confirm = true
+	settings.binds["screenshot"] = KEY_F9
+	host.expect(GameSettings.save_to(settings, path), "settings file writes")
+	var loaded := GameSettings.load_from(path)
+	host.expect_near(loaded.master, 0.25, "settings master")
+	host.expect_near(loaded.music, 0.4, "settings music")
+	host.expect(loaded.muted, "settings mute")
+	host.expect(not loaded.mute_unfocused, "settings focus mute")
+	host.expect(loaded.window_mode == "borderless", "settings window mode")
+	host.expect(loaded.resolution == Vector2i(1920, 1080), "settings resolution")
+	host.expect(not loaded.vsync, "settings vsync")
+	host.expect(loaded.fps_cap == 144, "settings fps cap")
+	host.expect_near(loaded.ui_scale, 1.5, "settings ui scale")
+	host.expect(not loaded.screen_shake, "settings shake")
+	host.expect(loaded.reduced_flashing, "settings reduced flashing")
+	host.expect(loaded.number_format == "engineering", "settings number format")
+	host.expect_near(loaded.autosave_seconds, 40.0, "settings autosave")
+	host.expect(not loaded.confirm_large_spend, "settings confirm spend")
+	host.expect_near(loaded.large_spend_threshold, 2500.0, "settings spend threshold")
+	host.expect(not loaded.show_offline_popup, "settings away popup")
+	host.expect(not loaded.tooltips, "settings tooltips")
+	host.expect(loaded.text_size == "large", "settings text size")
+	host.expect(loaded.colorblind, "settings colorblind")
+	host.expect(loaded.hold_to_confirm, "settings hold to confirm")
+	host.expect(int(loaded.binds["screenshot"]) == KEY_F9, "settings keybind field")
+	host.expect(GameSettings.PATH != SaveGame.DEFAULT_PATH, "settings file is not the farm save")
+	var fresh := GameSettings.defaults()
+	host.expect(GameSettings.needs_confirm(fresh, 1000.0), "large spend asks")
+	host.expect(not GameSettings.needs_confirm(fresh, 999.0), "small spend does not ask")
+	host.expect(not GameSettings.needs_confirm(loaded, 5000.0), "confirm can be turned off")
+	var focus := GameSettings.defaults()
+	host.expect(GameSettings.effective_mute(focus, false), "unfocused mute applies")
+	host.expect(not GameSettings.effective_mute(focus, true), "focused window stays audible")
+	focus.muted = true
+	host.expect(GameSettings.effective_mute(focus, true), "mute wins while focused")
+	GameSettings.reset_audio(loaded)
+	host.expect_near(loaded.master, 0.8, "audio reset restores master")
+	host.expect(loaded.reduced_flashing, "audio reset leaves video alone")
+	SettingsApply.ensure_buses()
+	var buses := AudioServer.bus_count
+	SettingsApply.ensure_buses()
+	host.expect(AudioServer.bus_count == buses, "audio buses are created once")
+	SettingsApply.apply_audio(fresh, true)
+	var master_idx := AudioServer.get_bus_index("Master")
+	var music_idx := AudioServer.get_bus_index("Music")
+	host.expect(master_idx >= 0 and music_idx >= 0, "master and music buses exist")
+	host.expect(is_equal_approx(AudioServer.get_bus_volume_db(master_idx), linear_to_db(fresh.master)), "master volume is applied")
+	DirAccess.remove_absolute(path)
+
+
+static func _test_settings_menu_layout(host) -> void:
+	for window in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440)]:
+		for tab_name in SettingsMenu.TABS:
+			host._settings_queue.append({"window": window, "tab": tab_name})
+
+
+static func _test_keybinds(host) -> void:
+	var path := "/tmp/spudpocalypse-binds.cfg"
+	var settings := GameSettings.defaults()
+	settings.binds["collect_all"] = KEY_G
+	settings.binds["ability_1"] = KEY_3
+	host.expect(GameSettings.save_to(settings, path), "keybind file writes")
+	var loaded := GameSettings.load_from(path)
+	host.expect(int(loaded.binds["collect_all"]) == KEY_G, "collect bind reloads")
+	host.expect(int(loaded.binds["ability_1"]) == KEY_3, "ability bind reloads")
+	host.expect(int(loaded.binds["settings_back"]) == KEY_ESCAPE, "escape bind survives")
+	SettingsApply.apply_binds(loaded)
+	host.expect(SettingsApply.bind_keycode("collect_all") == KEY_G, "collect bind reaches InputMap")
+	host.expect(SettingsApply.bind_keycode("ability_2") == KEY_2, "second ability keeps its default")
+	var clash := GameSettings.DEFAULT_BINDS.duplicate()
+	clash["collect_all"] = KEY_U
+	clash["open_upgrades"] = KEY_U
+	host.expect(GameSettings.conflicts(clash).size() == 1, "shared keys are reported")
+	host.expect(GameSettings.conflicts(GameSettings.DEFAULT_BINDS).is_empty(), "defaults do not conflict")
+	GameSettings.reset_controls(loaded)
+	host.expect(int(loaded.binds["collect_all"]) == KEY_C, "control reset restores collect")
+	DirAccess.remove_absolute(path)
+
+
+static func _test_scale_and_palette(host) -> void:
+	host.expect_near(DisplayScale.uniform_scale(Vector2i(1920, 1080)), 1.0, "1080p matches the design canvas")
+	host.expect_near(DisplayScale.uniform_scale(Vector2i(1280, 720)), 1280.0 / 1920.0, "720p downsamples the design")
+	host.expect_near(DisplayScale.uniform_scale(Vector2i(1366, 768)), 768.0 / 1080.0, "768p uses the shorter axis")
+	host.expect_near(DisplayScale.uniform_scale(Vector2i(1600, 900)), 900.0 / 1080.0, "900p downsamples")
+	host.expect_near(DisplayScale.uniform_scale(Vector2i(1920, 1200)), 1.0, "16:10 keeps the design width")
+	host.expect_near(DisplayScale.uniform_scale(Vector2i(2560, 1440)), 1440.0 / 1080.0, "1440p scales the design up")
+	host.expect_near(DisplayScale.uniform_scale(Vector2i(3440, 1440)), 1440.0 / 1080.0, "ultrawide keeps height and adds width")
+	host.expect_near(DisplayScale.uniform_scale(Vector2i(3840, 2160)), 2.0, "4K is twice the design")
+	var hd := DisplayScale.resolutions_for(Vector2i(1920, 1080))
+	host.expect(host._has_size(hd, 1920, 1080), "1080p list includes native")
+	host.expect(host._has_size(hd, 1280, 720), "1080p list includes 720p")
+	host.expect(not host._has_size(hd, 3840, 2160), "1080p list stops at the monitor")
+	var wide := DisplayScale.resolutions_for(Vector2i(3440, 1440))
+	host.expect(host._has_size(wide, 3440, 1440), "ultrawide list includes native")
+	host.expect(DisplayScale.font_size(1.0, "medium", 1.0) == 28, "base font is sized for 1080p")
+	host.expect(DisplayScale.font_size(2.0, "medium", 1.0) == 56, "ui scale doubles the font")
+	host.expect(DisplayScale.font_size(1.0, "medium", 2.0) == 56, "screen scale doubles the font")
+	host.expect(RarityColors.color_for("rare", false) != RarityColors.color_for("rare", true), "colorblind rare color changes")
+	host.expect(RarityColors.color_for("common", true) == Color("0072b2"), "colorblind common is blue")
+
+
+
+static func run_all(host) -> void:
+	_test_settings_round_trip(host)
+	_test_settings_menu_layout(host)
+	_test_keybinds(host)
+	_test_scale_and_palette(host)
