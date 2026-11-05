@@ -50,6 +50,7 @@ func _ready() -> void:
 	_particles.position = Vector2(140, 155)
 	_particles.emitting = false
 	add_child(_particles)
+	set_process(false)
 
 
 func set_phase(phase: float) -> void:
@@ -168,6 +169,7 @@ func show_plot(
 		_scrub_grow(ratio)
 	if not motion:
 		potato.position = _base
+	_sync_bob_process()
 
 
 func play_harvest(motion: bool) -> void:
@@ -191,6 +193,10 @@ func flash_hit(motion: bool) -> void:
 	tween.tween_property(potato, "modulate", Color.WHITE, 0.18)
 
 
+func _sync_bob_process() -> void:
+	set_process(_motion and (_mode == "ready" or _mode == "idle"))
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	if not _motion or (_mode != "ready" and _mode != "idle"):
@@ -208,6 +214,7 @@ func _set_mode(mode: String) -> void:
 	potato.play(mode)
 	if mode == "grow":
 		potato.pause()
+	_sync_bob_process()
 
 
 func _scrub_grow(ratio: float) -> void:

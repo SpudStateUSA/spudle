@@ -31,6 +31,7 @@ func open(next_catalog: Catalog, next_state: FarmState, next_settings: GameSetti
 	visible = true
 	_fill()
 	_fit_card()
+	_sync_list_layout()
 	PanelMotion.reveal(_card, settings)
 
 
@@ -115,11 +116,16 @@ func _build() -> void:
 	row.add_child(_do)
 
 
-func _process(_delta: float) -> void:
+func _sync_list_layout() -> void:
 	if not visible:
 		return
 	_place_list_fade()
 	_grow_to_list()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED or what == NOTIFICATION_RESIZED:
+		_sync_list_layout()
 
 
 func _fill() -> void:
@@ -247,6 +253,7 @@ func _grow_to_list() -> void:
 		return
 	_grown_height = next
 	_fit_card()
+	_sync_list_layout()
 
 
 func _fit_card() -> void:
@@ -269,6 +276,7 @@ func _fit_card() -> void:
 	_card.offset_bottom = box.y * 0.5
 	_card.custom_minimum_size = box
 	_place_list_fade()
+	_sync_list_layout()
 
 
 func _celebrate(eyes: int) -> void:

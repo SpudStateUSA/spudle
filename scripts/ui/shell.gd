@@ -19,7 +19,7 @@ var confirm_body: Label
 var notice: Panel
 var notice_body: Label
 var pending_buy := ""
-var autosave_accum := 0.0
+var _autosave_timer: Timer
 var sim_scale := 1.0
 var paused := false
 var focused := true
@@ -179,6 +179,11 @@ func _ready() -> void:
 	_build_offer(overlay)
 	# CanvasLayer sits between this Control and the cards, so the theme stops there.
 	_apply_theme()
+	_autosave_timer = Timer.new()
+	_autosave_timer.name = "AutosaveTimer"
+	_autosave_timer.timeout.connect(_stamp_and_save)
+	add_child(_autosave_timer)
+	_sync_autosave_timer()
 	_pending_raid = pending if bool(pending.get("ok", false)) else {}
 	_pending_away = report if settings.show_offline_popup and int(report.cycles) > 0 else {}
 	if capture:
@@ -240,6 +245,14 @@ func _enter_farm() -> void:
 		_show_away(_pending_away)
 		_pending_away = {}
 	Tutorial.sync_sim_hold(state)
+	if _autosave_timer != null:
+		_autosave_timer.start()
+
+
+func _sync_autosave_timer() -> void:
+	if _autosave_timer == null or settings == null:
+		return
+	_autosave_timer.wait_time = maxf(1.0, settings.autosave_seconds)
 
 
 func _process(delta: float) -> void:
@@ -258,10 +271,7 @@ func _process(delta: float) -> void:
 	_track_pointer()
 	if capture:
 		return
-	autosave_accum += delta
-	if autosave_accum >= settings.autosave_seconds:
-		autosave_accum = 0.0
-		_stamp_and_save()
+	_track_pointer()
 
 
 func _notification(what: int) -> void:
@@ -1097,6 +1107,7 @@ func _on_settings_changed() -> void:
 	SettingsApply.apply_binds(settings)
 	SettingsApply.apply_display(settings, get_window())
 	_apply_theme()
+	_sync_autosave_timer()
 	if not capture:
 		GameSettings.save_to(settings)
 	_snap_press()
