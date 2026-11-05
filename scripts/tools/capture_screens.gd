@@ -109,21 +109,17 @@ func _advance_size() -> void:
 
 
 func _shoot(name: String) -> void:
-	var image := root.get_texture().get_image()
-	if image == null:
-		print("CAPTURE null ", name)
-		return
-	var path := _out.path_join(name + ".png")
-	var err := image.save_png(path)
-	print("CAPTURE ", name, " ", image.get_width(), "x", image.get_height(), " err=", err, " ", path)
+	var err := CaptureUtil.shoot_png(root, _out, name)
+	var tex := root.get_texture()
+	var image := tex.get_image() if tex != null else null
+	var dims := "null"
+	if image != null:
+		dims = "%dx%d" % [image.get_width(), image.get_height()]
+	print("CAPTURE ", name, " ", dims, " err=", err, " ", _out.path_join(name + ".png"))
 
 
 func _copy_store(filename: String) -> void:
-	var source := _out.path_join(filename)
-	if not FileAccess.file_exists(source):
-		return
-	var dest := _store.path_join(filename)
-	DirAccess.copy_absolute(source, dest)
+	CaptureUtil.copy_png(_out, _store, filename)
 
 
 func _print_scale() -> void:

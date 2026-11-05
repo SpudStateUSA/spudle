@@ -10,6 +10,10 @@ var _size_i := 0
 var _tab_i := 0
 var _wait := 0
 var _phase := "boot"
+var _once := false
+var _once_tab := "audio"
+var _once_size := Vector2i(1920, 1080)
+var _once_tag := ""
 
 
 func _init() -> void:
@@ -20,10 +24,24 @@ func _init() -> void:
 	if _store == "":
 		_store = "<store>/media/m7-playtest4-settings"
 	DirAccess.make_dir_recursive_absolute(_out)
-	DirAccess.make_dir_recursive_absolute(_store)
+	if _store != "":
+		DirAccess.make_dir_recursive_absolute(_store)
+	var tab_env := OS.get_environment("SPUD_TAB")
+	if tab_env != "":
+		_once = true
+		OS.set_environment("SPUD_CAPTURE", "1")
+		_once_tab = tab_env
+		var w := int(OS.get_environment("SPUD_W"))
+		var h := int(OS.get_environment("SPUD_H"))
+		if w > 0 and h > 0:
+			_once_size = Vector2i(w, h)
+		_once_tag = "settings-%s-%dx%d" % [_once_tab, _once_size.x, _once_size.y]
+		_phase = "once_boot"
 
 
 func _process(_delta: float) -> bool:
+	if _once:
+		return _process_once()
 	if _wait > 0:
 		_wait -= 1
 		return false
@@ -70,24 +88,43 @@ func _process(_delta: float) -> bool:
 	return false
 
 
-func _shoot(name: String) -> void:
-	var image := root.get_texture().get_image()
-	if image == null:
-		print("CAPTURE_SETTINGS null ", name)
-		return
-	var path := _out.path_join(name + ".png")
-	var err := image.save_png(path)
-	print("CAPTURE_SETTINGS ", name, " err=", err, " ", path)
+func _process_once() -> bool:
+	if _wait > 0:
+		_wait -= 1
+		return false
+	if _main == null:
+		var packed := load("res://scenes/main.tscn") as PackedScene
+		_main = packed.instantiate()
+		root.add_child(_main)
+		_wait = 2
+		return false
+	if not _main.has_meta("sized"):
+		_main.set_meta("sized", true)
+		root.size = _once_size
+		_main.call_deferred("apply_window_size", _once_size)
+		_wait = 10
+		return false
+	if not _main.has_meta("opened"):
+		_main.set_meta("opened", true)
+		_main.open_settings_tab(_once_tab)
+		_wait = 12
+		return false
+	var err := _shoot(_once_tag)
+	if err != OK:
+		quit(1)
+		return true
+	if _store != "" and (_once_tab == "audio" or _once_tab == "controls"):
+		_copy_store(_once_tag + ".png")
+	print("CAPTURE_ONCE ", _once_tag, " err=", err)
+	quit(0)
+	return true
+
+
+func _shoot(name: String) -> int:
+	var err := CaptureUtil.shoot_png(root, _out, name)
+	print("CAPTURE_SETTINGS ", name, " err=", err, " ", _out.path_join(name + ".png"))
+	return err
 
 
 func _copy_store(filename: String) -> void:
-	var source := _out.path_join(filename)
-	if not FileAccess.file_exists(source):
-		return
-	var bytes := FileAccess.get_file_as_bytes(source)
-	var dest := _store.path_join(filename)
-	var out := FileAccess.open(dest, FileAccess.WRITE)
-	if out == null:
-		return
-	out.store_buffer(bytes)
-	out.close()
+	CaptureUtil.copy_png(_out, _store, filename)
