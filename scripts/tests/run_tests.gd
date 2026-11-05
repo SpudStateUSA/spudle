@@ -141,7 +141,7 @@ func _run() -> void:
 	_test_critic_ui()
 	_test_playtest()
 	_test_tutorial()
-	_test_tutorial_catch_up()
+	_test_tutorial_sim_hold()
 
 
 func expect(cond: bool, name: String) -> void:
@@ -1097,7 +1097,7 @@ func _test_crew_and_lab() -> void:
 	expect(bool(Workers.assign(cat, writer, "guard", "shambler_russet", 1).ok), "a guard can be assigned before saving")
 	writer.unlocked["sleepy_russet"] = true
 	var blob := Farm.to_dict(writer)
-	expect(int(blob.version) == 5, "saves are written as version 5")
+	expect(int(blob.version) == 6, "saves are written as version 6")
 	expect(old.eyes == 0 and old.rebirths == 0, "a version 1 save has no rebirth")
 	expect(mid.eyes == 0 and mid.rebirths == 0, "a version 2 save has no rebirth")
 	var round_trip := Farm.from_dict(cat, blob)
@@ -1434,8 +1434,8 @@ func _test_juice() -> void:
 	expect(rows.size() == 2, "two ripe plots return two plot entries")
 	var summed := float(rows[0].brains) + float(rows[1].brains)
 	expect_near(summed, float(scooped.brains), "plot entries sum to the collected brains")
-	expect(Farm.SAVE_VERSION == 5, "save version is 5")
-	for version in [1, 2, 3, 4, 5]:
+	expect(Farm.SAVE_VERSION == 6, "save version is 6")
+	for version in [1, 2, 3, 4, 5, 6]:
 		var loaded := Farm.from_dict(plots_cat, {"version": version, "brains": 4, "coins": 1, "plots": []})
 		expect(loaded != null, "version %d fixture loads" % version)
 		expect_near(loaded.brains, 4.0, "version %d keeps brains" % version)
@@ -2283,7 +2283,7 @@ func _test_tutorial() -> void:
 	held.army["shambler_russet"] = 1
 	expect(bool(Workers.assign(cat, held, "harvest", "shambler_russet", 1).ok), "the lesson hires a scooper")
 	var grow := Farm.grow_duration(cat, held, str(held.plots[0].crop_id))
-	Farm.advance(cat, held, grow)
+	Farm.advance(cat, held, grow, true)
 	expect(Farm.is_ready(cat, held, 0), "crew does not scoop before the scoop lesson")
 	expect(held.ripened_plots.has(0), "a ripe plot is an event from the farm")
 	expect_near(held.brains, 0.0, "the ripe event does not pay the crew early")
@@ -2311,83 +2311,35 @@ func _test_tutorial() -> void:
 	expect(Tutorial.skip_allowed(taking), "the replay can be skipped")
 
 
-func _test_tutorial_catch_up() -> void:
+func _test_tutorial_sim_hold() -> void:
 	var cat := Catalog.load_dir("res://data")
-	expect(cat.error == "", "catch-up catalog loads")
+	expect(cat.error == "", "sim hold catalog loads")
 	if cat.error != "":
 		return
-	var grow_state := Farm.new_game(cat)
-	grow_state.tutorial_step = 1
-	var grow_time := Farm.grow_duration(cat, grow_state, str(grow_state.plots[0].crop_id))
-	Farm.advance(cat, grow_state, grow_time)
-	grow_state.ripened_plots.clear()
-	expect(Tutorial.catch_up(cat, grow_state, {}, {}), "a ready plot catch-up finishes grow")
-	expect(str(Tutorial.current(grow_state).get("id", "")) == "scoop_one", "grow catch-up lands on scoop one")
-	var scoop := Farm.new_game(cat)
-	scoop.tutorial_step = 2
-	scoop.army["shambler_russet"] = 2
-	var marks := {"army": 0}
-	expect(Tutorial.catch_up(cat, scoop, {}, marks), "a bigger pile catch-up finishes scoop one")
-	expect(str(Tutorial.current(scoop).get("id", "")) == "pile", "scoop one catch-up lands on pile")
-	var upgrade := Farm.new_game(cat)
-	for i in Tutorial.STEPS.size():
-		if str(Tutorial.STEPS[i].get("id", "")) == "buy_upgrade":
-			upgrade.tutorial_step = i
-			break
-	upgrade.brains = 100.0
-	Farm.buy(cat, upgrade, "extra_gray_matter")
-	expect(Tutorial.catch_up(cat, upgrade, {}, {"gray_level": 0}), "an bought upgrade catch-up advances the step")
-	expect(str(Tutorial.current(upgrade).get("id", "")) == "buy_plot", "upgrade catch-up lands on buy plot")
-	var huddle := Farm.new_game(cat)
-	for i in Tutorial.STEPS.size():
-		if str(Tutorial.STEPS[i].get("id", "")) == "huddle":
-			huddle.tutorial_step = i
-			break
-	expect(Tutorial.catch_up(cat, huddle, {"results_open": true}, {}), "results showing catch-up skips huddle")
-	expect(str(Tutorial.current(huddle).get("id", "")) == "results", "huddle catch-up lands on results")
-	var results := Farm.new_game(cat)
-	for i in Tutorial.STEPS.size():
-		if str(Tutorial.STEPS[i].get("id", "")) == "results":
-			results.tutorial_step = i
-			break
-	expect(Tutorial.catch_up(cat, results, {"results_open": false}, {"saw_results": true}), "a dismissed receipt catch-up advances results")
-	expect(str(Tutorial.current(results).get("id", "")) == "away", "results catch-up lands on away")
-	var lab := Farm.new_game(cat)
-	lab.tutorial_done = true
-	lab.tutorial_mini = "lab"
-	lab.tutorial_mini_step = 1
-	lab.tutorial_focus = "sleepy_russet"
-	lab.unlocked["sleepy_russet"] = true
-	expect(Tutorial.catch_up(cat, lab, {}, {}), "an unlocked recipe catch-up finishes the lab mini")
-	expect(lab.lab_tutorial_done and lab.tutorial_mini == "", "lab catch-up clears the mini")
-	var raid_open := Farm.new_game(cat)
-	for i in Tutorial.STEPS.size():
-		if str(Tutorial.STEPS[i].get("id", "")) == "raid_open":
-			raid_open.tutorial_step = i
-			break
-	expect(Tutorial.catch_up(cat, raid_open, {"raid_open": true}, {}), "an open raid picker catch-up finishes raid open")
-	expect(str(Tutorial.current(raid_open).get("id", "")) == "raid_town", "raid open catch-up lands on raid town")
-	var raid_town := Farm.new_game(cat)
-	for i in Tutorial.STEPS.size():
-		if str(Tutorial.STEPS[i].get("id", "")) == "raid_town":
-			raid_town.tutorial_step = i
-			break
-	expect(Tutorial.catch_up(cat, raid_town, {"battle_resolved": true}, {}), "a finished fight catch-up skips raid town")
-	expect(str(Tutorial.current(raid_town).get("id", "")) == "raid_fighter", "raid town catch-up lands on raid fighter")
-	var raid_march := Farm.new_game(cat)
-	for i in Tutorial.STEPS.size():
-		if str(Tutorial.STEPS[i].get("id", "")) == "raid_march":
-			raid_march.tutorial_step = i
-			break
-	expect(Tutorial.catch_up(cat, raid_march, {"battle_active": true}, {}), "an active battle catch-up finishes march")
-	expect(str(Tutorial.current(raid_march).get("id", "")) == "huddle", "raid march catch-up lands on huddle")
-	var huddle_resolved := Farm.new_game(cat)
-	for i in Tutorial.STEPS.size():
-		if str(Tutorial.STEPS[i].get("id", "")) == "huddle":
-			huddle_resolved.tutorial_step = i
-			break
-	expect(Tutorial.catch_up(cat, huddle_resolved, {"battle_resolved": true}, {}), "a resolved battle catch-up skips huddle")
-	expect(str(Tutorial.current(huddle_resolved).get("id", "")) == "results", "battle resolved catch-up lands on results")
+	var live := Farm.new_game(cat)
+	expect(not Farm.sim_hold(live), "a new game file keeps hold off until the farm syncs")
+	Tutorial.sync_sim_hold(live)
+	expect(Farm.sim_hold(live), "a fresh guided run holds sim on the farm")
+	var before_brains := live.brains
+	var before_elapsed := float(live.plots[0].elapsed)
+	Farm.advance(cat, live, 60.0)
+	expect_near(live.brains, before_brains, "sim hold blocks farm advance")
+	expect_near(float(live.plots[0].elapsed), before_elapsed, "sim hold blocks plot growth")
+	var offline := Farm.apply_offline(cat, live, 3600.0)
+	expect_near(float(offline.brains), 0.0, "sim hold blocks offline growth")
+	Tutorial.finish(live)
+	expect(not Farm.sim_hold(live), "finishing the tutorial releases sim hold")
+	var grow := Farm.new_game(cat)
+	grow.tutorial_step = 1
+	Tutorial.sync_sim_hold(grow)
+	var grow_time := Farm.grow_duration(cat, grow, str(grow.plots[0].crop_id))
+	grow.plots[0]["elapsed"] = maxf(0.0, grow_time - 1.2)
+	Tutorial.pulse_step_sim(cat, grow)
+	expect(Farm.is_ready(cat, grow, 0), "a grow pulse ripens the lesson plot once")
+	var saved := Farm.to_dict(grow)
+	expect(bool(saved.get("tutorial_sim_hold", false)), "mid-tutorial saves record sim hold")
+	var loaded := Farm.from_dict(cat, saved)
+	expect(loaded != null and loaded.tutorial_sim_hold, "a mid-tutorial save reloads on hold")
 
 
 func _assert_tutorial_next() -> void:

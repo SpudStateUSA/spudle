@@ -38,8 +38,7 @@ var offer_card: Panel
 var _offer_open := false
 var _harvest_step := ""
 var _harvest_baseline := 0
-var _tutorial_mark_step := ""
-var _tutorial_marks := {}
+var _tutorial_pulse_key := ""
 
 
 func _ready() -> void:
@@ -67,6 +66,7 @@ func _ready() -> void:
 	SettingsApply.apply_display(settings, get_window())
 	_apply_theme()
 	state = SaveGame.load_or_new(catalog)
+	Tutorial.sync_sim_hold(state)
 	var now := int(Time.get_unix_time_from_system())
 	var report := Farm.resume(catalog, state, now)
 	var pending := Raid.finish_pending(catalog, state)
@@ -239,6 +239,7 @@ func _enter_farm() -> void:
 	if not _pending_away.is_empty() and not capture:
 		_show_away(_pending_away)
 		_pending_away = {}
+	Tutorial.sync_sim_hold(state)
 
 
 func _process(delta: float) -> void:
@@ -247,10 +248,10 @@ func _process(delta: float) -> void:
 	if _screen != "farm":
 		_track_pointer()
 		return
-	if not paused:
+	if not paused and not Farm.sim_hold(state):
 		Farm.advance(catalog, state, delta * sim_scale)
 	if battle != null and battle.visible:
-		battle.paused = paused
+		battle.paused = paused or Farm.sim_hold(state)
 	if view != null:
 		view.refresh()
 	_sync_tutorial()
@@ -735,11 +736,6 @@ func _tutorial_ctx() -> Dictionary:
 	var battle_visible := battle != null and battle.visible
 	var results_open := battle != null and battle.showing_results()
 	var battle_open := battle_visible and not results_open
-	var battle_resolved := false
-	if battle != null and not battle.sim.is_empty():
-		battle_resolved = str(battle.sim.get("outcome", "")) != ""
-	var town_picked := picker != null and picker.player_picked_town()
-	var fighter_count := picker.fighter_count() if picker != null else 0
 	return {
 		"crew_open": crew_card != null and crew_card.visible,
 		"raid_open": picker != null and picker.visible,
@@ -747,11 +743,6 @@ func _tutorial_ctx() -> Dictionary:
 		"results_open": results_open,
 		"lab_open": lab_card != null and lab_card.visible,
 		"rebirth_open": rebirth_card != null and rebirth_card.visible,
-		"harvest": Workers.count(state, "harvest"),
-		"town_picked": town_picked,
-		"fighter_count": fighter_count,
-		"battle_active": battle_open or results_open,
-		"battle_resolved": battle_resolved,
 	}
 
 
@@ -767,12 +758,14 @@ func _sync_tutorial() -> void:
 		_sync_offer()
 		return
 	_sync_offer()
+	Tutorial.sync_sim_hold(state)
+	if not Farm.sim_hold(state):
+		_tutorial_pulse_key = ""
 	_watch_harvest()
-	_watch_tutorial_marks()
 	_apply_tutorial_setup()
+	_tutorial_pulse_step_sim()
 	Tutorial.consider_mini(catalog, state)
 	_poll_tutorial()
-	_catch_up_tutorial()
 	var step := Tutorial.current(state)
 	if step.is_empty():
 		guide.hide_mark()
@@ -820,37 +813,19 @@ func _poll_tutorial() -> void:
 	_note_tutorial("plot_ripe")
 
 
-func _watch_tutorial_marks() -> void:
+func _tutorial_pulse_step_sim() -> void:
 	if state == null or catalog == null:
 		return
+	var key := Tutorial.pulse_key(state)
+	if key == "" or key == _tutorial_pulse_key:
+		return
+	_tutorial_pulse_key = key
+	Tutorial.pulse_step_sim(catalog, state)
 	var step := Tutorial.current(state)
-	var id := str(step.get("id", ""))
-	if id == _tutorial_mark_step:
-		if id == "results" and battle != null and battle.showing_results():
-			_tutorial_marks["saw_results"] = true
+	if step.is_empty():
 		return
-	_tutorial_mark_step = id
-	var squad := picker.fighter_count() if picker != null else 0
-	_tutorial_marks = {
-		"army": Raid.army_total(state),
-		"gray_level": Farm.level(state, "extra_gray_matter"),
-		"plot_count": Farm.plot_count(catalog, state),
-		"harvest": Workers.count(state, "harvest"),
-		"squad": squad,
-		"saw_results": battle != null and battle.showing_results(),
-	}
-
-
-func _catch_up_tutorial() -> void:
-	if state == null or catalog == null:
-		return
-	var ctx := _tutorial_ctx()
-	var guard := 0
-	while guard < 12 and Tutorial.catch_up(catalog, state, ctx, _tutorial_marks):
-		guard += 1
-		ctx = _tutorial_ctx()
-	if guard > 0:
-		_stamp_and_save()
+	if str(step.get("id", "")) == "results" and battle != null and battle.visible and not battle.showing_results():
+		battle.skip()
 
 
 func _watch_harvest() -> void:
@@ -1127,6 +1102,7 @@ func _commit_buy(id: String) -> void:
 func _stamp_and_save() -> void:
 	if state == null or capture:
 		return
+	Tutorial.sync_sim_hold(state)
 	state.saved_at = int(Time.get_unix_time_from_system())
 	SaveGame.write(state)
 
