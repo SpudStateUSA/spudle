@@ -1832,8 +1832,9 @@ func _assert_harvest_popup() -> void:
 		var pricey_box := pricey.get_theme_stylebox("disabled")
 		expect(pricey_box != null, "disabled shop price has a style")
 		expect(pricey.get_theme_color("font_disabled_color").is_equal_approx(Color("150801")), "disabled shop price label is ink")
-		expect(pricey.get_theme_color("icon_disabled_color").a == 1.0, "disabled shop coin is full opacity")
+		expect(is_equal_approx(pricey.get_theme_color("icon_disabled_color").a, 0.6), "disabled shop coin is 60 percent")
 		expect(pricey.get_theme_constant("icon_max_width") == 20, "disabled shop coin is 20px")
+		_expect_icon_untinted(pricey, 0.6)
 	shop_state.coins = 200.0
 	shop_state.brains = 0.0
 	expect(Farm.can_buy(shipped, shop_state, "extra_plot"), "200 coins can buy extra plot")
@@ -1850,6 +1851,7 @@ func _assert_harvest_popup() -> void:
 		expect(buy.get_theme_constant("h_separation") == 6, "shop coin has a 6px gap")
 		expect(buy.expand_icon, "shop coin expands to the icon slot")
 		expect(buy.get_theme_color("icon_normal_color").a == 1.0, "shop coin is full opacity")
+		_expect_icon_untinted(buy, 0.6)
 		expect(buy.icon != null and buy.icon.get_width() < 100 and buy.icon.get_width() > 40, "shop coin texture is trimmed to the glyph got %s" % str(buy.icon.get_width() if buy.icon != null else 0))
 	var shop_panel := shop_view.find_child("ShopPanel", true, false) as Control
 	expect(shop_panel != null and is_equal_approx(shop_panel.custom_minimum_size.x, 480.0), "shop panel is 480px wide")
@@ -2057,6 +2059,8 @@ func _assert_round5(host: Node) -> void:
 		var tab_box: StyleBox = tab.get_theme_stylebox("normal")
 		expect(tab_box.content_margin_left >= 16.0 and tab_box.content_margin_right >= 16.0, tab.name + " side padding is the nav pad")
 	expect(raid.icon != null, "raid tab shows the fist")
+	expect(raid.get_theme_constant("icon_max_width") == 20, "raid fist is 20px")
+	_expect_icon_untinted(raid, 1.0)
 	var view := host.find_child("FarmView", true, false) as FarmView
 	if view != null:
 		view.set_nav_selected("crew")
@@ -2119,6 +2123,17 @@ func _assert_round5(host: Node) -> void:
 	picker.queue_free()
 	_assert_flat_buttons(host)
 	_assert_labels_fit(host)
+
+
+func _expect_icon_untinted(button: Button, disabled_alpha: float) -> void:
+	if button == null:
+		return
+	var states := ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]
+	for state_name in states:
+		var color := button.get_theme_color("icon_%s_color" % state_name)
+		expect(color.r > 0.9 and color.g > 0.9 and color.b > 0.9, button.name + " icon stays full color in " + state_name + " got " + str(color))
+		var want := disabled_alpha if state_name == "disabled" else 1.0
+		expect(is_equal_approx(color.a, want), button.name + " icon alpha in " + state_name)
 
 
 func _inside_scroll(node: Node) -> bool:

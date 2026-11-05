@@ -179,6 +179,15 @@ static func lift_lstar(color: Color, factor: float) -> Color:
 	).linear_to_srgb()
 
 
+static func keep_icon_colors(button: Button, disabled_alpha: float = 1.0) -> void:
+	if button == null:
+		return
+	var full := Color(1, 1, 1, 1)
+	for icon_color in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color"]:
+		button.add_theme_color_override(icon_color, full)
+	button.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, disabled_alpha))
+
+
 static func style_stepper(button: Button) -> void:
 	paint(button, "stepper")
 
@@ -604,9 +613,10 @@ static func _shop_price(theme: Theme) -> void:
 	theme.set_constant("outline_size", "ShopPriceButton", 4)
 	theme.set_constant("icon_max_width", "ShopPriceButton", 24)
 	theme.set_constant("h_separation", "ShopPriceButton", 8)
-	var icon_ink := Color(1, 1, 1, 1)
-	for icon_color in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color", "icon_disabled_color"]:
-		theme.set_color(icon_color, "ShopPriceButton", icon_ink)
+	var icon_full := Color(1, 1, 1, 1)
+	for icon_color in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color"]:
+		theme.set_color(icon_color, "ShopPriceButton", icon_full)
+	theme.set_color("icon_disabled_color", "ShopPriceButton", Color(1, 1, 1, 0.6))
 
 
 static func _option_arrow(theme: Theme) -> void:

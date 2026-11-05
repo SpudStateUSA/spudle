@@ -374,10 +374,10 @@ func _build() -> void:
 	var raid := Button.new()
 	raid.name = "RaidButton"
 	raid.text = "Raid"
-	raid.icon = FIST_TEX
+	raid.icon = _trimmed_icon(FIST_TEX)
 	raid.expand_icon = true
 	raid.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	raid.add_theme_constant_override("icon_max_width", 24)
+	raid.add_theme_constant_override("icon_max_width", 20)
 	raid.add_theme_constant_override("h_separation", 8)
 	raid.pressed.connect(func() -> void: raid_requested.emit())
 	_bar.add_child(raid)
@@ -738,7 +738,7 @@ func _rebuild_shop() -> void:
 		else:
 			var currency := str(upgrade.currency)
 			button.text = BigNumber.format(price, settings.number_format)
-			button.icon = BRAIN_TEX if currency == "brains" else coin_glyph()
+			button.icon = _trimmed_icon(BRAIN_TEX) if currency == "brains" else coin_glyph()
 			button.expand_icon = true
 		button.disabled = price < 0.0 or not Farm.can_buy(catalog, state, id)
 		button.tooltip_text = row.tooltip_text
@@ -756,26 +756,28 @@ func _rebuild_shop() -> void:
 static func coin_glyph() -> Texture2D:
 	if _coin_glyph != null:
 		return _coin_glyph
-	var image := COIN_TEX.get_image()
+	_coin_glyph = _trimmed_icon(COIN_TEX)
+	return _coin_glyph
+
+
+static func _trimmed_icon(tex: Texture2D) -> Texture2D:
+	if tex == null:
+		return tex
+	var image := tex.get_image()
 	if image == null:
-		_coin_glyph = COIN_TEX
-		return _coin_glyph
+		return tex
 	var used := image.get_used_rect()
 	if used.size.x < 1 or used.size.y < 1 or used.size == image.get_size():
-		_coin_glyph = COIN_TEX
-		return _coin_glyph
+		return tex
 	var atlas := AtlasTexture.new()
-	atlas.atlas = COIN_TEX
+	atlas.atlas = tex
 	atlas.region = Rect2(used)
-	_coin_glyph = atlas
-	return _coin_glyph
+	return atlas
 
 
 func _fit_price_button(button: Button) -> void:
 	ShellTheme.paint(button, "price")
-	var icon_ink := Color("150801")
-	for icon_color in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color", "icon_disabled_color"]:
-		button.add_theme_color_override(icon_color, icon_ink)
+	ShellTheme.keep_icon_colors(button, 0.6)
 
 
 func _shop_gap(width: float) -> Control:
@@ -844,7 +846,7 @@ func _style_nav() -> void:
 	var rebirth := find_child("RebirthButton", true, false) as Button
 	var ready := _any_ready()
 	_paint_scoop(scoop, ready)
-	_paint_tab(raid, "raid", false, FIST_TEX, 24)
+	_paint_tab(raid, "raid", false, _trimmed_icon(FIST_TEX), 20)
 	_paint_tab(crew, "crew", false, null, 0)
 	var locked := catalog != null and state != null and Rebirth.preview(catalog, state) < 1
 	var show_lock := locked and _nav_selected != "rebirth"
@@ -895,6 +897,7 @@ func _paint_tab(button: Button, which: String, locked: bool, icon: Texture2D, ic
 		button.custom_minimum_size.x += 32.0
 	if icon_px > 0:
 		button.add_theme_constant_override("icon_max_width", icon_px)
+		ShellTheme.keep_icon_colors(button, 1.0)
 
 
 func _layout_nav() -> void:
