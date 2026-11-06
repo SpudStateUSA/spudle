@@ -537,7 +537,11 @@ static func _panels(theme: Theme) -> void:
 	shop_panel.content_margin_bottom = 16
 	theme.set_type_variation("ShopPanel", "Panel")
 	theme.set_stylebox("panel", "ShopPanel", shop_panel)
-	var tip := _tex("%s/panels/tooltip.png" % UI, 32, 32, 32, 32)
+	var tip := StyleBoxFlat.new()
+	tip.bg_color = INK
+	tip.border_color = OUTLINE
+	tip.set_border_width_all(2)
+	tip.set_corner_radius_all(16)
 	tip.content_margin_left = 24
 	tip.content_margin_right = 24
 	tip.content_margin_top = 16

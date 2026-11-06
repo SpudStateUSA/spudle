@@ -1,0 +1,3 @@
+MEASURE_FPS cap=60 Engine.max_fps=60 vsync_mode=0 vsync_setting=true avg_fps=59.67 peak_ok=true
+MEASURE_FPS cap=30 Engine.max_fps=30 vsync_mode=0 vsync_setting=true avg_fps=29.83 peak_ok=true
+MEASURE_FPS cap=0 Engine.max_fps=0 vsync_mode=0 vsync_setting=true avg_fps=74.22 peak_ok=true

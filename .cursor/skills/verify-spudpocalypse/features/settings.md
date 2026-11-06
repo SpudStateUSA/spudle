@@ -6,6 +6,7 @@ Settings is a full-window card with five tabs. Video changes the window size. Co
 
 - `settings-open` opens the card from the Settings button and from Esc.
 - `settings-resolution` picks 1280x720 or 3840x2160 from the Video list.
+- `settings-fps-cap` sets 30/60/120/144 or Unlimited; finite caps apply through `Engine.max_fps` (VSync turns off when the cap is below monitor refresh so the limit sticks on GL Compatibility).
 - `settings-controls` shows the three battle bindings.
 - `settings-close` returns to the farm.
 

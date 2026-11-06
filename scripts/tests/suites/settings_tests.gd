@@ -124,7 +124,30 @@ static func _test_scale_and_palette(host) -> void:
 	host.expect(DisplayScale.font_size(1.0, "medium", 2.0) == 56, "screen scale doubles the font")
 	host.expect(RarityColors.color_for("rare", false) != RarityColors.color_for("rare", true), "colorblind rare color changes")
 	host.expect(RarityColors.color_for("common", true) == Color("0072b2"), "colorblind common is blue")
+	var theme := ShellTheme.build(28)
+	var tooltip_panel := theme.get_stylebox("panel", "TooltipPanel")
+	host.expect(tooltip_panel is StyleBoxFlat, "TooltipPanel uses StyleBoxFlat not a 9-slice texture")
+	host.expect(not (tooltip_panel is StyleBoxTexture), "TooltipPanel must not be StyleBoxTexture")
 
+
+static func _test_fps_cap_apply(host) -> void:
+	var settings := GameSettings.defaults()
+	settings.vsync = true
+	settings.fps_cap = 30
+	SettingsApply.apply_display(settings, host.root)
+	host.expect(Engine.max_fps == 30, "fps cap 30 sets Engine.max_fps")
+	settings.fps_cap = 60
+	SettingsApply.apply_display(settings, host.root)
+	host.expect(Engine.max_fps == 60, "fps cap 60 sets Engine.max_fps")
+	var refresh := DisplayServer.screen_get_refresh_rate()
+	if refresh > 60.5:
+		host.expect(
+			DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_DISABLED,
+			"vsync turns off when cap is below monitor refresh"
+		)
+	settings.fps_cap = 0
+	SettingsApply.apply_display(settings, host.root)
+	host.expect(Engine.max_fps == 0, "unlimited clears Engine.max_fps")
 
 
 static func run_all(host) -> void:
@@ -132,3 +155,4 @@ static func run_all(host) -> void:
 	_test_settings_menu_layout(host)
 	_test_keybinds(host)
 	_test_scale_and_palette(host)
+	_test_fps_cap_apply(host)
