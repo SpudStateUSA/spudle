@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
-# Install approved farm plate from coordinator handoff zip into assets/farm/farm_background.png.
-# Expected: farm.png SHA256 04bcb98f1193a8666a2a20af80ae507e7c89e52533726e67206613b1af87e498
+# Install approved farm plate into assets/farm/farm_background.png.
+# Expected bytes SHA256: 04bcb98f1193a8666a2a20af80ae507e7c89e52533726e67206613b1af87e498
+#
+# Authoritative copy for workers (cross-sync): Agent Store
+#   <store>/media/m7/farm-original.png
+# (use: cp "$STORE/farm-original.png" "$ROOT/assets/farm/farm_background.png" && sha256sum …)
+# Optional: coordinator zip handoff (must contain farm.png with the same hash).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ZIP="${1:-$HOME/.cursor/projects/agent-repos-spudpocalypse/uploads/farm-original-handoff_9387.zip}"
