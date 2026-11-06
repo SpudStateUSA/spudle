@@ -8,6 +8,7 @@ The farm shows the potato plots and the wallet. A ripe potato can be scooped. Th
 - `farm-harvest-one` scoops one ripe plot from the plot itself.
 - `farm-scoop-rest` scoops every plot that is ripe when the scoop button is clicked.
 - `farm-save` writes the new wallet into the save file.
+- `farm-max-plots` With every shop upgrade maxed (including **Extra plot** at max level), the isometric field scales and fits above the bottom bar so plot labels, mounds, and growth bars do not intersect the Scoop button or the nav row at 1280×720, 1920×1080, or 2560×1440. Proof: `docs/proof/m7/max-upgrades-field-<w>x<h>.png`.
 
 ## How to get to it (user POV)
 

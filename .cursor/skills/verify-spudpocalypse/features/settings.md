@@ -6,9 +6,10 @@ Settings is a full-window card with five tabs. Video changes the window size. Co
 
 - `settings-open` opens the card from the Settings button and from Esc.
 - `settings-resolution` picks 1280x720 or 3840x2160 from the Video list.
-- `settings-fps-cap` sets 30/60/120/144 or Unlimited; finite caps apply through `Engine.max_fps` (VSync turns off when the cap is below monitor refresh so the limit sticks on GL Compatibility).
+- `settings-fps-cap` sets 30/60/120/144 or **Unlimited** (`fps_cap` 0). Unlimited clears `Engine.max_fps` and applies the user’s VSync choice in settings; finite caps set `Engine.max_fps` to the chosen value (when the cap is below monitor refresh, VSync is turned off so the cap can stick on GL Compatibility). Matrix log for a dev run: `docs/proof/m7/pt6-fps-matrix.log`.
 - `settings-controls` shows the three battle bindings.
 - `settings-close` returns to the farm.
+- `settings-esc-farm` On the farm with no other overlay open, **Esc** toggles this menu open and closed (second Esc or **Resume** returns to play; Quit is only from the title or explicit Quit control).
 
 ## How to get to it (user POV)
 
