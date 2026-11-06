@@ -12,5 +12,5 @@ func _init() -> void:
 	print("REPRO_PT53 after_apply_30 Engine.max_fps=", Engine.max_fps)
 	defaults.fps_cap = 0
 	SettingsApply.apply_display(defaults, root)
-	print("REPRO_PT53 after_apply_unlimited Engine.max_fps=", Engine.max_fps)
+	print("REPRO_PT53 after_apply_legacy_zero_maps_to_60 Engine.max_fps=", Engine.max_fps)
 	quit()

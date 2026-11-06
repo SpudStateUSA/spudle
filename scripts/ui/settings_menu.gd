@@ -258,7 +258,7 @@ func _fill_video() -> void:
 	_check("VSync", settings.vsync, func(v: bool) -> void: settings.vsync = v)
 	var fps := OptionButton.new()
 	fps.name = "FpsCap"
-	var fps_labels: PackedStringArray = ["30", "60", "120", "144", "Unlimited"]
+	var fps_labels: PackedStringArray = ["30", "60", "120", "144"]
 	var selected_fps := 0
 	for i in GameSettings.FPS_CAPS.size():
 		fps.add_item(fps_labels[i])

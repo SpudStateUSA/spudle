@@ -6,8 +6,9 @@
 
 ## PT6-1 — FPS cap and VSync
 
-- Automated regression: `scripts/tests/suites/settings_tests.gd` `_test_fps_cap_apply` covers caps **30 / 60 / 0** × **vsync on/off** for `Engine.max_fps` (headless cannot assert `DisplayServer.window_get_vsync_mode` reliably).
-- Drive log (X11 + Mesa llvmpipe): `pt6-fps-matrix.log`. Unlimited (`cap=0`) runs **above** the 60/30 caps in average FPS (~78–80 vs 60/30) while `Engine.max_fps=0`. The log also shows **“Could not set V-Sync mode”** from the Linux GL stack; on a 144 Hz Windows desktop with a real driver, use the same script (`scripts/tests/dev/measure_fps_matrix.gd`) to compare average FPS vs refresh when **Unlimited** and **VSync off** are selected—if the measured average stays near **144 Hz**, treat that as the compositor or presentation path capping the window (document with that log).
+- **PT7-7:** The settings UI no longer offers **Unlimited**; legacy `fps_cap = 0` in `settings.cfg` migrates to **60** on load, and `SettingsApply.apply_fps_cap` always sets a finite `Engine.max_fps`.
+- Automated regression: `scripts/tests/suites/settings_tests.gd` `_test_fps_cap_apply` covers caps **30 / 60 / 120** × **vsync on/off** for `Engine.max_fps`, plus **legacy `fps_cap` 0 → applied 60** (headless cannot assert `DisplayServer.window_get_vsync_mode` reliably on all stacks).
+- Optional dev log: `pt6-fps-matrix.log` from `scripts/tests/dev/measure_fps_matrix.gd` (historical); refresh **30 / 60 / 120** matrix after removing Unlimited.
 
 ## PT6-2 — Max extra plots vs nav
 

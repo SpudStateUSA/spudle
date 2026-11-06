@@ -12,7 +12,7 @@ const SAMPLE_FRAMES := 120
 
 
 func _init() -> void:
-	for cap in [30, 60, 0]:
+	for cap in [30, 60, 120]:
 		for vs in [true, false]:
 			_queue.append({"cap": cap, "vsync": vs})
 

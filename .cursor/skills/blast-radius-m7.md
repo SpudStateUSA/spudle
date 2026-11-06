@@ -10,6 +10,7 @@ Subsystems touched (dependency order):
 6. **Save** — `scripts/economy/farm.gd`: `SAVE_VERSION` **8** (`nav_force_locked` for proof-only gated nav).
 7. **Tests** — `scripts/tests/run_tests.gd`, `tutorial_play.gd`, `suites/meta_tests.gd`, `tutorial_play_slow.gd`.
 8. **Proof tooling** — `scripts/tests/dev/capture_m7_proofs.gd`, `scripts/tests/dev/run_with_xvfb.sh`, `scripts/tests/dev/pt6_confirm_screenshots.gd` (+ `docs/proof/m7/*`).
-9. **Docs** — `docs/specs/m7-clarity-pacing.md`, `docs/proof/m7/pt6-playtest6.md`, `.cursor/skills/verify-spudpocalypse/features/*.md`.
+9. **Docs** — `docs/specs/m7-clarity-pacing.md`, `docs/specs/spudle-pt7-crew-collection.md` (PT7-7 Unlimited FPS removal), `docs/proof/m7/pt6-playtest6.md`, `.cursor/skills/verify-spudpocalypse/features/*.md`.
+10. **Settings / FPS (PT7-7)** — `scripts/settings/game_settings.gd` (`FPS_CAPS` without `0`, `normalize_fps_cap`), `scripts/settings/settings_apply.gd` (finite `Engine.max_fps` only), `scripts/ui/settings_menu.gd` (no Unlimited label), `scripts/tests/suites/settings_tests.gd`, dev scripts `measure_fps_matrix.gd` / `measure_fps_window.gd` / `repro_fps_cap.gd`.
 
 Risks: nav visibility changes affect every farm screenshot and chrome assertions; tutorial `system_visible` semantics changed (meta tests updated).

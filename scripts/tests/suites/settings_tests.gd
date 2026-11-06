@@ -137,15 +137,12 @@ static func _test_fps_cap_apply(host) -> void:
 		refresh = float(ProjectSettings.get_setting("application/run/max_fps", 60))
 	if refresh <= 1.0:
 		refresh = 60.0
-	for cap in [30, 60, 0]:
+	for cap in [30, 60, 120]:
 		for vsync_on in [true, false]:
 			settings.fps_cap = cap
 			settings.vsync = vsync_on
 			SettingsApply.apply_display(settings, host.root)
-			if cap <= 0:
-				host.expect(Engine.max_fps == 0, "unlimited cap clears Engine.max_fps when vsync=%s" % str(vsync_on))
-			else:
-				host.expect(Engine.max_fps == cap, "fps cap %d sets Engine.max_fps when vsync=%s" % [cap, str(vsync_on)])
+			host.expect(Engine.max_fps == cap, "fps cap %d sets Engine.max_fps when vsync=%s" % [cap, str(vsync_on)])
 	# window_set_vsync_mode is not reliable in headless CI; check modes only on real displays.
 	if refresh > 60.5:
 		settings.vsync = true
@@ -158,7 +155,19 @@ static func _test_fps_cap_apply(host) -> void:
 	settings.fps_cap = 0
 	settings.vsync = true
 	SettingsApply.apply_display(settings, host.root)
-	host.expect(Engine.max_fps == 0, "unlimited clears Engine.max_fps")
+	host.expect(Engine.max_fps == 60, "legacy fps_cap 0 applies as 60")
+
+
+static func _test_fps_legacy_unlimited_migration(host) -> void:
+	var path := "/tmp/spudpocalypse-settings-fps-legacy.cfg"
+	DirAccess.remove_absolute(path)
+	var cfg := ConfigFile.new()
+	cfg.set_value("video", "fps_cap", 0)
+	cfg.set_value("video", "vsync", true)
+	host.expect(cfg.save(path) == OK, "legacy fps cfg writes")
+	var loaded := GameSettings.load_from(path)
+	host.expect(loaded.fps_cap == 60, "legacy fps_cap 0 migrates to 60")
+	DirAccess.remove_absolute(path)
 
 
 static func run_all(host) -> void:
@@ -167,3 +176,4 @@ static func run_all(host) -> void:
 	_test_keybinds(host)
 	_test_scale_and_palette(host)
 	_test_fps_cap_apply(host)
+	_test_fps_legacy_unlimited_migration(host)

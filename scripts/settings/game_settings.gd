@@ -5,7 +5,7 @@ const PATH := "user://settings.cfg"
 const FORMATS: PackedStringArray = ["short", "scientific", "engineering"]
 const TEXT_SIZES: PackedStringArray = ["small", "medium", "large"]
 const WINDOW_MODES: PackedStringArray = ["windowed", "borderless", "fullscreen"]
-const FPS_CAPS: Array[int] = [30, 60, 120, 144, 0]
+const FPS_CAPS: Array[int] = [30, 60, 120, 144]
 
 const DEFAULT_BINDS := {
 	"collect_all": KEY_C,
@@ -236,10 +236,17 @@ static func _unit(cfg: ConfigFile, section: String, key: String, fallback: float
 	return clampf(float(cfg.get_value(section, key, fallback)), 0.0, 1.0)
 
 
-static func _fps(value: int) -> int:
+static func normalize_fps_cap(value: int) -> int:
+	# Legacy "Unlimited" stored as 0 — normalize to the default cap (PT7-7).
+	if value == 0:
+		return 60
 	if FPS_CAPS.has(value):
 		return value
 	return 60
+
+
+static func _fps(value: int) -> int:
+	return normalize_fps_cap(value)
 
 
 static func _size_text(size: Vector2i) -> String:

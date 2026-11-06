@@ -49,10 +49,10 @@ func _process(delta: float) -> bool:
 			DisplayServer.window_get_vsync_mode(),
 			str(settings_vsync()),
 			fps,
-			str(_cap <= 0 or fps <= float(_cap) + 2.5),
+			str(fps <= float(_cap) + 2.5),
 		]
 	)
-	quit(0 if (_cap <= 0 or fps <= float(_cap) + 2.5) else 1)
+	quit(0 if fps <= float(_cap) + 2.5 else 1)
 	return true
 
 
