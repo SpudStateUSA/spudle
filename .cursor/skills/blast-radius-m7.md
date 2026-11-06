@@ -1,0 +1,15 @@
+# Blast radius — M7 clarity / pacing (full diff)
+
+Subsystems touched (dependency order):
+
+1. **Tutorial** — `scripts/tutorial/tutorial.gd`: v3 seven-beat flow; `nav_unlocked` vs `system_visible` / `nav_interactive`; lab after first rebirth; migration.
+2. **Shell** — `scripts/ui/shell.gd`: quick raid for `rebirths < 1`; lab gate; `_handle_settings_back`; battle dismiss sync; `pose_tutorial` (raid_quick no auto-march for screenshots); `pose_gated_nav`, `pose_offline_welcome`.
+3. **Farm view** — `scripts/ui/farm_view.gd`: bottom nav always visible; locked slots muted + lock tooltip; raid keeps fist icon when locked; scoop chip / crew copy.
+4. **Raid** — `scripts/battle/raid.gd`: `first_unlocked_town_id`, `auto_squad`.
+5. **Battle view** — `scripts/ui/battle_view.gd`: `showing_results`, `dismiss_results_overlay`.
+6. **Save** — `scripts/economy/farm.gd`: `SAVE_VERSION` bump.
+7. **Tests** — `scripts/tests/run_tests.gd`, `tutorial_play.gd`, `suites/meta_tests.gd`, `tutorial_play_slow.gd`.
+8. **Proof tooling** — `scripts/tests/dev/capture_m7_proofs.gd`, `scripts/tests/dev/run_with_xvfb.sh`, `scripts/tests/dev/pt6_confirm_screenshots.gd` (+ `docs/proof/m7/*`).
+9. **Docs** — `docs/specs/m7-clarity-pacing.md`, `docs/proof/m7/pt6-playtest6.md`, `.cursor/skills/verify-spudpocalypse/features/*.md`.
+
+Risks: nav visibility changes affect every farm screenshot and chrome assertions; tutorial `system_visible` semantics changed (meta tests updated).

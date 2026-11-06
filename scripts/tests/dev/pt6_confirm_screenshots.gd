@@ -2,7 +2,7 @@ extends SceneTree
 
 # Captures spend confirm at 1280x720 and 1920x1080 for docs/proof/m7/
 const OUT := "docs/proof/m7"
-const SIZES: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1920, 1080)]
+const SIZES: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440)]
 
 var _main: Node
 var _wait := 0

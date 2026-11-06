@@ -646,10 +646,14 @@ static func _test_tutorial(host) -> void:
 	if cat.error != "":
 		return
 	var state := Farm.new_game(cat)
-	host.expect(not Tutorial.system_visible(state, "raid"), "raid stays hidden until its step")
-	host.expect(not Tutorial.system_visible(state, "crew"), "crew stays hidden until its step")
-	host.expect(not Tutorial.system_visible(state, "lab"), "lab stays hidden until rebirth")
-	host.expect(not Tutorial.system_visible(state, "rebirth"), "rebirth stays hidden until its preview step")
+	host.expect(Tutorial.system_visible(state, "raid"), "raid nav exists from the start")
+	host.expect(not Tutorial.nav_interactive(state, "raid"), "raid stays locked until its step")
+	host.expect(Tutorial.system_visible(state, "crew"), "crew nav exists from the start")
+	host.expect(not Tutorial.nav_interactive(state, "crew"), "crew stays locked until its step")
+	host.expect(Tutorial.system_visible(state, "lab"), "lab nav exists from the start")
+	host.expect(not Tutorial.nav_interactive(state, "lab"), "lab stays locked until rebirth")
+	host.expect(Tutorial.system_visible(state, "rebirth"), "rebirth nav exists from the start")
+	host.expect(not Tutorial.nav_interactive(state, "rebirth"), "rebirth stays locked until its preview step")
 	for step in Tutorial.STEPS:
 		host.expect(str(Tutorial.current(state).get("id", "")) == str(step.get("id", "")), "tutorial is on " + str(step.get("id", "")))
 		var body := str(step.get("body", ""))
@@ -659,7 +663,7 @@ static func _test_tutorial(host) -> void:
 		host.expect(not Tutorial.on_event(state, "not-this-step"), "a different event does not advance " + str(step.get("id", "")))
 		host.expect(Tutorial.on_event(state, str(step.get("event", ""))), "the step event advances " + str(step.get("id", "")))
 	host.expect(state.tutorial_done, "the last step finishes the tutorial")
-	host.expect(Tutorial.system_visible(state, "raid") and Tutorial.system_visible(state, "crew"), "finished tutorial shows raid and crew")
+	host.expect(Tutorial.nav_interactive(state, "raid") and Tutorial.nav_interactive(state, "crew"), "finished tutorial unlocks raid and crew")
 	host.expect(not Tutorial.lab_unlocked(state), "lab stays locked before first rebirth")
 	state.rebirths = 1
 	host.expect(Tutorial.lab_unlocked(state), "lab unlocks after first rebirth")

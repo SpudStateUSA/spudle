@@ -4,7 +4,7 @@ A raid sends pile spuds at a town. Scooping raises a lifetime count and fills th
 
 ## Sub-features
 
-- `raid-quick` Before the **first rebirth**, tapping **Raid** starts a **quick march** to the next unlocked town with an auto squad from the pile (full **RaidPicker** only after that). Proof: `docs/proof/m7/raid-quick-<w>x<h>.png`.
+- `raid-quick` Before the **first rebirth**, tapping **Raid** starts a **quick march** to the next unlocked town with an auto squad from the pile (full **RaidPicker** only after that). Tutorial step proof: `docs/proof/m7/tutorial-raid_quick-<w>x<h>.png`.
 - `raid-open` opens the town list once enough spuds have been scooped.
 - `raid-squad` sends up to six pile spuds to Grubhollow. Spuds past that cap stay home.
 - `raid-fight` shows walk and attack clips and accepts rally.

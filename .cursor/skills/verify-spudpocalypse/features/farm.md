@@ -4,8 +4,8 @@ The farm shows the potato plots and the wallet. A ripe potato can be scooped. Th
 
 ## Sub-features
 
-- `farm-nav-gate` Bottom nav shows **Farm** first; **Crew**, **Raid**, **Lab**, and **Rebirth** stay hidden or muted with an **Unlocks when…** tip until the tutorial unlocks each system. Proof: `docs/proof/m7/nav-gated-<w>x<h>.png`.
-- `farm-scoop-crew` When a harvest worker covers every plot, the primary Scoop hides and a chip reads that **Scoop becomes automatic** (or crew is scooping). Proof: `docs/proof/m7/scoop-crew-<w>x<h>.png`.
+- `farm-nav-gate` Bottom nav keeps **Crew**, **Raid**, **Lab**, and **Rebirth** on screen as **muted** slots with an **Unlocks when…** tooltip until each unlocks. Proof: `docs/proof/m7/nav-gated-<w>x<h>.png`.
+- `farm-scoop-crew` When a harvest worker covers every plot, the primary Scoop hides and a chip reads that **Scoop becomes automatic** (or crew is scooping). Proof: `docs/proof/m7/scoop-chip-<w>x<h>.png`.
 - `farm-hud-loop` The HUD can show the core loop line (grow → scoop → upgrade → raid) until the tutorial is done or late-game hints apply.
 - `farm-open` shows the field, the wallet, and the scoop button on a new game.
 - `farm-harvest-one` scoops one ripe plot from the plot itself.

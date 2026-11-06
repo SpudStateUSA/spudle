@@ -580,7 +580,9 @@ func pose_tutorial(step_id: String) -> void:
 		state.plots[0] = ripe
 	if step_id == "crew_assign":
 		_open_crew()
-	elif step_id == "raid_quick" or step_id == "raid_town" or step_id == "raid_fighter" or step_id == "raid_march":
+	elif step_id == "raid_quick":
+		pass
+	elif step_id == "raid_town" or step_id == "raid_fighter" or step_id == "raid_march":
 		_on_raid_button()
 		if step_id == "raid_march" and picker != null:
 			picker._change("shambler_russet", 1)
@@ -637,6 +639,38 @@ func pose_bottom_nav() -> void:
 	view.set_nav_selected("")
 	view.refresh()
 	_sync_tutorial()
+
+
+func pose_gated_nav() -> void:
+	if state == null or view == null or catalog == null:
+		return
+	_hide_cards()
+	if menu != null:
+		menu.visible = false
+	view.dismiss_upgrade_info()
+	Tutorial.prepare_new(state)
+	state.tutorial_step = 0
+	state.tutorial_done = false
+	view.set_nav_selected("")
+	view.refresh()
+	_sync_tutorial()
+
+
+func pose_offline_welcome() -> void:
+	if state == null:
+		return
+	_hide_cards()
+	if menu != null:
+		menu.visible = false
+	if guide != null:
+		guide.hide_mark()
+	_show_away({
+		"applied_seconds": 3600.0,
+		"capped": false,
+		"brains": 12.0,
+		"coins": 8.0,
+		"cycles": 3,
+	})
 
 
 func pose_scoop_chip() -> void:

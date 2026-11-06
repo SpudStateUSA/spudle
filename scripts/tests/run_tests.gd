@@ -1208,8 +1208,9 @@ func _assert_tutorial_next() -> void:
 	overlay.fallback_next.connect(func() -> void: fallbacks[0] += 1)
 	var tables: Array = [Tutorial.STEPS, Tutorial.LAB_STEPS, Tutorial.REBIRTH_STEPS]
 	for table in tables:
+		var n: int = table.size()
 		for step in table:
-			overlay.follow(step, 1, 8, false, spot)
+			overlay.follow(step, 1, n, false, spot)
 			var next := overlay.find_child("TutorialNext", true, false) as Button
 			var card := overlay.find_child("TutorialCard", true, false) as Control
 			var step_id := str(step.get("id", ""))
@@ -1231,7 +1232,7 @@ func _assert_tutorial_next() -> void:
 				key.keycode = keycode
 				overlay._unhandled_input(key)
 			expect(hits[0] == before + 2, step_id + " advances on Space and Enter")
-	overlay.follow(Tutorial.STEPS[1], 2, 8, false, null)
+	overlay.follow(Tutorial.STEPS[1], 2, Tutorial.STEPS.size(), false, null)
 	var missing_next := overlay.find_child("TutorialNext", true, false) as Button
 	expect(missing_next != null and missing_next.visible, "a missing target shows Next")
 	var before_fallback := int(fallbacks[0])
@@ -1252,6 +1253,15 @@ func _assert_round5(host: Node) -> void:
 	expect(scoop != null and raid != null and crew != null and rebirth != null, "bottom nav buttons exist")
 	if scoop == null:
 		return
+	var view := host.find_child("FarmView", true, false) as FarmView
+	var shell_state: FarmState = host.get("state") as FarmState
+	if shell_state != null and cat.error == "":
+		# Chrome round5 asserts full unlocked nav (fist, fills, selection); match post-tutorial farm.
+		shell_state.tutorial_done = true
+		shell_state.rebirths = 0
+		shell_state.run_brains = 0.0
+		if view != null:
+			view.refresh()
 	var scoop_box := scoop.get_theme_stylebox("normal")
 	expect(scoop_box.content_margin_left >= 24.0 and scoop_box.content_margin_right >= 24.0, "scoop side padding is at least 24px")
 	expect(scoop.custom_minimum_size.y <= 48.5 and scoop.custom_minimum_size.x >= 128.0, "scoop is the compact primary")
@@ -1269,7 +1279,6 @@ func _assert_round5(host: Node) -> void:
 	expect(raid.icon != null, "raid tab shows the fist")
 	expect(raid.get_theme_constant("icon_max_width") == 20, "raid fist is 20px")
 	_expect_icon_untinted(raid, 1.0)
-	var view := host.find_child("FarmView", true, false) as FarmView
 	var nav_fill := Color("6b4424")
 	for tab in [raid, crew]:
 		var fill := (tab.get_theme_stylebox("normal") as StyleBoxFlat).bg_color
@@ -1280,13 +1289,6 @@ func _assert_round5(host: Node) -> void:
 		expect(selected.is_equal_approx(nav_fill), "a selected nav button keeps the enabled fill")
 		expect(crew.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "enabled nav label is bone")
 		view.set_nav_selected("")
-	var shell_state: FarmState = host.get("state") as FarmState
-	if shell_state != null and cat.error == "":
-		shell_state.tutorial_done = true
-		shell_state.rebirths = 0
-		shell_state.run_brains = 0.0
-		if view != null:
-			view.refresh()
 	expect(rebirth.disabled, "rebirth is disabled until this life can bank an eye")
 	var muted := rebirth.get_theme_stylebox("disabled") as StyleBoxFlat
 	expect(muted != null and muted.bg_color.is_equal_approx(Color("3a2a1c")), "muted nav fill is the dark brown")

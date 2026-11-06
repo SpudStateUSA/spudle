@@ -572,8 +572,12 @@ static func _ready_recipe(catalog: Catalog, state: FarmState) -> String:
 	return ""
 
 
-## Retained for tests: alias of `nav_unlocked`.
+## Retained for tests: "visible" means the slot exists (nav bar); unlock is `nav_unlocked`.
 static func system_visible(state: FarmState, system: String) -> bool:
+	return state != null and system != ""
+
+
+static func nav_interactive(state: FarmState, system: String) -> bool:
 	return nav_unlocked(state, system)
 
 

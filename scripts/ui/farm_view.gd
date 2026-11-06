@@ -1178,6 +1178,7 @@ func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> 
 	if button == null or catalog == null or state == null:
 		return
 	button.icon = null
+	button.expand_icon = false
 	button.custom_minimum_size = Vector2(96, 40)
 	if system == "raid":
 		button.custom_minimum_size.x += 32.0
@@ -1185,10 +1186,16 @@ func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> 
 	var soft_lock := false
 	if system == "rebirth":
 		soft_lock = Rebirth.preview(catalog, state) < 1
-	button.visible = nav_ok
+	# M7: keep nav slots on-screen; lock with muted fill + tooltip until the tutorial unlocks.
+	button.visible = true
 	if not nav_ok:
 		button.disabled = true
 		ShellTheme.paint(button, "nav", button.text, false)
+		if system == "raid":
+			button.icon = _trimmed_icon(FIST_TEX)
+			button.expand_icon = true
+			button.add_theme_constant_override("icon_max_width", 20)
+			ShellTheme.keep_icon_colors(button, 1.0)
 		_mute_nav(button)
 		_tip(button, Tutorial.nav_lock_reason(catalog, state, system))
 		_mark_new(button, false)

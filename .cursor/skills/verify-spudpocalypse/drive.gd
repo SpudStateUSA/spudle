@@ -161,7 +161,7 @@ func _process(_delta: float) -> bool:
 		return false
 	if phase == "tutorial_nav":
 		if _age() > 0.35 and shown("RebirthButton") and shown("RaidButton"):
-			_shot("farm-nav-%dx%d" % [size.x, size.y])
+			_shot("nav-gated-%dx%d" % [size.x, size.y])
 			print("VERIFY OK tutorial")
 			quit(0)
 			return true
@@ -191,7 +191,7 @@ func _process(_delta: float) -> bool:
 	if phase == "playtest_farm":
 		if _age() > 0.35:
 			_shot("farm-%dx%d" % [size.x, size.y])
-			_shot("farm-nav-%dx%d" % [size.x, size.y])
+			_shot("nav-gated-%dx%d" % [size.x, size.y])
 			main.call("skip_tutorial")
 			main.call("open_settings_tab", "audio")
 			go("playtest_audio")
