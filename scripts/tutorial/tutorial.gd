@@ -120,6 +120,7 @@ static func prepare_new(state: FarmState) -> void:
 	state.tutorial_badges = {}
 	state.tutorial_offer = false
 	state.tutorial_sim_hold = false
+	state.nav_force_locked = false
 
 
 ## Clears transient tutorial UI (offer + setup id) so screenshot poses match the intended step.
@@ -131,6 +132,7 @@ static func reset_shot(state: FarmState) -> void:
 	state.tutorial_mini = ""
 	state.tutorial_mini_step = 0
 	state.tutorial_focus = ""
+	state.nav_force_locked = false
 
 
 static func migrate(state: FarmState, data: Dictionary) -> void:
@@ -162,6 +164,7 @@ static func migrate(state: FarmState, data: Dictionary) -> void:
 		state.tutorial_sim_hold = bool(data.get("tutorial_sim_hold", false))
 	else:
 		sync_sim_hold(state)
+	state.nav_force_locked = bool(data.get("nav_force_locked", false))
 
 
 static func active(state: FarmState) -> bool:
@@ -361,6 +364,7 @@ static func finish(state: FarmState) -> void:
 	state.tutorial_mini_step = 0
 	state.lab_tutorial_done = true
 	state.rebirth_tutorial_done = true
+	state.nav_force_locked = false
 	sync_sim_hold(state)
 
 
@@ -403,6 +407,8 @@ static func target_for(state: FarmState, ctx: Dictionary) -> String:
 static func nav_unlocked(state: FarmState, system: String) -> bool:
 	if state == null:
 		return false
+	if state.nav_force_locked:
+		return state.tutorial_step >= _nav_index(system)
 	if state.tutorial_done:
 		if system == "lab":
 			return lab_unlocked(state)
@@ -529,6 +535,7 @@ static func _keep_progress(state: FarmState) -> void:
 	state.tutorial_mini = ""
 	state.tutorial_mini_step = 0
 	state.tutorial_focus = ""
+	state.nav_force_locked = false
 	state.lab_tutorial_done = state.rebirths >= 1
 	state.rebirth_tutorial_done = true
 	state.tutorial_offer = true

@@ -21,6 +21,8 @@ Xvfb ":$PORT" -screen 0 "$GEOM" -ac +extension GLX +render -noreset >"$TMP/xvfb.
 XVFB_PID="$!"
 export DISPLAY=":$PORT"
 export LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}"
+# Match proof tooling: skip saves and use capture-safe sim (see shell.gd).
+export SPUD_CAPTURE="${SPUD_CAPTURE:-1}"
 sleep 0.45
 
 cleanup() {

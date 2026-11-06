@@ -1,7 +1,7 @@
 extends RefCounted
 class_name Farm
 
-const SAVE_VERSION := 7
+const SAVE_VERSION := 8
 
 
 static func sim_hold(state: FarmState) -> bool:
@@ -287,6 +287,7 @@ static func to_dict(state: FarmState) -> Dictionary:
 		"tutorial_badges": state.tutorial_badges.duplicate(true),
 		"tutorial_offer": state.tutorial_offer,
 		"tutorial_sim_hold": state.tutorial_sim_hold,
+		"nav_force_locked": state.nav_force_locked,
 	}
 
 

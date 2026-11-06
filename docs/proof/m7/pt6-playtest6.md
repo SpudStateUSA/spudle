@@ -31,4 +31,4 @@
 
 ## Save format
 
-- Farm save is **v7** (`Farm.SAVE_VERSION`) for M7 tutorial / pacing fields.
+- Farm save is **v8** (`Farm.SAVE_VERSION`) for M7 tutorial / pacing fields (adds `nav_force_locked` for proof-only gated nav).

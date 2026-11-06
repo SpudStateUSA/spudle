@@ -1,6 +1,7 @@
 extends SceneTree
 
 # Captures spend confirm at 1280x720 and 1920x1080 for docs/proof/m7/
+const CaptureM7Assert = preload("res://scripts/tests/dev/capture_m7_assert.gd")
 const OUT := "docs/proof/m7"
 const SIZES: Array[Vector2i] = [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440)]
 
@@ -46,6 +47,10 @@ func _process(_delta: float) -> bool:
 			_phase = "shot"
 			_wait = 8
 		"shot":
+			if not CaptureM7Assert.spend_confirm(_main):
+				push_error("PT6_CONFIRM abort — modal assert failed")
+				quit(1)
+				return true
 			var sz := SIZES[_size_i]
 			var path := "%s/pt6-spend-confirm-%dx%d.png" % [OUT, sz.x, sz.y]
 			var img := root.get_viewport().get_texture().get_image()

@@ -1,6 +1,7 @@
 extends SceneTree
 
 # Captures M7 tutorial / UX proofs into docs/proof/m7 at multiple resolutions.
+const CaptureM7Assert = preload("res://scripts/tests/dev/capture_m7_assert.gd")
 const OUT := "docs/proof/m7"
 const SIZES: Array[Vector2i] = [
 	Vector2i(1280, 720),
@@ -85,6 +86,20 @@ func _process(_delta: float) -> bool:
 		if _step < need:
 			return false
 		var tag := str(job2.get("tag", "shot"))
+		var ok := true
+		match tag:
+			"tutorial-grow":
+				ok = CaptureM7Assert.tutorial_grow(_main)
+			"nav-gated":
+				ok = CaptureM7Assert.nav_gated(_main)
+			"scoop-chip":
+				ok = CaptureM7Assert.scoop_chip(_main)
+			_:
+				ok = true
+		if not ok:
+			push_error("CAPTURE_M7 abort — assert failed for " + tag)
+			quit(1)
+			return true
 		var sz2 := SIZES[_size_i]
 		var name := "%s-%dx%d" % [tag, sz2.x, sz2.y]
 		var err := CaptureUtil.shoot_png(root, OUT, name)

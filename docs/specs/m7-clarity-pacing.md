@@ -47,4 +47,4 @@ Spud: “go for it after these newest fixes land” = option 2 (clarity + one-ta
 - Main tutorial: `Tutorial.VERSION` **3**, `STEPS` length **7** (`scripts/tutorial/tutorial.gd`).
 - **Lab** card/nav: gated until `state.rebirths >= 1` (after first rebirth).
 - **Raid**: one-tap (`_quick_raid` in `shell.gd`) while `rebirths < 1`; full `RaidPicker` after first rebirth.
-- Save bump: **`Farm.SAVE_VERSION` 7** adds `tutorial_quick_raid_done` for picker vs one-tap (optional; defaults false).
+- Save bump: **`Farm.SAVE_VERSION` 8** adds `nav_force_locked` (proof-only early nav lock while `tutorial_done` is true). Earlier v7 fields remain for tutorial / pacing.

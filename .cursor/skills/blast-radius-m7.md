@@ -7,7 +7,7 @@ Subsystems touched (dependency order):
 3. **Farm view** — `scripts/ui/farm_view.gd`: bottom nav always visible; locked slots muted + lock tooltip; raid keeps fist icon when locked; scoop chip / crew copy.
 4. **Raid** — `scripts/battle/raid.gd`: `first_unlocked_town_id`, `auto_squad`.
 5. **Battle view** — `scripts/ui/battle_view.gd`: `showing_results`, `dismiss_results_overlay`.
-6. **Save** — `scripts/economy/farm.gd`: `SAVE_VERSION` bump.
+6. **Save** — `scripts/economy/farm.gd`: `SAVE_VERSION` **8** (`nav_force_locked` for proof-only gated nav).
 7. **Tests** — `scripts/tests/run_tests.gd`, `tutorial_play.gd`, `suites/meta_tests.gd`, `tutorial_play_slow.gd`.
 8. **Proof tooling** — `scripts/tests/dev/capture_m7_proofs.gd`, `scripts/tests/dev/run_with_xvfb.sh`, `scripts/tests/dev/pt6_confirm_screenshots.gd` (+ `docs/proof/m7/*`).
 9. **Docs** — `docs/specs/m7-clarity-pacing.md`, `docs/proof/m7/pt6-playtest6.md`, `.cursor/skills/verify-spudpocalypse/features/*.md`.

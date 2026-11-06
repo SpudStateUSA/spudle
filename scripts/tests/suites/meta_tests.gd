@@ -87,7 +87,7 @@ static func _test_crew_and_lab(host) -> void:
 	host.expect(bool(Workers.assign(cat, writer, "guard", "shambler_russet", 1).ok), "a guard can be assigned before saving")
 	writer.unlocked["sleepy_russet"] = true
 	var blob := Farm.to_dict(writer)
-	host.expect(int(blob.version) == 7, "saves are written as version 7")
+	host.expect(int(blob.version) == 8, "saves are written as version 8")
 	host.expect(old.eyes == 0 and old.rebirths == 0, "a version 1 save has no rebirth")
 	host.expect(mid.eyes == 0 and mid.rebirths == 0, "a version 2 save has no rebirth")
 	var round_trip := Farm.from_dict(cat, blob)
@@ -377,8 +377,8 @@ static func _test_juice(host) -> void:
 	host.expect(rows.size() == 2, "two ripe plots return two plot entries")
 	var summed := float(rows[0].brains) + float(rows[1].brains)
 	host.expect_near(summed, float(scooped.brains), "plot entries sum to the collected brains")
-	host.expect(Farm.SAVE_VERSION == 7, "save version is 7")
-	for version in [1, 2, 3, 4, 5, 6, 7]:
+	host.expect(Farm.SAVE_VERSION == 8, "save version is 8")
+	for version in [1, 2, 3, 4, 5, 6, 7, 8]:
 		var loaded := Farm.from_dict(plots_cat, {"version": version, "brains": 4, "coins": 1, "plots": []})
 		host.expect(loaded != null, "version %d fixture loads" % version)
 		host.expect_near(loaded.brains, 4.0, "version %d keeps brains" % version)

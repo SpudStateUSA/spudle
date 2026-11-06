@@ -265,13 +265,15 @@ func _process(delta: float) -> void:
 	if _screen != "farm":
 		_track_pointer()
 		return
-	if not paused and not Farm.sim_hold(state):
+	# Capture runs many idle frames before the PNG; do not advance the farm sim
+	# (avoids ripening the grow step or shifting tutorial state).
+	if not capture and not paused and not Farm.sim_hold(state):
 		Farm.advance(catalog, state, delta * sim_scale)
 	if battle != null and battle.visible:
 		battle.paused = paused or Farm.sim_hold(state)
 	if view != null:
 		view.refresh()
-	_sync_tutorial()
+	_sync_tutorial_capture_safe()
 	_track_pointer()
 	if capture:
 		return
@@ -533,6 +535,13 @@ func skip_tutorial() -> void:
 	_stamp_and_save()
 
 
+func _sync_tutorial_after_pose() -> void:
+	if capture:
+		_sync_tutorial_capture_safe()
+	else:
+		_sync_tutorial()
+
+
 func pose_tutorial(step_id: String) -> void:
 	if state == null or catalog == null:
 		return
@@ -594,7 +603,7 @@ func pose_tutorial(step_id: String) -> void:
 		_open_rebirth()
 	if view != null:
 		view.refresh()
-	_sync_tutorial()
+	_sync_tutorial_after_pose()
 
 
 func pose_info_panel() -> void:
@@ -646,20 +655,28 @@ func pose_gated_nav() -> void:
 	if menu != null:
 		menu.visible = false
 	view.dismiss_upgrade_info()
-	if guide != null:
-		guide.hide_mark()
-	Tutorial.prepare_new(state)
-	state.tutorial_step = 0
-	state.tutorial_done = false
-	state.grown = 0
-	state.brains = 0.0
-	state.coins = 0.0
 	if offer != null:
 		offer.visible = false
 	_offer_open = false
+	Tutorial.reset_shot(state)
+	state.tutorial_version = Tutorial.VERSION
+	state.tutorial_done = true
+	state.tutorial_step = 0
+	state.tutorial_replay = false
+	state.lab_tutorial_done = false
+	state.rebirth_tutorial_done = false
+	state.nav_force_locked = true
+	state.grown = 0
+	state.brains = float(catalog.rules.starting_brains)
+	state.coins = float(catalog.rules.starting_coins)
+	state.upgrade_levels = {}
+	state.crew = {}
+	state.army = {}
+	var starter := Farm.plot_count(catalog, state)
+	state.army["shambler_russet"] = maxi(starter, 4)
 	view.set_nav_selected("")
 	view.refresh()
-	_sync_tutorial()
+	_sync_tutorial_after_pose()
 	if guide != null:
 		guide.hide_mark()
 
@@ -677,7 +694,7 @@ func pose_offline_welcome() -> void:
 	state.tutorial_step = Tutorial.STEPS.size()
 	state.lab_tutorial_done = true
 	state.rebirth_tutorial_done = true
-	_sync_tutorial()
+	_sync_tutorial_after_pose()
 	if guide != null:
 		guide.hide_mark()
 	_show_away({
@@ -701,11 +718,14 @@ func pose_scoop_chip() -> void:
 	if menu != null:
 		menu.visible = false
 	var need := Farm.plot_count(catalog, state)
-	state.army["shambler_russet"] = maxi(int(state.army.get("shambler_russet", 0)), need)
-	for _i in need:
-		Workers.assign(catalog, state, "harvest", "shambler_russet", 1)
+	state.army["shambler_russet"] = maxi(int(state.army.get("shambler_russet", 0)), need * 2)
+	while Workers.count(state, "harvest") < need:
+		var res: Dictionary = Workers.assign(catalog, state, "harvest", "shambler_russet", 1)
+		if not bool(res.get("ok", false)):
+			push_error("pose_scoop_chip assign failed: %s" % str(res.get("reason", "")))
+			break
 	view.refresh()
-	_sync_tutorial()
+	_sync_tutorial_after_pose()
 
 
 func _hide_cards() -> void:
@@ -741,9 +761,10 @@ func pose_spend_confirm() -> void:
 	settings.large_spend_threshold = 1.0
 	state.brains = 1.0e15
 	state.coins = 1.0e15
+	state.upgrade_levels.erase("faster_rot")
 	view.refresh()
-	_sync_tutorial()
-	_on_buy("extra_plot")
+	_sync_tutorial_after_pose()
+	_on_buy("faster_rot")
 
 
 func pose_ready_crop() -> void:
@@ -853,7 +874,15 @@ func _tutorial_ctx() -> Dictionary:
 	}
 
 
+func _sync_tutorial_capture_safe() -> void:
+	_sync_tutorial_impl(not capture)
+
+
 func _sync_tutorial() -> void:
+	_sync_tutorial_impl(true)
+
+
+func _sync_tutorial_impl(run_tutorial_automation: bool) -> void:
 	if guide == null or state == null or catalog == null:
 		return
 	_sync_offer()
@@ -868,8 +897,9 @@ func _sync_tutorial() -> void:
 		_tutorial_pulse_key = ""
 	_watch_harvest()
 	_apply_tutorial_setup()
-	_tutorial_pulse_step_sim()
-	Tutorial.consider_mini(catalog, state)
+	if run_tutorial_automation:
+		_tutorial_pulse_step_sim()
+		Tutorial.consider_mini(catalog, state)
 	var step := Tutorial.current(state)
 	if step.is_empty():
 		guide.hide_mark()
