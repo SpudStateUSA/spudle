@@ -478,16 +478,33 @@ func _layout_iso() -> void:
 	var origin := Vector2(24.0, 260.0)
 	if field.size.x > span.x + 80.0:
 		origin.x = (field.size.x - span.x) * 0.5
-	var bottom := span.y - foot.y + plot_size.y
-	if origin.y + bottom > field.size.y - 8.0:
-		origin.y = maxf(foot.y, field.size.y - bottom - 8.0)
+	var field_rect := field.get_global_rect()
+	var bar_rect := _bar.get_global_rect() if _bar != null else Rect2()
+	var field_top_global := field_rect.position.y
+	var bar_top_global := bar_rect.position.y if bar_rect.size.y > 0.0 else field_rect.end.y
+	var nav_margin := NAV_BOTTOM + 56.0
+	var safe_bottom_local := field.size.y - nav_margin
+	if bar_rect.size.y > 0.0:
+		safe_bottom_local = bar_top_global - field_top_global - NAV_GAP
+	var safe_h := maxf(120.0, safe_bottom_local)
+	var scale := 1.0
+	var fitted_bottom := span.y - foot.y + plot_size.y
+	if fitted_bottom > safe_h - origin.y:
+		var target_h := maxf(80.0, safe_h - origin.y)
+		scale = target_h / fitted_bottom if fitted_bottom > 0.0 else 1.0
+		scale = clampf(scale, 0.35, 1.0)
+	var bottom := span.y * scale - foot.y * scale + plot_size.y * scale
+	if origin.y + bottom > safe_h:
+		origin.y = maxf(foot.y * scale, safe_h - bottom)
 	for i in plot_nodes.size():
 		var node := plot_nodes[i] as Control
-		node.custom_minimum_size = plot_size
-		node.size = plot_size
+		var scaled_size := plot_size * scale
+		node.custom_minimum_size = scaled_size
+		node.size = scaled_size
+		var scaled_foot := foot * scale
 		var col := i % COLS
 		var row := int(float(i) / float(COLS))
-		node.position = spots[i] - min_p + origin - foot
+		node.position = (spots[i] - min_p) * scale + origin - scaled_foot
 		node.z_index = row * 10 + col
 	var hero := field.get_node_or_null("HeroRig") as Node2D
 	if hero != null:
