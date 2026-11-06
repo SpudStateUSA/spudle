@@ -22,6 +22,9 @@ var _settings_menu: SettingsMenu = null
 var _settings_wait := 0
 var _settings_active := false
 var _settings_window := Vector2i.ZERO
+var _esc_state := ""
+var _esc_wait := 0
+var _esc_shell: Node = null
 
 
 func _init() -> void:
@@ -61,6 +64,8 @@ func _process(delta: float) -> bool:
 		return false
 	if _chrome_frames < 0:
 		return false
+	if _esc_state != "":
+		return _tick_esc_regression()
 	_chrome_frames += 1
 	if _chrome_frames == 1:
 		var lab := _chrome.find_child("LabCard", true, false) as LabCard
@@ -106,21 +111,119 @@ func _process(delta: float) -> bool:
 	if lab_header != null:
 		expect(lab_header.get_theme_font_size("font_size") == 28, "lab header font size is 28 after layout")
 		expect(lab_header.label_settings != null and lab_header.label_settings.font_size == 28, "lab header label settings stay 28")
+	_setup_esc_regression(_chrome)
+	return false
+
+
+func _finish_chrome_phase() -> void:
 	_chrome.free()
+	_chrome = null
+	_chrome_frames = -1
 	_play_started = true
 	if failed > 0:
 		print("FAILED %d passed %d" % [failed, passed])
 		quit(1)
-		return true
+		return
 	var play_script: GDScript = load("res://scripts/tests/tutorial_play.gd")
 	if play_script == null:
 		expect(false, "tutorial play script loads")
 		print("FAILED %d passed %d" % [failed, passed])
 		quit(1)
-		return true
+		return
 	_play = play_script.new()
 	_play.setup(self)
+
+
+func _setup_esc_regression(main: Node) -> void:
+	_esc_shell = main
+	root.size = Vector2i(1280, 720)
+	var menu := main.get("menu") as Control
+	expect(menu != null, "settings menu exists for esc regression")
+	if menu == null:
+		_finish_chrome_phase()
+		return
+	if menu.visible:
+		menu.visible = false
+	expect(not menu.visible, "settings starts closed on farm for esc regression")
+	main.call_deferred("_enter_farm")
+	_esc_state = "wait_after_enter"
+	_esc_wait = 20
+
+
+func _tick_esc_regression() -> bool:
+	if _esc_shell == null:
+		_esc_state = ""
+		return false
+	match _esc_state:
+		"wait_after_enter":
+			_esc_wait -= 1
+			if _esc_wait > 0:
+				return false
+			var evs := InputMap.action_get_events("settings_back")
+			expect(not evs.is_empty(), "settings_back maps to at least one event for esc regression")
+			var menu := _esc_shell.get("menu") as Control
+			if menu == null or evs.is_empty():
+				_esc_state = "done"
+				return false
+			var base := evs[0].duplicate() as InputEventKey
+			expect(base != null, "settings_back uses a key event for esc regression")
+			if base == null:
+				_esc_state = "done"
+				return false
+			var vp := _esc_shell.get_viewport()
+			var d1 := base.duplicate() as InputEventKey
+			d1.pressed = true
+			d1.echo = false
+			vp.push_input(d1, true)
+			var u1 := base.duplicate() as InputEventKey
+			u1.pressed = false
+			u1.echo = false
+			vp.push_input(u1, true)
+			_esc_state = "after_first_esc"
+			_esc_wait = 2
+		"after_first_esc":
+			_esc_wait -= 1
+			if _esc_wait > 0:
+				return false
+			var menu2 := _esc_shell.get("menu") as Control
+			expect(menu2 != null and menu2.visible, "escape opens settings from farm via push_input")
+			var evs2 := InputMap.action_get_events("settings_back")
+			if evs2.is_empty():
+				_esc_state = "done"
+				return false
+			var base2 := evs2[0].duplicate() as InputEventKey
+			if base2 == null:
+				_esc_state = "done"
+				return false
+			var vp2 := _esc_shell.get_viewport()
+			var d2 := base2.duplicate() as InputEventKey
+			d2.pressed = true
+			d2.echo = false
+			vp2.push_input(d2, true)
+			var u2 := base2.duplicate() as InputEventKey
+			u2.pressed = false
+			u2.echo = false
+			vp2.push_input(u2, true)
+			_esc_state = "after_second_esc"
+			_esc_wait = 2
+		"after_second_esc":
+			_esc_wait -= 1
+			if _esc_wait > 0:
+				return false
+			var menu3 := _esc_shell.get("menu") as Control
+			expect(menu3 != null and not menu3.visible, "escape again closes settings from farm via push_input")
+			_esc_state = "done"
+		"done":
+			_esc_state = ""
+			_esc_shell = null
+			_finish_chrome_phase()
+		_:
+			_esc_state = ""
+			_esc_shell = null
+			_finish_chrome_phase()
 	return false
+
+
 
 
 func _run() -> void:

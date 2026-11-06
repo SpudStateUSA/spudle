@@ -316,9 +316,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			confirm.visible = false
 			pending_buy = ""
 		else:
-			menu.visible = true
-			menu.show_tab(menu.tab)
-			_raise_pause()
+			_toggle_settings()
 		return
 	if event.is_action_pressed("collect_all"):
 		if _tutorial_allows("scooped_all"):
