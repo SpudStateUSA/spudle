@@ -11,7 +11,9 @@
 
 ## PT6-2 — Max extra plots vs nav
 
-- Screenshots (maxed upgrades, farm): `max-upgrades-field-1280x720.png`, `max-upgrades-field-1920x1080.png`, `max-upgrades-field-2560x1440.png`.
+- **Automation:** After the Esc regression, `scripts/tests/run_tests.gd` runs `MaxUpgradesBot.max_all_catalog`, resizes to **1280×720**, **1920×1080**, and **2560×1440**, and asserts `FarmView.assert_max_plot_field_clearance()` is empty (no plot mound / label / growth bar rect intersects Scoop or bottom-nav buttons).
+- **Stale-bar repro script:** `scripts/tests/dev/pt6_repro_layout_stale_nav.gd` (under `xvfb-run`) forces BottomBar to the wrong Y to surface `PT6_2_FAIL...` on broken ordering; with the fix it exits **2** with an empty `PT6_REPRO_RESULT`.
+- **Screenshots** (max upgrades, farm, Xvfb): `max-upgrades-field-1280x720.png`, `max-upgrades-field-1920x1080.png`, `max-upgrades-field-2560x1440.png`. Capture: `Godot -s res://scripts/tests/dev/max_upgrades_bot.gd` (needs a display; use `xvfb-run -a` in CI-like environments).
 
 ## PT6-3 — Esc and settings
 
@@ -19,12 +21,13 @@
 
 ## PT6-4 — Spend confirm body
 
-- Catalog-wide non-empty effect line + icon path: `scripts/tests/suites/meta_tests.gd` (with `UpgradeConfirm`).
-- Screenshots: `pt6-spend-confirm-1280x720.png`, `pt6-spend-confirm-1920x1080.png`.
+- Catalog-wide non-empty effect line + **icon resource exists** (UpgradeConfirm path): `scripts/tests/suites/meta_tests.gd`.
+- Shell: one-line body `"%s. %s" % [effect, cost]` with `confirm_cost` hidden; icon loaded only if `ResourceLoader.exists(path)` (`scripts/ui/shell.gd`).
+- Screenshots: `pt6-spend-confirm-1280x720.png`, `pt6-spend-confirm-1920x1080.png` (`res://scripts/tests/dev/pt6_confirm_screenshots.gd`).
 
 ## Export smoke
 
-- Updated `export-smoke.log` from local `SPUD_EXPORT_CHECK=1` run (matches CI **export-windows** smoke: no `ERROR:` lines except the known Godot resource-at-exit message).
+- Updated `export-smoke.log` from a local **export-release Linux** binary with `SPUD_EXPORT_CHECK=1 timeout 12 ./build/Spudpocalypse.x86_64 --headless --audio-driver Dummy` (same shape as CI **export-windows** grep). Log includes the `export_smoke: SPUD_EXPORT_CHECK finished...` line; expect **no** `ERROR:` lines except the known **resources still in use at exit** message if that line appears in the captured stderr.
 
 ## Save format
 

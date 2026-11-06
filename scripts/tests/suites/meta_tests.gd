@@ -626,7 +626,9 @@ static func _test_playtest(host) -> void:
 		if line == "":
 			line = UpgradeCopy.line(upgrade)
 		host.expect(line != "", "confirm body has effect line for " + id)
-		host.expect(UpgradeConfirm.icon_path(id) != "", "confirm icon path for " + id)
+		var icon_path := UpgradeConfirm.icon_path(id)
+		host.expect(icon_path != "", "confirm icon path for " + id)
+		host.expect(ResourceLoader.exists(icon_path), "confirm icon resource exists for " + id)
 	var round_state := Farm.new_game(cat)
 	round_state.tutorial_done = false
 	round_state.tutorial_step = 3

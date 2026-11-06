@@ -57,13 +57,15 @@ func set_phase(phase: float) -> void:
 	_phase = phase
 
 
-func apply_font(font_px: int, sample: String) -> void:
-	var box := ShellLayout.name_box(font_px, sample)
-	var plot := ShellLayout.plot_size(box)
-	var scale := ShellLayout.potato_scale()
-	var center := ShellLayout.plot_anchor(box)
-	var diamond := ShellLayout.diamond_size()
-	var diamond_top := box.y + ShellLayout.GAP
+func apply_font(font_px: int, sample: String, layout_scale: float = 1.0) -> void:
+	var ls := maxf(0.16, layout_scale)
+	var base_box := ShellLayout.name_box(font_px, sample)
+	var plot := ShellLayout.plot_size(base_box) * ls
+	var box := Vector2(base_box.x * ls, base_box.y * ls)
+	var pscale := ShellLayout.potato_scale() * ls
+	var center := ShellLayout.plot_anchor(base_box) * ls
+	var diamond := ShellLayout.diamond_size() * ls
+	var diamond_top := (base_box.y + ShellLayout.GAP) * ls
 	var diamond_bottom := diamond_top + diamond.y
 	custom_minimum_size = plot
 	size = plot
@@ -76,11 +78,11 @@ func apply_font(font_px: int, sample: String) -> void:
 	crop_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	crop_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	crop_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var label_px := font_px
+	var label_px := maxi(12, int(round(float(font_px) * ls)))
 	var font := crop_name.get_theme_font("font")
 	if font == null:
 		font = ThemeDB.fallback_font
-	while label_px > 18:
+	while label_px > 12:
 		var need := font.get_string_size(sample, HORIZONTAL_ALIGNMENT_CENTER, -1, label_px).x
 		if need <= plot.x - 2.0:
 			break
@@ -92,18 +94,18 @@ func apply_font(font_px: int, sample: String) -> void:
 	else:
 		crop_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	potato.centered = true
-	potato.scale = Vector2(scale, scale)
-	potato.offset = ShellLayout.diamond_offset()
+	potato.scale = Vector2(pscale, pscale)
+	potato.offset = ShellLayout.diamond_offset() * ls
 	potato.position = center
 	_base = potato.position
 	soil.offset_left = center.x - diamond.x * 0.5
 	soil.offset_top = diamond_top
 	soil.offset_right = center.x + diamond.x * 0.5
 	soil.offset_bottom = diamond_bottom
-	rarity.offset_left = center.x - 24.0
-	rarity.offset_right = center.x + 24.0
-	rarity.offset_top = diamond_top + 8.0
-	rarity.offset_bottom = rarity.offset_top + 6.0
+	rarity.offset_left = center.x - 24.0 * ls
+	rarity.offset_right = center.x + 24.0 * ls
+	rarity.offset_top = diamond_top + 8.0 * ls
+	rarity.offset_bottom = rarity.offset_top + 6.0 * ls
 	var track := get_node_or_null("GrowthTrack") as ColorRect
 	if track == null:
 		track = ColorRect.new()
@@ -112,17 +114,18 @@ func apply_font(font_px: int, sample: String) -> void:
 		track.color = Color("3a3228")
 		add_child(track)
 		move_child(track, growth.get_index())
-	var bar_left := center.x - 48.0
+	var bar_left := center.x - 48.0 * ls
+	var bar_w := 96.0 * ls
 	track.offset_left = bar_left
-	track.offset_right = bar_left + 96.0
-	track.offset_top = diamond_bottom + ShellLayout.GAP
-	track.offset_bottom = track.offset_top + ShellLayout.BAR
+	track.offset_right = bar_left + bar_w
+	track.offset_top = diamond_bottom + ShellLayout.GAP * ls
+	track.offset_bottom = track.offset_top + ShellLayout.BAR * ls
 	growth.offset_left = bar_left
 	growth.offset_top = track.offset_top
 	growth.offset_bottom = track.offset_bottom
-	_grow_width = 96.0
+	_grow_width = bar_w
 	if _particles != null:
-		_particles.position = Vector2(center.x, diamond_bottom - 16.0)
+		_particles.position = Vector2(center.x, diamond_bottom - 16.0 * ls)
 
 
 func _has_point(point: Vector2) -> bool:

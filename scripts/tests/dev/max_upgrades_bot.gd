@@ -54,9 +54,7 @@ func _process(_delta: float) -> bool:
 	return false
 
 
-static func _max_all(main: Node) -> void:
-	var cat: Catalog = main.get("catalog") as Catalog
-	var state: FarmState = main.get("state") as FarmState
+static func max_all_catalog(cat: Catalog, state: FarmState) -> void:
 	if cat == null or state == null:
 		return
 	for id in cat.upgrade_order:
@@ -71,3 +69,9 @@ static func _max_all(main: Node) -> void:
 			var r := Farm.buy(cat, state, id)
 			if not bool(r.ok):
 				break
+
+
+static func _max_all(main: Node) -> void:
+	var cat: Catalog = main.get("catalog") as Catalog
+	var state: FarmState = main.get("state") as FarmState
+	max_all_catalog(cat, state)

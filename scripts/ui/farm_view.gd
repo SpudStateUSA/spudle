@@ -86,6 +86,7 @@ var _shop_sig := ""
 var _plot_sig := -1
 var _hold_id := ""
 var _hold: Timer
+var _iso_layout_scale := 1.0
 
 
 func setup(next_catalog: Catalog, next_state: FarmState, next_settings: GameSettings) -> void:
@@ -182,24 +183,9 @@ func refresh() -> void:
 	var count := Farm.plot_count(catalog, state)
 	if count != _plot_sig:
 		_rebuild_plots()
-	var motion := not settings.reduced_flashing
-	for i in plot_nodes.size():
-		var plot: Dictionary = state.plots[i]
-		var crop: Dictionary = catalog.crops[str(plot.crop_id)]
-		var grow := Farm.grow_duration(catalog, state, str(plot.crop_id))
-		var node := plot_nodes[i] as PlotView
-		node.apply_font(_font_px(), _longest_name())
-		node.show_plot(
-			str(crop.name),
-			float(plot.elapsed),
-			grow,
-			Farm.is_ready(catalog, state, i),
-			RarityColors.color_for(str(crop.get("rarity", "common")), settings.colorblind),
-			motion,
-		)
-	_layout_iso()
 	_rebuild_shop()
 	_style_nav()
+	_layout_iso()
 	if _pinned_upgrade != "":
 		_present_upgrade_info(_pinned_upgrade)
 
@@ -475,9 +461,7 @@ func _layout_iso() -> void:
 		max_p.x = maxf(max_p.x, spot.x)
 		max_p.y = maxf(max_p.y, spot.y)
 	var span := max_p - min_p
-	var origin := Vector2(24.0, 260.0)
-	if field.size.x > span.x + 80.0:
-		origin.x = (field.size.x - span.x) * 0.5
+	var origin_y := 260.0
 	var field_rect := field.get_global_rect()
 	var bar_rect := _bar.get_global_rect() if _bar != null else Rect2()
 	var field_top_global := field_rect.position.y
@@ -489,29 +473,144 @@ func _layout_iso() -> void:
 	var safe_h := maxf(120.0, safe_bottom_local)
 	var scale := 1.0
 	var fitted_bottom := span.y - foot.y + plot_size.y
-	if fitted_bottom > safe_h - origin.y:
-		var target_h := maxf(80.0, safe_h - origin.y)
+	if fitted_bottom > safe_h - origin_y:
+		var target_h := maxf(80.0, safe_h - origin_y)
 		scale = target_h / fitted_bottom if fitted_bottom > 0.0 else 1.0
 		scale = clampf(scale, 0.35, 1.0)
-	var bottom := span.y * scale - foot.y * scale + plot_size.y * scale
-	if origin.y + bottom > safe_h:
-		origin.y = maxf(foot.y * scale, safe_h - bottom)
-	for i in plot_nodes.size():
-		var node := plot_nodes[i] as Control
-		var scaled_size := plot_size * scale
-		node.custom_minimum_size = scaled_size
-		node.size = scaled_size
-		var scaled_foot := foot * scale
-		var col := i % COLS
-		var row := int(float(i) / float(COLS))
-		node.position = (spots[i] - min_p) * scale + origin - scaled_foot
-		node.z_index = row * 10 + col
+	var settled := false
+	for _iter in 36:
+		var bottom := span.y * scale - foot.y * scale + plot_size.y * scale
+		var oy := origin_y
+		if oy + bottom > safe_h:
+			oy = maxf(foot.y * scale, safe_h - bottom)
+		_apply_iso_positions(scale, oy, spots, min_p, foot, plot_size, span)
+		_sync_plot_visuals(scale)
+		if _iso_clear_of_nav_and_labels():
+			_iso_layout_scale = scale
+			settled = true
+			break
+		scale *= 0.9
+		scale = maxf(scale, 0.16)
+	if not settled:
+		_iso_layout_scale = scale
+	_sync_plot_visuals(_iso_layout_scale)
 	var hero := field.get_node_or_null("HeroRig") as Node2D
 	if hero != null:
 		hero.scale = Vector2(0.42, 0.42)
 		var canvas := get_viewport().get_visible_rect().size
 		hero.position = ShellLayout.hero(canvas, field.size)
 		hero.z_index = 40
+
+
+func _apply_iso_positions(scale: float, origin_y: float, spots: Array, min_p: Vector2, foot: Vector2, plot_size: Vector2, span: Vector2) -> void:
+	var origin := Vector2(24.0, origin_y)
+	if field.size.x > span.x + 80.0:
+		origin.x = (field.size.x - span.x) * 0.5
+	for i in plot_nodes.size():
+		var node := plot_nodes[i] as Control
+		var scaled_foot := foot * scale
+		var col := i % COLS
+		var row := int(float(i) / float(COLS))
+		node.position = (spots[i] - min_p) * scale + origin - scaled_foot
+		node.z_index = row * 10 + col
+
+
+func _plot_world_bounds(node: PlotView) -> Rect2:
+	var r := Rect2()
+	var first := true
+	for node_name in ["CropName", "SoilPatch", "GrowthBar", "GrowthTrack"]:
+		var piece := node.find_child(node_name, true, false) as Control
+		if piece == null or not piece.visible:
+			continue
+		var gr := piece.get_global_rect()
+		if gr.size.x < 0.5 or gr.size.y < 0.5:
+			continue
+		if first:
+			r = gr
+			first = false
+		else:
+			r = r.merge(gr)
+	if first:
+		return node.get_global_rect()
+	return r
+
+
+func _nav_button_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if _bar == null:
+		return out
+	for child in _bar.get_children():
+		if child is Control:
+			var c := child as Control
+			if c.visible:
+				out.append(c.get_global_rect())
+	return out
+
+
+func _iso_clear_of_nav_and_labels() -> bool:
+	var pad := 4.0
+	var nav_rects := _nav_button_rects()
+	for node in plot_nodes:
+		var plot := node as PlotView
+		if plot == null:
+			continue
+		var b := _plot_world_bounds(plot)
+		for nr in nav_rects:
+			if b.intersects(nr.grow(pad)):
+				return false
+	var n := plot_nodes.size()
+	for i in n:
+		var li := plot_nodes[i].find_child("CropName", true, false) as Control
+		if li == null or not li.visible:
+			continue
+		var ri := li.get_global_rect()
+		for j in range(i + 1, n):
+			var lj := plot_nodes[j].find_child("CropName", true, false) as Control
+			if lj == null or not lj.visible:
+				continue
+			var rj := lj.get_global_rect()
+			var overlap := ri.grow(1.0).intersection(rj.grow(1.0))
+			if overlap.size.x > 0.5 and overlap.size.y > 0.5 and overlap.get_area() > 12.0:
+				return false
+	return true
+
+
+## Returns empty string if mound/labels/bars clear the bottom nav; otherwise a failure line for tests.
+func assert_max_plot_field_clearance() -> String:
+	if field == null or _bar == null:
+		return "missing IsoField or BottomBar"
+	if plot_nodes.is_empty():
+		return "no plot nodes"
+	_layout_iso()
+	var pad := 4.0
+	var nav_rects := _nav_button_rects()
+	var scoop := _bar.find_child("ScoopButton", true, false) as Control
+	var scoop_r := scoop.get_global_rect() if scoop != null else Rect2()
+	for idx in plot_nodes.size():
+		var plot := plot_nodes[idx] as PlotView
+		var b := _plot_world_bounds(plot)
+		for ni in nav_rects.size():
+			var nr: Rect2 = nav_rects[ni]
+			if b.intersects(nr.grow(pad)):
+				var which := "nav[%d]" % ni
+				if scoop != null and nr.intersects(scoop_r.grow(1.0)):
+					which = "ScoopButton"
+				return "PT6_2_FAIL plot%d bounds %s intersects %s %s" % [idx, str(b), which, str(nr)]
+	var n := plot_nodes.size()
+	for i in n:
+		var li := plot_nodes[i].find_child("CropName", true, false) as Control
+		if li == null:
+			continue
+		var ri := li.get_global_rect()
+		for j in range(i + 1, n):
+			var lj := plot_nodes[j].find_child("CropName", true, false) as Control
+			if lj == null:
+				continue
+			var rj := lj.get_global_rect()
+			var overlap := ri.grow(1.0).intersection(rj.grow(1.0))
+			if overlap.size.x > 0.5 and overlap.size.y > 0.5 and overlap.get_area() > 12.0:
+				return "PT6_2_FAIL label overlap plot%d vs plot%d area=%.1f" % [i, j, overlap.get_area()]
+	return ""
 
 
 func _rebuild_plots() -> void:
@@ -535,7 +634,26 @@ func _rebuild_plots() -> void:
 	var built := hero.build()
 	if built == "":
 		hero.play_idle()
-	_layout_iso()
+
+
+func _sync_plot_visuals(scale: float) -> void:
+	if catalog == null or state == null or settings == null:
+		return
+	var motion := not settings.reduced_flashing
+	for i in plot_nodes.size():
+		var plot: Dictionary = state.plots[i]
+		var crop: Dictionary = catalog.crops[str(plot.crop_id)]
+		var grow := Farm.grow_duration(catalog, state, str(plot.crop_id))
+		var node := plot_nodes[i] as PlotView
+		node.apply_font(_font_px(), _longest_name(), scale)
+		node.show_plot(
+			str(crop.name),
+			float(plot.elapsed),
+			grow,
+			Farm.is_ready(catalog, state, i),
+			RarityColors.color_for(str(crop.get("rarity", "common")), settings.colorblind),
+			motion,
+		)
 
 
 func _on_plot(index: int) -> void:
@@ -713,7 +831,6 @@ func _rebuild_shop() -> void:
 		child.free()
 	if shop_box != null:
 		shop_box.custom_minimum_size.x = list_w
-	var text_w := list_w - SHOP_BADGE - SHOP_GAP - SHOP_PRICE_W - SHOP_PAD
 	for id in catalog.upgrade_order:
 		var upgrade: Dictionary = catalog.upgrades[id]
 		var level_n := Farm.level(state, id)
@@ -734,6 +851,7 @@ func _rebuild_shop() -> void:
 		)
 		row.add_child(badge)
 		row.add_child(_shop_gap(SHOP_GAP))
+		var text_w := list_w - SHOP_BADGE - SHOP_GAP - SHOP_PRICE_W - SHOP_PAD
 		var text_col := VBoxContainer.new()
 		text_col.name = "ShopTextColumn"
 		text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -801,6 +919,11 @@ func _rebuild_shop() -> void:
 		shop_box.add_child(row)
 		row.name = "Upgrade_%s" % str(id)
 		_fit_price_button(button)
+		var buy_w := maxf(SHOP_PRICE_W, _shop_buy_button_content_width(button))
+		button.custom_minimum_size = Vector2(buy_w, SHOP_PRICE_H)
+		var text_w2 := list_w - SHOP_BADGE - SHOP_GAP - buy_w - SHOP_PAD
+		text_col.custom_minimum_size.x = maxf(40.0, text_w2)
+		effect.custom_minimum_size.x = text_col.custom_minimum_size.x
 	_rebuilding_shop = false
 
 
@@ -829,6 +952,19 @@ static func _trimmed_icon(tex: Texture2D) -> Texture2D:
 func _fit_price_button(button: Button) -> void:
 	ShellTheme.paint(button, "price")
 	ShellTheme.keep_icon_colors(button, 0.6)
+
+
+## Matches scripts/tests/run_tests.gd _assert_labels_fit: label + padding + icon slack must fit custom_minimum_size.x.
+func _shop_buy_button_content_width(button: Button) -> float:
+	var font := button.get_theme_font("font")
+	var px := button.get_theme_font_size("font_size")
+	var box := button.get_theme_stylebox("normal")
+	if font == null or px < 1 or box == null:
+		return SHOP_PRICE_W
+	var text_w := font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_CENTER, -1, px).x
+	var pad := box.content_margin_left + box.content_margin_right
+	var extra := 32.0 if button.icon != null and SHOP_PRICE_W > SHOP_PRICE_H + 8.0 else 0.0
+	return text_w + pad + extra
 
 
 func _shop_gap(width: float) -> Control:

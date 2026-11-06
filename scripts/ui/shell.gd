@@ -205,6 +205,7 @@ func _finish_export_check() -> void:
 		board.queue_free()
 		board = null
 	await get_tree().process_frame
+	print("export_smoke: SPUD_EXPORT_CHECK finished (farm shown, audio idle, quit next frame)")
 	get_tree().quit()
 
 
@@ -1073,14 +1074,18 @@ func _on_buy(id: String) -> void:
 		var upgrade: Dictionary = catalog.upgrades[id]
 		var cur := str(upgrade.currency)
 		confirm_body.text = "Spend on %s?" % str(upgrade.name)
-		var tex := load(UpgradeConfirm.icon_path(id)) as Texture2D
+		var path := UpgradeConfirm.icon_path(id)
+		var tex: Texture2D = null
+		if ResourceLoader.exists(path):
+			tex = load(path) as Texture2D
 		confirm_icon.texture = tex
 		confirm_icon.visible = tex != null
 		var effect := UpgradeConfirm.effect_delta(catalog, state, id)
 		if effect == "":
 			effect = UpgradeCopy.line(upgrade)
-		confirm_detail.text = effect
-		confirm_cost.text = "%s %s" % [BigNumber.format(price, settings.number_format), cur]
+		var cost_str := "%s %s" % [BigNumber.format(price, settings.number_format), cur]
+		confirm_detail.text = "%s. %s" % [effect, cost_str]
+		confirm_cost.visible = false
 		confirm.visible = true
 		_present_dialog(confirm_card)
 		return

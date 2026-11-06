@@ -140,7 +140,7 @@ func _process(delta: float) -> void:
 		_want_cheer = false
 		var rally_ready := float(sim.rally_cd) <= 0.0
 		BattleSim.tick(sim, tick, commands)
-		if bool(commands.rally) and rally_ready and float(sim.rally_left) > 0.0:
+		if bool(commands.get("rally", false)) and rally_ready and float(sim.rally_left) > 0.0:
 			_shake()
 		_sync(true)
 		steps += 1

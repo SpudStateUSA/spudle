@@ -5,6 +5,7 @@ const SettingsTests = preload("res://scripts/tests/suites/settings_tests.gd")
 const AnimationTests = preload("res://scripts/tests/suites/animation_tests.gd")
 const CombatTests = preload("res://scripts/tests/suites/combat_tests.gd")
 const MetaTests = preload("res://scripts/tests/suites/meta_tests.gd")
+const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 
 var passed := 0
 var failed := 0
@@ -25,6 +26,15 @@ var _settings_window := Vector2i.ZERO
 var _esc_state := ""
 var _esc_wait := 0
 var _esc_shell: Node = null
+var _layout_shell: Node = null
+var _layout_state := ""
+var _layout_wait := 0
+var _layout_i := 0
+var _layout_sizes: Array[Vector2i] = [
+	Vector2i(1280, 720),
+	Vector2i(1920, 1080),
+	Vector2i(2560, 1440),
+]
 
 
 func _init() -> void:
@@ -66,6 +76,8 @@ func _process(delta: float) -> bool:
 		return false
 	if _esc_state != "":
 		return _tick_esc_regression()
+	if _layout_state != "":
+		return _tick_max_plot_layout()
 	_chrome_frames += 1
 	if _chrome_frames == 1:
 		var lab := _chrome.find_child("LabCard", true, false) as LabCard
@@ -116,9 +128,14 @@ func _process(delta: float) -> bool:
 
 
 func _finish_chrome_phase() -> void:
-	_chrome.free()
-	_chrome = null
+	if _chrome != null:
+		_chrome.free()
+		_chrome = null
 	_chrome_frames = -1
+	_start_tutorial_play()
+
+
+func _start_tutorial_play() -> void:
 	_play_started = true
 	if failed > 0:
 		print("FAILED %d passed %d" % [failed, passed])
@@ -134,13 +151,82 @@ func _finish_chrome_phase() -> void:
 	_play.setup(self)
 
 
+func _begin_max_plot_layout_phase() -> void:
+	if _layout_shell == null:
+		_finish_chrome_phase()
+		return
+	_layout_i = 0
+	_layout_state = "prep"
+	_layout_wait = 1
+
+
+func _tick_max_plot_layout() -> bool:
+	if _layout_shell == null:
+		_layout_state = ""
+		return false
+	match _layout_state:
+		"prep":
+			_layout_wait -= 1
+			if _layout_wait > 0:
+				return false
+			if _layout_i >= _layout_sizes.size():
+				_layout_shell.free()
+				_layout_shell = null
+				_chrome = null
+				_layout_state = ""
+				_finish_chrome_phase()
+				return false
+			root.size = _layout_sizes[_layout_i]
+			if _layout_shell.has_method("apply_window_size"):
+				_layout_shell.call("apply_window_size", _layout_sizes[_layout_i])
+			_layout_shell.call_deferred("_enter_farm")
+			_layout_state = "farm_wait"
+			_layout_wait = 30
+		"farm_wait":
+			_layout_wait -= 1
+			if _layout_wait > 0:
+				return false
+			var cat: Catalog = _layout_shell.get("catalog") as Catalog
+			var state: FarmState = _layout_shell.get("state") as FarmState
+			if cat != null and state != null:
+				state.tutorial_done = true
+				state.tutorial_offer = false
+				MaxUpgradesBot.max_all_catalog(cat, state)
+			var view: FarmView = _layout_shell.get("view") as FarmView
+			if view != null:
+				view.refresh()
+			_layout_state = "layout_wait"
+			_layout_wait = 10
+		"layout_wait":
+			_layout_wait -= 1
+			if _layout_wait > 0:
+				return false
+			var sz := _layout_sizes[_layout_i]
+			var v2: FarmView = _layout_shell.get("view") as FarmView
+			if v2 != null:
+				var msg := v2.assert_max_plot_field_clearance()
+				expect(msg == "", "max plot field clearance %dx%d %s" % [sz.x, sz.y, msg])
+			_layout_i += 1
+			_layout_state = "prep"
+			_layout_wait = 1
+		_:
+			_layout_state = ""
+			if _layout_shell != null:
+				_layout_shell.free()
+				_layout_shell = null
+			_chrome = null
+			_finish_chrome_phase()
+	return false
+
+
 func _setup_esc_regression(main: Node) -> void:
 	_esc_shell = main
 	root.size = Vector2i(1280, 720)
 	var menu := main.get("menu") as Control
 	expect(menu != null, "settings menu exists for esc regression")
 	if menu == null:
-		_finish_chrome_phase()
+		_layout_shell = main
+		_begin_max_plot_layout_phase()
 		return
 	if menu.visible:
 		menu.visible = false
@@ -214,13 +300,14 @@ func _tick_esc_regression() -> bool:
 			expect(menu3 != null and not menu3.visible, "escape again closes settings from farm via push_input")
 			_esc_state = "done"
 		"done":
+			_layout_shell = _esc_shell
 			_esc_state = ""
 			_esc_shell = null
-			_finish_chrome_phase()
+			_begin_max_plot_layout_phase()
 		_:
 			_esc_state = ""
 			_esc_shell = null
-			_finish_chrome_phase()
+			_begin_max_plot_layout_phase()
 	return false
 
 
