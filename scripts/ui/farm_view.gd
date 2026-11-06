@@ -20,6 +20,17 @@ const FIST_TEX := preload("res://assets/ui/icons/glyph_fist_battle.png")
 const FLASK_TEX := preload("res://assets/ui/icons/icon_flask.png")
 const SHIELD_TEX := preload("res://assets/ui/icons/icon_shield.png")
 const LOGO_TEX := preload("res://assets/ui/logo/logo_title.png")
+const FARM_BG_PATH := "res://assets/farm/farm_background.png"
+
+
+static func _farm_background_texture() -> Texture2D:
+	var img := Image.new()
+	if img.load(FARM_BG_PATH) != OK:
+		push_error("FarmView: failed to load " + FARM_BG_PATH)
+		return null
+	if OK != img.generate_mipmaps():
+		push_warning("FarmView: mipmaps unavailable for farm background")
+	return ImageTexture.create_from_image(img)
 const SHOP_FADE := 24.0
 const SHOP_ROW := 88.0
 const SHOP_ROW_GAP := 8.0
@@ -73,6 +84,7 @@ var _shop_host: Control
 var _shop_scroll: ScrollContainer
 var _shop_fade: TextureRect
 var field: Control
+var _farm_bg: TextureRect
 var shake_inner: Control
 var _bar: HBoxContainer
 var _nav_selected := ""
@@ -89,6 +101,10 @@ var _hold: Timer
 var _iso_layout_scale := 1.0
 
 
+## Background: `res://assets/farm/farm_background.png` is **1672×941** (~16:9). It is drawn in
+## `FarmBackground` (TextureRect) filling `IsoField` with STRETCH_KEEP_ASPECT_CENTERED + EXPAND_IGNORE_SIZE:
+## the texture scales uniformly to cover the field rect; narrower/wider viewports **crop** the sides or
+## top/bottom (no non-uniform stretch). This is **not** native 2560×1440 art — detail is whatever the source provides.
 func setup(next_catalog: Catalog, next_state: FarmState, next_settings: GameSettings) -> void:
 	catalog = next_catalog
 	state = next_state
@@ -307,11 +323,26 @@ func _build() -> void:
 
 	field = Control.new()
 	field.name = "IsoField"
+	field.clip_contents = true
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	field.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	field.resized.connect(_layout_iso)
 	field.resized.connect(_layout_nav)
 	shake_inner.add_child(field)
+	_farm_bg = TextureRect.new()
+	_farm_bg.name = "FarmBackground"
+	_farm_bg.texture = _farm_background_texture()
+	_farm_bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_farm_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_farm_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_farm_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_farm_bg.offset_left = 0.0
+	_farm_bg.offset_top = 0.0
+	_farm_bg.offset_right = 0.0
+	_farm_bg.offset_bottom = 0.0
+	_farm_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_farm_bg.z_index = -20
+	field.add_child(_farm_bg)
 
 	var shop_panel := Panel.new()
 	shop_panel.name = "ShopPanel"
@@ -461,7 +492,8 @@ func _layout_iso() -> void:
 		max_p.x = maxf(max_p.x, spot.x)
 		max_p.y = maxf(max_p.y, spot.y)
 	var span := max_p - min_p
-	var origin_y := 260.0
+	# PT7-5: keep the iso cluster over the open ground (tuned with approved 1672×941 background).
+	var origin_y := 248.0
 	var field_rect := field.get_global_rect()
 	var bar_rect := _bar.get_global_rect() if _bar != null else Rect2()
 	var field_top_global := field_rect.position.y
@@ -616,6 +648,8 @@ func assert_max_plot_field_clearance() -> String:
 func _rebuild_plots() -> void:
 	var doomed: Array = field.get_children()
 	for child in doomed:
+		if str(child.name) == "FarmBackground":
+			continue
 		field.remove_child(child)
 		child.free()
 	plot_nodes.clear()
@@ -631,6 +665,8 @@ func _rebuild_plots() -> void:
 	var hero := CutoutRig.new()
 	hero.name = "HeroRig"
 	field.add_child(hero)
+	if _farm_bg != null and is_instance_valid(_farm_bg):
+		field.move_child(_farm_bg, 0)
 	var built := hero.build()
 	if built == "":
 		hero.play_idle()
