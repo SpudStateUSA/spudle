@@ -19,6 +19,8 @@ var _phase := "boot"
 
 
 func _init() -> void:
+	# Match other capture tooling: skip saves, enter farm immediately, freeze sim advance (see shell.gd).
+	OS.set_environment("SPUD_CAPTURE", "1")
 	OS.set_environment("SPUD_PT7_FARM_PROOF", "1")
 	DirAccess.make_dir_recursive_absolute(OUT)
 
@@ -48,6 +50,19 @@ func _process(_delta: float) -> bool:
 			_wait = 25
 			return false
 		"pose_starter":
+			# Each resolution must start from true new_game + no tutorial (not max-upgraded state from prior size).
+			if _main.has_method("pt7_farm_proof_prepare_starter"):
+				_main.call("pt7_farm_proof_prepare_starter")
+			var cat: Catalog = _main.get("catalog") as Catalog
+			var st: FarmState = _main.get("state") as FarmState
+			if cat != null and st != null:
+				var want := int(cat.rules.starting_plots)
+				var got := Farm.plot_count(cat, st)
+				print("PT7_FARM starter plots want=", want, " got=", got)
+				if got != want:
+					push_error("PT7_FARM starter plot_count mismatch want %d got %d" % [want, got])
+					quit(1)
+					return true
 			var view: FarmView = _main.get("view") as FarmView
 			if view != null:
 				view.pose_for_shot()
@@ -78,6 +93,12 @@ func _process(_delta: float) -> bool:
 			var st: FarmState = _main.get("state") as FarmState
 			if cat != null and st != null:
 				plot_n = Farm.plot_count(cat, st)
+			var cap_plots := int(cat.rules.max_plots) if cat != null else 12
+			print("PT7_FARM max plots got=", plot_n, " cap=", cap_plots)
+			if plot_n != cap_plots:
+				push_error("PT7_FARM max plot_count mismatch want %d got %d" % [cap_plots, plot_n])
+				quit(1)
+				return true
 			var err2 := CaptureUtil.shoot_png(root, OUT, "pt7-farm-max%d-%d" % [plot_n, sz2.y])
 			print("PT7_FARM max err=", err2, " ", OUT.path_join("pt7-farm-max%d-%d.png" % [plot_n, sz2.y]))
 			_size_i += 1

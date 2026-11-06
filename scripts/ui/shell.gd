@@ -74,6 +74,8 @@ func _ready() -> void:
 	if OS.get_environment("SPUD_PT7_FARM_PROOF") == "1":
 		# In-memory fresh game only (do not write over a real save during proof runs).
 		state = Farm.new_game(catalog)
+		# Dismiss tutorial so composition shots show the farm plate (not full-screen step chrome).
+		Tutorial.finish(state)
 	Tutorial.sync_sim_hold(state)
 	var now := int(Time.get_unix_time_from_system())
 	var report := Farm.resume(catalog, state, now)
@@ -204,14 +206,49 @@ func _ready() -> void:
 
 
 func _finish_export_check() -> void:
+	var failed := false
+	if view == null:
+		push_error("export_smoke: FarmView missing")
+		failed = true
+	else:
+		var field := view.find_child("IsoField", true, false) as Control
+		if field == null:
+			push_error("export_smoke: IsoField missing")
+			failed = true
+		else:
+			var bg := field.find_child("FarmBackground", true, false) as TextureRect
+			if bg == null:
+				push_error("export_smoke: FarmBackground missing")
+				failed = true
+			elif bg.texture == null:
+				push_error("export_smoke: FarmBackground texture null")
+				failed = true
+			else:
+				print("export_smoke: FarmBackground ok ", bg.texture.get_width(), "x", bg.texture.get_height())
 	if board != null:
 		board.silence()
 		board.table = null
 		board.queue_free()
 		board = null
 	await get_tree().process_frame
-	print("export_smoke: SPUD_EXPORT_CHECK finished (farm shown, audio idle, quit next frame)")
-	get_tree().quit()
+	if failed:
+		push_error("export_smoke: SPUD_EXPORT_CHECK failed (see errors above)")
+	else:
+		print("export_smoke: SPUD_EXPORT_CHECK finished (farm shown, audio idle, quit next frame)")
+	get_tree().quit(1 if failed else 0)
+
+
+## PT7-5 proof: reset to **new_game** starter economics + max tutorial level, then rebind [member FarmView].
+## Call once per resolution before starter capture so [member MaxUpgradesBot] from the prior shot cannot bleed across sizes.
+func pt7_farm_proof_prepare_starter() -> void:
+	if catalog == null:
+		return
+	state = Farm.new_game(catalog)
+	Tutorial.finish(state)
+	Tutorial.sync_sim_hold(state)
+	if view != null:
+		view.setup(catalog, state, settings)
+	_sync_tutorial()
 
 
 func open_settings_tab(tab_name: String) -> void:
@@ -237,6 +274,8 @@ func apply_window_size(size: Vector2i) -> void:
 
 func _enter_farm() -> void:
 	if _screen == "farm":
+		if view != null:
+			view.refresh()
 		return
 	_screen = "farm"
 	if title != null:

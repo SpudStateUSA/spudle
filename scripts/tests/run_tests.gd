@@ -988,6 +988,10 @@ func _farm_background_png_sha256() -> String:
 
 
 func _assert_farm_background_bytes() -> void:
+	## Raw PNG bytes live only on the filesystem (not inside exported PCK). Gate to **editor** builds so
+	## headless / export smoke still validates load + node wiring in `_assert_iso_hits` without FileAccess.
+	if not Engine.is_editor_hint():
+		return
 	## PT7-5: placeholder (~7KB) must fail; approved plate must pass (cross-worker sync).
 	const EXPECT_HEX := "04bcb98f1193a8666a2a20af80ae507e7c89e52533726e67206613b1af87e498"
 	var path := "res://assets/farm/farm_background.png"
