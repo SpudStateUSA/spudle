@@ -619,6 +619,14 @@ static func _test_playtest(host) -> void:
 			host.expect(sentence == "One more plot.", "extra plot line")
 		elif str(upgrade.effect) == "brain_flat":
 			host.expect(sentence.contains("0.5"), "brain line uses per_level")
+	var confirm_state := Farm.new_game(cat)
+	for id in cat.upgrade_order:
+		var upgrade: Dictionary = cat.upgrades[id]
+		var line := UpgradeConfirm.effect_delta(cat, confirm_state, id)
+		if line == "":
+			line = UpgradeCopy.line(upgrade)
+		host.expect(line != "", "confirm body has effect line for " + id)
+		host.expect(UpgradeConfirm.icon_path(id) != "", "confirm icon path for " + id)
 	var round_state := Farm.new_game(cat)
 	round_state.tutorial_done = false
 	round_state.tutorial_step = 3

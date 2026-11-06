@@ -16,6 +16,9 @@ var away: Panel
 var away_body: Label
 var confirm: Panel
 var confirm_body: Label
+var confirm_icon: TextureRect
+var confirm_detail: Label
+var confirm_cost: Label
 var notice: Panel
 var notice_body: Label
 var pending_buy := ""
@@ -1068,11 +1071,16 @@ func _on_buy(id: String) -> void:
 	if GameSettings.needs_confirm(settings, price):
 		pending_buy = id
 		var upgrade: Dictionary = catalog.upgrades[id]
-		confirm_body.text = "Spend %s %s on %s?" % [
-			BigNumber.format(price, settings.number_format),
-			str(upgrade.currency),
-			str(upgrade.name),
-		]
+		var cur := str(upgrade.currency)
+		confirm_body.text = "Spend on %s?" % str(upgrade.name)
+		var tex := load(UpgradeConfirm.icon_path(id)) as Texture2D
+		confirm_icon.texture = tex
+		confirm_icon.visible = tex != null
+		var effect := UpgradeConfirm.effect_delta(catalog, state, id)
+		if effect == "":
+			effect = UpgradeCopy.line(upgrade)
+		confirm_detail.text = effect
+		confirm_cost.text = "%s %s" % [BigNumber.format(price, settings.number_format), cur]
 		confirm.visible = true
 		_present_dialog(confirm_card)
 		return
@@ -1177,9 +1185,33 @@ func _build_confirm(overlay: CanvasLayer) -> void:
 	confirm.add_child(confirm_card)
 	var box := _dialog_box(confirm_card)
 	confirm_body = Label.new()
+	confirm_body.name = "ConfirmTitle"
 	confirm_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	confirm_body.clip_text = false
 	box.add_child(confirm_body)
+	var detail_row := HBoxContainer.new()
+	detail_row.add_theme_constant_override("separation", 16)
+	detail_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	box.add_child(detail_row)
+	confirm_icon = TextureRect.new()
+	confirm_icon.name = "ConfirmIcon"
+	confirm_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	confirm_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	confirm_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	confirm_icon.custom_minimum_size = Vector2(48, 48)
+	detail_row.add_child(confirm_icon)
+	var detail_col := VBoxContainer.new()
+	detail_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail_col.add_theme_constant_override("separation", 4)
+	detail_row.add_child(detail_col)
+	confirm_detail = Label.new()
+	confirm_detail.name = "ConfirmEffect"
+	confirm_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail_col.add_child(confirm_detail)
+	confirm_cost = Label.new()
+	confirm_cost.name = "ConfirmCost"
+	ShellTheme.style_body(confirm_cost, 20, true, Color("ffe14d"))
+	detail_col.add_child(confirm_cost)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.add_theme_constant_override("separation", 12)
