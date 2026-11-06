@@ -132,20 +132,31 @@ static func _test_scale_and_palette(host) -> void:
 
 static func _test_fps_cap_apply(host) -> void:
 	var settings := GameSettings.defaults()
-	settings.vsync = true
-	settings.fps_cap = 30
-	SettingsApply.apply_display(settings, host.root)
-	host.expect(Engine.max_fps == 30, "fps cap 30 sets Engine.max_fps")
-	settings.fps_cap = 60
-	SettingsApply.apply_display(settings, host.root)
-	host.expect(Engine.max_fps == 60, "fps cap 60 sets Engine.max_fps")
 	var refresh := DisplayServer.screen_get_refresh_rate()
+	if refresh <= 1.0:
+		refresh = float(ProjectSettings.get_setting("application/run/max_fps", 60))
+	if refresh <= 1.0:
+		refresh = 60.0
+	for cap in [30, 60, 0]:
+		for vsync_on in [true, false]:
+			settings.fps_cap = cap
+			settings.vsync = vsync_on
+			SettingsApply.apply_display(settings, host.root)
+			if cap <= 0:
+				host.expect(Engine.max_fps == 0, "unlimited cap clears Engine.max_fps when vsync=%s" % str(vsync_on))
+			else:
+				host.expect(Engine.max_fps == cap, "fps cap %d sets Engine.max_fps when vsync=%s" % [cap, str(vsync_on)])
+	# window_set_vsync_mode is not reliable in headless CI; check modes only on real displays.
 	if refresh > 60.5:
+		settings.vsync = true
+		settings.fps_cap = 30
+		SettingsApply.apply_display(settings, host.root)
 		host.expect(
 			DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_DISABLED,
 			"vsync turns off when cap is below monitor refresh"
 		)
 	settings.fps_cap = 0
+	settings.vsync = true
 	SettingsApply.apply_display(settings, host.root)
 	host.expect(Engine.max_fps == 0, "unlimited clears Engine.max_fps")
 

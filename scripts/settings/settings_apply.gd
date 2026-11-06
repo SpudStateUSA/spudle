@@ -55,6 +55,7 @@ static func apply_display(settings: GameSettings, window: Window) -> void:
 static func apply_fps_cap(settings: GameSettings) -> void:
 	var cap := settings.fps_cap
 	if cap <= 0:
+		# Unlimited: uncap the engine; refresh is a compositor floor, not a ceiling.
 		Engine.max_fps = 0
 		var unlimited_vsync := DisplayServer.VSYNC_ENABLED if settings.vsync else DisplayServer.VSYNC_DISABLED
 		DisplayServer.window_set_vsync_mode(unlimited_vsync)
