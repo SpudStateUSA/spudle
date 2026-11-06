@@ -4,6 +4,7 @@ The crew is spare pile spuds on farm jobs. Scoop duty harvests ripe plots while 
 
 ## Sub-features
 
+- `crew-scoop-copy` The crew card explains that **Scoop becomes automatic** when a spud is on scoop duty (see also farm scoop chip).
 - `crew-open` opens the crew card from the bottom bar.
 - `crew-assign` moves one scooped spud onto scoop duty.
 - `crew-key` shows Open the crew on the Controls tab.

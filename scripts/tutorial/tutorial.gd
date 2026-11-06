@@ -1,16 +1,11 @@
 extends RefCounted
 class_name Tutorial
 
-const VERSION := 2
+const VERSION := 3
 
+## Seven beats: grow → scoop → upgrade → crew → one-tap raid → results → rebirth preview.
+## Lab mini unlocks after first rebirth (see `consider_mini`).
 const STEPS: Array[Dictionary] = [
-	{
-		"id": "welcome",
-		"title": "The farm",
-		"body": "These plots are the whole loop.\nGrow a spud, scoop it, then spend what it pays.",
-		"target": "IsoField",
-		"event": "acknowledge",
-	},
 	{
 		"id": "grow",
 		"title": "Plots grow",
@@ -20,23 +15,9 @@ const STEPS: Array[Dictionary] = [
 		"setup": "speed_crop",
 	},
 	{
-		"id": "scoop_one",
-		"title": "Scoop a plot",
-		"body": "A full bar means the spud is ripe.\nClick that plot. It joins your pile.",
-		"target": "Plot0",
-		"event": "scooped_one",
-	},
-	{
-		"id": "pile",
-		"title": "Your pile",
-		"body": "Scooped spuds are your army.\nRaids spend the pile. Coins and brains are the wallet.",
-		"target": "ResourcePill",
-		"event": "acknowledge",
-	},
-	{
 		"id": "scoop_all",
 		"title": "Scoop the row",
-		"body": "The green button scoops every ripe plot.\nWait for the bars, then press it once.",
+		"body": "Ripe means ready.\nPress Scoop to harvest every ripe plot at once.",
 		"target": "ScoopButton",
 		"event": "scooped_all",
 		"setup": "speed_all",
@@ -50,62 +31,19 @@ const STEPS: Array[Dictionary] = [
 		"setup": "grant_upgrade",
 	},
 	{
-		"id": "buy_plot",
-		"title": "Another plot",
-		"body": "More dirt means more spuds.\nBuy the extra plot.",
-		"target": "Buy_extra_plot",
-		"event": "bought_plot",
-		"setup": "grant_plot",
-	},
-	{
-		"id": "crew_open",
-		"title": "The crew",
-		"body": "A hired spud works while you do something else.\nOpen Crew.",
-		"target": "CrewButton",
-		"event": "crew_opened",
-	},
-	{
 		"id": "crew_assign",
 		"title": "Scoop duty",
-		"body": "Put one spud on Scoop duty.\nIt harvests a ripe plot for you.",
+		"body": "Hire help here.\nOpen Crew and put one spud on Scoop duty — Scoop becomes automatic.",
 		"target": "JobPlus_harvest_shambler_russet",
 		"event": "crew_assigned",
 	},
 	{
-		"id": "raid_open",
-		"title": "A raid",
-		"body": "Raids spend the pile and pay you back.\nOpen Raid. The first town is unlocked for this lesson.",
+		"id": "raid_quick",
+		"title": "A quick raid",
+		"body": "Raids spend the pile and pay you back.\nTap Raid — we march the next squad for you.",
 		"target": "RaidButton",
-		"event": "raid_opened",
-		"setup": "arm_raid",
-	},
-	{
-		"id": "raid_town",
-		"title": "Pick a town",
-		"body": "Grubhollow is the first fight.\nClick the town.",
-		"target": "Town_grubhollow",
-		"event": "town_picked",
-	},
-	{
-		"id": "raid_fighter",
-		"title": "Add a fighter",
-		"body": "The squad is who actually marches.\nAdd one spud.",
-		"target": "SquadPlus_shambler_russet",
-		"event": "fighter_added",
-	},
-	{
-		"id": "raid_march",
-		"title": "March",
-		"body": "March sends the squad out.\nYou cannot add more once they leave.",
-		"target": "MarchButton",
 		"event": "marched",
-	},
-	{
-		"id": "huddle",
-		"title": "Spud huddle",
-		"body": "Huddle pulls your fighters together in a fight.\nPress it while the battle is still going.",
-		"target": "RallyButton",
-		"event": "huddled",
+		"setup": "arm_raid",
 	},
 	{
 		"id": "results",
@@ -115,24 +53,10 @@ const STEPS: Array[Dictionary] = [
 		"event": "results_seen",
 	},
 	{
-		"id": "away",
-		"title": "While you are away",
-		"body": "Plots keep growing for up to 2 hours with the game closed.\nThe pile gets those spuds too, until it is full.",
+		"id": "rebirth_preview",
+		"title": "Rebirth preview",
+		"body": "Later you can spend this life's brains for eyes.\nYou'll return stronger — the field resets.",
 		"target": "IsoField",
-		"event": "acknowledge",
-	},
-	{
-		"id": "preview_lab",
-		"title": "The lab",
-		"body": "The lab breeds a new crop from parents you already grow.\nIt stays locked until you can pay for a recipe.",
-		"target": "LabButton",
-		"event": "acknowledge",
-	},
-	{
-		"id": "preview_rebirth",
-		"title": "Rebirth",
-		"body": "Rebirth spends this life's brains for eyes.\nA few bonuses stay. The field does not.",
-		"target": "RebirthButton",
 		"event": "acknowledge",
 	},
 ]
@@ -173,10 +97,10 @@ const REBIRTH_STEPS: Array[Dictionary] = [
 ]
 
 const TIPS := {
-	"crew": "Crew scoops and plants for you.",
-	"raid": "Raids spend the pile and pay brains.",
-	"lab": "The lab breeds a new crop.",
-	"rebirth": "Rebirth keeps a few bonuses forever.",
+	"crew": "Crew: hire spuds for jobs. Scoop duty harvests for you.",
+	"raid": "Raid: spend the pile on a town fight for brains and coins.",
+	"lab": "Lab: breed new crops (after your first rebirth).",
+	"rebirth": "Rebirth: bank eyes; a few upgrades carry over.",
 }
 
 const SYSTEMS: PackedStringArray = ["crew", "raid", "lab", "rebirth"]
@@ -446,13 +370,13 @@ static func target_for(state: FarmState, ctx: Dictionary) -> String:
 	if step.is_empty():
 		return ""
 	var event_name := str(step.get("event", ""))
-	if event_name == "crew_assigned" and not bool(ctx.get("crew_open", false)):
-		return "CrewButton"
-	if event_name in ["town_picked", "fighter_added", "marched"] and not bool(ctx.get("raid_open", false)):
+	if event_name == "crew_assigned":
+		if not bool(ctx.get("crew_open", false)):
+			return "CrewButton"
+		return str(step.get("target", "JobPlus_harvest_shambler_russet"))
+	if event_name == "marched":
 		return "RaidButton"
-	if event_name == "huddled" and not bool(ctx.get("battle_open", false)) and not bool(ctx.get("results_open", false)):
-		return "RaidButton"
-	if event_name in ["huddled", "results_seen"] and bool(ctx.get("results_open", false)):
+	if event_name == "results_seen" and bool(ctx.get("results_open", false)):
 		return "ResultsDismiss"
 	if event_name == "researched" and not bool(ctx.get("lab_open", false)):
 		return "LabButton"
@@ -464,16 +388,25 @@ static func target_for(state: FarmState, ctx: Dictionary) -> String:
 	return named
 
 
-static func system_visible(state: FarmState, system: String) -> bool:
+## Nav button visibility (not the same as rebirth "card locked" affordance).
+static func nav_unlocked(state: FarmState, system: String) -> bool:
 	if state == null:
 		return false
 	if state.tutorial_done:
+		if system == "lab":
+			return lab_unlocked(state)
 		return true
-	return state.tutorial_step >= _intro_index(system)
+	return state.tutorial_step >= _nav_index(system)
+
+
+static func lab_unlocked(state: FarmState) -> bool:
+	if state == null:
+		return false
+	return state.rebirths >= 1
 
 
 static func badge_due(state: FarmState, system: String) -> bool:
-	if not system_visible(state, system):
+	if not nav_unlocked(state, system):
 		return false
 	return not bool(state.tutorial_badges.get(system, false))
 
@@ -489,14 +422,16 @@ static func tip(system: String) -> String:
 
 
 static func fresh_tip(state: FarmState) -> String:
-	for system in SYSTEMS:
-		if badge_due(state, system):
-			return tip(system)
+	for sys in SYSTEMS:
+		if badge_due(state, sys):
+			return tip(sys)
 	return ""
 
 
 static func consider_mini(catalog: Catalog, state: FarmState) -> void:
 	if state == null or catalog == null or not state.tutorial_done or state.tutorial_mini != "":
+		return
+	if state.rebirths < 1:
 		return
 	if not state.lab_tutorial_done:
 		var recipe := _lesson_recipe(catalog, state)
@@ -514,12 +449,12 @@ static func consider_mini(catalog: Catalog, state: FarmState) -> void:
 
 static func proof_ids() -> PackedStringArray:
 	var ids := PackedStringArray()
-	for step in STEPS:
-		ids.append(str(step.get("id", "")))
-	for step in LAB_STEPS:
-		ids.append(str(step.get("id", "")))
-	for step in REBIRTH_STEPS:
-		ids.append(str(step.get("id", "")))
+	for s in STEPS:
+		ids.append(str(s.get("id", "")))
+	for s in LAB_STEPS:
+		ids.append(str(s.get("id", "")))
+	for s in REBIRTH_STEPS:
+		ids.append(str(s.get("id", "")))
 	return ids
 
 
@@ -531,7 +466,9 @@ static func _advance(state: FarmState) -> void:
 			state.tutorial_done = true
 		return
 	state.tutorial_mini_step += 1
-	var count := LAB_STEPS.size() if state.tutorial_mini == "lab" else REBIRTH_STEPS.size()
+	var count := REBIRTH_STEPS.size()
+	if state.tutorial_mini == "lab":
+		count = LAB_STEPS.size()
 	if state.tutorial_mini_step < count:
 		return
 	if state.tutorial_mini == "lab":
@@ -551,18 +488,18 @@ static func _mini_step(rows: Array[Dictionary], index: int, focus: String) -> Di
 	return step
 
 
-static func _intro_index(system: String) -> int:
+static func _nav_index(system: String) -> int:
 	match system:
 		"crew":
-			return _index_of("crew_open")
+			return _index_of("crew_assign")
 		"raid":
-			return _index_of("raid_open")
+			return _index_of("raid_quick")
 		"lab":
-			return _index_of("preview_lab")
+			return STEPS.size()
 		"rebirth":
-			return _index_of("preview_rebirth")
+			return _index_of("rebirth_preview")
 		_:
-			return 0
+			return STEPS.size()
 
 
 static func _index_of(id: String) -> int:
@@ -581,7 +518,7 @@ static func _keep_progress(state: FarmState) -> void:
 	state.tutorial_mini = ""
 	state.tutorial_mini_step = 0
 	state.tutorial_focus = ""
-	state.lab_tutorial_done = true
+	state.lab_tutorial_done = state.rebirths >= 1
 	state.rebirth_tutorial_done = true
 	state.tutorial_offer = true
 	state.tutorial_badges = {}
@@ -633,3 +570,24 @@ static func _ready_recipe(catalog: Catalog, state: FarmState) -> String:
 		if Lab.can_research(catalog, state, str(recipe_id)):
 			return str(recipe_id)
 	return ""
+
+
+## Retained for tests: alias of `nav_unlocked`.
+static func system_visible(state: FarmState, system: String) -> bool:
+	return nav_unlocked(state, system)
+
+
+static func nav_lock_reason(_catalog: Catalog, state: FarmState, system: String) -> String:
+	if state == null:
+		return ""
+	match system:
+		"crew":
+			return "Unlocks when you've scooped and bought gray matter."
+		"raid":
+			return "Unlocks after you put a spud on Scoop duty."
+		"rebirth":
+			return "Unlocks after your first raid receipt."
+		"lab":
+			return "Unlocks after your first rebirth."
+		_:
+			return ""

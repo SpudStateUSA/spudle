@@ -24,7 +24,7 @@ func setup(host: SceneTree) -> void:
 func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 	var id := str(step.get("id", ""))
 	var event_name := str(step.get("event", ""))
-	if id == "scoop_one" and not seen.has("grow"):
+	if id == "scoop_all" and not seen.has("grow"):
 		seen["grow"] = true
 		if phase == "fresh" and grow_ms < 0:
 			grow_ms = 0

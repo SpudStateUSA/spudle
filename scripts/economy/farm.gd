@@ -1,7 +1,7 @@
 extends RefCounted
 class_name Farm
 
-const SAVE_VERSION := 6
+const SAVE_VERSION := 7
 
 
 static func sim_hold(state: FarmState) -> bool:

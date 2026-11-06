@@ -1043,21 +1043,17 @@ func _style_nav() -> void:
 	if _scoop_chip != null:
 		_scoop_chip.visible = covered and not teaching_scoop
 	_paint_scoop(scoop, ready)
-	_paint_tab(raid, "raid", false, _trimmed_icon(FIST_TEX), 20)
-	_paint_tab(crew, "crew", false, null, 0)
-	_paint_tab(lab, "lab", false, null, 0)
-	var locked := catalog != null and state != null and Rebirth.preview(catalog, state) < 1
-	_paint_tab(rebirth, "rebirth", locked, null, 0)
-	_show_system(raid, "raid", "Spend the pile on a town.")
-	_show_system(crew, "crew", "Put spuds to work.")
-	_show_system(lab, "lab", "Breed a new crop.")
+	var rebirth_locked := catalog == null or state == null or not Rebirth.preview(catalog, state) >= 1
+	_style_nav_button(raid, "raid", "Spend the pile on a town.")
+	_style_nav_button(crew, "crew", "Put spuds to work.")
+	_style_nav_button(lab, "lab", "Breed a new crop.")
 	var rebirth_tip := "Start over and keep a few bonuses."
-	if locked:
+	if rebirth_locked:
 		var minimum := 15000
 		if catalog != null and catalog.rules.has("rebirth"):
 			minimum = int(catalog.rules.rebirth.get("min_brains", minimum))
 		rebirth_tip = "Need %d brains this life." % minimum
-	_show_system(rebirth, "rebirth", rebirth_tip)
+	_style_nav_button(rebirth, "rebirth", rebirth_tip)
 	_tip(scoop, "Scoop every ripe plot.")
 	if _nav_tip != null:
 		var fresh := "" if state == null else Tutorial.fresh_tip(state)
@@ -1178,12 +1174,40 @@ func _crew_covers_plots() -> bool:
 	return plots > 0 and Workers.count(state, "harvest") >= plots
 
 
-func _show_system(button: Button, system: String, tip_text: String) -> void:
-	if button == null:
+func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> void:
+	if button == null or catalog == null or state == null:
 		return
-	button.visible = state == null or Tutorial.system_visible(state, system)
-	_tip(button, tip_text)
-	_mark_new(button, state != null and button.visible and Tutorial.badge_due(state, system))
+	button.icon = null
+	button.custom_minimum_size = Vector2(96, 40)
+	if system == "raid":
+		button.custom_minimum_size.x += 32.0
+	var nav_ok := Tutorial.nav_unlocked(state, system)
+	var soft_lock := false
+	if system == "rebirth":
+		soft_lock = Rebirth.preview(catalog, state) < 1
+	button.visible = nav_ok
+	if not nav_ok:
+		button.disabled = true
+		ShellTheme.paint(button, "nav", button.text, false)
+		_mute_nav(button)
+		_tip(button, Tutorial.nav_lock_reason(catalog, state, system))
+		_mark_new(button, false)
+		return
+	# Visible: paint normal nav; optional affordance lock (rebirth needs brains)
+	if soft_lock:
+		_paint_tab(button, system, true, null, 0)
+	else:
+		match system:
+			"raid":
+				_paint_tab(button, "raid", false, _trimmed_icon(FIST_TEX), 20)
+			"crew":
+				_paint_tab(button, "crew", false, null, 0)
+			"lab":
+				_paint_tab(button, "lab", false, null, 0)
+			"rebirth":
+				_paint_tab(button, "rebirth", false, null, 0)
+	_tip(button, tip_unlocked)
+	_mark_new(button, Tutorial.badge_due(state, system))
 
 
 func _mark_new(button: Button, show: bool) -> void:

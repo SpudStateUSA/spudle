@@ -87,7 +87,7 @@ static func _test_crew_and_lab(host) -> void:
 	host.expect(bool(Workers.assign(cat, writer, "guard", "shambler_russet", 1).ok), "a guard can be assigned before saving")
 	writer.unlocked["sleepy_russet"] = true
 	var blob := Farm.to_dict(writer)
-	host.expect(int(blob.version) == 6, "saves are written as version 6")
+	host.expect(int(blob.version) == 7, "saves are written as version 7")
 	host.expect(old.eyes == 0 and old.rebirths == 0, "a version 1 save has no rebirth")
 	host.expect(mid.eyes == 0 and mid.rebirths == 0, "a version 2 save has no rebirth")
 	var round_trip := Farm.from_dict(cat, blob)
@@ -357,11 +357,12 @@ static func _test_juice(host) -> void:
 	host.expect(heard, "harvest play reaches a board player")
 	board.free()
 	var fresh := FarmState.new()
-	host.expect(FarmHint.line(fresh) == "Click a ripe potato. The eyes are decorative. Probably.", "fresh state hint is the ripe-potato sentence")
+	host.expect(FarmHint.line(fresh) == FarmHint.LINE, "fresh state hint is the loop sentence")
 	var lived := FarmState.new()
 	lived.rebirths = 1
+	lived.tutorial_done = true
 	lived.grown = 0
-	host.expect(FarmHint.line(lived) != FarmHint.LINE, "a rebirth hides the ripe-potato sentence")
+	host.expect(FarmHint.line(lived) == "", "a completed tutorial after rebirth hides the loop sentence")
 	var cat := Catalog.load_dir("res://data")
 	host.expect(cat.error == "", "juice catalog loads")
 	if cat.error == "":
@@ -376,8 +377,8 @@ static func _test_juice(host) -> void:
 	host.expect(rows.size() == 2, "two ripe plots return two plot entries")
 	var summed := float(rows[0].brains) + float(rows[1].brains)
 	host.expect_near(summed, float(scooped.brains), "plot entries sum to the collected brains")
-	host.expect(Farm.SAVE_VERSION == 6, "save version is 6")
-	for version in [1, 2, 3, 4, 5, 6]:
+	host.expect(Farm.SAVE_VERSION == 7, "save version is 7")
+	for version in [1, 2, 3, 4, 5, 6, 7]:
 		var loaded := Farm.from_dict(plots_cat, {"version": version, "brains": 4, "coins": 1, "plots": []})
 		host.expect(loaded != null, "version %d fixture loads" % version)
 		host.expect_near(loaded.brains, 4.0, "version %d keeps brains" % version)
@@ -595,10 +596,10 @@ static func _test_playtest(host) -> void:
 	var fresh := FarmState.new()
 	Tutorial.prepare_new(fresh)
 	host.expect(Tutorial.active(fresh), "a new game starts the guided tutorial")
-	host.expect(str(Tutorial.current(fresh).get("id", "")) == "welcome", "the first step is the farm")
-	host.expect(not Tutorial.on_event(fresh, "plot_ripe"), "the welcome step ignores a ripe plot")
-	host.expect(Tutorial.on_event(fresh, "acknowledge"), "the welcome step advances on its event")
-	host.expect(fresh.tutorial_step == 1, "acknowledge moves to the grow step")
+	host.expect(str(Tutorial.current(fresh).get("id", "")) == "grow", "the first step is grow")
+	host.expect(not Tutorial.on_event(fresh, "acknowledge"), "grow ignores acknowledge")
+	host.expect(Tutorial.on_event(fresh, "plot_ripe"), "grow advances on plot_ripe")
+	host.expect(fresh.tutorial_step == 1, "plot_ripe moves to scoop")
 	Tutorial.back(fresh)
 	host.expect(fresh.tutorial_step == 0, "back returns to the previous step")
 	host.expect(not Tutorial.skip(fresh), "the first run has no skip")
@@ -647,8 +648,8 @@ static func _test_tutorial(host) -> void:
 	var state := Farm.new_game(cat)
 	host.expect(not Tutorial.system_visible(state, "raid"), "raid stays hidden until its step")
 	host.expect(not Tutorial.system_visible(state, "crew"), "crew stays hidden until its step")
-	host.expect(not Tutorial.system_visible(state, "lab"), "lab stays hidden until its step")
-	host.expect(not Tutorial.system_visible(state, "rebirth"), "rebirth stays hidden until its step")
+	host.expect(not Tutorial.system_visible(state, "lab"), "lab stays hidden until rebirth")
+	host.expect(not Tutorial.system_visible(state, "rebirth"), "rebirth stays hidden until its preview step")
 	for step in Tutorial.STEPS:
 		host.expect(str(Tutorial.current(state).get("id", "")) == str(step.get("id", "")), "tutorial is on " + str(step.get("id", "")))
 		var body := str(step.get("body", ""))
@@ -658,10 +659,13 @@ static func _test_tutorial(host) -> void:
 		host.expect(not Tutorial.on_event(state, "not-this-step"), "a different event does not advance " + str(step.get("id", "")))
 		host.expect(Tutorial.on_event(state, str(step.get("event", ""))), "the step event advances " + str(step.get("id", "")))
 	host.expect(state.tutorial_done, "the last step finishes the tutorial")
-	host.expect(Tutorial.system_visible(state, "raid") and Tutorial.system_visible(state, "lab"), "finished tutorial shows the systems")
+	host.expect(Tutorial.system_visible(state, "raid") and Tutorial.system_visible(state, "crew"), "finished tutorial shows raid and crew")
+	host.expect(not Tutorial.lab_unlocked(state), "lab stays locked before first rebirth")
+	state.rebirths = 1
+	host.expect(Tutorial.lab_unlocked(state), "lab unlocks after first rebirth")
 	var raid_state := Farm.new_game(cat)
 	for i in Tutorial.STEPS.size():
-		if str(Tutorial.STEPS[i].get("id", "")) == "raid_open":
+		if str(Tutorial.STEPS[i].get("id", "")) == "raid_quick":
 			raid_state.tutorial_step = i
 	host.expect(Tutorial.badge_due(raid_state, "raid"), "raid shows a new badge when it appears")
 	host.expect(Tutorial.fresh_tip(raid_state) != "", "a new system has a one-line tip")
@@ -718,6 +722,7 @@ static func _test_tutorial(host) -> void:
 	host.expect(lab_text.contains("Sleepy Russet") and lab_text.contains("Lost on rebirth."), "lab info names the crop and the rebirth rule")
 	var mini := Farm.new_game(cat)
 	mini.tutorial_done = true
+	mini.rebirths = 1
 	mini.brains = 500.0
 	mini.coins = 500.0
 	Tutorial.consider_mini(cat, mini)
@@ -731,6 +736,7 @@ static func _test_tutorial(host) -> void:
 	host.expect(not Tutorial.skip(mini), "a first-run mini cannot be skipped")
 	var broke := Farm.new_game(cat)
 	broke.tutorial_done = true
+	broke.rebirths = 1
 	broke.brains = 0.0
 	broke.coins = 0.0
 	Tutorial.consider_mini(cat, broke)

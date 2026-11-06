@@ -21,6 +21,9 @@ func open(next_catalog: Catalog, next_state: FarmState, next_settings: GameSetti
 		_build()
 	visible = true
 	_note.text = ""
+	if Workers.count(state, "harvest") > 0:
+		_note.text = "Scoop becomes automatic."
+		_note.visible = true
 	if _title != null:
 		ShellTheme.style_panel_header(_title)
 	_fill()

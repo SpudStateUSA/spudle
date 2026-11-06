@@ -48,3 +48,5 @@ Each feature file starts with an H1 and one paragraph. Then four H2 sections, in
 - [Regions](./regions.md) covers the salt fen and cinder terrace locks on the raid list.
 - [Hero rig](./rig.md) covers the cutout hero idling on the farm and walking in a fight.
 - [Art kit](./art.md) covers the shared Theme, title logo, plot sheets, and hero body paths.
+
+Milestone 7 (clarity / pacing) adds **gated bottom nav** until tutorial beats unlock Crew, Raid, Lab, and Rebirth; a **Scoop crew chip** when harvest is staffed; **one-tap Raid** before the first rebirth; a **seven-beat main tutorial** with lab/rebirth minis only after the stated unlocks; and **Esc** opening settings only when no overlay (including battle **results**) is open — see [Farm](./farm.md), [Town raid](./battle.md), [Crew](./workers.md), and [Settings](./settings.md).

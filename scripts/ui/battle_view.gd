@@ -54,7 +54,12 @@ func begin(next_catalog: Catalog, next_settings: GameSettings, next_sim: Diction
 
 
 func showing_results() -> bool:
-	return _results != null and _results.visible
+	# Whole view can be hidden while the results panel still has visible=true; Esc must not stall on that.
+	return visible and _results != null and _results.visible
+
+
+func dismiss_results_overlay() -> void:
+	_set_results_visible(false)
 
 
 func skip() -> void:
@@ -262,6 +267,7 @@ func _build() -> void:
 	dismiss.name = "ResultsDismiss"
 	ShellTheme.paint(dismiss, "primary", "Back to farm")
 	dismiss.pressed.connect(func() -> void:
+		dismiss_results_overlay()
 		visible = false
 		dismissed.emit()
 	)

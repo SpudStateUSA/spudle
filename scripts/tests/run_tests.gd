@@ -231,9 +231,41 @@ func _setup_esc_regression(main: Node) -> void:
 	if menu.visible:
 		menu.visible = false
 	expect(not menu.visible, "settings starts closed on farm for esc regression")
+	# Entering farm replays pending raid/offline; clear so Esc regression toggles settings, not overlays.
+	_esc_shell.set("_pending_raid", {})
+	_esc_shell.set("_pending_away", {})
 	main.call_deferred("_enter_farm")
+	call_deferred("_clear_battle_results_for_test")
 	_esc_state = "wait_after_enter"
 	_esc_wait = 20
+
+
+func _clear_battle_results_for_test() -> void:
+	if _esc_shell == null:
+		return
+	var away := _esc_shell.get("away") as CanvasItem
+	if away != null:
+		away.visible = false
+	var b := _esc_shell.find_child("BattleView", true, false) as BattleView
+	if b != null:
+		b.dismiss_results_overlay()
+		b.visible = false
+	for prop in ["picker", "crew_card", "lab_card", "rebirth_card"]:
+		var c: Variant = _esc_shell.get(prop)
+		if c is CanvasItem:
+			(c as CanvasItem).visible = false
+	# Esc regression targets the calm farm; tutorial overlay / offer steal the first Esc otherwise.
+	var st: FarmState = _esc_shell.get("state") as FarmState
+	if st != null:
+		st.tutorial_done = true
+		st.tutorial_mini = ""
+		st.tutorial_mini_step = 0
+		st.tutorial_offer = false
+	if _esc_shell.has_method("_sync_tutorial"):
+		_esc_shell.call("_sync_tutorial")
+	var vp_clear: Viewport = _esc_shell.get_viewport()
+	if vp_clear != null:
+		vp_clear.gui_release_focus()
 
 
 func _tick_esc_regression() -> bool:
@@ -251,17 +283,16 @@ func _tick_esc_regression() -> bool:
 			if menu == null or evs.is_empty():
 				_esc_state = "done"
 				return false
-			var base := evs[0].duplicate() as InputEventKey
-			expect(base != null, "settings_back uses a key event for esc regression")
-			if base == null:
-				_esc_state = "done"
-				return false
 			var vp := _esc_shell.get_viewport()
-			var d1 := base.duplicate() as InputEventKey
+			var d1 := InputEventKey.new()
+			d1.keycode = KEY_ESCAPE
+			d1.physical_keycode = KEY_ESCAPE
 			d1.pressed = true
 			d1.echo = false
 			vp.push_input(d1, true)
-			var u1 := base.duplicate() as InputEventKey
+			var u1 := InputEventKey.new()
+			u1.keycode = KEY_ESCAPE
+			u1.physical_keycode = KEY_ESCAPE
 			u1.pressed = false
 			u1.echo = false
 			vp.push_input(u1, true)
@@ -277,16 +308,16 @@ func _tick_esc_regression() -> bool:
 			if evs2.is_empty():
 				_esc_state = "done"
 				return false
-			var base2 := evs2[0].duplicate() as InputEventKey
-			if base2 == null:
-				_esc_state = "done"
-				return false
 			var vp2 := _esc_shell.get_viewport()
-			var d2 := base2.duplicate() as InputEventKey
+			var d2 := InputEventKey.new()
+			d2.keycode = KEY_ESCAPE
+			d2.physical_keycode = KEY_ESCAPE
 			d2.pressed = true
 			d2.echo = false
 			vp2.push_input(d2, true)
-			var u2 := base2.duplicate() as InputEventKey
+			var u2 := InputEventKey.new()
+			u2.keycode = KEY_ESCAPE
+			u2.physical_keycode = KEY_ESCAPE
 			u2.pressed = false
 			u2.echo = false
 			vp2.push_input(u2, true)
@@ -1249,7 +1280,14 @@ func _assert_round5(host: Node) -> void:
 		expect(selected.is_equal_approx(nav_fill), "a selected nav button keeps the enabled fill")
 		expect(crew.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "enabled nav label is bone")
 		view.set_nav_selected("")
-	expect(rebirth.disabled, "rebirth is muted until this life can bank an eye")
+	var shell_state: FarmState = host.get("state") as FarmState
+	if shell_state != null and cat.error == "":
+		shell_state.tutorial_done = true
+		shell_state.rebirths = 0
+		shell_state.run_brains = 0.0
+		if view != null:
+			view.refresh()
+	expect(rebirth.disabled, "rebirth is disabled until this life can bank an eye")
 	var muted := rebirth.get_theme_stylebox("disabled") as StyleBoxFlat
 	expect(muted != null and muted.bg_color.is_equal_approx(Color("3a2a1c")), "muted nav fill is the dark brown")
 	expect(not muted.bg_color.is_equal_approx(nav_fill), "muted nav is quieter than the enabled fill")

@@ -33,6 +33,17 @@ static func town_by_id(catalog: Catalog, town_id: String) -> Dictionary:
 	return {}
 
 
+static func first_unlocked_town_id(catalog: Catalog, state: FarmState) -> String:
+	if catalog == null or state == null:
+		return ""
+	for town in catalog.towns:
+		if typeof(town) != TYPE_DICTIONARY:
+			continue
+		if town_unlocked(catalog, state, town):
+			return str(town.get("id", ""))
+	return ""
+
+
 static func town_unlocked(catalog: Catalog, state: FarmState, town: Dictionary) -> bool:
 	if not _has_battle(catalog) or town.is_empty():
 		return false
@@ -196,6 +207,10 @@ static func _playable_combat(catalog: Catalog, type_id: String) -> bool:
 			continue
 		return bool(row.get("playable", false)) and typeof(row.get("combat", null)) == TYPE_DICTIONARY
 	return false
+
+
+static func auto_squad(catalog: Catalog, state: FarmState) -> Dictionary:
+	return _auto_squad(catalog, state)
 
 
 static func _auto_squad(catalog: Catalog, state: FarmState) -> Dictionary:

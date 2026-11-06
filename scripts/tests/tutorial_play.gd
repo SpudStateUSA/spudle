@@ -42,6 +42,8 @@ func tick(delta: float) -> bool:
 		return true
 	if _click_title():
 		return false
+	if _dismiss_tutorial_offer():
+		return false
 	if _click_offer():
 		return false
 	var state: FarmState = shell.get("state")
@@ -79,7 +81,6 @@ func _boot() -> void:
 func _finish_phase(state: FarmState) -> bool:
 	if phase == "fresh":
 		_expect_seen(Tutorial.STEPS)
-		_expect_seen(Tutorial.LAB_STEPS)
 		expect.call(grow_ms >= 0 and grow_ms < 3000, "step 2 completes within 3s on a fresh save (%d ms)" % grow_ms)
 		if failed:
 			return true
@@ -87,9 +88,7 @@ func _finish_phase(state: FarmState) -> bool:
 		phase = "progress"
 		switching = true
 		return false
-	_expect_seen(Tutorial.STEPS)
-	_expect_seen(Tutorial.LAB_STEPS)
-	_expect_seen(Tutorial.REBIRTH_STEPS)
+	# Progress = migrated save: main tutorial already finished; optional minis are offered separately.
 	expect.call(not state.tutorial_offer, "the progressed run answers the tutorial offer")
 	_drop_shell()
 	return true
@@ -103,7 +102,7 @@ func _drop_shell() -> void:
 func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 	var id := str(step.get("id", ""))
 	var event_name := str(step.get("event", ""))
-	if id == "scoop_one" and not seen.has("grow"):
+	if id == "scoop_all" and not seen.has("grow"):
 		seen["grow"] = true
 		if phase == "fresh" and grow_ms < 0:
 			grow_ms = 0
@@ -200,6 +199,21 @@ func _click_title() -> bool:
 	return true
 
 
+func _dismiss_tutorial_offer() -> bool:
+	# Migrated saves get `tutorial_offer` and a blocking dialog before minis; progress run declines it.
+	if phase != "progress":
+		return false
+	var not_now := shell.find_child("NotNow", true, false) as Control
+	if not_now == null or not not_now.is_visible_in_tree():
+		return false
+	var now := Time.get_ticks_msec()
+	if now - last_click < 400:
+		return true
+	last_click = now
+	_click(not_now)
+	return true
+
+
 func _click_offer() -> bool:
 	var take := shell.find_child("TakeTutorial", true, false) as Control
 	if take == null or not take.is_visible_in_tree():
@@ -248,7 +262,8 @@ func _phase_done(state: FarmState) -> bool:
 	if not state.tutorial_done or state.tutorial_mini != "":
 		return false
 	if phase == "fresh":
-		return state.lab_tutorial_done
+		# Seven-beat main tutorial only; lab/rebirth minis unlock after first rebirth.
+		return true
 	return state.lab_tutorial_done and state.rebirth_tutorial_done and not state.tutorial_offer
 
 

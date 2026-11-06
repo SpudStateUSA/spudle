@@ -294,6 +294,31 @@ func _notification(what: int) -> void:
 			SettingsApply.apply_audio(settings, true)
 
 
+func _handle_settings_back() -> void:
+	if menu != null and menu.visible:
+		return
+	if battle != null and battle.showing_results():
+		_on_results_dismiss()
+	elif picker != null and picker.visible:
+		picker.visible = false
+	elif _battle_running():
+		paused = not paused
+		view.set_status("The dirt is paused." if paused else "The dirt is moving again.")
+	elif rebirth_card != null and rebirth_card.visible:
+		rebirth_card.visible = false
+	elif lab_card != null and lab_card.visible:
+		lab_card.visible = false
+	elif crew_card != null and crew_card.visible:
+		crew_card.visible = false
+	elif notice.visible:
+		notice.visible = false
+	elif confirm.visible:
+		confirm.visible = false
+		pending_buy = ""
+	else:
+		_toggle_settings()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if settings == null or menu == null:
 		return
@@ -301,26 +326,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pause_input(event)
 		return
 	if event.is_action_pressed("settings_back"):
-		if battle != null and battle.showing_results():
-			_on_results_dismiss()
-		elif picker != null and picker.visible:
-			picker.visible = false
-		elif _battle_running():
-			paused = not paused
-			view.set_status("The dirt is paused." if paused else "The dirt is moving again.")
-		elif rebirth_card != null and rebirth_card.visible:
-			rebirth_card.visible = false
-		elif lab_card != null and lab_card.visible:
-			lab_card.visible = false
-		elif crew_card != null and crew_card.visible:
-			crew_card.visible = false
-		elif notice.visible:
-			notice.visible = false
-		elif confirm.visible:
-			confirm.visible = false
-			pending_buy = ""
-		else:
-			_toggle_settings()
+		_handle_settings_back()
 		return
 	if event.is_action_pressed("collect_all"):
 		if _tutorial_allows("scooped_all"):
@@ -328,10 +334,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("open_upgrades"):
 		view.set_status("The shop is the row of questionable improvements.")
 	elif event.is_action_pressed("open_mutation_lab"):
-		if _tutorial_allows("lab_opened"):
+		if Tutorial.lab_unlocked(state) and _tutorial_allows("lab_opened"):
 			_open_lab()
 	elif event.is_action_pressed("open_workers"):
-		if _tutorial_allows("crew_opened") or _tutorial_allows("crew_assigned"):
+		if _tutorial_allows("crew_assigned"):
 			_open_crew()
 	elif event.is_action_pressed("open_buildings"):
 		_show_notice("The outbuildings are boarded up.")
@@ -428,11 +434,24 @@ func _on_raid_button() -> void:
 		lab_card.visible = false
 	if rebirth_card != null:
 		rebirth_card.visible = false
+	if state.rebirths < 1:
+		_set_nav("raid")
+		var town_id := Raid.first_unlocked_town_id(catalog, state)
+		if town_id == "":
+			view.set_status("No town is ready yet.")
+			return
+		var squad := Raid.auto_squad(catalog, state)
+		if squad.is_empty():
+			view.set_status("The pile is empty. Scoop a few more.")
+			return
+		_cue(SoundTable.PANEL)
+		Tutorial.ack_badge(state, "raid")
+		_on_march(town_id, squad)
+		return
 	picker.open(catalog, state, settings)
 	_set_nav("raid")
 	_cue(SoundTable.PANEL)
 	Tutorial.ack_badge(state, "raid")
-	_note_tutorial("raid_opened")
 
 
 func _on_battle_key() -> void:
@@ -474,7 +493,7 @@ func pose_battle_shot() -> void:
 		var id := str(row.get("id", ""))
 		if int(state.army.get(id, 0)) < size:
 			state.army[id] = size
-	var squad: Dictionary = Raid._auto_squad(catalog, state)
+	var squad: Dictionary = Raid.auto_squad(catalog, state)
 	var begun := Raid.begin_raid(catalog, state, "grubhollow", squad)
 	if not bool(begun.ok):
 		return
@@ -546,7 +565,7 @@ func pose_tutorial(step_id: String) -> void:
 			state.run_brains = maxf(state.run_brains, 20000.0)
 			state.tutorial_mini_step = 0 if step_id == "rebirth_open" else 1
 	state.tutorial_setup = ""
-	if step_id.begins_with("raid") or step_id == "huddle" or step_id == "results":
+	if step_id.begins_with("raid") or step_id == "results" or step_id == "raid_quick":
 		_arm_raid()
 	if step_id == "crew_assign" or step_id == "scoop_chip":
 		state.army["shambler_russet"] = maxi(int(state.army.get("shambler_russet", 0)), 4)
@@ -555,13 +574,13 @@ func pose_tutorial(step_id: String) -> void:
 		var plot: Dictionary = state.plots[0]
 		plot["elapsed"] = Farm.grow_duration(catalog, state, str(plot.get("crop_id", ""))) * 0.45
 		state.plots[0] = plot
-	if step_id == "scoop_one" and not state.plots.is_empty():
+	if (step_id == "scoop_all" or step_id == "scoop_one") and not state.plots.is_empty():
 		var ripe: Dictionary = state.plots[0]
 		ripe["elapsed"] = Farm.grow_duration(catalog, state, str(ripe.get("crop_id", "")))
 		state.plots[0] = ripe
 	if step_id == "crew_assign":
 		_open_crew()
-	elif step_id == "raid_town" or step_id == "raid_fighter" or step_id == "raid_march":
+	elif step_id == "raid_quick" or step_id == "raid_town" or step_id == "raid_fighter" or step_id == "raid_march":
 		_on_raid_button()
 		if step_id == "raid_march" and picker != null:
 			picker._change("shambler_russet", 1)
@@ -962,6 +981,7 @@ func _on_lab_changed() -> void:
 
 func _on_results_dismiss() -> void:
 	if battle != null:
+		battle.dismiss_results_overlay()
 		battle.visible = false
 	if state == null:
 		return
@@ -990,7 +1010,6 @@ func _open_crew() -> void:
 	_set_nav("crew")
 	_cue(SoundTable.PANEL)
 	Tutorial.ack_badge(state, "crew")
-	_note_tutorial("crew_opened")
 
 
 func _open_rebirth() -> void:
@@ -1013,6 +1032,9 @@ func _open_rebirth() -> void:
 
 func _open_lab() -> void:
 	if lab_card == null or catalog == null or state == null:
+		return
+	if not Tutorial.lab_unlocked(state):
+		view.set_status("The lab opens after your first rebirth.")
 		return
 	if picker != null:
 		picker.visible = false
