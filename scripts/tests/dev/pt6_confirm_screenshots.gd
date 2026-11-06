@@ -38,19 +38,11 @@ func _process(_delta: float) -> bool:
 			_phase = "after_farm"
 			_wait = 25
 		"after_farm":
-			var cat: Catalog = _main.get("catalog")
-			var state: FarmState = _main.get("state")
-			var settings: GameSettings = _main.get("settings")
-			if cat == null or state == null or settings == null:
-				push_error("PT6_CONFIRM missing catalog/state/settings")
+			if not _main.has_method("pose_spend_confirm"):
+				push_error("PT6_CONFIRM missing pose_spend_confirm")
 				quit(1)
 				return true
-			state.tutorial_done = true
-			settings.confirm_large_spend = true
-			settings.large_spend_threshold = 1.0
-			state.brains = 1.0e15
-			state.coins = 1.0e15
-			_main.call("_on_buy", "extra_plot")
+			_main.call("pose_spend_confirm")
 			_phase = "shot"
 			_wait = 8
 		"shot":

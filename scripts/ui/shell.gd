@@ -541,6 +541,8 @@ func pose_tutorial(step_id: String) -> void:
 		view.dismiss_upgrade_info()
 	if menu != null:
 		menu.visible = false
+	Tutorial.reset_shot(state)
+	_tutorial_pulse_key = ""
 	Tutorial.prepare_new(state)
 	var placed := false
 	for i in Tutorial.STEPS.size():
@@ -570,10 +572,6 @@ func pose_tutorial(step_id: String) -> void:
 	if step_id == "crew_assign" or step_id == "scoop_chip":
 		state.army["shambler_russet"] = maxi(int(state.army.get("shambler_russet", 0)), 4)
 	_apply_tutorial_setup()
-	if step_id == "grow" and not state.plots.is_empty():
-		var plot: Dictionary = state.plots[0]
-		plot["elapsed"] = Farm.grow_duration(catalog, state, str(plot.get("crop_id", ""))) * 0.45
-		state.plots[0] = plot
 	if (step_id == "scoop_all" or step_id == "scoop_one") and not state.plots.is_empty():
 		var ripe: Dictionary = state.plots[0]
 		ripe["elapsed"] = Farm.grow_duration(catalog, state, str(ripe.get("crop_id", "")))
@@ -648,12 +646,22 @@ func pose_gated_nav() -> void:
 	if menu != null:
 		menu.visible = false
 	view.dismiss_upgrade_info()
+	if guide != null:
+		guide.hide_mark()
 	Tutorial.prepare_new(state)
 	state.tutorial_step = 0
 	state.tutorial_done = false
+	state.grown = 0
+	state.brains = 0.0
+	state.coins = 0.0
+	if offer != null:
+		offer.visible = false
+	_offer_open = false
 	view.set_nav_selected("")
 	view.refresh()
 	_sync_tutorial()
+	if guide != null:
+		guide.hide_mark()
 
 
 func pose_offline_welcome() -> void:
@@ -662,6 +670,14 @@ func pose_offline_welcome() -> void:
 	_hide_cards()
 	if menu != null:
 		menu.visible = false
+	if guide != null:
+		guide.hide_mark()
+	Tutorial.reset_shot(state)
+	state.tutorial_done = true
+	state.tutorial_step = Tutorial.STEPS.size()
+	state.lab_tutorial_done = true
+	state.rebirth_tutorial_done = true
+	_sync_tutorial()
 	if guide != null:
 		guide.hide_mark()
 	_show_away({
@@ -678,6 +694,7 @@ func pose_scoop_chip() -> void:
 		return
 	_hide_cards()
 	view.dismiss_upgrade_info()
+	Tutorial.reset_shot(state)
 	Tutorial.finish(state)
 	for system in Tutorial.SYSTEMS:
 		Tutorial.ack_badge(state, system)
@@ -702,6 +719,31 @@ func _hide_cards() -> void:
 		rebirth_card.visible = false
 	if battle != null:
 		battle.visible = false
+
+
+## Spend-confirm modal for proof shots (icon + effect line; cost is in the effect string).
+func pose_spend_confirm() -> void:
+	if state == null or catalog == null or view == null or settings == null:
+		return
+	_hide_cards()
+	if menu != null:
+		menu.visible = false
+	if guide != null:
+		guide.hide_mark()
+	Tutorial.reset_shot(state)
+	state.tutorial_done = true
+	state.tutorial_mini = ""
+	if away != null:
+		away.visible = false
+	if confirm != null:
+		confirm.visible = false
+	settings.confirm_large_spend = true
+	settings.large_spend_threshold = 1.0
+	state.brains = 1.0e15
+	state.coins = 1.0e15
+	view.refresh()
+	_sync_tutorial()
+	_on_buy("extra_plot")
 
 
 func pose_ready_crop() -> void:

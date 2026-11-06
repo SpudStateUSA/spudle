@@ -23,7 +23,7 @@
 
 - Catalog-wide non-empty effect line + **icon resource exists** (UpgradeConfirm path): `scripts/tests/suites/meta_tests.gd`.
 - Shell: one-line body `"%s. %s" % [effect, cost]` with `confirm_cost` hidden; icon loaded only if `ResourceLoader.exists(path)` (`scripts/ui/shell.gd`).
-- Screenshots: `pt6-spend-confirm-1280x720.png`, `pt6-spend-confirm-1920x1080.png`, `pt6-spend-confirm-2560x1440.png` (`res://scripts/tests/dev/pt6_confirm_screenshots.gd` under `xvfb-run` / `scripts/tests/dev/run_with_xvfb.sh`).
+- Screenshots: `pt6-spend-confirm-1280x720.png`, `pt6-spend-confirm-1920x1080.png`, `pt6-spend-confirm-2560x1440.png` (`res://scripts/tests/dev/pt6_confirm_screenshots.gd` → `Shell.pose_spend_confirm()` under `scripts/tests/dev/run_with_xvfb.sh`).
 
 ## Export smoke
 

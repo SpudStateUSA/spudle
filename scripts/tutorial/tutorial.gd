@@ -122,6 +122,17 @@ static func prepare_new(state: FarmState) -> void:
 	state.tutorial_sim_hold = false
 
 
+## Clears transient tutorial UI (offer + setup id) so screenshot poses match the intended step.
+static func reset_shot(state: FarmState) -> void:
+	if state == null:
+		return
+	state.tutorial_offer = false
+	state.tutorial_setup = ""
+	state.tutorial_mini = ""
+	state.tutorial_mini_step = 0
+	state.tutorial_focus = ""
+
+
 static func migrate(state: FarmState, data: Dictionary) -> void:
 	var saved := int(data.get("tutorial_version", 0))
 	if saved < VERSION:

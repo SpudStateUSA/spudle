@@ -2,8 +2,8 @@
 
 Subsystems touched (dependency order):
 
-1. **Tutorial** — `scripts/tutorial/tutorial.gd`: v3 seven-beat flow; `nav_unlocked` vs `system_visible` / `nav_interactive`; lab after first rebirth; migration.
-2. **Shell** — `scripts/ui/shell.gd`: quick raid for `rebirths < 1`; lab gate; `_handle_settings_back`; battle dismiss sync; `pose_tutorial` (raid_quick no auto-march for screenshots); `pose_gated_nav`, `pose_offline_welcome`.
+1. **Tutorial** — `scripts/tutorial/tutorial.gd`: v3 seven-beat flow; `nav_unlocked` vs `system_visible` / `nav_interactive`; `reset_shot` for screenshot poses; lab after first rebirth; migration.
+2. **Shell** — `scripts/ui/shell.gd`: quick raid for `rebirths < 1`; lab gate; `_handle_settings_back`; battle dismiss sync; `pose_tutorial` (raid_quick no auto-march for screenshots); `pose_gated_nav`, `pose_offline_welcome`, `pose_spend_confirm` (pt6 modal capture).
 3. **Farm view** — `scripts/ui/farm_view.gd`: bottom nav always visible; locked slots muted + lock tooltip; raid keeps fist icon when locked; scoop chip / crew copy.
 4. **Raid** — `scripts/battle/raid.gd`: `first_unlocked_town_id`, `auto_squad`.
 5. **Battle view** — `scripts/ui/battle_view.gd`: `showing_results`, `dismiss_results_overlay`.
