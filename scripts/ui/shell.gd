@@ -69,6 +69,11 @@ func _ready() -> void:
 	SettingsApply.apply_display(settings, get_window())
 	_apply_theme()
 	state = SaveGame.load_or_new(catalog)
+	# PT7-5 proof capture: `capture_pt7_farm_proofs.gd` needs a **starter** plot count (minimum) with no
+	# save bleed; normal runs keep the player save.
+	if OS.get_environment("SPUD_PT7_FARM_PROOF") == "1":
+		# In-memory fresh game only (do not write over a real save during proof runs).
+		state = Farm.new_game(catalog)
 	Tutorial.sync_sim_hold(state)
 	var now := int(Time.get_unix_time_from_system())
 	var report := Farm.resume(catalog, state, now)

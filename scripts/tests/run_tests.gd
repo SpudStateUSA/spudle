@@ -987,6 +987,18 @@ func _assert_iso_hits() -> void:
 	if field != null:
 		field.size = Vector2(1200, 800)
 	view.refresh()
+	var farm_bg_path := "res://assets/farm/farm_background.png"
+	expect(ResourceLoader.exists(farm_bg_path), "farm background resource exists for export")
+	var farm_tex := load(farm_bg_path)
+	expect(farm_tex != null and farm_tex is Texture2D, "farm background loads as Texture2D")
+	if field != null:
+		var farm_bg_rect := field.find_child("FarmBackground", true, false) as TextureRect
+		expect(farm_bg_rect != null and farm_bg_rect.texture != null, "FarmBackground has a texture")
+		if farm_bg_rect != null:
+			expect(
+				farm_bg_rect.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_COVERED,
+				"FarmBackground uses STRETCH_KEEP_ASPECT_COVERED (cover + crop at IsoField; CENTERED is letterbox)"
+			)
 	expect(view.plot_nodes.size() >= 4, "iso field has the starting four plots")
 	for index in view.plot_nodes.size():
 		var plot_node := view.plot_nodes[index] as Control

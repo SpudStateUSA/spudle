@@ -20,17 +20,7 @@ const FIST_TEX := preload("res://assets/ui/icons/glyph_fist_battle.png")
 const FLASK_TEX := preload("res://assets/ui/icons/icon_flask.png")
 const SHIELD_TEX := preload("res://assets/ui/icons/icon_shield.png")
 const LOGO_TEX := preload("res://assets/ui/logo/logo_title.png")
-const FARM_BG_PATH := "res://assets/farm/farm_background.png"
-
-
-static func _farm_background_texture() -> Texture2D:
-	var img := Image.new()
-	if img.load(FARM_BG_PATH) != OK:
-		push_error("FarmView: failed to load " + FARM_BG_PATH)
-		return null
-	if OK != img.generate_mipmaps():
-		push_warning("FarmView: mipmaps unavailable for farm background")
-	return ImageTexture.create_from_image(img)
+const FARM_BG_TEX := preload("res://assets/farm/farm_background.png")
 const SHOP_FADE := 24.0
 const SHOP_ROW := 88.0
 const SHOP_ROW_GAP := 8.0
@@ -102,9 +92,11 @@ var _iso_layout_scale := 1.0
 
 
 ## Background: `res://assets/farm/farm_background.png` is **1672×941** (~16:9). It is drawn in
-## `FarmBackground` (TextureRect) filling `IsoField` with STRETCH_KEEP_ASPECT_CENTERED + EXPAND_IGNORE_SIZE:
-## the texture scales uniformly to cover the field rect; narrower/wider viewports **crop** the sides or
-## top/bottom (no non-uniform stretch). This is **not** native 2560×1440 art — detail is whatever the source provides.
+## `FarmBackground` (TextureRect) filling `IsoField` with `TextureRect.STRETCH_KEEP_ASPECT_COVERED` +
+## `TextureRect.EXPAND_IGNORE_SIZE`: uniform scale so the **whole field is covered**; excess is **cropped**
+## at the `IsoField` edges (`clip_contents` is on) — not letterboxed. (Godot: `STRETCH_KEEP_ASPECT_CENTERED`
+## is **fit inside** / letterbox, not cover — do not confuse the two.)
+## This is **not** native 2560×1440 art — detail is whatever the source provides.
 func setup(next_catalog: Catalog, next_state: FarmState, next_settings: GameSettings) -> void:
 	catalog = next_catalog
 	state = next_state
@@ -331,10 +323,10 @@ func _build() -> void:
 	shake_inner.add_child(field)
 	_farm_bg = TextureRect.new()
 	_farm_bg.name = "FarmBackground"
-	_farm_bg.texture = _farm_background_texture()
+	_farm_bg.texture = FARM_BG_TEX
 	_farm_bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_farm_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_farm_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_farm_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_farm_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_farm_bg.offset_left = 0.0
 	_farm_bg.offset_top = 0.0
