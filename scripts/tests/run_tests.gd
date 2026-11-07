@@ -5,6 +5,7 @@ const SettingsTests = preload("res://scripts/tests/suites/settings_tests.gd")
 const AnimationTests = preload("res://scripts/tests/suites/animation_tests.gd")
 const CombatTests = preload("res://scripts/tests/suites/combat_tests.gd")
 const MetaTests = preload("res://scripts/tests/suites/meta_tests.gd")
+const UserDataTests = preload("res://scripts/tests/suites/user_data_tests.gd")
 const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 
 var passed := 0
@@ -99,6 +100,7 @@ func _process(delta: float) -> bool:
 		opened.visible = false
 	_assert_shell_chrome(_chrome)
 	_assert_round5(_chrome)
+	_assert_spend_confirm_cancel(_chrome)
 	_assert_tutorial_next()
 	_assert_harvest_popup()
 	_assert_farm_plate_resource()
@@ -349,6 +351,7 @@ func _tick_esc_regression() -> bool:
 
 func _run() -> void:
 	EconomyTests.run_all(self)
+	UserDataTests.run_all(self)
 	SettingsTests.run_all(self)
 	AnimationTests.run_all(self)
 	CombatTests.run_all(self)
@@ -509,7 +512,13 @@ func _assert_shell_chrome(main: Node) -> void:
 	expect(title_quit != null and title_quit.text == "Quit game", "title quit says Quit game")
 	expect(main.find_child("TitleMark", true, false) == null, "title does not repeat the name under the logo")
 	var logo := main.find_child("TitleLogo", true, false) as TextureRect
-	expect(logo != null and logo.texture != null and str(logo.texture.resource_path).ends_with("logo_title.png"), "title logo stays")
+	expect(logo != null and not logo.visible, "legacy raster title art is hidden")
+	var wordmark := main.find_child("TitleWordmark", true, false) as Label
+	expect(wordmark != null and wordmark.text == GameTitle.NAME, "title shows the Spudle wordmark")
+	var farm_view := main.find_child("FarmView", true, false) as FarmView
+	if farm_view != null:
+		var farm_title := farm_view.find_child("Title", true, false) as Label
+		expect(farm_title != null and farm_title.text == GameTitle.NAME, "farm HUD wordmark text is Spudle")
 	var wallet := main.find_child("Wallet", true, false) as Label
 	expect(wallet != null and not wallet.visible, "wallet string is not shown")
 	expect(wallet == null or not wallet.is_visible_in_tree(), "wallet is not on the title")
@@ -1345,6 +1354,32 @@ func _assert_tutorial_next() -> void:
 	expect(fallbacks[0] == before_fallback + 1, "Next moves a step with no target")
 	overlay.queue_free()
 	spot.queue_free()
+
+
+func _assert_spend_confirm_cancel(main: Node) -> void:
+	if not main.has_method("_enter_farm"):
+		return
+	main.call("_enter_farm")
+	var catalog: Catalog = main.get("catalog") as Catalog
+	var state: FarmState = main.get("state") as FarmState
+	var settings: GameSettings = main.get("settings") as GameSettings
+	if catalog == null or state == null or settings == null:
+		return
+	Tutorial.finish(state)
+	state.brains = 99999.0
+	state.coins = 99999.0
+	settings.confirm_large_spend = true
+	settings.large_spend_threshold = 0.01
+	var coins_before := state.coins
+	var lv_before := Farm.level(state, "faster_rot")
+	main.call("_on_buy", "faster_rot", 5)
+	var confirm := main.find_child("ConfirmSpend", true, false) as CanvasItem
+	expect(confirm != null and confirm.visible, "large spend opens the confirm dialog")
+	var no := main.find_child("ConfirmNo", true, false) as Button
+	if no != null:
+		no.pressed.emit()
+	expect_near(state.coins, coins_before, "confirm cancel keeps coins")
+	expect(Farm.level(state, "faster_rot") == lv_before, "confirm cancel keeps upgrade level")
 
 
 func _assert_round5(host: Node) -> void:

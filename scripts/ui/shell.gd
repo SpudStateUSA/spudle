@@ -1,5 +1,7 @@
 extends Control
 
+const UserDataCompat = preload("res://scripts/economy/user_data_compat.gd")
+
 var catalog: Catalog
 var state: FarmState
 var settings: GameSettings
@@ -56,6 +58,7 @@ func _ready() -> void:
 		label.position = Vector2(16, 16)
 		add_child(label)
 		return
+	UserDataCompat.migrate_legacy_user_data()
 	settings = GameSettings.load_from()
 	SettingsApply.ensure_buses()
 	SettingsApply.apply_audio(settings, true)
