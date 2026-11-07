@@ -1,6 +1,8 @@
 extends Control
 class_name CrewCard
 
+const CrewInfo = preload("res://scripts/ui/crew_info.gd")
+
 signal closed
 signal changed
 
@@ -9,8 +11,10 @@ var state: FarmState
 var settings: GameSettings
 var _card: Panel
 var _list: VBoxContainer
+var _collection: VBoxContainer
 var _note: Label
 var _title: Label
+var _info_panel: InfoPanel
 
 
 func open(next_catalog: Catalog, next_state: FarmState, next_settings: GameSettings) -> void:
@@ -19,6 +23,10 @@ func open(next_catalog: Catalog, next_state: FarmState, next_settings: GameSetti
 	settings = next_settings
 	if _card == null:
 		_build()
+	if _info_panel == null:
+		_info_panel = InfoPanel.new()
+		_info_panel.name = "CrewInfoPanel"
+		add_child(_info_panel)
 	visible = true
 	_note.text = ""
 	if Workers.count(state, "harvest") > 0:
@@ -80,6 +88,11 @@ func _build() -> void:
 	_list.size_flags_horizontal = SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 0)
 	scroll.add_child(_list)
+	_collection = VBoxContainer.new()
+	_collection.name = "CrewCollection"
+	_collection.size_flags_horizontal = SIZE_EXPAND_FILL
+	_collection.add_theme_constant_override("separation", 4)
+	_list.add_child(_collection)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_END
 	column.add_child(row)
@@ -96,6 +109,10 @@ func _build() -> void:
 func _fill() -> void:
 	for child in _list.get_children():
 		child.queue_free()
+	if _collection != null:
+		for child in _collection.get_children():
+			child.queue_free()
+	_fill_collection()
 	var crop_rows := 0
 	for job_id in catalog.job_order:
 		crop_rows += _crops_for(str(job_id)).size()
@@ -105,9 +122,17 @@ func _fill() -> void:
 		empty.text = "Nothing is in the pile yet. Scoop a ripe spud and it will wait here."
 		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		empty.clip_text = false
-		_list.add_child(empty)
+		_collection.add_child(empty)
 	for job_id in catalog.job_order:
 		var job: Dictionary = catalog.jobs[job_id]
+		var heading_row := HBoxContainer.new()
+		heading_row.name = "CrewDutyRow"
+		heading_row.add_theme_constant_override("separation", 12)
+		heading_row.custom_minimum_size.y = 40
+		heading_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		var icon_path := CrewInfo.job_icon(str(job_id))
+		var badge := InfoPanel.badge(load(icon_path) as Texture2D, "CrewJobIcon")
+		heading_row.add_child(badge)
 		var heading := Label.new()
 		heading.text = "%s  %d/%d" % [str(job.name), Workers.count(state, job_id), int(job.max)]
 		var full := Workers.job_full(catalog, state, str(job_id))
@@ -115,10 +140,12 @@ func _fill() -> void:
 			heading.text += " " + full
 		heading.name = "CrewDuty"
 		heading.theme_type_variation = &""
+		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		ShellTheme.style_body(heading, 18, true, ShellTheme.INK)
-		heading.custom_minimum_size.y = 40
 		heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_list.add_child(heading)
+		heading.tooltip_text = CrewInfo.job_help(str(job_id)) if settings != null and settings.tooltips else ""
+		heading_row.add_child(heading)
+		_list.add_child(heading_row)
 		for crop_id in _crops_for(str(job_id)):
 			var crop_row := _crop_row(str(job_id), crop_id)
 			_list.add_child(crop_row)
@@ -170,12 +197,19 @@ func _crop_row(job_id: String, crop_id: String) -> Control:
 	var raw = state.crew.get(job_id, null)
 	if typeof(raw) == TYPE_DICTIONARY:
 		on_job = int(raw.get(crop_id, 0))
+	var tally := CrewInfo.tally(state, crop_id)
 	var name_label := Label.new()
 	name_label.name = "CrewCropLabel"
-	name_label.text = "%s  Pile %d" % [str(crop.name), int(state.army.get(crop_id, 0))]
+	name_label.text = "%s  pile %d  assigned %d  out %d" % [
+		str(crop.name),
+		int(tally.pile),
+		int(tally.assigned),
+		int(tally.deployed),
+	]
 	name_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ShellTheme.style_body(name_label, 18, true, ShellTheme.INK)
+	name_label.tooltip_text = CrewInfo.crop_rarity_line(catalog, crop_id) if settings != null and settings.tooltips else ""
 	row.add_child(name_label)
 	var step := HBoxContainer.new()
 	step.add_theme_constant_override("separation", 8)
@@ -208,6 +242,43 @@ func _crop_row(job_id: String, crop_id: String) -> Control:
 
 func _fit_step(button: Button) -> void:
 	ShellTheme.style_stepper(button)
+
+
+func _fill_collection() -> void:
+	if _collection == null or catalog == null or state == null:
+		return
+	var head := Label.new()
+	head.name = "CrewCollectionHeader"
+	head.text = "Collection"
+	ShellTheme.style_body(head, 18, true, Color("ffe14d"))
+	_collection.add_child(head)
+	var rows := CrewInfo.collection_rows(catalog, state)
+	if rows.is_empty():
+		var empty := Label.new()
+		empty.theme_type_variation = "LockLine"
+		empty.text = "Scoop spuds to fill the pile. Unlocked crops appear here."
+		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_collection.add_child(empty)
+		return
+	for row in rows:
+		if typeof(row) != TYPE_DICTIONARY:
+			continue
+		var entry: Dictionary = row
+		var t: Dictionary = entry.tally
+		var line := Label.new()
+		line.name = "CrewCollectionRow"
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.text = "%s (%s) — owned %d · pile %d · jobs %d · raid %d" % [
+			str(entry.name),
+			str(entry.rarity).capitalize(),
+			int(t.total),
+			int(t.pile),
+			int(t.assigned),
+			int(t.deployed),
+		]
+		ShellTheme.style_body(line, 16, false, ShellTheme.INK)
+		line.tooltip_text = str(entry.help) if settings != null and settings.tooltips else ""
+		_collection.add_child(line)
 
 
 func _assign(job_id: String, crop_id: String, delta: int) -> void:

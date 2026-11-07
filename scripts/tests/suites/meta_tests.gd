@@ -2,6 +2,8 @@ extends RefCounted
 
 class_name MetaTests
 
+const CrewInfo = preload("res://scripts/ui/crew_info.gd")
+
 static func _test_crew_and_lab(host) -> void:
 	var plain: Catalog = host.fixture()
 	host.expect(str(plain.crops["spud_a"].rarity) == "common", "omitted rarity defaults to common")
@@ -533,8 +535,8 @@ static func _test_critic_ui(host) -> void:
 	host.expect(blob.contains("Scoop duty"), "scoop duty heading is present")
 	host.expect(blob.contains("Seed duty"), "seed duty heading is present")
 	host.expect(blob.find("Scoop duty.") < 0, "job headings have no period after the name")
-	host.expect(blob.contains("Shambler Russet  Pile 2"), "crop rows drop the trailing period")
-	host.expect(blob.find("Pile 2.") < 0, "crop rows have no trailing period")
+	host.expect(blob.contains("pile 2"), "crew crop rows show pile counts")
+	host.expect(blob.contains("assigned"), "crew crop rows show assignment counts")
 	var crew_title_label: Label = null
 	for node in crew.find_children("*", "Label", true, false):
 		var label := node as Label
@@ -777,6 +779,22 @@ static func _test_tutorial(host) -> void:
 	host.expect(Tutorial.skip_allowed(taking), "the replay can be skipped")
 
 
+static func _test_crew_collection(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	state.army["shambler_russet"] = 3
+	var raw: Dictionary = {"shambler_russet": 1}
+	state.crew["harvest"] = raw
+	var rows := CrewInfo.collection_rows(cat, state)
+	host.expect(rows.size() >= 1, "collection lists owned spuds")
+	var line: Dictionary = rows[0]
+	var t: Dictionary = line.tally
+	host.expect(int(t.pile) == 3 and int(t.assigned) == 1, "collection tally splits pile and jobs")
+	host.expect(str(line.help).contains("Rarity"), "collection explains rarity effects")
+
+
 static func _test_tutorial_sim_hold(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	host.expect(cat.error == "", "sim hold catalog loads")
@@ -819,3 +837,4 @@ static func run_all(host) -> void:
 	_test_playtest(host)
 	_test_tutorial(host)
 	_test_tutorial_sim_hold(host)
+	_test_crew_collection(host)
