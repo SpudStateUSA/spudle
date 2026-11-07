@@ -15,6 +15,13 @@ static func hover_for_tooltip(control: Control) -> void:
 	control.mouse_entered.emit()
 
 
+static func focus_for_tooltip(control: Control) -> void:
+	if control == null or not control.is_visible_in_tree():
+		return
+	hover_for_tooltip(control)
+	control.grab_focus()
+
+
 static func shoot_png(root: Window, out_dir: String, name: String) -> int:
 	var tex := root.get_texture()
 	var image := tex.get_image() if tex != null else null

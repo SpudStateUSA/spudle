@@ -2,6 +2,7 @@ extends Control
 class_name CrewCard
 
 const CrewInfo = preload("res://scripts/ui/crew_info.gd")
+const TooltipWrap = preload("res://scripts/ui/tooltip_wrap.gd")
 
 signal closed
 signal changed
@@ -145,7 +146,11 @@ func _fill() -> void:
 		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		ShellTheme.style_body(heading, 18, true, ShellTheme.INK)
 		heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		heading.tooltip_text = CrewInfo.job_help(str(job_id)) if settings != null and settings.tooltips else ""
+		if settings != null and settings.tooltips:
+			heading.tooltip_text = CrewInfo.job_help(str(job_id))
+			TooltipWrap.bind(heading)
+		else:
+			heading.tooltip_text = ""
 		heading_row.add_child(heading)
 		_list.add_child(heading_row)
 		for crop_id in _crops_for(str(job_id)):
@@ -211,7 +216,11 @@ func _crop_row(job_id: String, crop_id: String) -> Control:
 	name_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ShellTheme.style_body(name_label, 18, true, ShellTheme.INK)
-	name_label.tooltip_text = CrewInfo.crop_rarity_line(catalog, crop_id) if settings != null and settings.tooltips else ""
+	if settings != null and settings.tooltips:
+		name_label.tooltip_text = CrewInfo.crop_rarity_line(catalog, crop_id)
+		TooltipWrap.bind(name_label)
+	else:
+		name_label.tooltip_text = ""
 	row.add_child(name_label)
 	var step := HBoxContainer.new()
 	step.add_theme_constant_override("separation", 8)
@@ -285,7 +294,11 @@ func _fill_collection() -> void:
 			int(t.deployed),
 		]
 		ShellTheme.style_body(line, 16, false, ShellTheme.INK)
-		line.tooltip_text = str(entry.help) if settings != null and settings.tooltips else ""
+		if settings != null and settings.tooltips:
+			line.tooltip_text = str(entry.help)
+			TooltipWrap.bind(line)
+		else:
+			line.tooltip_text = ""
 		_collection.add_child(line)
 
 
