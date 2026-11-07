@@ -103,6 +103,7 @@ func _process(delta: float) -> bool:
 	_assert_harvest_popup()
 	_assert_farm_plate_resource()
 	_assert_iso_hits()
+	_assert_raid_return_chip()
 	if _pending_shop != null:
 		_assert_shop_layout_viewport(_pending_shop)
 		_pending_shop.queue_free()
@@ -1028,6 +1029,41 @@ func _assert_iso_hits() -> void:
 			var other := view.plot_nodes[other_index] as Control
 			var other_local: Vector2 = other.get_global_transform().affine_inverse() * point
 			expect(not bool(other.call("_has_point", other_local)), "plot %d potato center is not on plot %d" % [index, other_index])
+	view.queue_free()
+
+
+func _assert_raid_return_chip() -> void:
+	var shipped := Catalog.load_dir("res://data")
+	expect(shipped.error == "", "raid chip catalog loads")
+	if shipped.error != "":
+		return
+	var farm := Farm.new_game(shipped)
+	var view := FarmView.new()
+	root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1920, 1080)
+	view.setup(shipped, farm, GameSettings.defaults())
+	var field := view.find_child("IsoField", true, false) as Control
+	if field != null:
+		field.size = Vector2(1200, 800)
+	var chip := view.find_child("RaidReturnChip", true, false) as Button
+	expect(chip != null, "RaidReturnChip exists beside raid nav")
+	if chip == null:
+		view.queue_free()
+		return
+	farm.raid_wait = 0.0
+	view.refresh()
+	expect(not chip.visible, "raid chip hides when idle")
+	farm.raid_wait = 8.25
+	view.refresh()
+	expect(chip.visible, "raid chip shows during walk home")
+	expect(chip.text == "Returns in 9s", "raid chip reads state.raid_wait")
+	Farm.advance(shipped, farm, 5.0)
+	view.refresh()
+	expect(chip.visible and chip.text == "Returns in 4s", "raid chip updates as sim advances")
+	Farm.apply_offline(shipped, farm, 10.0)
+	view.refresh()
+	expect(not chip.visible, "raid chip hides after walk home ends")
 	view.queue_free()
 
 

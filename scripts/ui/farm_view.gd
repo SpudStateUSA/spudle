@@ -74,6 +74,7 @@ var info_panel: InfoPanel
 var _pinned_upgrade := ""
 var _rebuilding_shop := false
 var _scoop_chip: Button
+var _raid_chip: Button
 var _nav_tip: Label
 var status_label: Label
 var shop_box: VBoxContainer
@@ -418,6 +419,15 @@ func _build() -> void:
 	raid.add_theme_constant_override("h_separation", 8)
 	raid.pressed.connect(func() -> void: raid_requested.emit())
 	_bar.add_child(raid)
+	_raid_chip = Button.new()
+	_raid_chip.name = "RaidReturnChip"
+	_raid_chip.visible = false
+	_raid_chip.disabled = true
+	_raid_chip.focus_mode = Control.FOCUS_NONE
+	_raid_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raid_chip.tooltip_text = "The squad is still walking home."
+	ShellTheme.paint(_raid_chip, "small", "Returns in 0s", true)
+	_bar.add_child(_raid_chip)
 	var crew := Button.new()
 	crew.name = "CrewButton"
 	crew.text = "Crew"
@@ -1079,6 +1089,15 @@ func _style_nav() -> void:
 		scoop.visible = not covered or teaching_scoop
 	if _scoop_chip != null:
 		_scoop_chip.visible = covered and not teaching_scoop
+	if _raid_chip != null:
+		var wait := 0.0 if state == null else state.raid_wait
+		if wait > 0.0:
+			var chip_text := Raid.walk_home_chip_text(wait)
+			_raid_chip.visible = chip_text != ""
+			if _raid_chip.visible:
+				_raid_chip.text = chip_text
+		else:
+			_raid_chip.visible = false
 	_paint_scoop(scoop, ready)
 	var rebirth_locked := catalog == null or state == null or not Rebirth.preview(catalog, state) >= 1
 	_style_nav_button(raid, "raid", "Spend the pile on a town.")
