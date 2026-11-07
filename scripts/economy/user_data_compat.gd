@@ -7,12 +7,13 @@ class_name UserDataCompat
 
 const LEGACY_PROJECT_DIR := "Spudpocalypse"
 
-const MIGRATE_FILENAMES := [
+const SAVE_FAMILY_FILENAMES := [
 	"spudpocalypse_save.json",
 	"spudpocalypse_save.json.bak",
 	"spudpocalypse_save.json.tmp",
-	"settings.cfg",
 ]
+
+const SETTINGS_FILENAME := "settings.cfg"
 
 
 static func current_user_data_dir() -> String:
@@ -64,7 +65,29 @@ static func migrate_legacy_user_data() -> Dictionary:
 	return migrate_between(legacy_user_data_dir(), current_user_data_dir())
 
 
-## Copy legacy files into [param current_root] only when the destination file is missing.
+static func save_family_present_in(root: String) -> bool:
+	for name in SAVE_FAMILY_FILENAMES:
+		if FileAccess.file_exists(root.path_join(name)):
+			return true
+	return false
+
+
+static func _copy_file(src: String, dst: String, name: String, copied: PackedStringArray, skipped: PackedStringArray, failed: PackedStringArray) -> void:
+	if not FileAccess.file_exists(src):
+		return
+	if FileAccess.file_exists(dst):
+		skipped.append(name)
+		return
+	var err := DirAccess.copy_absolute(src, dst)
+	if err == OK:
+		copied.append(name)
+	else:
+		failed.append(name)
+		push_warning("UserDataCompat: failed to copy %s err=%d from %s" % [name, err, src])
+
+
+## Copy legacy into [param current_root]. Save-json family migrates only when **no** primary/tmp/bak
+## exists under [param current_root]. [param SETTINGS_FILENAME] copies only when that file is missing.
 static func migrate_between(legacy_root: String, current_root: String) -> Dictionary:
 	var copied: PackedStringArray = PackedStringArray()
 	var skipped: PackedStringArray = PackedStringArray()
@@ -74,18 +97,16 @@ static func migrate_between(legacy_root: String, current_root: String) -> Dictio
 	if not DirAccess.dir_exists_absolute(legacy_root):
 		return {"copied": copied, "skipped": skipped, "failed": failed, "legacy_root": legacy_root, "current_root": current_root}
 	DirAccess.make_dir_recursive_absolute(current_root)
-	for name in MIGRATE_FILENAMES:
+	var save_family_present := save_family_present_in(current_root)
+	for name in SAVE_FAMILY_FILENAMES:
 		var src := legacy_root.path_join(name)
 		var dst := current_root.path_join(name)
-		if not FileAccess.file_exists(src):
+		if save_family_present:
+			if FileAccess.file_exists(src):
+				skipped.append(name)
 			continue
-		if FileAccess.file_exists(dst):
-			skipped.append(name)
-			continue
-		var err := DirAccess.copy_absolute(src, dst)
-		if err == OK:
-			copied.append(name)
-		else:
-			failed.append(name)
-			push_warning("UserDataCompat: failed to copy %s err=%d from %s" % [name, err, src])
+		_copy_file(src, dst, name, copied, skipped, failed)
+	var settings_src := legacy_root.path_join(SETTINGS_FILENAME)
+	var settings_dst := current_root.path_join(SETTINGS_FILENAME)
+	_copy_file(settings_src, settings_dst, SETTINGS_FILENAME, copied, skipped, failed)
 	return {"copied": copied, "skipped": skipped, "failed": failed, "legacy_root": legacy_root, "current_root": current_root}

@@ -3,6 +3,7 @@ extends RefCounted
 class_name UserDataTests
 
 const UserDataCompat = preload("res://scripts/economy/user_data_compat.gd")
+const SaveGame = preload("res://scripts/economy/save_game.gd")
 
 
 static func _test_legacy_paths(host) -> void:
@@ -38,6 +39,80 @@ static func _test_migrate_copy_only(host) -> void:
 	host.expect(FileAccess.get_file_as_string(current.path_join(save_name)) == dest_before, "destination save is not overwritten")
 
 
+static func _write_text(path: String, text: String) -> void:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(text)
+		f.close()
+
+
+static func _brains_after_load(host, dest_primary: String) -> float:
+	var cat := Catalog.load_dir("res://data")
+	host.expect(cat.error == "", "startup migrate catalog loads")
+	var data: Variant = SaveGame.read_dict(dest_primary)
+	if data == null:
+		return -1.0
+	var state := Farm.from_dict(cat, data)
+	if state == null:
+		return -1.0
+	return state.brains
+
+
+static func _test_migrate_skips_save_family_when_corrupt_tmp(host) -> void:
+	var root := "/tmp/spudle-mig-tmp-%d" % int(Time.get_unix_time_from_system())
+	var current := root.path_join("current")
+	var legacy := root.path_join("legacy")
+	DirAccess.make_dir_recursive_absolute(current)
+	DirAccess.make_dir_recursive_absolute(legacy)
+	var legacy_save := legacy.path_join("spudpocalypse_save.json")
+	var dest_primary := current.path_join("spudpocalypse_save.json")
+	var dest_tmp := dest_primary + ".tmp"
+	_write_text(dest_tmp, "<<<<corrupt tmp>>>>")
+	_write_text(legacy_save, "{\"version\":8,\"brains\":99.0,\"coins\":0.0}")
+	var mig: Dictionary = UserDataCompat.migrate_between(legacy, current)
+	host.expect(not mig.copied.has("spudpocalypse_save.json"), "corrupt tmp blocks legacy primary copy")
+	host.expect(not FileAccess.file_exists(dest_primary), "corrupt tmp leaves destination primary absent")
+	host.expect(mig.skipped.has("spudpocalypse_save.json"), "startup migration skips primary when family present")
+	host.expect(SaveGame.read_dict(dest_primary) == null, "startup load does not invent legacy after blocked migration")
+
+
+static func _test_migrate_skips_save_family_when_corrupt_bak(host) -> void:
+	var root := "/tmp/spudle-mig-bak-%d" % int(Time.get_unix_time_from_system())
+	var current := root.path_join("current")
+	var legacy := root.path_join("legacy")
+	DirAccess.make_dir_recursive_absolute(current)
+	DirAccess.make_dir_recursive_absolute(legacy)
+	var legacy_save := legacy.path_join("spudpocalypse_save.json")
+	var dest_primary := current.path_join("spudpocalypse_save.json")
+	var dest_bak := dest_primary + ".bak"
+	_write_text(dest_bak, "{not-json")
+	_write_text(legacy_save, "{\"version\":8,\"brains\":88.0,\"coins\":0.0}")
+	var mig: Dictionary = UserDataCompat.migrate_between(legacy, current)
+	host.expect(not mig.copied.has("spudpocalypse_save.json"), "corrupt bak blocks legacy primary copy")
+	host.expect(_brains_after_load(host, dest_primary) < 0.0, "startup load stays unreadable without legacy rollback")
+
+
+static func _test_migrate_loads_valid_backup_only(host) -> void:
+	var root := "/tmp/spudle-mig-bakok-%d" % int(Time.get_unix_time_from_system())
+	var current := root.path_join("current")
+	var legacy := root.path_join("legacy")
+	DirAccess.make_dir_recursive_absolute(current)
+	DirAccess.make_dir_recursive_absolute(legacy)
+	var dest_primary := current.path_join("spudpocalypse_save.json")
+	var dest_bak := dest_primary + ".bak"
+	var legacy_save := legacy.path_join("spudpocalypse_save.json")
+	_write_text(dest_bak, "{\"version\":8,\"brains\":55.0,\"coins\":0.0}")
+	_write_text(legacy_save, "{\"version\":8,\"brains\":99.0,\"coins\":0.0}")
+	var mig: Dictionary = UserDataCompat.migrate_between(legacy, current)
+	host.expect(not mig.copied.has("spudpocalypse_save.json"), "valid bak alone blocks legacy primary migration")
+	var brains := _brains_after_load(host, dest_primary)
+	host.expect_near(brains, 55.0, "startup load reads valid destination bak not legacy")
+
+
 static func run_all(host) -> void:
 	_test_legacy_paths(host)
 	_test_migrate_copy_only(host)
+	_test_migrate_skips_save_family_when_corrupt_tmp(host)
+	_test_migrate_skips_save_family_when_corrupt_bak(host)
+	_test_migrate_loads_valid_backup_only(host)
