@@ -21,6 +21,22 @@ static func hover_for_tooltip(control: Control) -> void:
 
 
 ## Spud PT8-4: warp the OS pointer and feed motion through the viewport (no synthetic mouse_entered).
+static func _viewport_override_size(_vp: Viewport) -> Vector2:
+	var w := float(ProjectSettings.get_setting("display/window/size/window_width_override", 1280))
+	var h := float(ProjectSettings.get_setting("display/window/size/window_height_override", 720))
+	return Vector2(maxf(1.0, w), maxf(1.0, h))
+
+
+static func mouse_canvas_position(control: Control) -> Vector2:
+	var vp := control.get_viewport()
+	if vp == null:
+		return Vector2.ZERO
+	var mp := vp.get_mouse_position()
+	var vis := vp.get_visible_rect().size
+	var ovr := _viewport_override_size(vp)
+	return Vector2(mp.x * vis.x / ovr.x, mp.y * vis.y / ovr.y)
+
+
 static func warp_pointer_hover(control: Control) -> void:
 	if control == null or not control.is_visible_in_tree():
 		return
@@ -28,18 +44,27 @@ static func warp_pointer_hover(control: Control) -> void:
 	var vp := control.get_viewport()
 	if vp == null:
 		return
-	var center: Vector2 = control.get_screen_position() + control.size * 0.5
-	var vp_pos: Vector2 = vp.get_screen_transform().affine_inverse() * center
-	vp.warp_mouse(vp_pos)
+	var center := control.get_global_rect().get_center()
+	var vis := vp.get_visible_rect().size
+	var ovr := _viewport_override_size(vp)
+	var win := vp.get_window()
+	var win_ofs := win.position if win != null else Vector2i.ZERO
+	var canvas_mouse := Vector2(center.x * ovr.x / vis.x, center.y * ovr.y / vis.y)
+	var letterbox := Vector2.ZERO
+	if win != null:
+		letterbox = Vector2(
+			maxf(0.0, (float(win.size.x) - vis.x) * 0.5),
+			maxf(0.0, (float(win.size.y) - vis.y) * 0.5)
+		)
+	var screen_mouse := control.get_global_rect().get_center() + letterbox
+	DisplayServer.warp_mouse(Vector2i(int(screen_mouse.x) + win_ofs.x, int(screen_mouse.y) + win_ofs.y))
+	vp.warp_mouse(canvas_mouse)
 	var motion := InputEventMouseMotion.new()
-	motion.position = vp_pos
+	motion.position = canvas_mouse
 	motion.global_position = center
+	motion.velocity = Vector2.ZERO
+	Input.parse_input_event(motion)
 	vp.push_input(motion)
-	if control is RaidNavButton:
-		var raid := control as RaidNavButton
-		raid.sync_hover_tip()
-		if OS.get_environment("SPUD_CAPTURE") == "1" and raid.walk_home_locked and not raid.has_visible_walk_home_tip():
-			raid.show_walk_home_tip_if_locked()
 
 
 static func anchor_tooltip_above(anchor: Control, tip: Control) -> void:
@@ -69,26 +94,14 @@ static func mount_tip_for_shot(win: Window, tip: Control, anchor: Control) -> vo
 	tip._process(0.0)
 
 
-## Visible walk-home strip for proof shots (text from live state.raid_wait at shutter time).
-static func spawn_walk_home_proof_tip(win: Window, anchor: Control, wait_sec: float) -> Control:
-	if win == null or anchor == null:
-		return null
-	var tip := TooltipWrap.panel(Raid.walk_home_tooltip(wait_sec), win.size)
-	win.add_child(tip)
-	tip.top_level = true
-	tip.z_index = 16384
-	tip.show()
-	anchor_tooltip_above(anchor, tip)
-	var vp := anchor.get_viewport()
-	if vp != null:
-		var vis := vp.get_visible_rect()
-		tip.global_position.y = clampf(tip.global_position.y, vis.position.y + 4.0, vis.end.y - tip.size.y - 4.0)
-	return tip
-
-
 static func find_open_tooltip(root_node: Node) -> Control:
 	if root_node == null:
 		return null
+	if root_node is RaidNavButton:
+		var raid := root_node as RaidNavButton
+		var live := raid.get_walk_home_tip_panel()
+		if live != null and live.visible:
+			return live
 	var search_root: Node = root_node.get_tree().root if root_node.get_tree() != null else root_node
 	for node in search_root.find_children("*", "", true, false):
 		if node is WalkHomeTooltipPanel:
@@ -120,6 +133,40 @@ static func shoot_png(root: Window, out_dir: String, name: String) -> int:
 		return ERR_CANT_CREATE
 	var path := out_dir.path_join(name + ".png")
 	return image.save_png(path)
+
+
+## PT8-4: require cream tooltip pixels in the live panel rect on a saved proof PNG.
+static func proof_has_walk_home_band(png_path: String, anchor: Control, min_ink_px: int = 48) -> bool:
+	if anchor == null or not FileAccess.file_exists(png_path):
+		return false
+	var img := Image.load_from_file(png_path)
+	if img == null:
+		return false
+	var band := Rect2i()
+	if anchor is WalkHomeTooltipPanel:
+		band = Rect2i(anchor.get_global_rect())
+	elif anchor is RaidNavButton:
+		var raid := anchor as RaidNavButton
+		var tip := raid.get_walk_home_tip_panel()
+		if tip != null:
+			band = Rect2i(tip.get_global_rect())
+	if band.size.x < 4 or band.size.y < 4:
+		var nav := anchor.get_global_rect() if anchor is Control else Rect2()
+		band = Rect2i(int(nav.position.x) - 8, int(nav.position.y) - 140, int(nav.size.x) + 280, 132)
+	band = band.grow(6)
+	band = band.intersection(Rect2i(Vector2i.ZERO, img.get_size()))
+	if band.size.x < 4 or band.size.y < 4:
+		return false
+	var ink := ShellTheme.INK
+	var hits := 0
+	for y in range(band.position.y, band.end.y):
+		for x in range(band.position.x, band.end.x):
+			var px := img.get_pixel(x, y)
+			if px.is_equal_approx(ink) or (px.r > 0.92 and px.g > 0.9 and px.b > 0.8):
+				hits += 1
+				if hits >= min_ink_px:
+					return true
+	return false
 
 
 static func copy_png(out_dir: String, store_dir: String, filename: String) -> void:

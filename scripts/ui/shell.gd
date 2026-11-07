@@ -639,7 +639,7 @@ func pose_tutorial(step_id: String) -> void:
 		var ripe: Dictionary = state.plots[0]
 		ripe["elapsed"] = Farm.grow_duration(catalog, state, str(ripe.get("crop_id", "")))
 		state.plots[0] = ripe
-	if step_id == "crew_assign":
+	if step_id == "crew_assign" and not capture:
 		_open_crew()
 	elif step_id == "raid_quick":
 		pass

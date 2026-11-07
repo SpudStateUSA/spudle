@@ -116,6 +116,7 @@ func _process(delta: float) -> bool:
 	_assert_raid_walk_home_nav()
 	_assert_raid_walk_home_reload()
 	_assert_raid_walk_home_tutorial_raid_step()
+	_assert_raid_walk_home_results_ready()
 	if _pending_shop != null:
 		_assert_shop_layout_viewport(_pending_shop)
 		_pending_shop.queue_free()
@@ -1207,7 +1208,25 @@ func _assert_raid_walk_home_nav() -> void:
 	expect(live != null, "raid nav builds live walk-home tooltip panel")
 	if live != null:
 		live.queue_free()
-	CaptureUtil.warp_pointer_hover(raid)
+	raid_nav.clear_walk_home_tip()
+	raid_nav._on_mouse_entered()
+	for _hover_tick in 12:
+		raid_nav._process(1.0 / 60.0)
+		var open := raid_nav.get_walk_home_tip_panel()
+		if open != null:
+			open._process(1.0 / 60.0)
+	expect(raid_nav.has_visible_walk_home_tip(), "walk-home live panel on mouse enter")
+	var hover_panel := raid_nav.get_walk_home_tip_panel()
+	expect(hover_panel != null, "walk-home hover panel exists on enter")
+	if hover_panel != null:
+		var hover_lbl: Label = null
+		for child in hover_panel.get_children():
+			if child is Label:
+				hover_lbl = child as Label
+				break
+		expect(hover_lbl != null and hover_lbl.text.contains("Returns in"), "hover panel shows Returns in countdown")
+	raid_nav._on_mouse_exited()
+	expect(not raid_nav.has_visible_walk_home_tip(), "walk-home panel hides on mouse exit")
 	expect(raid.mouse_filter == Control.MOUSE_FILTER_STOP, "raid accepts pointer while walk-home locked")
 	Farm.advance(shipped, farm, 5.0)
 	view.refresh()
@@ -1260,6 +1279,39 @@ func _assert_raid_walk_home_reload() -> void:
 		expect(raid.tooltip_text.contains("Returns in 28s"), "raid tooltip matches remaining walk home after reload")
 	view.queue_free()
 	DirAccess.remove_absolute(path)
+
+
+func _assert_raid_walk_home_results_ready() -> void:
+	var shipped := Catalog.load_dir("res://data")
+	if shipped.error != "":
+		return
+	var farm := Farm.new_game(shipped)
+	Tutorial.finish(farm)
+	farm.raid_wait = 12.0
+	var shell: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(shell)
+	if shell.has_method("apply_window_size"):
+		shell.call("apply_window_size", Vector2i(1920, 1080))
+	shell.call("_enter_farm")
+	var battle: BattleView = shell.find_child("BattleView", true, false) as BattleView
+	var state: FarmState = shell.get("state") as FarmState
+	var catalog: Catalog = shell.get("catalog") as Catalog
+	var settings: GameSettings = shell.get("settings") as GameSettings
+	if state == null or battle == null or catalog == null:
+		shell.queue_free()
+		return
+	battle.catalog = catalog
+	if settings != null:
+		battle.settings = settings
+	state.raid_wait = 12.0
+	expect(state.raid_wait > 0.0, "walk home still active before results")
+	var receipt := {"outcome": "win", "brains": 4.0, "coins": 2.0, "survivors": {}, "fallen": {}, "town_id": "grubhollow"}
+	battle.show_results(receipt)
+	expect(battle.showing_results(), "results overlay can open while squad is walking home")
+	expect(state.raid_wait > 0.0, "walk home timer not cleared by results overlay")
+	battle.dismiss_results_overlay()
+	expect(not battle.showing_results(), "results dismiss returns to farm walk-home state")
+	shell.queue_free()
 
 
 func _assert_raid_walk_home_tutorial_raid_step() -> void:

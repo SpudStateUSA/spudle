@@ -8,9 +8,11 @@ var walk_home_locked := false
 var wait_seconds: Callable = Callable()
 
 var _live_tip: WalkHomeTooltipPanel
+var _hovering := false
 
 
 func _ready() -> void:
+	clip_contents = false
 	mouse_entered.connect(_on_mouse_entered)
 	mouse_exited.connect(_on_mouse_exited)
 
@@ -23,18 +25,20 @@ func _process(_delta: float) -> void:
 	if walk_home_locked:
 		if _pointer_over_raid():
 			_show_live_tip()
-		else:
+		elif not _hovering:
 			_hide_live_tip()
 	if _live_tip != null:
 		_position_live_tip()
 
 
 func _on_mouse_entered() -> void:
+	_hovering = true
 	if walk_home_locked and wait_seconds.is_valid():
 		_show_live_tip()
 
 
 func _on_mouse_exited() -> void:
+	_hovering = false
 	_hide_live_tip()
 
 
@@ -55,6 +59,7 @@ func _show_live_tip() -> void:
 	_live_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_live_tip.z_index = 4096
 	_live_tip.top_level = true
+	_live_tip.visible = true
 	var host: Node = self
 	while host != null and not host is FarmView:
 		host = host.get_parent()
@@ -67,10 +72,9 @@ func _show_live_tip() -> void:
 func _position_live_tip() -> void:
 	if _live_tip == null:
 		return
-	_live_tip.size = _live_tip.get_combined_minimum_size()
-	_live_tip.size = _live_tip.get_combined_minimum_size()
+	_live_tip.reset_size()
 	var rect := get_global_rect()
-	_live_tip.global_position = Vector2(rect.position.x, rect.position.y - _live_tip.size.y - 10.0)
+	_live_tip.global_position = Vector2(rect.position.x + (rect.size.x - _live_tip.size.x) * 0.5, rect.position.y - _live_tip.size.y - 10.0)
 
 
 func _hide_live_tip() -> void:
@@ -90,31 +94,15 @@ func get_walk_home_tip_panel() -> WalkHomeTooltipPanel:
 	return null
 
 
-## Keeps the live panel aligned with the real pointer (capture + headless warp).
-func sync_hover_tip() -> void:
-	if not walk_home_locked:
-		_hide_live_tip()
-		return
-	if _pointer_over_raid():
-		_show_live_tip()
-	else:
-		_hide_live_tip()
-
-
-## After a real pointer warp (PT8 capture); keeps panel visible if hit-test lags at scaled resolutions.
-func show_walk_home_tip_if_locked() -> void:
-	if walk_home_locked and wait_seconds.is_valid():
-		_show_live_tip()
-		_position_live_tip()
-
-
 func clear_walk_home_tip() -> void:
 	_hide_live_tip()
 
 
 func _pointer_over_raid() -> bool:
-	var local := get_local_mouse_position()
-	return Rect2(Vector2.ZERO, size).grow(1.0).has_point(local)
+	var vp := get_viewport()
+	if vp == null:
+		return false
+	return get_global_rect().grow(2.0).has_point(CaptureUtil.mouse_canvas_position(self))
 
 
 func _make_custom_tooltip(for_text: String) -> Control:
