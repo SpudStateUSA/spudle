@@ -43,7 +43,17 @@ static func path_report() -> Dictionary:
 		"user_res_settings": globalized_user_path(GameSettings.PATH),
 		"legacy_user_data_dir": legacy,
 		"legacy_save_path": legacy.path_join("spudpocalypse_save.json"),
+		"windows_user_data_example": "%APPDATA%\\Godot\\app_userdata\\Spudle",
+		"windows_legacy_save_example": "%APPDATA%\\Godot\\app_userdata\\Spudpocalypse\\spudpocalypse_save.json",
 	}
+
+
+static func legacy_save_absolute() -> String:
+	return legacy_user_data_dir().path_join("spudpocalypse_save.json")
+
+
+static func legacy_settings_absolute() -> String:
+	return legacy_user_data_dir().path_join("settings.cfg")
 
 
 static func migrate_legacy_user_data() -> Dictionary:
@@ -58,10 +68,11 @@ static func migrate_legacy_user_data() -> Dictionary:
 static func migrate_between(legacy_root: String, current_root: String) -> Dictionary:
 	var copied: PackedStringArray = PackedStringArray()
 	var skipped: PackedStringArray = PackedStringArray()
+	var failed: PackedStringArray = PackedStringArray()
 	if legacy_root == "" or current_root == "" or legacy_root == current_root:
-		return {"copied": copied, "skipped": skipped, "legacy_root": legacy_root, "current_root": current_root}
+		return {"copied": copied, "skipped": skipped, "failed": failed, "legacy_root": legacy_root, "current_root": current_root}
 	if not DirAccess.dir_exists_absolute(legacy_root):
-		return {"copied": copied, "skipped": skipped, "legacy_root": legacy_root, "current_root": current_root}
+		return {"copied": copied, "skipped": skipped, "failed": failed, "legacy_root": legacy_root, "current_root": current_root}
 	DirAccess.make_dir_recursive_absolute(current_root)
 	for name in MIGRATE_FILENAMES:
 		var src := legacy_root.path_join(name)
@@ -74,4 +85,7 @@ static func migrate_between(legacy_root: String, current_root: String) -> Dictio
 		var err := DirAccess.copy_absolute(src, dst)
 		if err == OK:
 			copied.append(name)
-	return {"copied": copied, "skipped": skipped, "legacy_root": legacy_root, "current_root": current_root}
+		else:
+			failed.append(name)
+			push_warning("UserDataCompat: failed to copy %s err=%d from %s" % [name, err, src])
+	return {"copied": copied, "skipped": skipped, "failed": failed, "legacy_root": legacy_root, "current_root": current_root}

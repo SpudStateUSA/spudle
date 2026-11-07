@@ -1,6 +1,8 @@
 extends RefCounted
 class_name GameSettings
 
+const UserDataCompat = preload("res://scripts/economy/user_data_compat.gd")
+
 const PATH := "user://settings.cfg"
 const FORMATS: PackedStringArray = ["short", "scientific", "engineering"]
 const TEXT_SIZES: PackedStringArray = ["small", "medium", "large"]
@@ -124,7 +126,14 @@ static func save_to(settings: GameSettings, path: String = PATH) -> bool:
 static func load_from(path: String = PATH) -> GameSettings:
 	var settings := defaults()
 	var cfg := ConfigFile.new()
-	if cfg.load(path) != OK:
+	var err := cfg.load(path)
+	if err != OK and path == PATH:
+		var legacy := UserDataCompat.legacy_settings_absolute()
+		if FileAccess.file_exists(legacy):
+			err = cfg.load(legacy)
+			if err == OK:
+				push_warning("GameSettings: loaded from legacy path %s" % legacy)
+	if err != OK:
 		return settings
 	settings.master = _unit(cfg, "audio", "master", settings.master)
 	settings.music = _unit(cfg, "audio", "music", settings.music)

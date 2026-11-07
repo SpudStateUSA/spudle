@@ -1,6 +1,8 @@
 extends RefCounted
 class_name SaveGame
 
+const UserDataCompat = preload("res://scripts/economy/user_data_compat.gd")
+
 const DEFAULT_PATH := "user://spudpocalypse_save.json"
 
 
@@ -45,6 +47,15 @@ static func read_dict(path: String = "") -> Variant:
 		var parsed = _parse_file(candidate)
 		if parsed is Dictionary:
 			return parsed
+	if path == DEFAULT_PATH:
+		for legacy in [
+			UserDataCompat.legacy_save_absolute(),
+			UserDataCompat.legacy_save_absolute() + ".bak",
+		]:
+			var legacy_data = _parse_file(legacy)
+			if legacy_data is Dictionary:
+				push_warning("SaveGame: loaded save from legacy path %s" % legacy)
+				return legacy_data
 	return null
 
 

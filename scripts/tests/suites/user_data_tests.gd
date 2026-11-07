@@ -10,6 +10,8 @@ static func _test_legacy_paths(host) -> void:
 	host.expect(str(report.user_data_dir).ends_with("Spudle"), "current userdata folder is Spudle")
 	host.expect(str(report.legacy_user_data_dir).ends_with("Spudpocalypse"), "legacy userdata folder is Spudpocalypse")
 	host.expect(str(report.legacy_save_path).contains("Spudpocalypse"), "legacy save path sits under Spudpocalypse")
+	host.expect(str(report.windows_user_data_example).contains("Spudle"), "windows userdata example names Spudle")
+	host.expect(str(report.windows_legacy_save_example).contains("Spudpocalypse"), "windows legacy save example names Spudpocalypse")
 
 
 static func _test_migrate_copy_only(host) -> void:
