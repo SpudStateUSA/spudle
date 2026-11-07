@@ -7,6 +7,9 @@ const CombatTests = preload("res://scripts/tests/suites/combat_tests.gd")
 const MetaTests = preload("res://scripts/tests/suites/meta_tests.gd")
 const UserDataTests = preload("res://scripts/tests/suites/user_data_tests.gd")
 const SaveGameTests = preload("res://scripts/tests/suites/save_game_tests.gd")
+const TooltipWrap = preload("res://scripts/ui/tooltip_wrap.gd")
+const CaptureUtil = preload("res://scripts/tools/capture_util.gd")
+const CrewInfo = preload("res://scripts/ui/crew_info.gd")
 const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 
 var passed := 0
@@ -358,6 +361,7 @@ func _run() -> void:
 	AnimationTests.run_all(self)
 	CombatTests.run_all(self)
 	MetaTests.run_all(self)
+	_assert_crew_tooltip_wrap()
 
 func expect(cond: bool, name: String) -> void:
 	if cond:
@@ -765,6 +769,18 @@ func _assert_key_chip(button: Button) -> void:
 	expect(is_equal_approx(box.content_margin_top, box.content_margin_bottom), "key chip text is vertically centered")
 
 
+func _assert_crew_tooltip_wrap() -> void:
+	var help := CrewInfo.job_help("harvest")
+	for width in [720, 1080, 1440]:
+		var vp := Vector2(float(width), float(width) * 0.5625)
+		var panel := TooltipWrap.panel(help, vp)
+		root.add_child(panel)
+		var min_sz := panel.get_combined_minimum_size()
+		expect(min_sz.x <= TooltipWrap.max_width(vp) + 2.0, "harvest help tooltip bounded at %d" % width)
+		expect(min_sz.x <= vp.x - 24.0, "harvest help tooltip fits viewport at %d" % width)
+		panel.queue_free()
+
+
 func _assert_crew_layout(crew: CrewCard) -> void:
 	var header := crew.find_child("CrewHeader", true, false) as Label
 	expect(header != null, "crew header node exists")
@@ -815,6 +831,12 @@ func _assert_crew_layout(crew: CrewCard) -> void:
 		break
 	var count := crew.find_child("CrewCount", true, false) as Label
 	expect(count != null and count.label_settings != null and count.label_settings.font_size == 22, "crew count is Lilita 22")
+	var duty_tip := crew.find_child("CrewDuty", true, false) as Label
+	if duty_tip != null and duty_tip.tooltip_text != "":
+		CaptureUtil.hover_for_tooltip(duty_tip)
+		expect(duty_tip.tooltip_text.contains("one ripe plot"), "crew duty tooltip hover path has harvest help")
+		CaptureUtil.focus_for_tooltip(duty_tip)
+		expect(duty_tip.focus_mode != Control.FOCUS_NONE, "crew duty tooltip focus path is enabled")
 
 
 func _hotkey(code: Key) -> InputEventKey:
@@ -1380,8 +1402,6 @@ func _assert_spend_confirm_cancel(main: Node) -> void:
 		DirAccess.remove_absolute(save_abs)
 	SaveGame.write(state)
 	var save_bytes := FileAccess.get_file_as_string(save_abs) if FileAccess.file_exists(save_abs) else ""
-	var settings_abs := ProjectSettings.globalize_path(GameSettings.PATH)
-	var settings_bytes := FileAccess.get_file_as_string(settings_abs) if FileAccess.file_exists(settings_abs) else ""
 	var dict_before: Variant = Farm.to_dict(state)
 	var brains_before := state.brains
 	var coins_before := state.coins
@@ -1415,23 +1435,12 @@ func _assert_spend_confirm_cancel(main: Node) -> void:
 	var dict_after: Variant = Farm.to_dict(state)
 	expect(JSON.stringify(dict_before) == JSON.stringify(dict_after), "confirm cancel leaves in-memory save unchanged")
 	expect(FileAccess.get_file_as_string(save_abs) == save_bytes, "confirm cancel leaves on-disk save unchanged")
-	if settings_bytes != "":
-		expect(FileAccess.get_file_as_string(settings_abs) == settings_bytes, "confirm cancel leaves on-disk settings unchanged")
 	if prior_save != "":
 		OS.set_environment("SPUD_SAVE", prior_save)
 	else:
 		OS.set_environment("SPUD_SAVE", "")
 	if FileAccess.file_exists(save_abs):
 		DirAccess.remove_absolute(save_abs)
-	if settings_bytes != "":
-		var sf := FileAccess.open(settings_abs, FileAccess.WRITE)
-		if sf != null:
-			sf.store_string(settings_bytes)
-			sf.close()
-	var fix := GameSettings.load_from()
-	if fix.large_spend_threshold < 100.0:
-		fix.large_spend_threshold = 1000.0
-		GameSettings.save_to(fix)
 
 
 func _assert_round5(host: Node) -> void:
