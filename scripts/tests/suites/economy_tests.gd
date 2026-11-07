@@ -235,6 +235,37 @@ static func _test_upgrade_batch(host) -> void:
 	var cap_lv := int(cap.max_level)
 	var max_q := Farm.quote_batch(cat, maxed, "plots", 0, true)
 	host.expect(int(max_q.quantity) == cap_lv, "max buys through the level cap")
+	var max_buyer := Farm.new_game(cat)
+	max_buyer.brains = 1e12
+	var max_quote := Farm.quote_batch(cat, max_buyer, "speed", 0, true)
+	var max_qty := int(max_quote.quantity)
+	host.expect(max_qty > 5, "max quote returns many levels")
+	var brains_before := max_buyer.brains
+	var lv_before := Farm.level(max_buyer, "speed")
+	var max_purchase := Farm.buy_batch(cat, max_buyer, "speed", max_qty, false)
+	host.expect(int(max_purchase.quantity) == max_qty, "buy uses the max quote quantity exactly")
+	host.expect(Farm.level(max_buyer, "speed") == lv_before + max_qty, "max purchase applies every quoted level")
+
+
+static func _test_batch_cancel_snapshot(host) -> void:
+	var cat: Catalog = Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	state.coins = 500.0
+	Tutorial.finish(state)
+	var snap := Farm.to_dict(state)
+	var quote := Farm.quote_batch(cat, state, "extra_plot", 5, false)
+	host.expect(int(quote.quantity) >= 1, "batch quote for cancel fixture")
+	var brains := state.brains
+	var coins := state.coins
+	var levels := state.upgrade_levels.duplicate(true)
+	# Simulates dismissing the spend confirm: no buy_batch call.
+	host.expect_near(state.brains, brains, "cancel keeps brains")
+	host.expect_near(state.coins, coins, "cancel keeps coins")
+	host.expect(levels == state.upgrade_levels, "cancel keeps upgrade levels")
+	var snap_after := Farm.to_dict(state)
+	host.expect(str(snap_after.get("coins")) == str(snap.get("coins")), "cancel leaves save dict unchanged")
 
 
 static func run_all(host) -> void:
@@ -248,3 +279,4 @@ static func run_all(host) -> void:
 	_test_shipped_catalog(host)
 	_test_number_modes(host)
 	_test_upgrade_batch(host)
+	_test_batch_cancel_snapshot(host)

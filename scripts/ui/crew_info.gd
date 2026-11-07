@@ -16,7 +16,7 @@ static func job_icon(job_id: String) -> String:
 static func job_help(job_id: String) -> String:
 	match job_id:
 		"harvest":
-			return "Scoop duty: assigned spuds scoop ripe plots automatically. One spud scoops one plot per tick wave. Costs one spud from the pile per hire."
+			return "Scoop duty: each assigned spud scoops at most one ripe plot per farm tick (same wave as plot growth). Each hire removes one spud from the pile."
 		"replant":
 			return "Seed duty: after you scoop, replant plots with your best unlocked crop (by pay per second). Does not change payout math."
 		"haul":
@@ -32,7 +32,7 @@ static func crop_rarity_line(catalog: Catalog, crop_id: String) -> String:
 		return ""
 	var crop: Dictionary = catalog.crops[crop_id]
 	var rarity := str(crop.get("rarity", "common")).capitalize()
-	var cosmetic := "Rarity colors the plot stripe and lab cards. It does not change grow time or scoop pay."
+	var cosmetic := "Rarity tints the plot stripe and lab cards only—no grow-time or scoop-pay bonus."
 	var combat := ""
 	for z in catalog.zombie_types:
 		if typeof(z) == TYPE_DICTIONARY and str(z.get("id", "")) == crop_id and bool(z.get("playable", false)):

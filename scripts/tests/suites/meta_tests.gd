@@ -793,6 +793,9 @@ static func _test_crew_collection(host) -> void:
 	var t: Dictionary = line.tally
 	host.expect(int(t.pile) == 3 and int(t.assigned) == 1, "collection tally splits pile and jobs")
 	host.expect(str(line.help).contains("Rarity"), "collection explains rarity effects")
+	host.expect(CrewInfo.job_help("harvest").contains("one ripe plot"), "harvest help matches one-plot-per-tick rule")
+	host.expect(CrewInfo.job_help("harvest").contains("pile"), "harvest help states pile cost")
+	host.expect(CrewInfo.crop_rarity_line(cat, "shambler_russet").contains("no grow-time"), "rarity help denies pay bonuses")
 
 
 static func _test_tutorial_sim_hold(host) -> void:

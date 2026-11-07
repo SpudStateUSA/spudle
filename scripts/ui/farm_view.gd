@@ -248,6 +248,7 @@ func _build() -> void:
 	var logo := TextureRect.new()
 	logo.name = "TitleLogo"
 	logo.texture = LOGO_TEX
+	logo.visible = false
 	logo.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -257,7 +258,10 @@ func _build() -> void:
 	var title := Label.new()
 	title.name = "Title"
 	title.text = GameTitle.NAME
-	title.visible = false
+	title.clip_text = false
+	ShellTheme.style_panel_header(title)
+	title.custom_minimum_size = Vector2(320, 72)
+	title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	titles.add_child(title)
 	var flavor := Label.new()
 	flavor.name = "Flavor"

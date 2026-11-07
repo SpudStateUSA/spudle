@@ -29,12 +29,20 @@ func _ready() -> void:
 	var logo := TextureRect.new()
 	logo.name = "TitleLogo"
 	logo.texture = LOGO_TEX
+	logo.visible = false
 	logo.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo.custom_minimum_size = Vector2(900, 220)
 	logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(logo)
+	var title := Label.new()
+	title.name = "TitleWordmark"
+	title.text = GameTitle.NAME
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ShellTheme.style_panel_header(title)
+	title.custom_minimum_size = Vector2(480, 120)
+	column.add_child(title)
 	column.add_theme_constant_override("separation", 12)
 	var play := Button.new()
 	play.name = "PlayButton"
