@@ -25,7 +25,7 @@ Preconditions:
 
 - The same window has scooped at least four spuds, so Grubhollow is open.
 - The pile is not empty.
-- No raid is already on cooldown. A fresh data dir satisfies this.
+- No raid is already on cooldown (`state.raid_wait` is zero). While the squad is walking home the farm **Raid** nav is greyed out; hover shows remaining time (`Raid.walk_home_tooltip`). A fresh data dir satisfies this.
 - Settings is closed.
 
 - **Open the list.** Click `RaidButton`. `RaidPicker` is visible. If the status line says `Grow a few more spuds before they march.` or `The pile is empty. Scoop a few more.`, scoop again and retry until the picker opens. Fail after 2 minutes.

@@ -111,8 +111,8 @@ func _process(delta: float) -> bool:
 	_assert_iso_hits()
 	_assert_pt8_hover_seams()
 	_assert_pt8_farm_cover()
-	_assert_raid_return_chip()
-	_assert_raid_return_chip_reload()
+	_assert_raid_walk_home_nav()
+	_assert_raid_walk_home_reload()
 	if _pending_shop != null:
 		_assert_shop_layout_viewport(_pending_shop)
 		_pending_shop.queue_free()
@@ -1151,12 +1151,13 @@ func _assert_pt8_farm_cover() -> void:
 		view.queue_free()
 
 
-func _assert_raid_return_chip() -> void:
+func _assert_raid_walk_home_nav() -> void:
 	var shipped := Catalog.load_dir("res://data")
-	expect(shipped.error == "", "raid chip catalog loads")
+	expect(shipped.error == "", "raid walk-home catalog loads")
 	if shipped.error != "":
 		return
 	var farm := Farm.new_game(shipped)
+	Tutorial.finish(farm)
 	var view := FarmView.new()
 	root.add_child(view)
 	view.theme = ShellTheme.build(28)
@@ -1165,52 +1166,60 @@ func _assert_raid_return_chip() -> void:
 	var field := view.find_child("IsoField", true, false) as Control
 	if field != null:
 		field.size = Vector2(1200, 800)
-	var chip := view.find_child("RaidReturnChip", true, false) as Button
-	expect(chip != null, "RaidReturnChip exists beside raid nav")
-	if chip == null:
+	expect(view.find_child("RaidReturnChip", true, false) == null, "PT8-4 farm has no RaidReturnChip timer")
+	var raid := view.find_child("RaidButton", true, false) as Button
+	expect(raid != null, "RaidButton exists on farm nav")
+	if raid == null:
 		view.queue_free()
 		return
 	farm.raid_wait = 0.0
 	view.refresh()
-	expect(not chip.visible, "raid chip hides when idle")
+	expect(not raid.disabled, "raid nav is enabled when walk home is idle")
 	farm.raid_wait = 8.25
 	view.refresh()
-	expect(chip.visible, "raid chip shows during walk home")
-	expect(chip.text == "Returns in 9s", "raid chip reads state.raid_wait")
+	expect(raid.disabled, "raid nav greys out during walk home")
+	expect(raid.tooltip_text == Raid.walk_home_tooltip(8.25), "raid tooltip reads state.raid_wait")
+	var tip := raid.call("_make_custom_tooltip", raid.tooltip_text) as Control
+	expect(tip != null and tip.get_child_count() > 0, "raid nav builds custom tooltip while disabled")
+	if raid.tooltip_text != "":
+		CaptureUtil.hover_for_tooltip(raid)
+		expect(raid.tooltip_text.contains("Returns in 9s"), "disabled raid hover path keeps countdown text")
 	Farm.advance(shipped, farm, 5.0)
 	view.refresh()
-	expect(chip.visible and chip.text == "Returns in 4s", "raid chip updates as sim advances")
+	expect(raid.disabled and raid.tooltip_text.contains("Returns in 4s"), "raid tooltip updates as sim advances")
 	Farm.apply_offline(shipped, farm, 10.0)
 	view.refresh()
-	expect(not chip.visible, "raid chip hides after walk home ends")
+	expect(not raid.disabled, "raid nav re-enables after walk home ends")
+	expect(raid.tooltip_text == "Spend the pile on a town.", "raid tooltip resets when idle")
 	view.queue_free()
 
 
-func _assert_raid_return_chip_reload() -> void:
+func _assert_raid_walk_home_reload() -> void:
 	var shipped := Catalog.load_dir("res://data")
-	expect(shipped.error == "", "raid reload catalog loads")
+	expect(shipped.error == "", "raid walk-home reload catalog loads")
 	if shipped.error != "":
 		return
 	var farm := Farm.new_game(shipped)
 	Tutorial.finish(farm)
 	farm.raid_wait = 40.0
 	farm.saved_at = 1_000
-	var path := "/tmp/spudpocalypse-pt76-raid-save.json"
+	var path := "/tmp/spudpocalypse-pt8-raid-save.json"
 	expect(SaveGame.write(farm, path), "mid walk-home save writes")
 	var loaded := SaveGame.load_or_new(shipped, path)
 	expect_near(loaded.raid_wait, 40.0, "reload keeps the walk home")
 	var report := Farm.resume(shipped, loaded, 1_012)
 	expect_near(float(report.applied_seconds), 12.0, "reload applies the offline gap")
 	expect_near(loaded.raid_wait, 28.0, "offline gap shortens the walk home")
+	expect(loaded.raid_wait >= 0.0, "walk home never goes negative after offline")
 	var view := FarmView.new()
 	root.add_child(view)
 	view.theme = ShellTheme.build(28)
 	view.size = Vector2(1920, 1080)
 	view.setup(shipped, loaded, GameSettings.defaults())
-	var chip := view.find_child("RaidReturnChip", true, false) as Button
-	expect(chip != null and chip.visible, "reloaded farm shows the raid chip")
-	if chip != null:
-		expect(chip.text == "Returns in 28s", "raid chip matches remaining walk home after reload")
+	var raid := view.find_child("RaidButton", true, false) as Button
+	expect(raid != null and raid.disabled, "reloaded farm disables raid during walk home")
+	if raid != null:
+		expect(raid.tooltip_text.contains("Returns in 28s"), "raid tooltip matches remaining walk home after reload")
 	view.queue_free()
 	DirAccess.remove_absolute(path)
 

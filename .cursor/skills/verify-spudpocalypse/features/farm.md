@@ -15,6 +15,7 @@ The farm shows the potato plots and the wallet. A ripe potato can be scooped. Th
 - `spudle-user-data` — `UserDataCompat` copies `spudpocalypse_save.json` / `settings.cfg` from `app_userdata/Spudpocalypse` when missing under `Spudle` (never overwrites). `print_user_data_paths.gd`.
 - `farm-background-handoff` Grok plate `assets/farm/farm_background.png` (**1280×720** textured; ref `1b34182…` in README). `_assert_farm_plate_resource` + `_assert_iso_hits`: load, **COVERED**, `z_index >= 0`, single `IsoField`/`BottomBar` after a second `setup`. **PT8-2** `_assert_pt8_farm_cover`: plate + fill bleed at 720/1080/1440. **Export smoke** (`SPUD_EXPORT_CHECK=1`): non-null `FarmBackground` texture. Proofs: `docs/proof/pt7-farm-starter-*`, `pt7-farm-max12-*`, `docs/proof/pt8-farm/pt8-farm-plate-*`.
 - `farm-nav-hover` **PT8-1** nav/tab flat tiers have no outline seam on hover/focus; proofs `docs/proof/pt8-ui/pt8-nav-hover-*`; `_assert_pt8_hover_seams`.
+- `raid-walk-home` **PT8-4** no `RaidReturnChip`; disabled Raid + hover countdown from `raid_wait`; proofs `docs/proof/pt8-raid/pt8-raid-walk-hover-*`; `_assert_raid_walk_home_nav` / `_assert_raid_walk_home_reload`.
 
 ## How to get to it (user POV)
 

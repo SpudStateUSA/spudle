@@ -19,7 +19,7 @@ static func tick_wait(state: FarmState, seconds: float) -> void:
 	state.raid_wait = max(0.0, state.raid_wait - seconds)
 
 
-## PT7-6: compact farm nav label while [member FarmState.raid_wait] counts down (walk home).
+## Walk-home countdown copy from [member FarmState.raid_wait] (farm Raid hover tooltip).
 static func walk_home_chip_text(wait_seconds: float) -> String:
 	var wait := maxf(0.0, wait_seconds)
 	if wait <= 0.0:
@@ -32,6 +32,13 @@ static func walk_home_chip_text(wait_seconds: float) -> String:
 	var minutes := int(float(total) / 60.0)
 	var seconds := total % 60
 	return "Returns in %d:%02d" % [minutes, seconds]
+
+
+static func walk_home_tooltip(wait_seconds: float) -> String:
+	var countdown := walk_home_chip_text(wait_seconds)
+	if countdown == "":
+		return ""
+	return "The squad is walking home. %s." % countdown
 
 
 static func army_total(state: FarmState) -> int:
