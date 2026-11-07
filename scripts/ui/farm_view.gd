@@ -36,8 +36,7 @@ const SCOOP_W := 320.0
 const TAB_W := 220.0
 const NAV_GAP := 16.0
 const NAV_BOTTOM := 48.0
-const FARM_PLATE_BLEED := 4.0
-const FARM_PLATE_FILL := Color("3d4a2e")
+const FARM_PLATE_BLEED := 6.0
 
 
 static func shop_inner_width() -> float:
@@ -343,13 +342,6 @@ func _build() -> void:
 	field.resized.connect(_layout_iso)
 	field.resized.connect(_layout_nav)
 	shake_inner.add_child(field)
-	var plate_fill := ColorRect.new()
-	plate_fill.name = "FarmPlateFill"
-	plate_fill.color = FARM_PLATE_FILL
-	plate_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plate_fill.set_anchors_preset(Control.PRESET_FULL_RECT)
-	plate_fill.z_index = 0
-	field.add_child(plate_fill)
 	_farm_bg = TextureRect.new()
 	_farm_bg.name = "FarmBackground"
 	var plate := farm_plate_texture()
@@ -693,7 +685,7 @@ func assert_max_plot_field_clearance() -> String:
 func _rebuild_plots() -> void:
 	var doomed: Array = field.get_children()
 	for child in doomed:
-		if str(child.name) == "FarmBackground" or str(child.name) == "FarmPlateFill":
+		if str(child.name) == "FarmBackground":
 			continue
 		field.remove_child(child)
 		child.free()
@@ -726,11 +718,6 @@ func _place_farm_plate() -> void:
 	_farm_bg.position = Vector2(-bleed, -bleed)
 	_farm_bg.size = field.size + Vector2(bleed * 2.0, bleed * 2.0)
 	_farm_bg.visible = _farm_bg.texture != null
-	var fill := field.find_child("FarmPlateFill", false, false) as ColorRect
-	if fill != null:
-		fill.position = Vector2(-bleed, -bleed)
-		fill.size = field.size + Vector2(bleed * 2.0, bleed * 2.0)
-		fill.visible = _farm_bg.texture != null
 
 
 func _sync_plot_visuals(scale: float) -> void:

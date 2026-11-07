@@ -111,6 +111,7 @@ func _process(delta: float) -> bool:
 	_assert_iso_hits()
 	_assert_pt8_hover_seams()
 	_assert_pt8_farm_cover()
+	_assert_tutorial_scrim_seam()
 	_assert_raid_walk_home_nav()
 	_assert_raid_walk_home_reload()
 	if _pending_shop != null:
@@ -1124,6 +1125,27 @@ func _assert_pt8_hover_seams() -> void:
 	view.queue_free()
 
 
+func _assert_tutorial_scrim_seam() -> void:
+	var overlay := TutorialOverlay.new()
+	root.add_child(overlay)
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.size = Vector2(1920, 1080)
+	overlay._ready()
+	var target := Button.new()
+	target.custom_minimum_size = Vector2(120, 40)
+	target.size = target.custom_minimum_size
+	target.position = Vector2(520, 820)
+	root.add_child(target)
+	var step := Tutorial.STEPS[3]
+	overlay.follow(step, 4, 7, false, target)
+	var hole := target.get_global_rect().grow(8.0)
+	var local_hole := overlay.get_global_transform().affine_inverse() * hole.position
+	var hole_rect := Rect2(local_hole, hole.size)
+	expect(overlay._dim_bottom.position.y < hole_rect.end.y, "tutorial bottom scrim overlaps the hole seam")
+	target.queue_free()
+	overlay.queue_free()
+
+
 func _assert_pt8_farm_cover() -> void:
 	var shipped := Catalog.load_dir("res://data")
 	if shipped.error != "" or not ResourceLoader.exists("res://assets/farm/farm_background.png"):
@@ -1144,10 +1166,8 @@ func _assert_pt8_farm_cover() -> void:
 		if field == null or bg == null:
 			view.queue_free()
 			continue
-		expect(is_equal_approx(bg.size.x, field.size.x + 8.0), "pt8 plate width covers field at %s" % str(window))
-		expect(is_equal_approx(bg.size.y, field.size.y + 8.0), "pt8 plate height covers field at %s got %s" % [str(window), str(bg.size)])
-		var fill := field.find_child("FarmPlateFill", false, false) as ColorRect
-		expect(fill != null and fill.visible, "pt8 plate fill hides edge gaps at %s" % str(window))
+		expect(is_equal_approx(bg.size.x, field.size.x + 12.0), "pt8 plate width covers field at %s" % str(window))
+		expect(is_equal_approx(bg.size.y, field.size.y + 12.0), "pt8 plate height covers field at %s got %s" % [str(window), str(bg.size)])
 		view.queue_free()
 
 

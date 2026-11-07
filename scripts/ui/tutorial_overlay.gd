@@ -177,14 +177,17 @@ func _place(target: Control) -> void:
 		_card.position = Vector2(48, 48)
 		_raise_card()
 		return
+	# Overlap scrim rects 1px at the hole edge so semi-transparent panels don't leave a bright seam
+	# (Spud PT8 re-prove: horizontal line above farm/nav during tutorial spotlight).
+	const seam := 1.0
 	_dim_top.position = Vector2.ZERO
-	_dim_top.size = Vector2(bounds.size.x, hole.position.y)
-	_dim_bottom.position = Vector2(0, hole.end.y)
-	_dim_bottom.size = Vector2(bounds.size.x, maxf(0.0, bounds.size.y - hole.end.y))
-	_dim_left.position = Vector2(0, hole.position.y)
-	_dim_left.size = Vector2(hole.position.x, hole.size.y)
-	_dim_right.position = Vector2(hole.end.x, hole.position.y)
-	_dim_right.size = Vector2(maxf(0.0, bounds.size.x - hole.end.x), hole.size.y)
+	_dim_top.size = Vector2(bounds.size.x, hole.position.y + seam)
+	_dim_bottom.position = Vector2(0, hole.end.y - seam)
+	_dim_bottom.size = Vector2(bounds.size.x, maxf(0.0, bounds.size.y - hole.end.y + seam))
+	_dim_left.position = Vector2(0, hole.position.y - seam)
+	_dim_left.size = Vector2(hole.position.x + seam, hole.size.y + seam * 2.0)
+	_dim_right.position = Vector2(hole.end.x - seam, hole.position.y - seam)
+	_dim_right.size = Vector2(maxf(0.0, bounds.size.x - hole.end.x + seam), hole.size.y + seam * 2.0)
 	var eat := _event == "acknowledge"
 	_hole.visible = eat
 	_hole.position = hole.position
