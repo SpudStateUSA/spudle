@@ -97,6 +97,7 @@ var _plot_sig := -1
 var _hold_id := ""
 var _hold: Timer
 var _iso_layout_scale := 1.0
+var _ui_built := false
 
 
 ## Background: when present, `res://assets/farm/farm_background.png` is drawn in
@@ -109,7 +110,13 @@ func setup(next_catalog: Catalog, next_state: FarmState, next_settings: GameSett
 	catalog = next_catalog
 	state = next_state
 	settings = next_settings
-	_build()
+	# Capture resets call setup once per resolution. A second _build stacked IsoField,
+	# BottomBar, and a full-rect ColorRect over the plate (dark ground + ghost plots).
+	if not _ui_built:
+		_build()
+		_ui_built = true
+	else:
+		_plot_sig = -1
 	refresh()
 
 
@@ -343,7 +350,9 @@ func _build() -> void:
 	_farm_bg.offset_right = 0.0
 	_farm_bg.offset_bottom = 0.0
 	_farm_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_farm_bg.z_index = -20
+	# z_index < 0 draws behind the parent and the farm ColorRect, so the plate never shows.
+	_farm_bg.z_index = 0
+	_farm_bg.show_behind_parent = false
 	field.add_child(_farm_bg)
 
 	var shop_panel := Panel.new()
@@ -486,6 +495,7 @@ func _layout_iso() -> void:
 		return
 	if field.size.x < 1.0 or field.size.y < 1.0:
 		return
+	_place_farm_plate()
 	var box := ShellLayout.name_box(_font_px(), _longest_name())
 	var step := ShellLayout.pitch(box)
 	var plot_size := ShellLayout.plot_size(box)
@@ -681,6 +691,16 @@ func _rebuild_plots() -> void:
 	var built := hero.build()
 	if built == "":
 		hero.play_idle()
+
+
+func _place_farm_plate() -> void:
+	if _farm_bg == null or field == null or not is_instance_valid(_farm_bg):
+		return
+	_farm_bg.z_index = 0
+	_farm_bg.show_behind_parent = false
+	_farm_bg.position = Vector2.ZERO
+	_farm_bg.size = field.size
+	_farm_bg.visible = _farm_bg.texture != null
 
 
 func _sync_plot_visuals(scale: float) -> void:

@@ -65,6 +65,11 @@ func _process(_delta: float) -> bool:
 					quit(1)
 					return true
 			var view: FarmView = _main.get("view") as FarmView
+			var stacked := _stacked_farm_chrome(view)
+			if stacked != "":
+				push_error("PT7_FARM stacked chrome: " + stacked)
+				quit(1)
+				return true
 			if view != null:
 				view.pose_for_shot()
 				view.refresh()
@@ -75,6 +80,10 @@ func _process(_delta: float) -> bool:
 			var sz := SIZES[_size_i]
 			var err := CaptureUtil.shoot_png(root, OUT, "pt7-farm-starter-%d" % sz.y)
 			print("PT7_FARM starter err=", err, " ", OUT.path_join("pt7-farm-starter-%d.png" % sz.y))
+			if err != OK:
+				push_error("PT7_FARM starter capture failed err=%d" % err)
+				quit(1)
+				return true
 			_phase = "max"
 			_wait = 5
 			return false
@@ -102,9 +111,32 @@ func _process(_delta: float) -> bool:
 				return true
 			var err2 := CaptureUtil.shoot_png(root, OUT, "pt7-farm-max%d-%d" % [plot_n, sz2.y])
 			print("PT7_FARM max err=", err2, " ", OUT.path_join("pt7-farm-max%d-%d.png" % [plot_n, sz2.y]))
+			if err2 != OK:
+				push_error("PT7_FARM max capture failed err=%d" % err2)
+				quit(1)
+				return true
 			_size_i += 1
 			_phase = "size"
 			_wait = 2
 			return false
 		_:
 			return false
+
+
+func _stacked_farm_chrome(view: FarmView) -> String:
+	if view == null:
+		return "missing FarmView"
+	var fields := 0
+	var bars := 0
+	var plates := 0
+	for node in view.find_children("*", "Control", true, false):
+		var name := str(node.name)
+		if name == "IsoField":
+			fields += 1
+		elif name == "BottomBar":
+			bars += 1
+		elif name == "FarmBackground":
+			plates += 1
+	if fields != 1 or bars != 1 or plates != 1:
+		return "IsoField=%d BottomBar=%d FarmBackground=%d" % [fields, bars, plates]
+	return ""

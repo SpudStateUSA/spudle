@@ -1011,6 +1011,17 @@ func _assert_iso_hits() -> void:
 			farm_bg_rect.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_COVERED,
 			"FarmBackground uses STRETCH_KEEP_ASPECT_COVERED (cover + crop at IsoField; CENTERED is letterbox)"
 		)
+		expect(farm_bg_rect.z_index >= 0, "FarmBackground z_index stays in front of the scene fill")
+		expect(not farm_bg_rect.show_behind_parent, "FarmBackground does not draw behind IsoField")
+	view.setup(shipped, farm, GameSettings.defaults())
+	var fields := 0
+	var bars := 0
+	for node in view.find_children("*", "Control", true, false):
+		if str(node.name) == "IsoField":
+			fields += 1
+		elif str(node.name) == "BottomBar":
+			bars += 1
+	expect(fields == 1 and bars == 1, "setup twice does not stack IsoField or BottomBar")
 	if ResourceLoader.exists(farm_bg_path):
 		var farm_tex := load(farm_bg_path)
 		expect(farm_tex != null and farm_tex is Texture2D, "farm background loads as Texture2D when file present")

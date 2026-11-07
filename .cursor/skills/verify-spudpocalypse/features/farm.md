@@ -12,7 +12,7 @@ The farm shows the potato plots and the wallet. A ripe potato can be scooped. Th
 - `farm-scoop-rest` scoops every plot that is ripe when the scoop button is clicked.
 - `farm-save` writes the new wallet into the save file.
 - `farm-max-plots` With every shop upgrade maxed (including **Extra plot** at max level), the isometric field scales and fits above the bottom bar so plot labels, mounds, and growth bars do not intersect the Scoop button or the nav row at 1280×720, 1920×1080, or 2560×1440. Proof: `docs/proof/m7/max-upgrades-field-<w>x<h>.png`.
-- `farm-background-handoff` Grok plate `assets/farm/farm_background.png` (**1280×720** textured; ref `1b34182…` in README). `_assert_farm_plate_resource` + `_assert_iso_hits`: load, **COVERED**, bound texture. **Export smoke** (`SPUD_EXPORT_CHECK=1`): non-null `FarmBackground` texture. Proofs: `docs/proof/pt7-farm-starter-*`, `pt7-farm-max12-*` (4 vs 12 plot gate in `capture_pt7_farm_proofs.gd`).
+- `farm-background-handoff` Grok plate `assets/farm/farm_background.png` (**1280×720** textured; ref `1b34182…` in README). `_assert_farm_plate_resource` + `_assert_iso_hits`: load, **COVERED**, `z_index >= 0`, single `IsoField`/`BottomBar` after a second `setup`. **Export smoke** (`SPUD_EXPORT_CHECK=1`): non-null `FarmBackground` texture. Proofs: `docs/proof/pt7-farm-starter-*`, `pt7-farm-max12-*` (4 vs 12 plot gate; capture aborts on stacked chrome).
 
 ## How to get to it (user POV)
 
