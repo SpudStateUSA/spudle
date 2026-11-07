@@ -2,11 +2,10 @@
 
 ## Music
 
-`assets/audio/music.ogg` is [EmptyCity](https://opengameart.org/content/emptycity-background-music) by [yd](https://opengameart.org/users/yd), file `EmptyCity.ogg` (100 seconds).
+`assets/audio/music.ogg` is [Happy Clappy Loop](https://opengameart.org/content/happy-clappy-loop) by [OwlishMedia](https://opengameart.org/users/owlishmedia), lossless source **17.44 s** (see `assets/audio/README.md`).
 
-- Page: https://opengameart.org/content/emptycity-background-music
-- File: https://opengameart.org/sites/default/files/EmptyCity.ogg
-- Author: yd
+- Page: https://opengameart.org/content/happy-clappy-loop
+- Author: OwlishMedia
 - License: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 
-The file ends at silence, so Godot can loop it without a click. The game plays it on the Music bus at about -12 dB by default. The unused placeholder `music.wav` was removed. `tools/make_music.py` no longer writes over this track.
+The game plays it on the Music bus at about −12 dB by default (`GameSettings.defaults().music`). Loop wrap checked on source WAV (head/tail diff + `silencedetect`); Godot import uses `loop=true`, `loop_offset=0`.

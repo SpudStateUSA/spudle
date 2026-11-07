@@ -2,17 +2,26 @@
 
 ## Music bed (`music.ogg`)
 
-- **Track:** Menu Music Loop (GarageBand export on OpenGameArt)
-- **Author:** wipics
+- **Track:** Happy Clappy Loop
+- **Author:** OwlishMedia
 - **License:** [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
-- **Source page:** https://opengameart.org/content/menu-music-1
-- **Lossless on source:** `menu_0.wav` (1411 kbps PCM, same ~66.93s take)
-- **OGG mirror on source:** `menu_3.ogg` — **byte-identical** to our previous ship; ~107 kbps Vorbis, **not** high fidelity.
-- **Shipped loop (PT8-3/37 revise):** re-encoded from **`menu_0.wav`** with tail trimmed at **66.244s** (last sample above −50 dBFS; trailing **0.68s** was digital silence on the source). **−16 dB** gain so in-game RMS is ~**−31 dBFS** (similar to the old LMMS drone at ~**−30.6 dB** mean). **`loop_offset` 0** after trim — no intentional gap at loop wrap (measured with `silencedetect` on trimmed asset).
+- **Source page:** https://opengameart.org/content/happy-clappy-loop
+- **Lossless source used:** `<store>/media/m7/pt8-music-candidates/HappyClappyLoop.wav` (44.1 kHz float32 stereo, **17.44 s**; not the 48 kHz preview derivative).
 
-**Honest limits:** The composition is fine for upbeat farming, but the OpenGameArt **OGG upload is lossy**; there is no higher-bitrate official lossless *mix* beyond the WAV. Re-encoding cannot invent detail that was never in the WAV; it only avoids the silent tail and MP3 preview muddiness.
+**Ship encode:** `ffmpeg -i HappyClappyLoop.wav -af volume=-8.12dB -c:a libvorbis -q:a 6 -ar 44100 music.ogg` (~**221 kb/s** Vorbis; **no** EQ beyond gain matching).
 
-**Spud previews:** `<store>/media/m7/pt8-loop-preview.wav` (trimmed PCM, faithful) — avoid the older MP3 derivative for A/B.
+**Loudness:** **−8.12 dB** on the PCM source so decoded RMS ≈ **−31.29 dBFS**, matching the prior `music.ogg` bed with default Music bus ≈ **−12 dB** (`GameSettings.defaults().music`).
+
+**Loop check (2026-11-07, measured on source WAV):**
+
+| Check | Result |
+| --- | --- |
+| `silencedetect` −50 dBFS, min 50 ms on shipped OGG | No tail silence runs |
+| RMS (stereo, full file) | **−23.17 dBFS** source; **−31.29 dBFS** after −8.12 dB gain (pre-encode) |
+| 10 ms head vs tail sample diff RMS (pre-encode gain) | **−27.10 dBFS** on source; **−35.22 dBFS** after gain |
+| Duration | **17.441 s** (769 132 stereo frames @ 44.1 kHz) |
+
+Godot import: `loop=true`, `loop_offset=0` (`music.ogg.import`).
 
 ## SFX
 
