@@ -188,6 +188,56 @@ static func buy(catalog: Catalog, state: FarmState, id: String) -> Dictionary:
 	return {"ok": true, "cost": price}
 
 
+## PT7-4: quote a multi-level purchase. [param want_count] is levels to buy; [param max_buy] uses all affordable levels.
+static func quote_batch(catalog: Catalog, state: FarmState, id: String, want_count: int, max_buy: bool = false) -> Dictionary:
+	var sim := state.clone()
+	var qty := 0
+	var total := 0.0
+	var currency := ""
+	while true:
+		if not max_buy and want_count > 0 and qty >= want_count:
+			break
+		var price := cost(catalog, sim, id)
+		if price < 0.0 or not can_buy(catalog, sim, id):
+			break
+		if currency == "":
+			currency = str(catalog.upgrades[id].currency)
+		total += price
+		if currency == "brains":
+			sim.brains -= price
+		else:
+			sim.coins -= price
+		sim.upgrade_levels[id] = level(sim, id) + 1
+		qty += 1
+		if max_buy:
+			continue
+		if want_count > 0 and qty >= want_count:
+			break
+	return {"ok": qty > 0, "quantity": qty, "total_cost": total, "currency": currency}
+
+
+static func buy_batch(catalog: Catalog, state: FarmState, id: String, want_count: int, max_buy: bool = false) -> Dictionary:
+	var quote := quote_batch(catalog, state, id, want_count, max_buy)
+	if not bool(quote.ok):
+		return {"ok": false, "cost": 0.0, "quantity": 0}
+	var spent := 0.0
+	var bought := 0
+	var currency := str(quote.currency)
+	for _i in int(quote.quantity):
+		if not can_buy(catalog, state, id):
+			break
+		var price := cost(catalog, state, id)
+		if currency == "brains":
+			state.brains -= price
+		else:
+			state.coins -= price
+		state.upgrade_levels[id] = level(state, id) + 1
+		spent += price
+		bought += 1
+	_ensure_plots(catalog, state)
+	return {"ok": bought > 0, "cost": spent, "quantity": bought}
+
+
 static func apply_offline(catalog: Catalog, state: FarmState, seconds: float) -> Dictionary:
 	if sim_hold(state):
 		return {

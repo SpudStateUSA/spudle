@@ -22,6 +22,7 @@ var confirm_cost: Label
 var notice: Panel
 var notice_body: Label
 var pending_buy := ""
+var pending_buy_qty := 1
 var _autosave_timer: Timer
 var sim_scale := 1.0
 var paused := false
@@ -363,6 +364,7 @@ func _handle_settings_back() -> void:
 	elif confirm.visible:
 		confirm.visible = false
 		pending_buy = ""
+		pending_buy_qty = 1
 	else:
 		_toggle_settings()
 
@@ -1241,10 +1243,17 @@ func _on_scoop() -> void:
 	_note_tutorial("scooped_all")
 
 
-func _on_buy(id: String) -> void:
-	var price := Farm.cost(catalog, state, id)
-	if GameSettings.needs_confirm(settings, price):
+func _on_buy(id: String, quantity: int = 1) -> void:
+	var qty := maxi(1, quantity)
+	var quote := Farm.quote_batch(catalog, state, id, qty, false)
+	if int(quote.get("quantity", 0)) < 1:
+		view.set_status("That costs more than the dirt has coughed up.")
+		return
+	qty = int(quote.quantity)
+	var total := float(quote.total_cost)
+	if GameSettings.needs_confirm(settings, total):
 		pending_buy = id
+		pending_buy_qty = qty
 		var upgrade: Dictionary = catalog.upgrades[id]
 		var cur := str(upgrade.currency)
 		confirm_body.text = "Spend on %s?" % str(upgrade.name)
@@ -1257,7 +1266,9 @@ func _on_buy(id: String) -> void:
 		var effect := UpgradeConfirm.effect_delta(catalog, state, id)
 		if effect == "":
 			effect = UpgradeCopy.line(upgrade)
-		var cost_str := "%s %s" % [BigNumber.format(price, settings.number_format), cur]
+		if qty > 1:
+			effect = "Buy %d levels. %s" % [qty, effect]
+		var cost_str := "%s %s" % [BigNumber.format(total, settings.number_format), cur]
 		confirm_detail.text = "%s. %s" % [effect, cost_str]
 		confirm_cost.visible = false
 		confirm.visible = true
@@ -1268,13 +1279,20 @@ func _on_buy(id: String) -> void:
 
 func _commit_buy(id: String) -> void:
 	var before := Farm.level(state, id)
-	var result := Farm.buy(catalog, state, id)
+	var qty := maxi(1, pending_buy_qty)
+	var result := Farm.buy_batch(catalog, state, id, qty, false)
+	pending_buy_qty = 1
 	if not bool(result.ok):
 		view.set_status("That costs more than the dirt has coughed up.")
 		return
 	_cue(SoundTable.BUY)
 	view.punch_wallet()
-	view.set_status("%s is now level %d." % [str(catalog.upgrades[id].name), before + 1])
+	var bought := int(result.get("quantity", 1))
+	var after := Farm.level(state, id)
+	if bought <= 1:
+		view.set_status("%s is now level %d." % [str(catalog.upgrades[id].name), after])
+	else:
+		view.set_status("%s bought %d levels (now %d)." % [str(catalog.upgrades[id].name), bought, after])
 	_stamp_and_save()
 	_note_tutorial("bought_plot" if id == "extra_plot" else "bought_upgrade")
 
@@ -1400,6 +1418,7 @@ func _build_confirm(overlay: CanvasLayer) -> void:
 	ShellTheme.paint(no, "secondary", "Keep it")
 	no.pressed.connect(func() -> void:
 		pending_buy = ""
+		pending_buy_qty = 1
 		confirm.visible = false
 	)
 	row.add_child(no)
@@ -1409,6 +1428,7 @@ func _build_confirm(overlay: CanvasLayer) -> void:
 	yes.pressed.connect(func() -> void:
 		var id := pending_buy
 		pending_buy = ""
+		pending_buy_qty = 1
 		confirm.visible = false
 		if id != "":
 			_commit_buy(id)

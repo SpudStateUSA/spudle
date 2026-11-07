@@ -2,7 +2,7 @@ extends Control
 class_name FarmView
 
 signal collect_plot(index: int)
-signal buy_upgrade(id: String)
+signal buy_upgrade(id: String, quantity: int)
 signal scoop_requested
 signal raid_requested
 signal crew_requested
@@ -98,6 +98,8 @@ var _hold_id := ""
 var _hold: Timer
 var _iso_layout_scale := 1.0
 var _ui_built := false
+var _shop_batch_option: OptionButton
+const SHOP_BATCH_WANTS := [1, 5, 20, 100]
 
 
 ## Background: when present, `res://assets/farm/farm_background.png` is drawn in
@@ -374,6 +376,25 @@ func _build() -> void:
 	shop_title.text = "Questionable improvements"
 	ShellTheme.style_panel_header(shop_title)
 	shop_col.add_child(shop_title)
+	var batch_row := HBoxContainer.new()
+	batch_row.name = "ShopBatchRow"
+	batch_row.add_theme_constant_override("separation", 8)
+	shop_col.add_child(batch_row)
+	var batch_label := Label.new()
+	batch_label.text = "Buy amount"
+	ShellTheme.style_body(batch_label, 16, false, Color("b3a18c"))
+	batch_row.add_child(batch_label)
+	_shop_batch_option = OptionButton.new()
+	_shop_batch_option.name = "ShopBatchOption"
+	for text in ["1×", "5×", "20×", "100×", "Max"]:
+		_shop_batch_option.add_item(text)
+	_shop_batch_option.selected = 0
+	_shop_batch_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_shop_batch_option.item_selected.connect(func(_idx: int) -> void:
+		_shop_sig = ""
+		refresh()
+	)
+	batch_row.add_child(_shop_batch_option)
 	var shop_rule := ColorRect.new()
 	shop_rule.custom_minimum_size = Vector2(0, 2)
 	shop_rule.color = Color("53381a")
@@ -1318,8 +1339,29 @@ func _tip(control: Control, text: String) -> void:
 	control.tooltip_text = text if enabled else ""
 
 
+func _shop_batch_quote(id: String) -> Dictionary:
+	var max_buy := false
+	var want := 1
+	if _shop_batch_option != null:
+		match _shop_batch_option.selected:
+			1:
+				want = 5
+			2:
+				want = 20
+			3:
+				want = 100
+			4:
+				max_buy = true
+				want = 0
+	return Farm.quote_batch(catalog, state, id, want, max_buy)
+
+
 func _on_buy(id: String) -> void:
-	buy_upgrade.emit(id)
+	var quote := _shop_batch_quote(id)
+	var qty := int(quote.get("quantity", 0))
+	if qty < 1:
+		return
+	buy_upgrade.emit(id, qty)
 
 
 func _hold_start(id: String) -> void:
@@ -1336,7 +1378,7 @@ func _on_hold_done() -> void:
 	var id := _hold_id
 	_hold_id = ""
 	if id != "":
-		buy_upgrade.emit(id)
+		buy_upgrade.emit(id, 1)
 
 
 func _shop_signature() -> String:
@@ -1349,4 +1391,6 @@ func _shop_signature() -> String:
 	for id in catalog.upgrade_order:
 		parts.append(str(Farm.level(state, id)))
 		parts.append(str(Farm.can_buy(catalog, state, id)))
+	if _shop_batch_option != null:
+		parts.append(str(_shop_batch_option.selected))
 	return "|".join(parts)
