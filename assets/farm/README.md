@@ -1,6 +1,11 @@
-# Farm background (PT7-5)
+# Farm background plate (PT7-5)
 
-Authoritative approved plate (SHA-256 `04bcb98f1193a8666a2a20af80ae507e7c89e52533726e67206613b1af87e498`): copy from Agent Store  
-`<store>/media/m7/farm-original.png` → `farm_background.png` (do not rely on coordinator `uploads/` alone).
+**Nov 6 2026 (Spud):** Prior ChatGPT handoff art is **scrapped** (no SHA verification, no coordinator upload path).
 
-Before screenshots or commits: `sha256sum assets/farm/farm_background.png` must match exactly, then `godot --headless --path . --import --quit`.
+When Spud supplies the **Grok** main farm plate, add it here as:
+
+`farm_background.png`
+
+Then run `godot --headless --path . --import --quit`.
+
+Until that file exists, `FarmView` keeps the `FarmBackground` node but hides it (field uses default shell styling). Do **not** regenerate PT7 composition proofs or commit replacement art without an explicit handoff.

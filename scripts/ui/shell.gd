@@ -220,11 +220,13 @@ func _finish_export_check() -> void:
 			if bg == null:
 				push_error("export_smoke: FarmBackground missing")
 				failed = true
-			elif bg.texture == null:
-				push_error("export_smoke: FarmBackground texture null")
+			elif ResourceLoader.exists("res://assets/farm/farm_background.png") and bg.texture == null:
+				push_error("export_smoke: farm_background.png is in the project but FarmBackground texture is null")
 				failed = true
-			else:
+			elif bg.texture != null:
 				print("export_smoke: FarmBackground ok ", bg.texture.get_width(), "x", bg.texture.get_height())
+			else:
+				print("export_smoke: FarmBackground node ok (no plate file yet)")
 	if board != null:
 		board.silence()
 		board.table = null

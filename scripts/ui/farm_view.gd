@@ -20,7 +20,7 @@ const FIST_TEX := preload("res://assets/ui/icons/glyph_fist_battle.png")
 const FLASK_TEX := preload("res://assets/ui/icons/icon_flask.png")
 const SHIELD_TEX := preload("res://assets/ui/icons/icon_shield.png")
 const LOGO_TEX := preload("res://assets/ui/logo/logo_title.png")
-const FARM_BG_TEX := preload("res://assets/farm/farm_background.png")
+const FARM_BG_PATH := "res://assets/farm/farm_background.png"
 const SHOP_FADE := 24.0
 const SHOP_ROW := 88.0
 const SHOP_ROW_GAP := 8.0
@@ -45,6 +45,13 @@ static func shop_inner_width() -> float:
 
 static func shop_text_width() -> float:
 	return shop_inner_width() - SHOP_BADGE - SHOP_GAP - SHOP_PRICE_W - SHOP_PAD
+
+
+static func farm_plate_texture() -> Texture2D:
+	if not ResourceLoader.exists(FARM_BG_PATH):
+		return null
+	var tex := load(FARM_BG_PATH) as Texture2D
+	return tex
 const UPGRADE_ICONS := {
 	"extra_plot": "res://assets/ui/icons/icon_seed.png",
 	"faster_rot": "res://assets/ui/icons/icon_sprout.png",
@@ -91,7 +98,7 @@ var _hold: Timer
 var _iso_layout_scale := 1.0
 
 
-## Background: `res://assets/farm/farm_background.png` is **1672×941** (~16:9). It is drawn in
+## Background: when present, `res://assets/farm/farm_background.png` is drawn in
 ## `FarmBackground` (TextureRect) filling `IsoField` with `TextureRect.STRETCH_KEEP_ASPECT_COVERED` +
 ## `TextureRect.EXPAND_IGNORE_SIZE`: uniform scale so the **whole field is covered**; excess is **cropped**
 ## at the `IsoField` edges (`clip_contents` is on) — not letterboxed. (Godot: `STRETCH_KEEP_ASPECT_CENTERED`
@@ -323,7 +330,9 @@ func _build() -> void:
 	shake_inner.add_child(field)
 	_farm_bg = TextureRect.new()
 	_farm_bg.name = "FarmBackground"
-	_farm_bg.texture = FARM_BG_TEX
+	var plate := farm_plate_texture()
+	_farm_bg.texture = plate
+	_farm_bg.visible = plate != null
 	_farm_bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_farm_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_farm_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
