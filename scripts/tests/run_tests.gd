@@ -109,6 +109,7 @@ func _process(delta: float) -> bool:
 	_assert_harvest_popup()
 	_assert_farm_plate_resource()
 	_assert_iso_hits()
+	_assert_pt8_hover_seams()
 	_assert_raid_return_chip()
 	_assert_raid_return_chip_reload()
 	if _pending_shop != null:
@@ -1082,6 +1083,43 @@ func _assert_iso_hits() -> void:
 			var other := view.plot_nodes[other_index] as Control
 			var other_local: Vector2 = other.get_global_transform().affine_inverse() * point
 			expect(not bool(other.call("_has_point", other_local)), "plot %d potato center is not on plot %d" % [index, other_index])
+	view.queue_free()
+
+
+func _assert_pt8_hover_seams() -> void:
+	var shipped := Catalog.load_dir("res://data")
+	expect(shipped.error == "", "pt8 nav catalog loads")
+	if shipped.error != "":
+		return
+	var farm := Farm.new_game(shipped)
+	farm.tutorial_done = true
+	var view := FarmView.new()
+	root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1920, 1080)
+	view.setup(shipped, farm, GameSettings.defaults())
+	view.refresh()
+	for name in ["RaidButton", "CrewButton", "LabButton"]:
+		var tab := view.find_child(name, true, false) as Button
+		expect(tab != null, "pt8 nav %s exists" % name)
+		if tab == null:
+			continue
+		for state_name in ["normal", "hover", "pressed", "focus"]:
+			var box := tab.get_theme_stylebox(state_name) as StyleBoxFlat
+			expect(box != null and box.draw_center, "pt8 nav %s %s keeps a filled face" % [name, state_name])
+			if box == null:
+				continue
+			expect(
+				box.border_width_top == 0 and box.border_width_bottom == 0 and box.border_width_left == 0 and box.border_width_right == 0,
+				"pt8 nav %s %s has no outline seam" % [name, state_name]
+			)
+	var shop_btn := Button.new()
+	ShellTheme.paint(shop_btn, "secondary", "Test buy")
+	var shop_hover := shop_btn.get_theme_stylebox("hover") as StyleBoxFlat
+	var shop_focus := shop_btn.get_theme_stylebox("focus") as StyleBoxFlat
+	expect(shop_hover != null and shop_hover.draw_center, "pt8 shop hover stays filled")
+	expect(shop_focus != null and shop_focus.draw_center, "pt8 shop focus stays filled not a hollow ring")
+	shop_btn.queue_free()
 	view.queue_free()
 
 

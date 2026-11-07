@@ -364,15 +364,7 @@ static func _tier_box(spec: Dictionary, state_name: String, _tier: String, locke
 		fill = spec.pressed
 	box.bg_color = fill
 	box.draw_center = not bool(spec.ghost) or fill.a > 0.01
-	if state_name == "focus" and not locked:
-		var ring := StyleBoxFlat.new()
-		ring.draw_center = false
-		ring.bg_color = Color(0, 0, 0, 0)
-		ring.border_color = Color("ffe14d")
-		ring.set_border_width_all(2)
-		ring.set_corner_radius_all(int(spec.radius))
-		ring.set_expand_margin_all(4)
-		return ring
+	var seamless := _tier in ["nav", "nav_on", "tab", "tab_on"]
 	var radius := int(spec.radius)
 	box.set_corner_radius_all(radius)
 	var pad := float(spec.pad)
@@ -397,6 +389,13 @@ static func _tier_box(spec: Dictionary, state_name: String, _tier: String, locke
 		box.border_color = Color("b3a18c")
 		box.set_border_width_all(2)
 		box.draw_center = fill.a > 0.01
+	elif seamless:
+		box.set_border_width_all(0)
+		box.shadow_size = 0
+		box.shadow_offset = Vector2.ZERO
+	elif not locked and state_name == "focus":
+		box.border_color = Color("ffe14d")
+		box.set_border_width_all(2)
 	elif not locked and state_name != "disabled":
 		box.border_color = OUTLINE
 		box.set_border_width_all(2)
