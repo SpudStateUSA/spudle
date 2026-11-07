@@ -8,6 +8,7 @@ The crew is spare pile spuds on farm jobs. Scoop duty harvests ripe plots while 
 - `crew-open` opens the crew card from the bottom bar.
 - `crew-assign` moves one scooped spud onto scoop duty.
 - `crew-key` shows Open the crew on the Controls tab.
+- `crew-tooltip` custom job help uses cream `TooltipWrap` panel (#f8efda) with dark body copy (#150801); proof `docs/proof/pt7-ui/pt7-crew-help-1080.png`.
 
 ## How to get to it (user POV)
 

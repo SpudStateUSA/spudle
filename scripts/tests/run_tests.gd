@@ -778,6 +778,14 @@ func _assert_crew_tooltip_wrap() -> void:
 		var min_sz := panel.get_combined_minimum_size()
 		expect(min_sz.x <= TooltipWrap.max_width(vp) + 2.0, "harvest help tooltip bounded at %d" % width)
 		expect(min_sz.x <= vp.x - 24.0, "harvest help tooltip fits viewport at %d" % width)
+		var label: Label = null
+		for node in panel.find_children("*", "Label", true, false):
+			label = node as Label
+			break
+		var box := panel.get_theme_stylebox("panel") as StyleBoxFlat
+		if label != null and box != null:
+			var fg := label.get_theme_color("font_color")
+			expect(TooltipWrap.readable_contrast(fg, box.bg_color), "crew tooltip fg/bg contrast readable at %d" % width)
 		panel.queue_free()
 
 
