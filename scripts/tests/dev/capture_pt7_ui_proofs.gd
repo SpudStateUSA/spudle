@@ -1,9 +1,12 @@
 extends SceneTree
 
 const CaptureUtil = preload("res://scripts/tools/capture_util.gd")
+const Workers = preload("res://scripts/economy/workers.gd")
 const OUT := "docs/proof/pt7-ui"
 
+
 func _init() -> void:
+	OS.set_environment("SPUD_PT7_UI_PROOF", "1")
 	OS.set_environment("SPUD_CAPTURE", "1")
 	DirAccess.make_dir_recursive_absolute(OUT)
 
@@ -21,51 +24,82 @@ func _process(_delta: float) -> bool:
 			if _main.has_method("apply_window_size"):
 				_main.call("apply_window_size", Vector2i(1920, 1080))
 			_phase = "title"
-			_wait = 8
-			return false
-		"title":
-			CaptureUtil.shoot_png(root, OUT, "spudle-title-wordmark-1080")
-			_phase = "farm"
-			_main.call_deferred("_enter_farm")
 			_wait = 12
 			return false
-		"farm":
+		"title":
+			var title := _main.find_child("TitleScreen", true, false) as CanvasItem
+			var farm := _main.find_child("FarmView", true, false) as CanvasItem
+			if title != null and title.visible and (farm == null or not farm.visible):
+				CaptureUtil.shoot_png(root, OUT, "spudle-title-wordmark-1080")
+				_phase = "farm_prep"
+				_main.call_deferred("_enter_farm")
+				_wait = 16
+			else:
+				_wait = 4
+			return false
+		"farm_prep":
+			var catalog: Catalog = _main.get("catalog") as Catalog
 			var st: FarmState = _main.get("state") as FarmState
-			if st != null:
-				Tutorial.finish(st)
-				st.brains = 50000.0
-				st.coins = 50000.0
+			var settings: GameSettings = _main.get("settings") as GameSettings
 			var view: FarmView = _main.get("view") as FarmView
+			if catalog != null and st != null:
+				Tutorial.finish(st)
+				st.brains = 500000.0
+				st.coins = 500000.0
+				st.unlocked["shambler_russet"] = true
+				st.unlocked["red_rot"] = true
+				st.army["shambler_russet"] = 8
+				st.army["red_rot"] = 3
+				Workers.assign(catalog, st, "harvest", "shambler_russet", 2)
+				Workers.assign(catalog, st, "replant", "red_rot", 1)
+			if settings != null:
+				settings.tooltips = true
+				settings.confirm_large_spend = true
+				settings.large_spend_threshold = 0.01
 			if view != null:
+				view.setup(catalog, st, settings)
 				view.refresh()
-			CaptureUtil.shoot_png(root, OUT, "spudle-farm-wordmark-1080")
 			_phase = "crew"
 			if _main.has_method("_open_crew"):
 				_main.call("_open_crew")
-			_wait = 8
+			_wait = 10
 			return false
 		"crew":
 			CaptureUtil.shoot_png(root, OUT, "pt7-crew-collection-1080")
-			_phase = "shop_batch"
+			_phase = "crew_help"
+			var label := _main.find_child("CrewCropLabel", true, false) as Control
+			if label != null:
+				label.mouse_entered.emit()
+				label.grab_focus()
+			_wait = 18
+			return false
+		"crew_help":
+			CaptureUtil.shoot_png(root, OUT, "pt7-crew-help-1080")
+			_phase = "shop_selector"
 			var crew := _main.find_child("CrewCard", true, false) as CanvasItem
 			if crew != null:
 				crew.visible = false
 			var batch := _main.find_child("ShopBatchOption", true, false) as OptionButton
 			if batch != null:
-				batch.selected = 4
-				batch.item_selected.emit(4)
+				batch.show_popup()
+			_wait = 8
+			return false
+		"shop_selector":
+			CaptureUtil.shoot_png(root, OUT, "pt7-shop-batch-selector-1080")
+			var batch2 := _main.find_child("ShopBatchOption", true, false) as OptionButton
+			if batch2 != null:
+				batch2.selected = 4
+				batch2.item_selected.emit(4)
 			var view2: FarmView = _main.get("view") as FarmView
 			if view2 != null:
 				view2.refresh()
-			var settings: GameSettings = _main.get("settings") as GameSettings
-			if settings != null:
-				settings.confirm_large_spend = true
-				settings.large_spend_threshold = 0.01
-			_main.call("_on_buy", "faster_rot", 5)
-			_wait = 6
-			_phase = "confirm"
+			var buy := _main.find_child("Buy_faster_rot", true, false) as Button
+			if buy != null:
+				buy.pressed.emit()
+			_phase = "shop_confirm"
+			_wait = 12
 			return false
-		"confirm":
+		"shop_confirm":
 			CaptureUtil.shoot_png(root, OUT, "pt7-shop-batch-confirm-1080")
 			print("PT7_UI_PROOFS done")
 			quit(0)
