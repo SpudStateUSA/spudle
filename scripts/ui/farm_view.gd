@@ -1171,10 +1171,14 @@ func _paint_scoop(button: Button, ready: bool) -> void:
 		box.set_border_width_all(2)
 
 
-func _paint_tab(button: Button, _which: String, muted: bool, icon: Texture2D, icon_px: int) -> void:
+func _raid_wait_seconds() -> float:
+	return 0.0 if state == null else maxf(0.0, state.raid_wait)
+
+
+func _paint_tab(button: Button, _which: String, muted: bool, icon: Texture2D, icon_px: int, block_press: bool = true) -> void:
 	if button == null:
 		return
-	button.disabled = muted
+	button.disabled = muted and block_press
 	button.icon = null if muted else icon
 	button.expand_icon = button.icon != null
 	ShellTheme.paint(button, "nav", button.text, false)
@@ -1284,12 +1288,21 @@ func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> 
 		_mark_new(button, false)
 		return
 	if system == "raid" and state.raid_wait > 0.0:
-		button.disabled = true
-		_paint_tab(button, "raid", true, _trimmed_icon(FIST_TEX), 20)
+		var raid_btn := button as RaidNavButton
+		if raid_btn != null:
+			raid_btn.walk_home_locked = true
+			raid_btn.wait_seconds = Callable(self, "_raid_wait_seconds")
+			raid_btn.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
+		_paint_tab(button, "raid", true, _trimmed_icon(FIST_TEX), 20, false)
 		_tip(button, Raid.walk_home_tooltip(state.raid_wait))
 		_mark_new(button, false)
 		return
 	# Visible: paint normal nav; optional affordance lock (rebirth needs brains)
+	if system == "raid":
+		var unlocked_raid := button as RaidNavButton
+		if unlocked_raid != null:
+			unlocked_raid.walk_home_locked = false
+			unlocked_raid.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	if soft_lock:
 		_paint_tab(button, system, true, null, 0)
 	else:

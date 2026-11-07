@@ -8,6 +8,7 @@ const MetaTests = preload("res://scripts/tests/suites/meta_tests.gd")
 const UserDataTests = preload("res://scripts/tests/suites/user_data_tests.gd")
 const SaveGameTests = preload("res://scripts/tests/suites/save_game_tests.gd")
 const TooltipWrap = preload("res://scripts/ui/tooltip_wrap.gd")
+const WalkHomeTooltipPanel = preload("res://scripts/ui/walk_home_tooltip_panel.gd")
 const CaptureUtil = preload("res://scripts/tools/capture_util.gd")
 const CrewInfo = preload("res://scripts/ui/crew_info.gd")
 const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
@@ -114,6 +115,7 @@ func _process(delta: float) -> bool:
 	_assert_tutorial_scrim_seam()
 	_assert_raid_walk_home_nav()
 	_assert_raid_walk_home_reload()
+	_assert_raid_walk_home_tutorial_raid_step()
 	if _pending_shop != null:
 		_assert_shop_layout_viewport(_pending_shop)
 		_pending_shop.queue_free()
@@ -1197,19 +1199,34 @@ func _assert_raid_walk_home_nav() -> void:
 	expect(not raid.disabled, "raid nav is enabled when walk home is idle")
 	farm.raid_wait = 8.25
 	view.refresh()
-	expect(raid.disabled, "raid nav greys out during walk home")
+	var raid_nav := raid as RaidNavButton
+	expect(raid_nav != null and raid_nav.walk_home_locked, "raid nav blocks march during walk home")
+	expect(not raid.disabled, "raid stays hoverable for walk-home tooltip")
 	expect(raid.tooltip_text == Raid.walk_home_tooltip(8.25), "raid tooltip reads state.raid_wait")
-	var tip := raid.call("_make_custom_tooltip", raid.tooltip_text) as Control
-	expect(tip != null and tip.get_child_count() > 0, "raid nav builds custom tooltip while disabled")
-	if raid.tooltip_text != "":
-		CaptureUtil.hover_for_tooltip(raid)
-		expect(raid.tooltip_text.contains("Returns in 9s"), "disabled raid hover path keeps countdown text")
+	var live := raid.call("_make_custom_tooltip", raid.tooltip_text) as WalkHomeTooltipPanel
+	expect(live != null, "raid nav builds live walk-home tooltip panel")
+	if live != null:
+		live.queue_free()
+	CaptureUtil.warp_pointer_hover(raid)
+	expect(raid.mouse_filter == Control.MOUSE_FILTER_STOP, "raid accepts pointer while walk-home locked")
 	Farm.advance(shipped, farm, 5.0)
 	view.refresh()
-	expect(raid.disabled and raid.tooltip_text.contains("Returns in 4s"), "raid tooltip updates as sim advances")
+	expect(raid_nav.walk_home_locked and raid.tooltip_text.contains("Returns in 4s"), "raid tooltip updates as sim advances")
+	var panel := WalkHomeTooltipPanel.new()
+	panel.bind_wait(Callable(view, "_raid_wait_seconds"))
+	root.add_child(panel)
+	panel._process(0.0)
+	var body: Label = null
+	for child in panel.get_children():
+		if child is Label:
+			body = child as Label
+			break
+	expect(body != null and body.text.contains("Returns in 4s"), "live tooltip panel tracks raid_wait while open")
+	panel.queue_free()
 	Farm.apply_offline(shipped, farm, 10.0)
 	view.refresh()
-	expect(not raid.disabled, "raid nav re-enables after walk home ends")
+	expect(not raid_nav.walk_home_locked, "raid nav unlocks after walk home ends")
+	expect(not raid.disabled, "raid nav is enabled when walk home ends")
 	expect(raid.tooltip_text == "Spend the pile on a town.", "raid tooltip resets when idle")
 	view.queue_free()
 
@@ -1237,11 +1254,38 @@ func _assert_raid_walk_home_reload() -> void:
 	view.size = Vector2(1920, 1080)
 	view.setup(shipped, loaded, GameSettings.defaults())
 	var raid := view.find_child("RaidButton", true, false) as Button
-	expect(raid != null and raid.disabled, "reloaded farm disables raid during walk home")
+	var raid_nav := raid as RaidNavButton
+	expect(raid != null and raid_nav != null and raid_nav.walk_home_locked, "reloaded farm locks raid during walk home")
 	if raid != null:
 		expect(raid.tooltip_text.contains("Returns in 28s"), "raid tooltip matches remaining walk home after reload")
 	view.queue_free()
 	DirAccess.remove_absolute(path)
+
+
+func _assert_raid_walk_home_tutorial_raid_step() -> void:
+	var shipped := Catalog.load_dir("res://data")
+	if shipped.error != "":
+		return
+	var farm := Farm.new_game(shipped)
+	Tutorial.prepare_new(farm)
+	farm.tutorial_step = 4
+	farm.raid_wait = 6.0
+	farm.army["shambler_russet"] = 4
+	farm.tutorial_done = false
+	var view := FarmView.new()
+	root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1920, 1080)
+	view.setup(shipped, farm, GameSettings.defaults())
+	view.refresh()
+	var raid := view.find_child("RaidButton", true, false) as RaidNavButton
+	expect(raid != null and raid.walk_home_locked, "tutorial raid step keeps raid locked while walking home")
+	expect(str(Tutorial.current(farm).get("id", "")) == "raid_quick", "tutorial stays on raid step during walk home")
+	Farm.advance(shipped, farm, 6.5)
+	view.refresh()
+	expect(not raid.walk_home_locked, "tutorial raid step unblocks raid when walk home ends")
+	expect(not farm.tutorial_done and str(Tutorial.current(farm).get("id", "")) == "raid_quick", "tutorial raid step is not stranded after walk home")
+	view.queue_free()
 
 
 func _assert_harvest_popup() -> void:
