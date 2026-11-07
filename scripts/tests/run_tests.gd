@@ -104,6 +104,7 @@ func _process(delta: float) -> bool:
 	_assert_farm_plate_resource()
 	_assert_iso_hits()
 	_assert_raid_return_chip()
+	_assert_raid_return_chip_reload()
 	if _pending_shop != null:
 		_assert_shop_layout_viewport(_pending_shop)
 		_pending_shop.queue_free()
@@ -1076,6 +1077,35 @@ func _assert_raid_return_chip() -> void:
 	view.refresh()
 	expect(not chip.visible, "raid chip hides after walk home ends")
 	view.queue_free()
+
+
+func _assert_raid_return_chip_reload() -> void:
+	var shipped := Catalog.load_dir("res://data")
+	expect(shipped.error == "", "raid reload catalog loads")
+	if shipped.error != "":
+		return
+	var farm := Farm.new_game(shipped)
+	Tutorial.finish(farm)
+	farm.raid_wait = 40.0
+	farm.saved_at = 1_000
+	var path := "/tmp/spudpocalypse-pt76-raid-save.json"
+	expect(SaveGame.write(farm, path), "mid walk-home save writes")
+	var loaded := SaveGame.load_or_new(shipped, path)
+	expect_near(loaded.raid_wait, 40.0, "reload keeps the walk home")
+	var report := Farm.resume(shipped, loaded, 1_012)
+	expect_near(float(report.applied_seconds), 12.0, "reload applies the offline gap")
+	expect_near(loaded.raid_wait, 28.0, "offline gap shortens the walk home")
+	var view := FarmView.new()
+	root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1920, 1080)
+	view.setup(shipped, loaded, GameSettings.defaults())
+	var chip := view.find_child("RaidReturnChip", true, false) as Button
+	expect(chip != null and chip.visible, "reloaded farm shows the raid chip")
+	if chip != null:
+		expect(chip.text == "Returns in 28s", "raid chip matches remaining walk home after reload")
+	view.queue_free()
+	DirAccess.remove_absolute(path)
 
 
 func _assert_harvest_popup() -> void:
