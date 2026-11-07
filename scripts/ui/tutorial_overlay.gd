@@ -177,17 +177,27 @@ func _place(target: Control) -> void:
 		_card.position = Vector2(48, 48)
 		_raise_card()
 		return
-	# Overlap scrim rects 1px at the hole edge so semi-transparent panels don't leave a bright seam
-	# (Spud PT8 re-prove: horizontal line above farm/nav during tutorial spotlight).
-	const seam := 1.0
+	# Integer tile: shared edges double-composite the 72% scrim into a full-width dark line
+	# (Spud PT8: y-bands where top∩sides and sides∩bottom overlap). No overlap, no gap.
+	var x0 := int(floor(hole.position.x))
+	var y0 := int(floor(hole.position.y))
+	var x1 := int(ceil(hole.end.x))
+	var y1 := int(ceil(hole.end.y))
+	var width := int(ceil(bounds.size.x))
+	var height := int(ceil(bounds.size.y))
+	x0 = clampi(x0, 0, width)
+	x1 = clampi(x1, x0, width)
+	y0 = clampi(y0, 0, height)
+	y1 = clampi(y1, y0, height)
 	_dim_top.position = Vector2.ZERO
-	_dim_top.size = Vector2(bounds.size.x, hole.position.y + seam)
-	_dim_bottom.position = Vector2(0, hole.end.y - seam)
-	_dim_bottom.size = Vector2(bounds.size.x, maxf(0.0, bounds.size.y - hole.end.y + seam))
-	_dim_left.position = Vector2(0, hole.position.y - seam)
-	_dim_left.size = Vector2(hole.position.x + seam, hole.size.y + seam * 2.0)
-	_dim_right.position = Vector2(hole.end.x - seam, hole.position.y - seam)
-	_dim_right.size = Vector2(maxf(0.0, bounds.size.x - hole.end.x + seam), hole.size.y + seam * 2.0)
+	_dim_top.size = Vector2(width, y0)
+	_dim_bottom.position = Vector2(0, y1)
+	_dim_bottom.size = Vector2(width, maxi(0, height - y1))
+	_dim_left.position = Vector2(0, y0)
+	_dim_left.size = Vector2(x0, y1 - y0)
+	_dim_right.position = Vector2(x1, y0)
+	_dim_right.size = Vector2(maxi(0, width - x1), y1 - y0)
+	hole = Rect2(x0, y0, x1 - x0, y1 - y0)
 	var eat := _event == "acknowledge"
 	_hole.visible = eat
 	_hole.position = hole.position

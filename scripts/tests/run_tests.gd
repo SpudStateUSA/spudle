@@ -1144,9 +1144,43 @@ func _assert_tutorial_scrim_seam() -> void:
 	var hole := target.get_global_rect().grow(8.0)
 	var local_hole := overlay.get_global_transform().affine_inverse() * hole.position
 	var hole_rect := Rect2(local_hole, hole.size)
-	expect(overlay._dim_bottom.position.y < hole_rect.end.y, "tutorial bottom scrim overlaps the hole seam")
+	expect(overlay._dim_bottom.position.y >= hole_rect.end.y - 0.01, "tutorial bottom scrim starts at the hole edge")
+	var top_r := Rect2(overlay._dim_top.position, overlay._dim_top.size)
+	var bot_r := Rect2(overlay._dim_bottom.position, overlay._dim_bottom.size)
+	var left_r := Rect2(overlay._dim_left.position, overlay._dim_left.size)
+	var right_r := Rect2(overlay._dim_right.position, overlay._dim_right.size)
+	expect(not top_r.intersects(left_r, false), "tutorial top scrim does not overlap the left scrim")
+	expect(not top_r.intersects(right_r, false), "tutorial top scrim does not overlap the right scrim")
+	expect(not bot_r.intersects(left_r, false), "tutorial bottom scrim does not overlap the left scrim")
+	expect(not bot_r.intersects(right_r, false), "tutorial bottom scrim does not overlap the right scrim")
+	expect(not left_r.intersects(right_r, false), "tutorial side scrims do not overlap")
+	var outside := _scrim_row_dark_run(overlay, int(hole_rect.position.y) - 1)
+	expect(outside == 0, "no double-dark seam on the row above the spotlight")
+	var below := _scrim_row_dark_run(overlay, int(hole_rect.end.y))
+	expect(below == 0, "no double-dark seam on the row at the spotlight bottom")
 	target.queue_free()
 	overlay.queue_free()
+
+
+func _scrim_row_dark_run(overlay: TutorialOverlay, y: int) -> int:
+	var dims: Array[ColorRect] = [overlay._dim_top, overlay._dim_bottom, overlay._dim_left, overlay._dim_right]
+	var run := 0
+	var best := 0
+	var width := int(overlay.size.x)
+	for x in width:
+		var hits := 0
+		var pt := Vector2(x + 0.5, y + 0.5)
+		for dim in dims:
+			if dim.size.x < 1.0 or dim.size.y < 1.0:
+				continue
+			if Rect2(dim.position, dim.size).has_point(pt):
+				hits += 1
+		if hits >= 2:
+			run += 1
+			best = maxi(best, run)
+		else:
+			run = 0
+	return best
 
 
 func _assert_pt8_farm_cover() -> void:
