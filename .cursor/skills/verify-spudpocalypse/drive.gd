@@ -56,7 +56,7 @@ func _process(_delta: float) -> bool:
 		go("wait_ready")
 		return false
 	if phase == "wait_ready":
-		if _wallet() != null and str((root as Window).title) == "Spudpocalypse" and shown("PlayButton") and not shown("FarmView"):
+		if _wallet() != null and str((root as Window).title) == GameTitle.NAME and shown("PlayButton") and not shown("FarmView"):
 			print("VERIFY ready")
 			_prove_art()
 			_write_doctor()

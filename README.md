@@ -1,6 +1,6 @@
-# Spudpocalypse
+# Spudle
 
-Spudpocalypse is an idle farm for Windows. You inherit a dead uncle's potato field. The soil brings the potatoes back as shambling spuds. They keep growing while the game is closed. You check in, scoop the ripe ones, and buy questionable improvements with brains and coins.
+Spudle is an idle farm for Windows. You inherit a dead uncle's potato field. The soil brings the potatoes back as shambling spuds. They keep growing while the game is closed. You check in, scoop the ripe ones, and buy questionable improvements with brains and coins.
 
 This repository is milestone 5. The idle farm, the town raids, the crew, and the mutation lab are in. Rebirth banks eyes and permanent upgrades, then resets the field. The Salt Fen opens after Bilge Orchard. Cinder Terrace opens after a rebirth. The hero on the farm and in a fight is the cutout rig in `assets/hero_rig`. A scoop, a buy, a hit, and a rebirth play a sound and a short motion. Reduced flashing turns the motion off. The sounds live in `assets/audio/sounds.tres`, one cue per event, on the Music, SFX, UI, and Ambience buses.
 
@@ -41,7 +41,7 @@ The sim closes the game for five minutes at a time, banks the capped offline har
 Install the Godot 4.7.2 export templates. Then:
 
 ```
-godot --headless --path . --export-release "Windows Desktop" build/Spudpocalypse.exe
+godot --headless --path . --export-release "Windows Desktop" build/Spudle.exe
 ```
 
 The preset lives in `export_presets.cfg`. The executable is written to `build/` and is not committed.

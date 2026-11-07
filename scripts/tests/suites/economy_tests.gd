@@ -187,7 +187,7 @@ static func _test_shipped_catalog(host) -> void:
 	host.expect(cat.zombie_types.size() >= 3, "zombie types catalog is present")
 	var state := Farm.new_game(cat)
 	host.expect(state.plots.size() == int(cat.rules.starting_plots), "shipped new game matches starting plots")
-	host.expect(GameTitle.NAME == "Spudpocalypse", "title constant")
+	host.expect(GameTitle.NAME == "Spudle", "title constant")
 
 
 static func _test_number_modes(host) -> void:
@@ -200,6 +200,43 @@ static func _test_number_modes(host) -> void:
 
 
 
+static func _test_upgrade_batch(host) -> void:
+	var cat: Catalog = host.fixture()
+	var state := Farm.new_game(cat)
+	state.brains = 1e9
+	var single := Farm.cost(cat, state, "speed")
+	host.expect(single > 0.0, "batch fixture has a speed price")
+	var quote5 := Farm.quote_batch(cat, state, "speed", 5, false)
+	host.expect(int(quote5.quantity) == 5, "a 5x quote buys five levels")
+	var sim_cost := 0.0
+	var sim := state.clone()
+	for _i in 5:
+		var price := Farm.cost(cat, sim, "speed")
+		sim_cost += price
+		sim.brains -= price
+		sim.upgrade_levels["speed"] = Farm.level(sim, "speed") + 1
+	host.expect_near(float(quote5.total_cost), sim_cost, "batch quote sums the cost curve")
+	var poor := Farm.new_game(cat)
+	var bumped := poor.clone()
+	bumped.upgrade_levels["speed"] = 1
+	var second := Farm.cost(cat, bumped, "speed")
+	poor.brains = single + second - 0.01
+	var partial := Farm.quote_batch(cat, poor, "speed", 5, false)
+	host.expect(int(partial.quantity) == 1, "batch stops when funds run out")
+	poor = Farm.new_game(cat)
+	poor.brains = single + second + 0.01
+	partial = Farm.quote_batch(cat, poor, "speed", 5, false)
+	host.expect(int(partial.quantity) == 2, "batch buys two when two are affordable")
+	var bought := Farm.buy_batch(cat, poor, "speed", 5, false)
+	host.expect(int(bought.quantity) == 2, "batch buy matches the partial quote")
+	var maxed := Farm.new_game(cat)
+	maxed.coins = 1e12
+	var cap: Dictionary = cat.upgrades["plots"]
+	var cap_lv := int(cap.max_level)
+	var max_q := Farm.quote_batch(cat, maxed, "plots", 0, true)
+	host.expect(int(max_q.quantity) == cap_lv, "max buys through the level cap")
+
+
 static func run_all(host) -> void:
 	_test_format(host)
 	_test_growth_and_collect(host)
@@ -210,3 +247,4 @@ static func run_all(host) -> void:
 	_test_bad_catalog(host)
 	_test_shipped_catalog(host)
 	_test_number_modes(host)
+	_test_upgrade_batch(host)
