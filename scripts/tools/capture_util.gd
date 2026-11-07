@@ -27,6 +27,26 @@ static func _viewport_override_size(_vp: Viewport) -> Vector2:
 	return Vector2(maxf(1.0, w), maxf(1.0, h))
 
 
+static func _window_letterbox(vp: Viewport) -> Vector2:
+	var win := vp.get_window() if vp != null else null
+	if win == null:
+		return Vector2.ZERO
+	var vis := vp.get_visible_rect().size
+	return Vector2(
+		maxf(0.0, (float(win.size.x) - vis.x) * 0.5),
+		maxf(0.0, (float(win.size.y) - vis.y) * 0.5)
+	)
+
+
+static func _letterboxed(vp: Viewport) -> bool:
+	var win := vp.get_window() if vp != null else null
+	if win == null:
+		return false
+	var vis := vp.get_visible_rect().size
+	return win.size.x > vis.x + 0.5 or win.size.y > vis.y + 0.5
+
+
+## Map viewport mouse (project override space) to design canvas coords.
 static func mouse_canvas_position(control: Control) -> Vector2:
 	var vp := control.get_viewport()
 	if vp == null:
@@ -34,7 +54,23 @@ static func mouse_canvas_position(control: Control) -> Vector2:
 	var mp := vp.get_mouse_position()
 	var vis := vp.get_visible_rect().size
 	var ovr := _viewport_override_size(vp)
-	return Vector2(mp.x * vis.x / ovr.x, mp.y * vis.y / ovr.y)
+	var canvas := Vector2(mp.x * vis.x / ovr.x, mp.y * vis.y / ovr.y)
+	var win := vp.get_window()
+	# GL Compatibility + expand: Y override mouse compresses when the window is taller than the design viewport.
+	if win != null and float(win.size.y) > vis.y + 0.5:
+		canvas.y *= float(win.size.y) / vis.y
+	return canvas
+
+
+## Inverse of [member mouse_canvas_position]: design canvas point → viewport warp coords.
+static func canvas_to_viewport_mouse(vp: Viewport, canvas: Vector2) -> Vector2:
+	var vis := vp.get_visible_rect().size
+	var ovr := _viewport_override_size(vp)
+	var mp := Vector2(canvas.x * ovr.x / vis.x, canvas.y * ovr.y / vis.y)
+	var win := vp.get_window()
+	if win != null and float(win.size.y) > vis.y + 0.5:
+		mp.y /= maxf(1.0, float(win.size.y) / vis.y)
+	return mp
 
 
 static func warp_pointer_hover(control: Control) -> void:
@@ -45,22 +81,15 @@ static func warp_pointer_hover(control: Control) -> void:
 	if vp == null:
 		return
 	var center := control.get_global_rect().get_center()
-	var vis := vp.get_visible_rect().size
-	var ovr := _viewport_override_size(vp)
+	var vp_mouse := canvas_to_viewport_mouse(vp, center)
 	var win := vp.get_window()
 	var win_ofs := win.position if win != null else Vector2i.ZERO
-	var canvas_mouse := Vector2(center.x * ovr.x / vis.x, center.y * ovr.y / vis.y)
-	var letterbox := Vector2.ZERO
-	if win != null:
-		letterbox = Vector2(
-			maxf(0.0, (float(win.size.x) - vis.x) * 0.5),
-			maxf(0.0, (float(win.size.y) - vis.y) * 0.5)
-		)
-	var screen_mouse := control.get_global_rect().get_center() + letterbox
+	var letterbox := _window_letterbox(vp)
+	var screen_mouse := center + letterbox
 	DisplayServer.warp_mouse(Vector2i(int(screen_mouse.x) + win_ofs.x, int(screen_mouse.y) + win_ofs.y))
-	vp.warp_mouse(canvas_mouse)
+	vp.warp_mouse(vp_mouse)
 	var motion := InputEventMouseMotion.new()
-	motion.position = canvas_mouse
+	motion.position = vp_mouse
 	motion.global_position = center
 	motion.velocity = Vector2.ZERO
 	Input.parse_input_event(motion)
@@ -135,6 +164,19 @@ static func shoot_png(root: Window, out_dir: String, name: String) -> int:
 	return image.save_png(path)
 
 
+static func _shot_rect(control: Control) -> Rect2i:
+	var vp := control.get_viewport()
+	var r := control.get_global_rect()
+	var vis := vp.get_visible_rect().size
+	var win := vp.get_window()
+	if win == null or vis.x < 1.0 or vis.y < 1.0:
+		return Rect2i(r)
+	var scale := Vector2(float(win.size.x) / vis.x, float(win.size.y) / vis.y)
+	var pos := r.position * scale
+	var size := r.size * scale
+	return Rect2i(Vector2i(int(pos.x), int(pos.y)), Vector2i(int(size.x), int(size.y)))
+
+
 ## PT8-4: require cream tooltip pixels in the live panel rect on a saved proof PNG.
 static func proof_has_walk_home_band(png_path: String, anchor: Control, min_ink_px: int = 48) -> bool:
 	if anchor == null or not FileAccess.file_exists(png_path):
@@ -144,29 +186,30 @@ static func proof_has_walk_home_band(png_path: String, anchor: Control, min_ink_
 		return false
 	var band := Rect2i()
 	if anchor is WalkHomeTooltipPanel:
-		band = Rect2i(anchor.get_global_rect())
+		band = _shot_rect(anchor)
 	elif anchor is RaidNavButton:
 		var raid := anchor as RaidNavButton
-		var tip := raid.get_walk_home_tip_panel()
-		if tip != null:
-			band = Rect2i(tip.get_global_rect())
-	if band.size.x < 4 or band.size.y < 4:
-		var nav := anchor.get_global_rect() if anchor is Control else Rect2()
-		band = Rect2i(int(nav.position.x) - 8, int(nav.position.y) - 140, int(nav.size.x) + 280, 132)
+		if not raid.has_visible_walk_home_tip():
+			return false
+		var nav := _shot_rect(raid)
+		band = Rect2i(nav.position.x - 48, nav.position.y - 92, nav.size.x + 340, 88)
 	band = band.grow(6)
 	band = band.intersection(Rect2i(Vector2i.ZERO, img.get_size()))
 	if band.size.x < 4 or band.size.y < 4:
 		return false
 	var ink := ShellTheme.INK
-	var hits := 0
+	var outline := ShellTheme.OUTLINE
+	var ink_hits := 0
+	var text_hits := 0
 	for y in range(band.position.y, band.end.y):
 		for x in range(band.position.x, band.end.x):
 			var px := img.get_pixel(x, y)
-			if px.is_equal_approx(ink) or (px.r > 0.92 and px.g > 0.9 and px.b > 0.8):
-				hits += 1
-				if hits >= min_ink_px:
-					return true
-	return false
+			if px.is_equal_approx(ink):
+				ink_hits += 1
+			var lum := px.r * 0.2126 + px.g * 0.7152 + px.b * 0.0722
+			if lum < 0.35 or px.is_equal_approx(outline):
+				text_hits += 1
+	return ink_hits >= min_ink_px and text_hits >= 12
 
 
 static func copy_png(out_dir: String, store_dir: String, filename: String) -> void:
