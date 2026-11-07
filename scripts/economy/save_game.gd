@@ -40,14 +40,28 @@ static func write(state: FarmState, path: String = "") -> bool:
 	return true
 
 
+static func save_family_paths(path: String) -> PackedStringArray:
+	return PackedStringArray([path, path + ".tmp", path + ".bak"])
+
+
+static func save_family_present(path: String) -> bool:
+	for candidate in save_family_paths(path):
+		if FileAccess.file_exists(candidate):
+			return true
+	return false
+
+
 static func read_dict(path: String = "") -> Variant:
 	if path == "":
 		path = active_path()
-	for candidate in [path, path + ".tmp", path + ".bak"]:
+	for candidate in save_family_paths(path):
 		var parsed = _parse_file(candidate)
 		if parsed is Dictionary:
 			return parsed
-	if path == DEFAULT_PATH:
+	if save_family_present(path):
+		push_warning("SaveGame: destination save exists but none of primary/tmp/bak parsed at %s" % path)
+		return null
+	if path == DEFAULT_PATH and not save_family_present(DEFAULT_PATH):
 		for legacy in [
 			UserDataCompat.legacy_save_absolute(),
 			UserDataCompat.legacy_save_absolute() + ".bak",

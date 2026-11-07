@@ -128,11 +128,15 @@ static func load_from(path: String = PATH) -> GameSettings:
 	var cfg := ConfigFile.new()
 	var err := cfg.load(path)
 	if err != OK and path == PATH:
-		var legacy := UserDataCompat.legacy_settings_absolute()
-		if FileAccess.file_exists(legacy):
-			err = cfg.load(legacy)
-			if err == OK:
-				push_warning("GameSettings: loaded from legacy path %s" % legacy)
+		var dest_abs := ProjectSettings.globalize_path(path)
+		if not FileAccess.file_exists(dest_abs):
+			var legacy := UserDataCompat.legacy_settings_absolute()
+			if FileAccess.file_exists(legacy):
+				err = cfg.load(legacy)
+				if err == OK:
+					push_warning("GameSettings: loaded from legacy path %s" % legacy)
+		elif err != OK:
+			push_warning("GameSettings: settings exist but did not load at %s" % dest_abs)
 	if err != OK:
 		return settings
 	settings.master = _unit(cfg, "audio", "master", settings.master)

@@ -6,6 +6,7 @@ const AnimationTests = preload("res://scripts/tests/suites/animation_tests.gd")
 const CombatTests = preload("res://scripts/tests/suites/combat_tests.gd")
 const MetaTests = preload("res://scripts/tests/suites/meta_tests.gd")
 const UserDataTests = preload("res://scripts/tests/suites/user_data_tests.gd")
+const SaveGameTests = preload("res://scripts/tests/suites/save_game_tests.gd")
 const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 
 var passed := 0
@@ -352,6 +353,7 @@ func _tick_esc_regression() -> bool:
 func _run() -> void:
 	EconomyTests.run_all(self)
 	UserDataTests.run_all(self)
+	SaveGameTests.run_all(self)
 	SettingsTests.run_all(self)
 	AnimationTests.run_all(self)
 	CombatTests.run_all(self)
@@ -1370,6 +1372,16 @@ func _assert_spend_confirm_cancel(main: Node) -> void:
 	state.coins = 99999.0
 	settings.confirm_large_spend = true
 	settings.large_spend_threshold = 0.01
+	var save_path := "user://spud_spend_cancel_disk_test.json"
+	var prior_save := OS.get_environment("SPUD_SAVE")
+	OS.set_environment("SPUD_SAVE", save_path)
+	var save_abs := ProjectSettings.globalize_path(save_path)
+	if FileAccess.file_exists(save_abs):
+		DirAccess.remove_absolute(save_abs)
+	SaveGame.write(state)
+	var save_bytes := FileAccess.get_file_as_string(save_abs) if FileAccess.file_exists(save_abs) else ""
+	var settings_abs := ProjectSettings.globalize_path(GameSettings.PATH)
+	var settings_bytes := FileAccess.get_file_as_string(settings_abs) if FileAccess.file_exists(settings_abs) else ""
 	var dict_before: Variant = Farm.to_dict(state)
 	var brains_before := state.brains
 	var coins_before := state.coins
@@ -1402,6 +1414,24 @@ func _assert_spend_confirm_cancel(main: Node) -> void:
 	expect(Farm.level(state, "faster_rot") == lv_before, "confirm cancel keeps upgrade level")
 	var dict_after: Variant = Farm.to_dict(state)
 	expect(JSON.stringify(dict_before) == JSON.stringify(dict_after), "confirm cancel leaves in-memory save unchanged")
+	expect(FileAccess.get_file_as_string(save_abs) == save_bytes, "confirm cancel leaves on-disk save unchanged")
+	if settings_bytes != "":
+		expect(FileAccess.get_file_as_string(settings_abs) == settings_bytes, "confirm cancel leaves on-disk settings unchanged")
+	if prior_save != "":
+		OS.set_environment("SPUD_SAVE", prior_save)
+	else:
+		OS.set_environment("SPUD_SAVE", "")
+	if FileAccess.file_exists(save_abs):
+		DirAccess.remove_absolute(save_abs)
+	if settings_bytes != "":
+		var sf := FileAccess.open(settings_abs, FileAccess.WRITE)
+		if sf != null:
+			sf.store_string(settings_bytes)
+			sf.close()
+	var fix := GameSettings.load_from()
+	if fix.large_spend_threshold < 100.0:
+		fix.large_spend_threshold = 1000.0
+		GameSettings.save_to(fix)
 
 
 func _assert_round5(host: Node) -> void:
