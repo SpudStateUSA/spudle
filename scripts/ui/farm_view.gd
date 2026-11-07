@@ -36,6 +36,8 @@ const SCOOP_W := 320.0
 const TAB_W := 220.0
 const NAV_GAP := 16.0
 const NAV_BOTTOM := 48.0
+const FARM_PLATE_BLEED := 4.0
+const FARM_PLATE_FILL := Color("3d4a2e")
 
 
 static func shop_inner_width() -> float:
@@ -342,6 +344,13 @@ func _build() -> void:
 	field.resized.connect(_layout_iso)
 	field.resized.connect(_layout_nav)
 	shake_inner.add_child(field)
+	var plate_fill := ColorRect.new()
+	plate_fill.name = "FarmPlateFill"
+	plate_fill.color = FARM_PLATE_FILL
+	plate_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate_fill.set_anchors_preset(Control.PRESET_FULL_RECT)
+	plate_fill.z_index = 0
+	field.add_child(plate_fill)
 	_farm_bg = TextureRect.new()
 	_farm_bg.name = "FarmBackground"
 	var plate := farm_plate_texture()
@@ -694,7 +703,7 @@ func assert_max_plot_field_clearance() -> String:
 func _rebuild_plots() -> void:
 	var doomed: Array = field.get_children()
 	for child in doomed:
-		if str(child.name) == "FarmBackground":
+		if str(child.name) == "FarmBackground" or str(child.name) == "FarmPlateFill":
 			continue
 		field.remove_child(child)
 		child.free()
@@ -721,11 +730,17 @@ func _rebuild_plots() -> void:
 func _place_farm_plate() -> void:
 	if _farm_bg == null or field == null or not is_instance_valid(_farm_bg):
 		return
-	_farm_bg.z_index = 0
+	_farm_bg.z_index = 1
 	_farm_bg.show_behind_parent = false
-	_farm_bg.position = Vector2.ZERO
-	_farm_bg.size = field.size
+	var bleed := FARM_PLATE_BLEED
+	_farm_bg.position = Vector2(-bleed, -bleed)
+	_farm_bg.size = field.size + Vector2(bleed * 2.0, bleed * 2.0)
 	_farm_bg.visible = _farm_bg.texture != null
+	var fill := field.find_child("FarmPlateFill", false, false) as ColorRect
+	if fill != null:
+		fill.position = Vector2(-bleed, -bleed)
+		fill.size = field.size + Vector2(bleed * 2.0, bleed * 2.0)
+		fill.visible = _farm_bg.texture != null
 
 
 func _sync_plot_visuals(scale: float) -> void:
@@ -1207,8 +1222,7 @@ func _paint_tab(button: Button, _which: String, muted: bool, icon: Texture2D, ic
 func _mute_nav(button: Button) -> void:
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color("3a2a1c")
-	box.border_color = Color("150801")
-	box.set_border_width_all(2)
+	box.set_border_width_all(0)
 	box.set_corner_radius_all(8)
 	box.content_margin_left = 16
 	box.content_margin_right = 16

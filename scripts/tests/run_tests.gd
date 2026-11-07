@@ -110,6 +110,7 @@ func _process(delta: float) -> bool:
 	_assert_farm_plate_resource()
 	_assert_iso_hits()
 	_assert_pt8_hover_seams()
+	_assert_pt8_farm_cover()
 	_assert_raid_return_chip()
 	_assert_raid_return_chip_reload()
 	if _pending_shop != null:
@@ -1121,6 +1122,33 @@ func _assert_pt8_hover_seams() -> void:
 	expect(shop_focus != null and shop_focus.draw_center, "pt8 shop focus stays filled not a hollow ring")
 	shop_btn.queue_free()
 	view.queue_free()
+
+
+func _assert_pt8_farm_cover() -> void:
+	var shipped := Catalog.load_dir("res://data")
+	if shipped.error != "" or not ResourceLoader.exists("res://assets/farm/farm_background.png"):
+		return
+	var farm := Farm.new_game(shipped)
+	for window in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]:
+		var view := FarmView.new()
+		root.add_child(view)
+		view.theme = ShellTheme.build(28)
+		view.size = window
+		view.setup(shipped, farm, GameSettings.defaults())
+		var field := view.find_child("IsoField", true, false) as Control
+		if field != null:
+			field.size = Vector2(maxf(480.0, window.x * 0.52), maxf(360.0, window.y * 0.46))
+		view.refresh()
+		var bg := field.find_child("FarmBackground", true, false) as TextureRect if field != null else null
+		expect(bg != null, "pt8 farm bg at %s" % str(window))
+		if field == null or bg == null:
+			view.queue_free()
+			continue
+		expect(is_equal_approx(bg.size.x, field.size.x + 8.0), "pt8 plate width covers field at %s" % str(window))
+		expect(is_equal_approx(bg.size.y, field.size.y + 8.0), "pt8 plate height covers field at %s got %s" % [str(window), str(bg.size)])
+		var fill := field.find_child("FarmPlateFill", false, false) as ColorRect
+		expect(fill != null and fill.visible, "pt8 plate fill hides edge gaps at %s" % str(window))
+		view.queue_free()
 
 
 func _assert_raid_return_chip() -> void:

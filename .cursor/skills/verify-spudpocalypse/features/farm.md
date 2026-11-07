@@ -13,7 +13,8 @@ The farm shows the potato plots and the wallet. A ripe potato can be scooped. Th
 - `farm-save` writes the new wallet into the save file.
 - `farm-max-plots` With every shop upgrade maxed (including **Extra plot** at max level), the isometric field scales and fits above the bottom bar so plot labels, mounds, and growth bars do not intersect the Scoop button or the nav row at 1280×720, 1920×1080, or 2560×1440. Proof: `docs/proof/m7/max-upgrades-field-<w>x<h>.png`.
 - `spudle-user-data` — `UserDataCompat` copies `spudpocalypse_save.json` / `settings.cfg` from `app_userdata/Spudpocalypse` when missing under `Spudle` (never overwrites). `print_user_data_paths.gd`.
-- `farm-background-handoff` Grok plate `assets/farm/farm_background.png` (**1280×720** textured; ref `1b34182…` in README). `_assert_farm_plate_resource` + `_assert_iso_hits`: load, **COVERED**, `z_index >= 0`, single `IsoField`/`BottomBar` after a second `setup`. **Export smoke** (`SPUD_EXPORT_CHECK=1`): non-null `FarmBackground` texture. Proofs: `docs/proof/pt7-farm-starter-*`, `pt7-farm-max12-*` (4 vs 12 plot gate; capture aborts on stacked chrome).
+- `farm-background-handoff` Grok plate `assets/farm/farm_background.png` (**1280×720** textured; ref `1b34182…` in README). `_assert_farm_plate_resource` + `_assert_iso_hits`: load, **COVERED**, `z_index >= 0`, single `IsoField`/`BottomBar` after a second `setup`. **PT8-2** `_assert_pt8_farm_cover`: plate + fill bleed at 720/1080/1440. **Export smoke** (`SPUD_EXPORT_CHECK=1`): non-null `FarmBackground` texture. Proofs: `docs/proof/pt7-farm-starter-*`, `pt7-farm-max12-*`, `docs/proof/pt8-farm/pt8-farm-plate-*`.
+- `farm-nav-hover` **PT8-1** nav/tab flat tiers have no outline seam on hover/focus; proofs `docs/proof/pt8-ui/pt8-nav-hover-*`; `_assert_pt8_hover_seams`.
 
 ## How to get to it (user POV)
 
