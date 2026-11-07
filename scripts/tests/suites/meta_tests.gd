@@ -535,6 +535,7 @@ static func _test_critic_ui(host) -> void:
 	host.expect(blob.contains("Scoop duty"), "scoop duty heading is present")
 	host.expect(blob.contains("Seed duty"), "seed duty heading is present")
 	host.expect(blob.find("Scoop duty.") < 0, "job headings have no period after the name")
+	host.expect(blob.contains("no grow-time"), "crew collection shows rarity blurb in UI")
 	host.expect(blob.contains("pile 2"), "crew crop rows show pile counts")
 	host.expect(blob.contains("assigned"), "crew crop rows show assignment counts")
 	var crew_title_label: Label = null
@@ -793,6 +794,7 @@ static func _test_crew_collection(host) -> void:
 	var t: Dictionary = line.tally
 	host.expect(int(t.pile) == 3 and int(t.assigned) == 1, "collection tally splits pile and jobs")
 	host.expect(str(line.help).contains("Rarity"), "collection explains rarity effects")
+	host.expect(CrewInfo.collection_rarity_blurb().contains("no grow-time"), "collection blurb explains cosmetic rarity")
 	host.expect(CrewInfo.job_help("harvest").contains("one ripe plot"), "harvest help matches one-plot-per-tick rule")
 	host.expect(CrewInfo.job_help("harvest").contains("pile"), "harvest help states pile cost")
 	host.expect(CrewInfo.crop_rarity_line(cat, "shambler_russet").contains("no grow-time"), "rarity help denies pay bonuses")

@@ -108,6 +108,8 @@ func _build() -> void:
 
 func _fill() -> void:
 	for child in _list.get_children():
+		if child == _collection:
+			continue
 		child.queue_free()
 	if _collection != null:
 		for child in _collection.get_children():
@@ -252,7 +254,13 @@ func _fill_collection() -> void:
 	head.text = "Collection"
 	ShellTheme.style_body(head, 18, true, Color("ffe14d"))
 	_collection.add_child(head)
-	var rows := CrewInfo.collection_rows(catalog, state)
+	var rarity_note := Label.new()
+	rarity_note.name = "CrewCollectionRarityNote"
+	rarity_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rarity_note.text = CrewInfo.collection_rarity_blurb()
+	ShellTheme.style_body(rarity_note, 15, false, Color("b3a18c"))
+	_collection.add_child(rarity_note)
+	var rows: Array = CrewInfo.collection_rows(catalog, state)
 	if rows.is_empty():
 		var empty := Label.new()
 		empty.theme_type_variation = "LockLine"

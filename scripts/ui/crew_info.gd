@@ -27,12 +27,16 @@ static func job_help(job_id: String) -> String:
 			return "Assign spuds from the pile. Plus hires one, minus returns one if there is pile room."
 
 
+static func collection_rarity_blurb() -> String:
+	return "Rarity tints the plot stripe and lab cards only—no grow-time or scoop-pay bonus."
+
+
 static func crop_rarity_line(catalog: Catalog, crop_id: String) -> String:
 	if catalog == null or not catalog.crops.has(crop_id):
 		return ""
 	var crop: Dictionary = catalog.crops[crop_id]
 	var rarity := str(crop.get("rarity", "common")).capitalize()
-	var cosmetic := "Rarity tints the plot stripe and lab cards only—no grow-time or scoop-pay bonus."
+	var cosmetic := collection_rarity_blurb()
 	var combat := ""
 	for z in catalog.zombie_types:
 		if typeof(z) == TYPE_DICTIONARY and str(z.get("id", "")) == crop_id and bool(z.get("playable", false)):

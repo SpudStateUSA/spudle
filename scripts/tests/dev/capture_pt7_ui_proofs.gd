@@ -65,13 +65,22 @@ func _process(_delta: float) -> bool:
 			_wait = 10
 			return false
 		"crew":
+			var crew_root := _main.find_child("CrewCard", true, false) as CrewCard
+			if crew_root != null:
+				for node in crew_root.find_children("*", "ScrollContainer", true, false):
+					var scroll := node as ScrollContainer
+					if scroll != null:
+						scroll.scroll_vertical = 0
+			_wait = 2
+			_phase = "crew_shot"
+			return false
+		"crew_shot":
 			CaptureUtil.shoot_png(root, OUT, "pt7-crew-collection-1080")
 			_phase = "crew_help"
-			var label := _main.find_child("CrewCropLabel", true, false) as Control
-			if label != null:
-				label.mouse_entered.emit()
-				label.grab_focus()
-			_wait = 18
+			var duty := _main.find_child("CrewDuty", true, false) as Control
+			if duty != null:
+				CaptureUtil.hover_for_tooltip(duty)
+			_wait = 55
 			return false
 		"crew_help":
 			CaptureUtil.shoot_png(root, OUT, "pt7-crew-help-1080")
@@ -88,6 +97,9 @@ func _process(_delta: float) -> bool:
 			CaptureUtil.shoot_png(root, OUT, "pt7-shop-batch-selector-1080")
 			var batch2 := _main.find_child("ShopBatchOption", true, false) as OptionButton
 			if batch2 != null:
+				var popup := batch2.get_popup()
+				if popup != null:
+					popup.hide()
 				batch2.selected = 4
 				batch2.item_selected.emit(4)
 			var view2: FarmView = _main.get("view") as FarmView
