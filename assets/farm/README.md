@@ -1,12 +1,12 @@
 # Farm background plate (PT7-5)
 
-**Grok main farm (Spud handoff Nov 7 2026):** `farm_background.png` — **1280×720** RGB source (JPEG-generation pixels converted to PNG; **not** native 2560×1440 art; runtime **COVERED** scale only).
+**Grok main farm (Spud handoff Nov 7 2026):** `farm_background.png` — **1280×720** RGB. **Current plate (Nov 7 ~6:55 PM PT):** subtle ground texture + static perimeter rocks; animated foliage deferred. **Not** native 2560×1440 art; runtime **COVERED** scale only.
 
 Reference SHA256 (sanity, not a mandate to restore rejected ChatGPT bytes):  
-`fecb162220cef71c9247c150f636001459456d4e3fb706ebe48bb03a4779b72a`
+`1b34182a3933f3bf09302c2b302ee3968b4be0893a858c4ca99b31723c7bc78c`
 
-Agent Store copies:  
-`<store>/media/m7/farm-grok.png`
+Supersedes smooth base `fecb162…`. Agent Store:  
+`<store>/media/m7/farm-grok-textured.png`
 
 After replacing the file, run:
 
