@@ -982,7 +982,7 @@ func _assert_farm_plate_resource() -> void:
 	var tex := load(path) as Texture2D
 	expect(tex != null, "farm plate loads as Texture2D when present")
 	if tex != null:
-		expect(tex.get_width() >= 640 and tex.get_height() >= 360, "farm plate has plausible dimensions when present")
+		expect(tex.get_width() == 1280 and tex.get_height() == 720, "farm plate is Grok handoff 1280×720 when present")
 
 
 func _assert_iso_hits() -> void:

@@ -1,7 +1,7 @@
 extends SceneTree
 
 # PT7-5: six farm shots at 720p / 1080p / 1440p — **starter** (min plot count) and **max 12** plots.
-# Do **not** run for PR evidence until Spud's **Grok** plate is committed as assets/farm/farm_background.png.
+# Requires Spud's **Grok** plate at assets/farm/farm_background.png (1280×720 source).
 # Starter: SPUD_PT7_FARM_PROOF=1 makes Shell use Farm.new_game (see shell.gd). Max: MaxUpgradesBot.
 const CaptureUtil = preload("res://scripts/tools/capture_util.gd")
 const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
