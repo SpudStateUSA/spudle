@@ -1370,16 +1370,38 @@ func _assert_spend_confirm_cancel(main: Node) -> void:
 	state.coins = 99999.0
 	settings.confirm_large_spend = true
 	settings.large_spend_threshold = 0.01
+	var dict_before: Variant = Farm.to_dict(state)
+	var brains_before := state.brains
 	var coins_before := state.coins
 	var lv_before := Farm.level(state, "faster_rot")
-	main.call("_on_buy", "faster_rot", 5)
+	var max_quote := Farm.quote_batch(catalog, state, "faster_rot", 0, true)
+	var max_qty := int(max_quote.quantity)
+	expect(max_qty > 5, "max batch quotes more than a 5× buy")
+	var batch := main.find_child("ShopBatchOption", true, false) as OptionButton
+	if batch != null:
+		batch.selected = 4
+		batch.item_selected.emit(4)
+	var view: FarmView = main.get("view") as FarmView
+	if view != null:
+		view.refresh()
+	var buy := main.find_child("Buy_faster_rot", true, false) as Button
+	expect(buy != null, "shop buy button exists for faster_rot")
+	if buy != null:
+		buy.pressed.emit()
 	var confirm := main.find_child("ConfirmSpend", true, false) as CanvasItem
 	expect(confirm != null and confirm.visible, "large spend opens the confirm dialog")
+	var detail := main.find_child("ConfirmEffect", true, false) as Label
+	if detail != null:
+		expect(str(detail.text).contains("Buy %d" % max_qty), "max confirm shows quoted batch qty")
 	var no := main.find_child("ConfirmNo", true, false) as Button
+	expect(no != null, "Keep it button exists on spend confirm")
 	if no != null:
 		no.pressed.emit()
+	expect_near(state.brains, brains_before, "confirm cancel keeps brains")
 	expect_near(state.coins, coins_before, "confirm cancel keeps coins")
 	expect(Farm.level(state, "faster_rot") == lv_before, "confirm cancel keeps upgrade level")
+	var dict_after: Variant = Farm.to_dict(state)
+	expect(JSON.stringify(dict_before) == JSON.stringify(dict_after), "confirm cancel leaves in-memory save unchanged")
 
 
 func _assert_round5(host: Node) -> void:

@@ -58,7 +58,9 @@ func _ready() -> void:
 		label.position = Vector2(16, 16)
 		add_child(label)
 		return
-	UserDataCompat.migrate_legacy_user_data()
+	var mig: Dictionary = UserDataCompat.migrate_legacy_user_data()
+	if mig.has("failed") and (mig.failed as PackedStringArray).size() > 0:
+		push_warning("UserDataCompat: migration failures %s" % str(mig.failed))
 	settings = GameSettings.load_from()
 	SettingsApply.ensure_buses()
 	SettingsApply.apply_audio(settings, true)
@@ -200,7 +202,8 @@ func _ready() -> void:
 	_sync_autosave_timer()
 	_pending_raid = pending if bool(pending.get("ok", false)) else {}
 	_pending_away = report if settings.show_offline_popup and int(report.cycles) > 0 else {}
-	if capture:
+	var pt7_ui_proof := OS.get_environment("SPUD_PT7_UI_PROOF") == "1"
+	if capture and not pt7_ui_proof:
 		_enter_farm()
 		view.pose_for_shot()
 	if OS.get_environment("SPUD_EXPORT_CHECK") == "1":
@@ -1246,13 +1249,12 @@ func _on_scoop() -> void:
 	_note_tutorial("scooped_all")
 
 
-func _on_buy(id: String, quantity: int = 1) -> void:
-	var qty := maxi(1, quantity)
-	var quote := Farm.quote_batch(catalog, state, id, qty, false)
+func _on_buy(id: String, quantity: int = 1, max_buy: bool = false) -> void:
+	var quote := Farm.quote_batch(catalog, state, id, 0 if max_buy else maxi(1, quantity), max_buy)
 	if int(quote.get("quantity", 0)) < 1:
 		view.set_status("That costs more than the dirt has coughed up.")
 		return
-	qty = int(quote.quantity)
+	var qty := int(quote.quantity)
 	var total := float(quote.total_cost)
 	if GameSettings.needs_confirm(settings, total):
 		pending_buy = id
@@ -1266,7 +1268,7 @@ func _on_buy(id: String, quantity: int = 1) -> void:
 			tex = load(path) as Texture2D
 		confirm_icon.texture = tex
 		confirm_icon.visible = tex != null
-		var effect := UpgradeConfirm.effect_delta(catalog, state, id)
+		var effect := UpgradeConfirm.effect_delta_batch(catalog, state, id, qty) if qty > 1 else UpgradeConfirm.effect_delta(catalog, state, id)
 		if effect == "":
 			effect = UpgradeCopy.line(upgrade)
 		if qty > 1:

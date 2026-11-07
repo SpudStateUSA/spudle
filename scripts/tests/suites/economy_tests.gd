@@ -247,25 +247,62 @@ static func _test_upgrade_batch(host) -> void:
 	host.expect(Farm.level(max_buyer, "speed") == lv_before + max_qty, "max purchase applies every quoted level")
 
 
-static func _test_batch_cancel_snapshot(host) -> void:
+static func _test_batch_max_quote_matches_mode(host) -> void:
+	var cat: Catalog = host.fixture()
+	var state := Farm.new_game(cat)
+	state.brains = 1e9
+	var five := Farm.quote_batch(cat, state, "speed", 5, false)
+	var maxed := Farm.quote_batch(cat, state, "speed", 0, true)
+	host.expect(int(maxed.quantity) > int(five.quantity), "max mode quotes more than 5x")
+	var requote := Farm.quote_batch(cat, state, "speed", 0, true)
+	host.expect(int(requote.quantity) == int(maxed.quantity), "shell max path requotes the same qty")
+	var bought := Farm.buy_batch(cat, state, "speed", int(maxed.quantity), false)
+	host.expect(int(bought.quantity) == int(maxed.quantity), "purchase buys the full max quote")
+
+
+static func _test_grow_batch_preview(host) -> void:
 	var cat: Catalog = Catalog.load_dir("res://data")
 	if cat.error != "":
 		return
 	var state := Farm.new_game(cat)
-	state.coins = 500.0
+	state.brains = 1e12
+	var one := UpgradeConfirm.effect_delta(cat, state, "faster_rot")
+	var five := UpgradeConfirm.effect_delta_batch(cat, state, "faster_rot", 5)
+	host.expect(one != five, "batch preview differs from one level")
+	host.expect(five.contains("→"), "batch preview shows an arrow delta")
+
+
+static func _test_rarity_no_economy_bonus(host) -> void:
+	var cat: Catalog = Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	if not cat.crops.has("shambler_russet") or not cat.crops.has("red_rot"):
+		return
+	var common := Farm.grow_duration(cat, state, "shambler_russet")
+	var uncommon := Farm.grow_duration(cat, state, "red_rot")
+	var pay_a: Dictionary = Farm.payout(cat, state, "shambler_russet")
+	var pay_b: Dictionary = Farm.payout(cat, state, "red_rot")
+	host.expect_near(common, float(cat.crops.shambler_russet.grow_seconds), "common grow ignores rarity")
+	host.expect_near(uncommon, float(cat.crops.red_rot.grow_seconds), "uncommon grow ignores rarity")
+	host.expect(float(cat.crops.shambler_russet.brains) != float(cat.crops.red_rot.brains) or str(cat.crops.shambler_russet.rarity) != str(cat.crops.red_rot.rarity), "fixture crops differ by design")
+	host.expect_near(float(pay_a.brains), float(cat.crops.shambler_russet.brains), "common pay uses crop brains only")
+	host.expect_near(float(pay_b.brains), float(cat.crops.red_rot.brains), "uncommon pay uses crop brains only")
+
+
+static func _test_harvest_one_per_worker(host) -> void:
+	var cat: Catalog = Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
 	Tutorial.finish(state)
-	var snap := Farm.to_dict(state)
-	var quote := Farm.quote_batch(cat, state, "extra_plot", 5, false)
-	host.expect(int(quote.quantity) >= 1, "batch quote for cancel fixture")
-	var brains := state.brains
-	var coins := state.coins
-	var levels := state.upgrade_levels.duplicate(true)
-	# Simulates dismissing the spend confirm: no buy_batch call.
-	host.expect_near(state.brains, brains, "cancel keeps brains")
-	host.expect_near(state.coins, coins, "cancel keeps coins")
-	host.expect(levels == state.upgrade_levels, "cancel keeps upgrade levels")
-	var snap_after := Farm.to_dict(state)
-	host.expect(str(snap_after.get("coins")) == str(snap.get("coins")), "cancel leaves save dict unchanged")
+	state.crew["harvest"] = {"shambler_russet": 2}
+	for i in Farm.plot_count(cat, state):
+		var plot: Dictionary = state.plots[i]
+		plot.elapsed = Farm.grow_duration(cat, state, str(plot.crop_id))
+	var n := Workers.live_scoop(cat, state)
+	host.expect(n <= 2, "live scoop harvests at most one plot per worker")
+	host.expect(n == 2, "two workers scoop two ripe plots in one tick")
 
 
 static func run_all(host) -> void:
@@ -279,4 +316,7 @@ static func run_all(host) -> void:
 	_test_shipped_catalog(host)
 	_test_number_modes(host)
 	_test_upgrade_batch(host)
-	_test_batch_cancel_snapshot(host)
+	_test_batch_max_quote_matches_mode(host)
+	_test_grow_batch_preview(host)
+	_test_rarity_no_economy_bonus(host)
+	_test_harvest_one_per_worker(host)

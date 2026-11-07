@@ -2,7 +2,7 @@ extends Control
 class_name FarmView
 
 signal collect_plot(index: int)
-signal buy_upgrade(id: String, quantity: int)
+signal buy_upgrade(id: String, quantity: int, max_buy: bool)
 signal scoop_requested
 signal raid_requested
 signal crew_requested
@@ -1365,7 +1365,10 @@ func _on_buy(id: String) -> void:
 	var qty := int(quote.get("quantity", 0))
 	if qty < 1:
 		return
-	buy_upgrade.emit(id, qty)
+	var max_buy := false
+	if _shop_batch_option != null and _shop_batch_option.selected == 4:
+		max_buy = true
+	buy_upgrade.emit(id, qty, max_buy)
 
 
 func _hold_start(id: String) -> void:
@@ -1382,7 +1385,7 @@ func _on_hold_done() -> void:
 	var id := _hold_id
 	_hold_id = ""
 	if id != "":
-		buy_upgrade.emit(id, 1)
+		buy_upgrade.emit(id, 1, false)
 
 
 func _shop_signature() -> String:
