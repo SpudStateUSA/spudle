@@ -833,6 +833,43 @@ static func _test_tutorial_sim_hold(host) -> void:
 
 
 
+const _EXPORT_SHIPPED_ROOTS: PackedStringArray = [
+	"res://scripts/ui/",
+	"res://scripts/tutorial/",
+	"res://scripts/battle/",
+	"res://scripts/economy/",
+	"res://scripts/settings/",
+	"res://scripts/audio/",
+	"res://scripts/anim/",
+	"res://scripts/sim/",
+]
+
+
+static func _test_export_shipped_layering(host) -> void:
+	var presets := FileAccess.get_file_as_string("res://export_presets.cfg")
+	var win_excl := ""
+	var linux_excl := ""
+	for line in presets.split("\n", false):
+		if line.begins_with("exclude_filter="):
+			if win_excl == "":
+				win_excl = line
+			else:
+				linux_excl = line
+	host.expect(win_excl == 'exclude_filter="res://scripts/tools/*"', "Windows export excludes dev tools")
+	host.expect(linux_excl == win_excl, "Linux export-smoke uses the same tools exclude as Windows")
+	for root in _EXPORT_SHIPPED_ROOTS:
+		for path in DirAccess.get_files_at(root):
+			if not path.ends_with(".gd"):
+				continue
+			var full := root + path
+			var text := FileAccess.get_file_as_string(full)
+			host.expect(not text.contains("res://scripts/tools/"), "shipped script has no tools preload: " + full)
+			host.expect(not text.contains("CaptureUtil"), "shipped script does not reference CaptureUtil: " + full)
+	var game_title := FileAccess.get_file_as_string("res://scripts/game_title.gd")
+	host.expect(not game_title.contains("res://scripts/tools/"), "game_title has no tools preload")
+	host.expect(not game_title.contains("CaptureUtil"), "game_title does not reference CaptureUtil")
+
+
 static func run_all(host) -> void:
 	_test_crew_and_lab(host)
 	_test_rebirth_and_regions(host)
@@ -844,3 +881,4 @@ static func run_all(host) -> void:
 	_test_tutorial(host)
 	_test_tutorial_sim_hold(host)
 	_test_crew_collection(host)
+	_test_export_shipped_layering(host)
