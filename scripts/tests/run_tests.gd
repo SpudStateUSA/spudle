@@ -1720,6 +1720,7 @@ func _assert_spend_confirm_cancel(main: Node) -> void:
 	if detail != null:
 		expect(str(detail.text).contains("Buy %d" % max_qty), "max confirm shows quoted batch qty")
 	_assert_confirm_buttons_inside_card(main)
+	_assert_confirm_copy_inside_card(main)
 	var no := main.find_child("ConfirmNo", true, false) as Button
 	expect(no != null, "Keep it button exists on spend confirm")
 	if no != null:
@@ -1855,6 +1856,26 @@ func _assert_confirm_buttons_inside_card(main: Node) -> void:
 	expect(row.size.x <= inner_w + 2.0, "confirm actions row fits card width")
 	for btn in [no, yes]:
 		expect(btn.position.x >= -1.0 and btn.position.x + btn.size.x <= row.size.x + 1.0, "%s sits inside the action row" % btn.name)
+
+
+func _assert_confirm_copy_inside_card(main: Node) -> void:
+	var confirm_card: Control = main.get("confirm_card") as Control
+	if confirm_card == null:
+		expect(false, "confirm card exists for copy layout check")
+		return
+	var inner_w := confirm_card.size.x - 56.0
+	var title := main.find_child("ConfirmTitle", true, false) as Control
+	if title != null and title.visible:
+		expect(title.size.x <= inner_w + 2.0, "ConfirmTitle fits confirm card width")
+	var detail := main.find_child("ConfirmEffect", true, false) as Control
+	if detail != null and detail.visible:
+		expect(detail.size.x <= inner_w - 48.0 - 16.0 + 2.0, "ConfirmEffect fits beside confirm icon")
+	var cost := main.find_child("ConfirmCost", true, false) as Control
+	if cost != null and cost.visible:
+		expect(cost.size.x <= inner_w - 48.0 - 16.0 + 2.0, "ConfirmCost fits beside confirm icon")
+	var row := main.find_child("ConfirmActions", true, false) as Control
+	if row != null and row.visible:
+		expect(row.size.x <= inner_w + 2.0, "ConfirmActions fits confirm card width")
 
 
 func _assert_round5(host: Node) -> void:
