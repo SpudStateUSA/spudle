@@ -105,6 +105,7 @@ func _process(delta: float) -> bool:
 		opened.visible = false
 	_assert_shell_chrome(_chrome)
 	_assert_round5(_chrome)
+	_assert_spend_confirm_max_commit(_chrome)
 	_assert_spend_confirm_cancel(_chrome)
 	_assert_tutorial_next()
 	_assert_harvest_popup()
@@ -1680,6 +1681,7 @@ func _assert_spend_confirm_cancel(main: Node) -> void:
 	if catalog == null or state == null or settings == null:
 		return
 	Tutorial.finish(state)
+	state.upgrade_levels.erase("faster_rot")
 	state.brains = 99999.0
 	state.coins = 99999.0
 	settings.confirm_large_spend = true
@@ -1715,6 +1717,7 @@ func _assert_spend_confirm_cancel(main: Node) -> void:
 	var detail := main.find_child("ConfirmEffect", true, false) as Label
 	if detail != null:
 		expect(str(detail.text).contains("Buy %d" % max_qty), "max confirm shows quoted batch qty")
+	_assert_confirm_buttons_inside_card(main)
 	var no := main.find_child("ConfirmNo", true, false) as Button
 	expect(no != null, "Keep it button exists on spend confirm")
 	if no != null:
@@ -1731,6 +1734,59 @@ func _assert_spend_confirm_cancel(main: Node) -> void:
 		OS.set_environment("SPUD_SAVE", "")
 	if FileAccess.file_exists(save_abs):
 		DirAccess.remove_absolute(save_abs)
+
+
+func _assert_spend_confirm_max_commit(main: Node) -> void:
+	if not main.has_method("_enter_farm"):
+		return
+	main.call("_enter_farm")
+	var catalog: Catalog = main.get("catalog") as Catalog
+	var state: FarmState = main.get("state") as FarmState
+	var settings: GameSettings = main.get("settings") as GameSettings
+	if catalog == null or state == null or settings == null:
+		return
+	Tutorial.finish(state)
+	state.upgrade_levels.erase("faster_rot")
+	state.brains = 99999.0
+	state.coins = 99999.0
+	settings.confirm_large_spend = true
+	settings.large_spend_threshold = 0.01
+	var max_quote := Farm.quote_batch(catalog, state, "faster_rot", 0, true)
+	var max_qty := int(max_quote.quantity)
+	expect(max_qty > 1, "max batch quotes multiple levels for spend-it confirm")
+	var lv_before := Farm.level(state, "faster_rot")
+	var brains_before := state.brains
+	var batch := main.find_child("ShopBatchOption", true, false) as OptionButton
+	if batch != null:
+		batch.selected = 4
+		batch.item_selected.emit(4)
+	var view: FarmView = main.get("view") as FarmView
+	if view != null:
+		view.refresh()
+	var buy := main.find_child("Buy_faster_rot", true, false) as Button
+	if buy != null:
+		buy.pressed.emit()
+	var yes := main.find_child("ConfirmYes", true, false) as Button
+	expect(yes != null, "Spend it button exists on max spend confirm")
+	if yes != null:
+		yes.pressed.emit()
+	expect(Farm.level(state, "faster_rot") == lv_before + max_qty, "Spend it buys the full max quote (%d)" % max_qty)
+	expect(state.brains < brains_before, "Spend it spends brains on max confirm")
+
+
+func _assert_confirm_buttons_inside_card(main: Node) -> void:
+	var confirm_card: Control = main.get("confirm_card") as Control
+	var row := main.find_child("ConfirmActions", true, false) as BoxContainer
+	var yes := main.find_child("ConfirmYes", true, false) as Control
+	var no := main.find_child("ConfirmNo", true, false) as Control
+	if confirm_card == null or row == null or yes == null or no == null:
+		expect(false, "confirm action buttons exist for layout check")
+		return
+	var inner_w := confirm_card.size.x - 56.0
+	expect(confirm_card.size.x >= 480.0, "confirm card is wide enough for actions")
+	expect(row.size.x <= inner_w + 2.0, "confirm actions row fits card width")
+	for btn in [no, yes]:
+		expect(btn.position.x >= -1.0 and btn.position.x + btn.size.x <= row.size.x + 1.0, "%s sits inside the action row" % btn.name)
 
 
 func _assert_round5(host: Node) -> void:
