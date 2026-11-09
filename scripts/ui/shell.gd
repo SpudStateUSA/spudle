@@ -1654,23 +1654,44 @@ func _present_dialog(card: Control) -> void:
 	if card == null:
 		return
 	var width := ShellLayout.reading_width(_font_px())
-	_size_labels(card, width - 40.0)
+	var inner := maxf(0.0, width - 56.0)
+	_size_labels(card, inner)
 	ShellLayout.center_on(card, width)
 	var actions := card.find_child("ConfirmActions", true, false) as Control
 	if actions != null:
-		actions.custom_minimum_size.x = maxf(0.0, width - 56.0)
+		actions.custom_minimum_size.x = inner
 	PanelMotion.reveal(card, settings)
 	_cue(SoundTable.PANEL)
 
 
 func _size_labels(node: Node, width: float) -> void:
 	for child in node.get_children():
+		var label_width := width
+		if child is HBoxContainer:
+			label_width = _hbox_label_width(child as HBoxContainer, width)
 		if child is Label:
 			var label := child as Label
 			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			label.clip_text = false
-			label.custom_minimum_size.x = width
-		_size_labels(child, width)
+			label.custom_minimum_size.x = label_width
+		_size_labels(child, label_width)
+
+
+func _hbox_label_width(hbox: HBoxContainer, width: float) -> float:
+	var sep := float(hbox.get_theme_constant("separation", "BoxContainer"))
+	var fixed := 0.0
+	var expanders := 0
+	for sib in hbox.get_children():
+		if sib is Control:
+			var ctrl := sib as Control
+			if (ctrl.size_flags_horizontal & Control.SIZE_EXPAND_FILL) != 0:
+				expanders += 1
+			else:
+				fixed += ctrl.get_combined_minimum_size().x
+	if expanders < 1:
+		return width
+	var gaps := maxi(0, hbox.get_child_count() - 1)
+	return maxf(0.0, (width - fixed - float(gaps) * sep) / float(expanders))
 
 
 func _reveal_settings() -> void:
