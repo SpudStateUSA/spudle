@@ -8,6 +8,7 @@ const SCENE_BG := Color("1c1814")
 const LANE := Color("8a7560")
 const SCRIM := Color("0d080599")
 const PRICE_FACE := Color("8a7f6c")
+const PRICE_FACE_LOCKED := Color("5a5348")
 const FONT_PATH := "res://assets/fonts/LilitaOne-Regular.ttf"
 const BODY_FONT_PATH := "res://assets/fonts/Nunito-Variable.ttf"
 # Nunito is a variable font. Its default instance is weight 200, and a string
@@ -353,10 +354,12 @@ static func _tier_spec(tier: String) -> Dictionary:
 			}
 
 
-static func _tier_box(spec: Dictionary, state_name: String, _tier: String, locked: bool) -> StyleBoxFlat:
+static func _tier_box(spec: Dictionary, state_name: String, tier: String, locked: bool) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	var fill: Color = spec.fill
-	if _tier != "row_locked" and (locked or state_name == "disabled"):
+	if tier == "price" and (locked or state_name == "disabled"):
+		fill = PRICE_FACE_LOCKED
+	elif tier != "row_locked" and (locked or state_name == "disabled"):
 		fill = Color("8a7f6c")
 	elif state_name == "hover" or state_name == "focus":
 		fill = spec.hover
@@ -364,7 +367,7 @@ static func _tier_box(spec: Dictionary, state_name: String, _tier: String, locke
 		fill = spec.pressed
 	box.bg_color = fill
 	box.draw_center = not bool(spec.ghost) or fill.a > 0.01
-	var seamless := _tier in ["nav", "nav_on", "tab", "tab_on"]
+	var seamless := tier in ["nav", "nav_on", "tab", "tab_on"]
 	var radius := int(spec.radius)
 	box.set_corner_radius_all(radius)
 	var pad := float(spec.pad)
@@ -600,7 +603,7 @@ static func _shop_price(theme: Theme) -> void:
 	theme.set_type_variation("ShopPriceButton", "Button")
 	for state_name in ["normal", "hover", "pressed", "focus", "disabled"]:
 		var box := StyleBoxFlat.new()
-		box.bg_color = PRICE_FACE
+		box.bg_color = PRICE_FACE_LOCKED if state_name == "disabled" else PRICE_FACE
 		box.set_corner_radius_all(12)
 		box.content_margin_left = 10
 		box.content_margin_right = 10

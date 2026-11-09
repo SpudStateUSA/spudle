@@ -1504,12 +1504,27 @@ func _assert_harvest_popup() -> void:
 	var pricey := shop_view.find_child("Buy_extra_gray_matter", true, false) as Button
 	expect(pricey != null and pricey.disabled, "an unaffordable upgrade is disabled")
 	if pricey != null:
-		var pricey_box := pricey.get_theme_stylebox("disabled")
+		var pricey_box := pricey.get_theme_stylebox("disabled") as StyleBoxFlat
 		expect(pricey_box != null, "disabled shop price has a style")
+		expect(
+			pricey_box != null and pricey_box.bg_color.is_equal_approx(ShellTheme.PRICE_FACE_LOCKED),
+			"disabled shop price face is locked dimmer not affordable tan got %s"
+			% (str(pricey_box.bg_color) if pricey_box != null else "null")
+		)
 		expect(pricey.get_theme_color("font_disabled_color").is_equal_approx(Color("150801")), "disabled shop price label is ink")
 		expect(is_equal_approx(pricey.get_theme_color("icon_disabled_color").a, 0.6), "disabled shop coin is 60 percent")
 		expect(pricey.get_theme_constant("icon_max_width") == 20, "disabled shop coin is 20px")
 		_expect_icon_untinted(pricey, 0.6)
+	shop_state.upgrade_levels["longer_nap"] = 8
+	shop_view.refresh()
+	var maxed := shop_view.find_child("Buy_longer_nap", true, false) as Button
+	expect(maxed != null and maxed.disabled and maxed.text == "Maxed", "maxed upgrade shows Maxed and stays disabled")
+	if maxed != null:
+		var maxed_box := maxed.get_theme_stylebox("disabled") as StyleBoxFlat
+		expect(
+			maxed_box != null and maxed_box.bg_color.is_equal_approx(ShellTheme.PRICE_FACE_LOCKED),
+			"maxed shop price uses the locked dimmer face"
+		)
 	shop_state.coins = 200.0
 	shop_state.brains = 0.0
 	expect(Farm.can_buy(shipped, shop_state, "extra_plot"), "200 coins can buy extra plot")
@@ -1521,7 +1536,11 @@ func _assert_harvest_popup() -> void:
 		expect(buy.text.find("Buy") < 0, "shop price button does not say Buy")
 		expect(buy.custom_minimum_size.y <= 40.5 and buy.custom_minimum_size.x >= 104.0, "shop price button is the price tier")
 		var face := buy.get_theme_stylebox("normal") as StyleBoxFlat
-		expect(face != null and face.bg_color.is_equal_approx(Color("8a7f6c")), "shop price face is one #8a7f6c fill")
+		expect(face != null and face.bg_color.is_equal_approx(ShellTheme.PRICE_FACE), "shop price face is one #8a7f6c fill")
+		expect(
+			face != null and not face.bg_color.is_equal_approx(ShellTheme.PRICE_FACE_LOCKED),
+			"affordable shop price is not the locked dimmer face"
+		)
 		expect(buy.get_theme_constant("icon_max_width") == 20, "shop coin is 20px")
 		expect(buy.get_theme_constant("h_separation") == 6, "shop coin has a 6px gap")
 		expect(buy.expand_icon, "shop coin expands to the icon slot")

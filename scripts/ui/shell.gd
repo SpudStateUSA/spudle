@@ -883,6 +883,29 @@ func pose_shop_max_confirm_off() -> void:
 		buy.pressed.emit()
 
 
+func pose_shop_mixed_price_rows() -> void:
+	if state == null or catalog == null or view == null:
+		return
+	_hide_cards()
+	if menu != null:
+		menu.visible = false
+	if guide != null:
+		guide.hide_mark()
+	Tutorial.reset_shot(state)
+	state.tutorial_done = true
+	state.tutorial_mini = ""
+	if away != null:
+		away.visible = false
+	if confirm != null:
+		confirm.visible = false
+	state.coins = 200.0
+	state.brains = 1.0e6
+	state.upgrade_levels["faster_rot"] = 68
+	state.upgrade_levels["longer_nap"] = 8
+	view.refresh()
+	_sync_tutorial_after_pose()
+
+
 func pose_spend_confirm_max() -> void:
 	if state == null or catalog == null or view == null or settings == null:
 		return
