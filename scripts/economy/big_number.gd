@@ -109,7 +109,12 @@ static func _sci_shop(n: float, sign: String, engineering: bool) -> String:
 		exp -= snap
 		mant *= pow(10.0, float(snap))
 	var mant_i := int(roundf(mant))
-	if mant_i >= 10:
-		mant_i = 1
-		exp += 1
+	if engineering:
+		if mant_i >= 1000:
+			mant_i = 1
+			exp += 3
+	else:
+		if mant_i >= 10:
+			mant_i = 1
+			exp += 1
 	return sign + str(mant_i) + "e" + str(exp)
