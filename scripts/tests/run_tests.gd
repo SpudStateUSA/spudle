@@ -107,6 +107,8 @@ func _process(delta: float) -> bool:
 	_assert_round5(_chrome)
 	_assert_spend_confirm_max_commit(_chrome)
 	_assert_spend_confirm_cancel(_chrome)
+	_assert_shop_batch_no_confirm_5x(_chrome)
+	_assert_shop_batch_confirm_off_max(_chrome)
 	_assert_tutorial_next()
 	_assert_harvest_popup()
 	_assert_farm_plate_resource()
@@ -1772,6 +1774,72 @@ func _assert_spend_confirm_max_commit(main: Node) -> void:
 		yes.pressed.emit()
 	expect(Farm.level(state, "faster_rot") == lv_before + max_qty, "Spend it buys the full max quote (%d)" % max_qty)
 	expect(state.brains < brains_before, "Spend it spends brains on max confirm")
+
+
+func _assert_shop_batch_no_confirm_5x(main: Node) -> void:
+	if not main.has_method("_enter_farm"):
+		return
+	main.call("_enter_farm")
+	var catalog: Catalog = main.get("catalog") as Catalog
+	var state: FarmState = main.get("state") as FarmState
+	var settings: GameSettings = main.get("settings") as GameSettings
+	if catalog == null or state == null or settings == null:
+		return
+	Tutorial.finish(state)
+	state.upgrade_levels.erase("faster_rot")
+	state.brains = 99999.0
+	settings.confirm_large_spend = true
+	settings.large_spend_threshold = 1000.0
+	var quote5 := Farm.quote_batch(catalog, state, "faster_rot", 5, false)
+	var want5 := int(quote5.quantity)
+	expect(want5 == 5, "5× faster_rot quotes five levels under confirm threshold")
+	var lv_before := Farm.level(state, "faster_rot")
+	var batch := main.find_child("ShopBatchOption", true, false) as OptionButton
+	if batch != null:
+		batch.selected = 1
+		batch.item_selected.emit(1)
+	var view: FarmView = main.get("view") as FarmView
+	if view != null:
+		view.refresh()
+	var buy := main.find_child("Buy_faster_rot", true, false) as Button
+	expect(buy != null, "shop buy button exists for 5× faster_rot")
+	if buy != null:
+		buy.pressed.emit()
+	var confirm := main.find_child("ConfirmSpend", true, false) as CanvasItem
+	expect(confirm == null or not confirm.visible, "sub-threshold 5× does not open confirm")
+	expect(Farm.level(state, "faster_rot") == lv_before + want5, "5× without confirm spends quoted qty (%d)" % want5)
+
+
+func _assert_shop_batch_confirm_off_max(main: Node) -> void:
+	if not main.has_method("_enter_farm"):
+		return
+	main.call("_enter_farm")
+	var catalog: Catalog = main.get("catalog") as Catalog
+	var state: FarmState = main.get("state") as FarmState
+	var settings: GameSettings = main.get("settings") as GameSettings
+	if catalog == null or state == null or settings == null:
+		return
+	Tutorial.finish(state)
+	state.upgrade_levels.erase("faster_rot")
+	state.brains = 99999.0
+	settings.confirm_large_spend = false
+	var max_quote := Farm.quote_batch(catalog, state, "faster_rot", 0, true)
+	var max_qty := int(max_quote.quantity)
+	expect(max_qty > 1, "max batch quotes multiple levels with confirm off")
+	var lv_before := Farm.level(state, "faster_rot")
+	var batch := main.find_child("ShopBatchOption", true, false) as OptionButton
+	if batch != null:
+		batch.selected = 4
+		batch.item_selected.emit(4)
+	var view: FarmView = main.get("view") as FarmView
+	if view != null:
+		view.refresh()
+	var buy := main.find_child("Buy_faster_rot", true, false) as Button
+	if buy != null:
+		buy.pressed.emit()
+	var confirm := main.find_child("ConfirmSpend", true, false) as CanvasItem
+	expect(confirm == null or not confirm.visible, "confirm off skips the dialog on max batch")
+	expect(Farm.level(state, "faster_rot") == lv_before + max_qty, "max with confirm off spends quoted qty (%d)" % max_qty)
 
 
 func _assert_confirm_buttons_inside_card(main: Node) -> void:
