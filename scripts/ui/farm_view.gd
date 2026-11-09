@@ -644,6 +644,21 @@ func _iso_clear_of_nav_and_labels() -> bool:
 	return true
 
 
+## World-space angle between soil centers on the first iso row (plots 0→1).
+func soil_row_angle_deg() -> float:
+	if plot_nodes.size() < 2:
+		return -1.0
+	_layout_iso()
+	var soil_a := (plot_nodes[0] as PlotView).find_child("SoilPatch", true, false) as Control
+	var soil_b := (plot_nodes[1] as PlotView).find_child("SoilPatch", true, false) as Control
+	if soil_a == null or soil_b == null:
+		return -1.0
+	var d := soil_b.get_global_rect().get_center() - soil_a.get_global_rect().get_center()
+	if absf(d.x) < 0.5:
+		return -1.0
+	return rad_to_deg(atan2(absf(d.y), absf(d.x)))
+
+
 ## Returns empty string if mound/labels/bars clear the bottom nav; otherwise a failure line for tests.
 func assert_max_plot_field_clearance() -> String:
 	if field == null or _bar == null:
@@ -668,12 +683,12 @@ func assert_max_plot_field_clearance() -> String:
 	var n := plot_nodes.size()
 	for i in n:
 		var li := plot_nodes[i].find_child("CropName", true, false) as Control
-		if li == null:
+		if li == null or not li.visible:
 			continue
 		var ri := li.get_global_rect()
 		for j in range(i + 1, n):
 			var lj := plot_nodes[j].find_child("CropName", true, false) as Control
-			if lj == null:
+			if lj == null or not lj.visible:
 				continue
 			var rj := lj.get_global_rect()
 			var overlap := ri.grow(1.0).intersection(rj.grow(1.0))

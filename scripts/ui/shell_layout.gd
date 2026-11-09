@@ -9,6 +9,7 @@ const NAME_WIDTH := 192.0
 const BASE_BAND := 36.0
 const BASE_FONT := 28.0
 const DESIGN := Vector2(1920, 1080)
+const ISO_ROW_DEG := 28.0
 # Opaque soil in plot_empty.png frame 0. The mound is the lower half of the 256 sheet.
 const DIAMOND_LEFT := 7.0
 const DIAMOND_RIGHT := 249.0
@@ -50,14 +51,19 @@ static func diamond_contains(point: Vector2, center: Vector2, half: Vector2) -> 
 	return absf(point.x - center.x) / half.x + absf(point.y - center.y) / half.y <= 1.0
 
 
+static func iso_row_angle_deg(step: Vector2) -> float:
+	if step.x <= 0.0:
+		return 0.0
+	return rad_to_deg(atan2(step.y, step.x))
+
+
 static func pitch(box: Vector2) -> Vector2:
 	var diamond := diamond_size()
-	var extra := maxf(0.0, box.y - BASE_BAND)
-	var dy := diamond.y + GAP + BAR + GAP + extra
-	# Same-y neighbors sit a full step apart. The name is wider than the mound,
-	# so the step has to clear the name box plus a 16px gap.
+	# Row spacing follows the soil diamond (~28°); crop names sit in the band above and
+	# toggle on hover/focus so they must not inflate the iso step.
 	var span := maxf(diamond.x, box.x + 16.0)
-	return Vector2(span, dy * 2.0)
+	var step_y := span * tan(deg_to_rad(ISO_ROW_DEG))
+	return Vector2(span, step_y)
 
 
 static func hero(canvas: Vector2, field_size: Vector2) -> Vector2:

@@ -110,6 +110,7 @@ func _process(delta: float) -> bool:
 	_assert_harvest_popup()
 	_assert_farm_plate_resource()
 	_assert_iso_hits()
+	_assert_pt8_iso_pitch()
 	_assert_pt8_hover_seams()
 	_assert_pt8_farm_cover()
 	_assert_tutorial_scrim_seam()
@@ -1091,6 +1092,62 @@ func _assert_iso_hits() -> void:
 	view.queue_free()
 
 
+func _pt8_iso_stage_plots(cat: Catalog, state: FarmState, stage: String) -> void:
+	if stage == "starter":
+		return
+	state.tutorial_done = true
+	state.tutorial_offer = false
+	if stage == "mid":
+		while Farm.plot_count(cat, state) < 8:
+			if not Farm.can_buy(cat, state, "extra_plot"):
+				state.brains += 1.0e12
+				state.coins += 1.0e12
+			var r := Farm.buy(cat, state, "extra_plot")
+			if not bool(r.ok):
+				break
+	elif stage == "max":
+		MaxUpgradesBot.max_all_catalog(cat, state)
+
+
+func _assert_pt8_iso_pitch() -> void:
+	var shipped := Catalog.load_dir("res://data")
+	expect(shipped.error == "", "pt8 iso pitch catalog loads")
+	if shipped.error != "":
+		return
+	for region_id in ["heartland", "salt_fen", "cinder_terrace"]:
+		for stage in ["starter", "mid", "max"]:
+			for window in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]:
+				var farm := Farm.new_game(shipped)
+				Tutorial.finish(farm)
+				if region_id == "salt_fen":
+					farm.rebirths = 0
+					state_set_town_won(farm, "bilge_orchard")
+				elif region_id == "cinder_terrace":
+					farm.rebirths = 1
+				_pt8_iso_stage_plots(shipped, farm, stage)
+				var view := FarmView.new()
+				root.add_child(view)
+				view.theme = ShellTheme.build(28)
+				view.size = window
+				view.setup(shipped, farm, GameSettings.defaults())
+				var field := view.find_child("IsoField", true, false) as Control
+				if field != null:
+					field.size = Vector2(maxf(480.0, window.x * 0.52), maxf(360.0, window.y * 0.46))
+				view.refresh()
+				var angle := view.soil_row_angle_deg()
+				expect(
+					absf(angle - ShellLayout.ISO_ROW_DEG) <= 1.0,
+					"pt8 iso row %s/%s %dx%d got %s" % [region_id, stage, window.x, window.y, str(angle)]
+				)
+				var bar := (view.plot_nodes[0] as PlotView).get_node("GrowthBar") as CanvasItem
+				expect(bar != null and bar.visible, "growth bar stays visible %s/%s %s" % [region_id, stage, str(window)])
+				view.queue_free()
+
+
+func state_set_town_won(state: FarmState, town_id: String) -> void:
+	state.battle_wins[town_id] = int(state.battle_wins.get(town_id, 0)) + 1
+
+
 func _assert_pt8_hover_seams() -> void:
 	var shipped := Catalog.load_dir("res://data")
 	expect(shipped.error == "", "pt8 nav catalog loads")
@@ -1417,7 +1474,7 @@ func _assert_harvest_popup() -> void:
 				break
 		expect(covered == "", "harvest popup does not cover a crop name on plot %d %s" % [plot_index, covered])
 		var crop := plot.get_node_or_null("CropName") as Control
-		if crop != null:
+		if crop != null and crop.visible:
 			var gap := crop.get_global_rect().position.y - popup_rect.end.y
 			expect(gap >= 4.0, "harvest popup sits at least 4px above the crop name got " + str(gap))
 		if plot_index != 0:

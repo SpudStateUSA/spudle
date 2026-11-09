@@ -17,11 +17,23 @@ var _time := 0.0
 var _motion := true
 var _base := Vector2.ZERO
 var _particles: CPUParticles2D
+var _pointer_over := false
+var _press_down := false
+var _focus_hint := false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_FOCUS_ENTER:
+		_focus_hint = true
+		_sync_crop_name_visible()
+	elif what == NOTIFICATION_FOCUS_EXIT:
+		_focus_hint = false
+		_sync_crop_name_visible()
 
 
 func _ready() -> void:
 	flat = true
-	focus_mode = FOCUS_NONE
+	focus_mode = FOCUS_ALL
 	pressed.connect(func() -> void: pressed_plot.emit())
 	texture_filter = TEXTURE_FILTER_LINEAR
 	soil.visible = false
@@ -51,6 +63,30 @@ func _ready() -> void:
 	_particles.emitting = false
 	add_child(_particles)
 	set_process(false)
+	mouse_entered.connect(func() -> void:
+		_pointer_over = true
+		_sync_crop_name_visible()
+	)
+	mouse_exited.connect(func() -> void:
+		_pointer_over = false
+		_sync_crop_name_visible()
+	)
+	focus_entered.connect(_sync_crop_name_visible)
+	focus_exited.connect(_sync_crop_name_visible)
+	button_down.connect(func() -> void:
+		_press_down = true
+		_sync_crop_name_visible()
+	)
+	button_up.connect(func() -> void:
+		_press_down = false
+		_sync_crop_name_visible()
+	)
+
+
+func _sync_crop_name_visible() -> void:
+	if crop_name == null:
+		return
+	crop_name.visible = _pointer_over or is_hovered() or has_focus() or _focus_hint or _press_down
 
 
 func set_phase(phase: float) -> void:
@@ -173,6 +209,7 @@ func show_plot(
 	if not motion:
 		potato.position = _base
 	_sync_bob_process()
+	_sync_crop_name_visible()
 
 
 func play_harvest(motion: bool) -> void:

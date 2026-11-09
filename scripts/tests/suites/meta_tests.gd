@@ -398,6 +398,10 @@ static func _test_juice(host) -> void:
 	host.expect(is_equal_approx(ShellLayout.plot_size(bigger).y - plot.y, bigger.y - band.y), "the plot grows by only the extra band")
 	var step := ShellLayout.pitch(band)
 	host.expect(step.x >= band.x + 16.0, "same-y plot names keep a 16px gap")
+	host.expect(
+		absf(ShellLayout.iso_row_angle_deg(step) - ShellLayout.ISO_ROW_DEG) <= 1.0,
+		"iso row pitch is 28 degrees got " + str(ShellLayout.iso_row_angle_deg(step))
+	)
 	var home := ShellLayout.hero(Vector2(1920, 1080), Vector2(1200, 800))
 	host.expect(is_equal_approx(home.x, 48.0) and is_equal_approx(home.y, 764.0), "the 16:9 hero stays at x 48 and the bottom offset")
 	var wide := ShellLayout.hero(Vector2(2560, 1080), Vector2(1840, 800))
@@ -456,6 +460,20 @@ static func _test_critic_ui(host) -> void:
 	plot.apply_font(28, "Shambler Russet")
 	plot.show_plot("Shambler Russet", 0.0, 120.0, false, Color.WHITE, true)
 	var name_label := plot.get_node("CropName") as Label
+	host.expect(not name_label.visible, "crop name is hidden by default")
+	plot.mouse_entered.emit()
+	host.expect(name_label.visible, "crop name shows on hover")
+	plot.mouse_exited.emit()
+	host.expect(not name_label.visible, "crop name hides after hover")
+	plot.notification(Control.NOTIFICATION_FOCUS_ENTER)
+	host.expect(name_label.visible, "crop name shows on keyboard focus")
+	plot.notification(Control.NOTIFICATION_FOCUS_EXIT)
+	plot._press_down = true
+	plot._sync_crop_name_visible()
+	host.expect(name_label.visible, "crop name shows while pointer is down")
+	plot._press_down = false
+	plot._sync_crop_name_visible()
+	plot.show_plot("Shambler Russet", 0.0, 120.0, false, Color.WHITE, true)
 	host.expect(name_label.text == "Shambler Russet", "shambler russet shows the full plot name")
 	host.expect(not name_label.text.contains("…"), "shambler russet plot name is not truncated")
 	name_label.text = "Shambler Russet and another Shambler Russet"
