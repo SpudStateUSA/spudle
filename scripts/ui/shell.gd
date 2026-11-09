@@ -1387,7 +1387,7 @@ func _on_buy(id: String, quantity: int = 1, max_buy: bool = false) -> void:
 			effect = UpgradeCopy.line(upgrade)
 		if qty > 1:
 			effect = "Buy %d levels. %s" % [qty, effect]
-		var cost_str := "%s %s" % [BigNumber.format(total, settings.number_format), cur]
+		var cost_str := "%s %s" % [BigNumber.format_shop(total, settings.number_format), cur]
 		confirm_detail.text = "%s. %s" % [effect, cost_str]
 		confirm_cost.visible = false
 		confirm.visible = true

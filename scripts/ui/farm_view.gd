@@ -1003,7 +1003,7 @@ func _rebuild_shop() -> void:
 			button.disabled = true
 		else:
 			var currency := str(upgrade.currency)
-			button.text = BigNumber.format(price, settings.number_format)
+			button.text = BigNumber.format_shop(price, settings.number_format)
 			button.icon = _trimmed_icon(BRAIN_TEX) if currency == "brains" else coin_glyph()
 			button.expand_icon = true
 		button.disabled = price < 0.0 or not Farm.can_buy(catalog, state, id)
@@ -1018,11 +1018,7 @@ func _rebuild_shop() -> void:
 		shop_box.add_child(row)
 		row.name = "Upgrade_%s" % str(id)
 		_fit_price_button(button)
-		var buy_w := maxf(SHOP_PRICE_W, _shop_buy_button_content_width(button))
-		button.custom_minimum_size = Vector2(buy_w, SHOP_PRICE_H)
-		var text_w2 := list_w - SHOP_BADGE - SHOP_GAP - buy_w - SHOP_PAD
-		text_col.custom_minimum_size.x = maxf(40.0, text_w2)
-		effect.custom_minimum_size.x = text_col.custom_minimum_size.x
+		button.custom_minimum_size = Vector2(SHOP_PRICE_W, SHOP_PRICE_H)
 	_rebuilding_shop = false
 
 
@@ -1051,19 +1047,6 @@ static func _trimmed_icon(tex: Texture2D) -> Texture2D:
 func _fit_price_button(button: Button) -> void:
 	ShellTheme.paint(button, "price")
 	ShellTheme.keep_icon_colors(button, 0.6)
-
-
-## Matches scripts/tests/run_tests.gd _assert_labels_fit: label + padding + icon slack must fit custom_minimum_size.x.
-func _shop_buy_button_content_width(button: Button) -> float:
-	var font := button.get_theme_font("font")
-	var px := button.get_theme_font_size("font_size")
-	var box := button.get_theme_stylebox("normal")
-	if font == null or px < 1 or box == null:
-		return SHOP_PRICE_W
-	var text_w := font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_CENTER, -1, px).x
-	var pad := box.content_margin_left + box.content_margin_right
-	var extra := 32.0 if button.icon != null and SHOP_PRICE_W > SHOP_PRICE_H + 8.0 else 0.0
-	return text_w + pad + extra
 
 
 func _shop_gap(width: float) -> Control:

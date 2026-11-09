@@ -14,6 +14,24 @@ static func format(value: float, mode: String = "short") -> String:
 	return _short(value)
 
 
+## Integer mantissa for shop price buttons and spend-confirm cost copy only.
+static func format_shop(value: float, mode: String = "short") -> String:
+	var sign := ""
+	var n := value
+	if n < 0.0:
+		sign = "-"
+		n = -n
+	if is_nan(n) or is_inf(n):
+		return sign + "0"
+	if n < 1000.0:
+		return sign + str(int(roundf(n)))
+	if mode == "scientific":
+		return _sci_shop(n, sign, false)
+	if mode == "engineering":
+		return _sci_shop(n, sign, true)
+	return _short_shop(n, sign)
+
+
 static func _short(value: float) -> String:
 	var sign := ""
 	var n := value
@@ -64,3 +82,34 @@ static func _sci(value: float, engineering: bool) -> String:
 		exp -= snap
 		mant *= pow(10.0, float(snap))
 	return sign + _fixed(mant, 2) + "e" + str(exp)
+
+
+static func _short_shop(n: float, sign: String) -> String:
+	var idx := 0
+	while n >= 1000.0 and idx < SUFFIXES.size() - 1:
+		n /= 1000.0
+		idx += 1
+	var mant := roundf(n)
+	while mant >= 1000.0 and idx < SUFFIXES.size() - 1:
+		mant /= 1000.0
+		idx += 1
+	return sign + str(int(mant)) + SUFFIXES[idx]
+
+
+static func _sci_shop(n: float, sign: String, engineering: bool) -> String:
+	if n < 0.0000001:
+		return sign + "0"
+	var exp := int(floor(log(n) / log(10.0)))
+	var mant := n / pow(10.0, float(exp))
+	if mant >= 9.995:
+		mant /= 10.0
+		exp += 1
+	if engineering:
+		var snap := posmod(exp, 3)
+		exp -= snap
+		mant *= pow(10.0, float(snap))
+	var mant_i := int(roundf(mant))
+	if mant_i >= 10:
+		mant_i = 1
+		exp += 1
+	return sign + str(mant_i) + "e" + str(exp)
