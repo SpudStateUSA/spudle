@@ -199,6 +199,9 @@ static func _test_format_shop(host) -> void:
 	host.expect(BigNumber.format_shop(1500.0, "scientific") == "2e3", "shop scientific integer mantissa")
 	host.expect(BigNumber.format_shop(12.5, "scientific") == "13", "shop scientific under 1K is whole")
 	host.expect(BigNumber.format_shop(1500000.0, "engineering") == "2e6", "shop engineering integer mantissa")
+	host.expect(BigNumber.format_shop(100000.0, "engineering") == "100e3", "shop engineering 100e3 mantissa")
+	host.expect(BigNumber.format_shop(12000.0, "engineering") == "12e3", "shop engineering 12e3 mantissa")
+	host.expect(BigNumber.format_shop(999500.0, "engineering") == "1e6", "shop engineering 1000-roll to next exponent")
 
 
 static func _test_number_modes(host) -> void:
