@@ -1297,8 +1297,8 @@ func _assert_raid_walk_home_nav() -> void:
 	var raid_nav := raid as RaidNavButton
 	expect(raid_nav != null and raid_nav.walk_home_locked, "raid nav blocks march during walk home")
 	expect(not raid.disabled, "raid stays hoverable for walk-home tooltip")
-	expect(raid.tooltip_text == Raid.walk_home_tooltip(8.25), "raid tooltip reads state.raid_wait")
-	var live := raid.call("_make_custom_tooltip", raid.tooltip_text) as WalkHomeTooltipPanel
+	expect(raid.tooltip_text == "", "PT8-10 walk-home uses live panel only (no native tooltip_text)")
+	var live := raid.call("_make_custom_tooltip", "") as WalkHomeTooltipPanel
 	expect(live != null, "raid nav builds live walk-home tooltip panel")
 	if live != null:
 		live.queue_free()
@@ -1324,7 +1324,7 @@ func _assert_raid_walk_home_nav() -> void:
 	expect(raid.mouse_filter == Control.MOUSE_FILTER_STOP, "raid accepts pointer while walk-home locked")
 	Farm.advance(shipped, farm, 5.0)
 	view.refresh()
-	expect(raid_nav.walk_home_locked and raid.tooltip_text.contains("Returns in 4s"), "raid tooltip updates as sim advances")
+	expect(raid_nav.walk_home_locked and raid.tooltip_text == "", "PT8-10 walk-home keeps native tooltip empty while timer runs")
 	var panel := WalkHomeTooltipPanel.new()
 	panel.bind_wait(Callable(view, "_raid_wait_seconds"))
 	root.add_child(panel)
@@ -1370,7 +1370,7 @@ func _assert_raid_walk_home_reload() -> void:
 	var raid_nav := raid as RaidNavButton
 	expect(raid != null and raid_nav != null and raid_nav.walk_home_locked, "reloaded farm locks raid during walk home")
 	if raid != null:
-		expect(raid.tooltip_text.contains("Returns in 28s"), "raid tooltip matches remaining walk home after reload")
+		expect(raid.tooltip_text == "", "PT8-10 reload keeps walk-home on live panel only (no native tooltip_text)")
 	view.queue_free()
 	DirAccess.remove_absolute(path)
 
