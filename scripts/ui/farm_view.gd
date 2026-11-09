@@ -1309,7 +1309,7 @@ func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> 
 			raid_btn.wait_seconds = Callable(self, "_raid_wait_seconds")
 			raid_btn.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
 		_paint_tab(button, "raid", true, _trimmed_icon(FIST_TEX), 20, false)
-		_tip(button, Raid.walk_home_tooltip(state.raid_wait))
+		_tip(button, "")
 		_mark_new(button, false)
 		return
 	# Visible: paint normal nav; optional affordance lock (rebirth needs brains)
