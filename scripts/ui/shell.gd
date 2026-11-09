@@ -821,6 +821,36 @@ func pose_spend_confirm() -> void:
 	_on_buy("faster_rot")
 
 
+## Max-batch spend confirm for PT8-7 proof shots (long Buy N copy + full wallet).
+func pose_spend_confirm_max() -> void:
+	if state == null or catalog == null or view == null or settings == null:
+		return
+	_hide_cards()
+	if menu != null:
+		menu.visible = false
+	if guide != null:
+		guide.hide_mark()
+	Tutorial.reset_shot(state)
+	state.tutorial_done = true
+	state.tutorial_mini = ""
+	if away != null:
+		away.visible = false
+	if confirm != null:
+		confirm.visible = false
+	settings.confirm_large_spend = true
+	settings.large_spend_threshold = 0.01
+	state.brains = 1.0e15
+	state.coins = 1.0e15
+	state.upgrade_levels.erase("faster_rot")
+	var batch := view.find_child("ShopBatchOption", true, false) as OptionButton
+	if batch != null:
+		batch.selected = 4
+		batch.item_selected.emit(4)
+	view.refresh()
+	_sync_tutorial_after_pose()
+	_on_buy("faster_rot", 0, true)
+
+
 func pose_ready_crop() -> void:
 	if catalog == null or state == null or state.plots.is_empty() or view == null:
 		return
@@ -1415,11 +1445,13 @@ func _build_confirm(overlay: CanvasLayer) -> void:
 	ShellTheme.style_body(confirm_cost, 20, true, Color("ffe14d"))
 	detail_col.add_child(confirm_cost)
 	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_END
+	row.name = "ConfirmActions"
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", 12)
 	box.add_child(row)
 	var no := Button.new()
 	no.name = "ConfirmNo"
+	no.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ShellTheme.paint(no, "secondary", "Keep it")
 	no.pressed.connect(func() -> void:
 		pending_buy = ""
@@ -1429,11 +1461,11 @@ func _build_confirm(overlay: CanvasLayer) -> void:
 	row.add_child(no)
 	var yes := Button.new()
 	yes.name = "ConfirmYes"
+	yes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ShellTheme.paint(yes, "primary", "Spend it")
 	yes.pressed.connect(func() -> void:
 		var id := pending_buy
 		pending_buy = ""
-		pending_buy_qty = 1
 		confirm.visible = false
 		if id != "":
 			_commit_buy(id)
@@ -1562,6 +1594,9 @@ func _present_dialog(card: Control) -> void:
 	var width := ShellLayout.reading_width(_font_px())
 	_size_labels(card, width - 40.0)
 	ShellLayout.center_on(card, width)
+	var actions := card.find_child("ConfirmActions", true, false) as Control
+	if actions != null:
+		actions.custom_minimum_size.x = maxf(0.0, width - 56.0)
 	PanelMotion.reveal(card, settings)
 	_cue(SoundTable.PANEL)
 
