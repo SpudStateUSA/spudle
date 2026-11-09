@@ -822,6 +822,67 @@ func pose_spend_confirm() -> void:
 
 
 ## Max-batch spend confirm for PT8-7 proof shots (long Buy N copy + full wallet).
+func pose_shop_batch_5x_no_confirm() -> void:
+	if state == null or catalog == null or view == null or settings == null:
+		return
+	_hide_cards()
+	if menu != null:
+		menu.visible = false
+	if guide != null:
+		guide.hide_mark()
+	Tutorial.reset_shot(state)
+	state.tutorial_done = true
+	state.tutorial_mini = ""
+	if away != null:
+		away.visible = false
+	if confirm != null:
+		confirm.visible = false
+	settings.confirm_large_spend = true
+	settings.large_spend_threshold = 1000.0
+	state.brains = 1.0e15
+	state.coins = 1.0e15
+	state.upgrade_levels.erase("faster_rot")
+	var batch := view.find_child("ShopBatchOption", true, false) as OptionButton
+	if batch != null:
+		batch.selected = 1
+		batch.item_selected.emit(1)
+	view.refresh()
+	_sync_tutorial_after_pose()
+	var buy := view.find_child("Buy_faster_rot", true, false) as Button
+	if buy != null:
+		buy.pressed.emit()
+
+
+func pose_shop_max_confirm_off() -> void:
+	if state == null or catalog == null or view == null or settings == null:
+		return
+	_hide_cards()
+	if menu != null:
+		menu.visible = false
+	if guide != null:
+		guide.hide_mark()
+	Tutorial.reset_shot(state)
+	state.tutorial_done = true
+	state.tutorial_mini = ""
+	if away != null:
+		away.visible = false
+	if confirm != null:
+		confirm.visible = false
+	settings.confirm_large_spend = false
+	state.brains = 1.0e15
+	state.coins = 1.0e15
+	state.upgrade_levels.erase("faster_rot")
+	var batch := view.find_child("ShopBatchOption", true, false) as OptionButton
+	if batch != null:
+		batch.selected = 4
+		batch.item_selected.emit(4)
+	view.refresh()
+	_sync_tutorial_after_pose()
+	var buy := view.find_child("Buy_faster_rot", true, false) as Button
+	if buy != null:
+		buy.pressed.emit()
+
+
 func pose_spend_confirm_max() -> void:
 	if state == null or catalog == null or view == null or settings == null:
 		return
@@ -1309,6 +1370,7 @@ func _on_buy(id: String, quantity: int = 1, max_buy: bool = false) -> void:
 		confirm.visible = true
 		_present_dialog(confirm_card)
 		return
+	pending_buy_qty = qty
 	_commit_buy(id)
 
 
