@@ -102,7 +102,7 @@ func _pointer_over_raid() -> bool:
 	var vp := get_viewport()
 	if vp == null:
 		return false
-	return get_global_rect().grow(2.0).has_point(CaptureUtil.mouse_canvas_position(self))
+	return get_global_rect().grow(2.0).has_point(MouseCanvasCoords.mouse_canvas_position(self))
 
 
 func _make_custom_tooltip(for_text: String) -> Control:
