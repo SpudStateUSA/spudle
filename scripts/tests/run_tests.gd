@@ -1596,7 +1596,10 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 			(row as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
 		var row_w := row.size.x
 		expect(row_w >= list_w - 1.0, "shop row spans list width for " + id)
+		expect(is_equal_approx(button.custom_minimum_size.x, FarmView.SHOP_PRICE_W), "shop price button width is fixed for " + id)
 		expect(button.custom_minimum_size.y <= FarmView.SHOP_PRICE_H + 1.0, "price button height for " + id)
+		if button.text != "Maxed" and button.text.find(".") >= 0:
+			expect(false, "shop price has no decimal for " + id + " got " + button.text)
 		expect(button.position.x + button.size.x <= row_w + 1.0, "price inside row for " + id)
 		expect(button.position.x + button.size.x <= row_w - FarmView.SHOP_PAD + 1.0, "price has row right margin for " + id)
 		var rect := button.get_global_rect()

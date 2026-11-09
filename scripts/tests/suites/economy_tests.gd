@@ -190,6 +190,17 @@ static func _test_shipped_catalog(host) -> void:
 	host.expect(GameTitle.NAME == "Spudle", "title constant")
 
 
+static func _test_format_shop(host) -> void:
+	host.expect(BigNumber.format_shop(12.5) == "13", "shop short rounds under 1K")
+	host.expect(BigNumber.format_shop(438050000000000.0) == "438T", "shop short drops decimals at T")
+	host.expect(BigNumber.format_shop(1630000000000000.0) == "2Qa", "shop short rounds suffix roll")
+	host.expect(BigNumber.format_shop(1500.0) == "2K", "shop short rounds thousands")
+	host.expect(BigNumber.format(12.5) == "12.5", "wallet short keeps one decimal")
+	host.expect(BigNumber.format_shop(1500.0, "scientific") == "2e3", "shop scientific integer mantissa")
+	host.expect(BigNumber.format_shop(12.5, "scientific") == "13", "shop scientific under 1K is whole")
+	host.expect(BigNumber.format_shop(1500000.0, "engineering") == "2e6", "shop engineering integer mantissa")
+
+
 static func _test_number_modes(host) -> void:
 	host.expect(BigNumber.format(1500.0, "scientific") == "1.50e3", "scientific thousands")
 	host.expect(BigNumber.format(1500000.0, "engineering") == "1.50e6", "engineering millions")
@@ -307,6 +318,7 @@ static func _test_harvest_one_per_worker(host) -> void:
 
 static func run_all(host) -> void:
 	_test_format(host)
+	_test_format_shop(host)
 	_test_growth_and_collect(host)
 	_test_costs_and_effects(host)
 	_test_offline_cap(host)
