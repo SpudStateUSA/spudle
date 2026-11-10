@@ -1,0 +1,16 @@
+Section timings from one headless run before the nav change. The later section run replaced /tmp/spud-bench-sections-headless-1.log, so this file is the copy of that run's lines.
+
+BENCH_HOST utc=2026-11-10T00:22:38Z nproc=4
+ 00:22:38 up 21 min,  0 user,  load average: 0.18, 0.26, 0.18
+BENCH_CMD mode=sections surface=headless runs=1 frames=600 warmup=40 godot=4.7.stable.official.5b4e0cb0f
+BENCH_RUN mode=sections surface=headless run=1 exit=0 log_errors=0 log=/tmp/spud-bench-sections-headless-1.log
+BENCH_SECTION refresh_us=3715.7
+BENCH_SECTION style_nav_us=2942.8
+BENCH_SECTION layout_iso_us=384.6
+BENCH_SECTION sync_plots_us=165.2
+BENCH_SECTION rebuild_shop_us=14.9
+BENCH_SECTION shop_signature_us=13.2
+BENCH_SECTION advance_us=29.3
+BENCH_SECTION paint_scoop_us=337.3
+
+An earlier one-run sample on the same build, before this one, was refresh_us=3260.3 and style_nav_us=2774.1.

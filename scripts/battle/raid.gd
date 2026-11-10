@@ -19,6 +19,28 @@ static func tick_wait(state: FarmState, seconds: float) -> void:
 	state.raid_wait = max(0.0, state.raid_wait - seconds)
 
 
+## Walk-home countdown copy from [member FarmState.raid_wait] (farm Raid hover tooltip).
+static func walk_home_chip_text(wait_seconds: float) -> String:
+	var wait := maxf(0.0, wait_seconds)
+	if wait <= 0.0:
+		return ""
+	if wait < 1.0:
+		return "Returns now"
+	if wait < 60.0:
+		return "Returns in %ds" % int(ceil(wait - 0.001))
+	var total := int(ceil(wait - 0.001))
+	var minutes := int(float(total) / 60.0)
+	var seconds := total % 60
+	return "Returns in %d:%02d" % [minutes, seconds]
+
+
+static func walk_home_tooltip(wait_seconds: float) -> String:
+	var countdown := walk_home_chip_text(wait_seconds)
+	if countdown == "":
+		return ""
+	return "The squad is walking home. %s." % countdown
+
+
 static func army_total(state: FarmState) -> int:
 	var total := 0
 	for key in state.army.keys():
@@ -31,6 +53,17 @@ static func town_by_id(catalog: Catalog, town_id: String) -> Dictionary:
 		if str(town.get("id", "")) == town_id:
 			return town
 	return {}
+
+
+static func first_unlocked_town_id(catalog: Catalog, state: FarmState) -> String:
+	if catalog == null or state == null:
+		return ""
+	for town in catalog.towns:
+		if typeof(town) != TYPE_DICTIONARY:
+			continue
+		if town_unlocked(catalog, state, town):
+			return str(town.get("id", ""))
+	return ""
 
 
 static func town_unlocked(catalog: Catalog, state: FarmState, town: Dictionary) -> bool:
@@ -196,6 +229,10 @@ static func _playable_combat(catalog: Catalog, type_id: String) -> bool:
 			continue
 		return bool(row.get("playable", false)) and typeof(row.get("combat", null)) == TYPE_DICTIONARY
 	return false
+
+
+static func auto_squad(catalog: Catalog, state: FarmState) -> Dictionary:
+	return _auto_squad(catalog, state)
 
 
 static func _auto_squad(catalog: Catalog, state: FarmState) -> Dictionary:

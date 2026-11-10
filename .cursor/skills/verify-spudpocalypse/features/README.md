@@ -48,3 +48,7 @@ Each feature file starts with an H1 and one paragraph. Then four H2 sections, in
 - [Regions](./regions.md) covers the salt fen and cinder terrace locks on the raid list.
 - [Hero rig](./rig.md) covers the cutout hero idling on the farm and walking in a fight.
 - [Art kit](./art.md) covers the shared Theme, title logo, plot sheets, and hero body paths.
+
+Milestone 7 (clarity / pacing) adds **muted bottom-nav slots** until tutorial beats unlock Crew, Raid, Lab, and Rebirth (`nav-gated-*`); a **Scoop crew chip** when harvest is staffed (`scoop-chip-*`); **one-tap Raid** before the first rebirth (`tutorial-raid_quick-*`); a **seven-beat main tutorial** (`tutorial-grow-*` … `tutorial-rebirth_preview-*`, **Step N of 7**); **offline welcome** (`tutorial-away-*`); and **Esc** opening settings only when no overlay (including battle **results**) is open — see [Farm](./farm.md), [Town raid](./battle.md), [Crew](./workers.md), and [Settings](./settings.md).
+
+Regenerate batch proofs (X11 / `CaptureUtil`): `bash scripts/tests/dev/run_with_xvfb.sh res://scripts/tests/dev/capture_m7_proofs.gd`. Spend confirm modal: `bash scripts/tests/dev/run_with_xvfb.sh res://scripts/tests/dev/pt6_confirm_screenshots.gd`.

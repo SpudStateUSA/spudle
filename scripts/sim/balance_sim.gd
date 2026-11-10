@@ -34,6 +34,7 @@ func _init() -> void:
 
 func _checkins(cat: Catalog, hours: int) -> void:
 	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
 	var step := 300
 	var limit := hours * 3600
 	var t := 0
@@ -70,6 +71,7 @@ func _checkins(cat: Catalog, hours: int) -> void:
 
 func _closed(cat: Catalog, hours: int) -> void:
 	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
 	var report := Farm.apply_offline(cat, state, float(hours * 3600))
 	print(
 		"closed_hours=%d applied_seconds=%s capped=%s brains=%s coins=%s cycles=%s"
@@ -168,6 +170,7 @@ func _rebirth_lives(cat: Catalog, hours: int) -> void:
 	var threshold := 2000.0
 	print("rebirth_lives=%d threshold=%s spread=0" % [3, str(int(threshold))])
 	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
 	var previous := -1.0
 	for life in range(1, 4):
 		var hit := -1.0

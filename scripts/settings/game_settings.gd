@@ -1,11 +1,13 @@
 extends RefCounted
 class_name GameSettings
 
+const UserDataCompat = preload("res://scripts/economy/user_data_compat.gd")
+
 const PATH := "user://settings.cfg"
 const FORMATS: PackedStringArray = ["short", "scientific", "engineering"]
 const TEXT_SIZES: PackedStringArray = ["small", "medium", "large"]
 const WINDOW_MODES: PackedStringArray = ["windowed", "borderless", "fullscreen"]
-const FPS_CAPS: Array[int] = [30, 60, 120, 144, 0]
+const FPS_CAPS: Array[int] = [30, 60, 120, 144]
 
 const DEFAULT_BINDS := {
 	"collect_all": KEY_C,
@@ -24,7 +26,7 @@ const DEFAULT_BINDS := {
 }
 
 var master := 0.8
-var music := 0.7
+var music := 0.25118864315
 var sfx := 0.8
 var ui_volume := 0.8
 var ambience := 0.6
@@ -124,7 +126,18 @@ static func save_to(settings: GameSettings, path: String = PATH) -> bool:
 static func load_from(path: String = PATH) -> GameSettings:
 	var settings := defaults()
 	var cfg := ConfigFile.new()
-	if cfg.load(path) != OK:
+	var err := cfg.load(path)
+	if err != OK and path == PATH:
+		var dest_abs := ProjectSettings.globalize_path(path)
+		if not FileAccess.file_exists(dest_abs):
+			var legacy := UserDataCompat.legacy_settings_absolute()
+			if FileAccess.file_exists(legacy):
+				err = cfg.load(legacy)
+				if err == OK:
+					push_warning("GameSettings: loaded from legacy path %s" % legacy)
+		elif err != OK:
+			push_warning("GameSettings: settings exist but did not load at %s" % dest_abs)
+	if err != OK:
 		return settings
 	settings.master = _unit(cfg, "audio", "master", settings.master)
 	settings.music = _unit(cfg, "audio", "music", settings.music)
@@ -236,10 +249,17 @@ static func _unit(cfg: ConfigFile, section: String, key: String, fallback: float
 	return clampf(float(cfg.get_value(section, key, fallback)), 0.0, 1.0)
 
 
-static func _fps(value: int) -> int:
+static func normalize_fps_cap(value: int) -> int:
+	# Legacy "Unlimited" stored as 0 — normalize to the default cap (PT7-7).
+	if value == 0:
+		return 60
 	if FPS_CAPS.has(value):
 		return value
 	return 60
+
+
+static func _fps(value: int) -> int:
+	return normalize_fps_cap(value)
 
 
 static func _size_text(size: Vector2i) -> String:

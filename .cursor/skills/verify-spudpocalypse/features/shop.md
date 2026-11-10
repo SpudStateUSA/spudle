@@ -7,6 +7,7 @@ The shop lists questionable improvements. The player buys one when the wallet ca
 - `shop-see` shows a price on every upgrade row.
 - `shop-buy` buys the first row the wallet can afford.
 - `shop-persist` keeps that level in the save.
+- `shop-confirm` When **Confirm large spends** is on and the price is at or above the threshold, a dimmer asks to confirm with an icon, a one-line **current → next** effect, and the cost. Proof: `docs/proof/m7/pt6-spend-confirm-1280x720.png`, `docs/proof/m7/pt6-spend-confirm-1920x1080.png`.
 
 ## How to get to it (user POV)
 

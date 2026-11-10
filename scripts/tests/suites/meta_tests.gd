@@ -1,0 +1,924 @@
+extends RefCounted
+
+class_name MetaTests
+
+const CrewInfo = preload("res://scripts/ui/crew_info.gd")
+
+static func _test_crew_and_lab(host) -> void:
+	var plain: Catalog = host.fixture()
+	host.expect(str(plain.crops["spud_a"].rarity) == "common", "omitted rarity defaults to common")
+	var locked_plots := Farm.new_game(plain)
+	locked_plots.unlocked.erase("spud_b")
+	locked_plots.plots.clear()
+	Farm.advance(plain, locked_plots, 1.0)
+	host.expect(str(locked_plots.plots[0].crop_id) == "spud_a", "an unlocked pattern crop is planted")
+	host.expect(str(locked_plots.plots[1].crop_id) == "spud_a", "a locked pattern crop is skipped")
+
+	var cat := Catalog.load_dir("res://data")
+	host.expect(cat.error == "", "crew catalog loads " + cat.error)
+	if cat.error != "":
+		return
+	host.expect(str(cat.crops["shambler_russet"].rarity) == "common", "shambler keeps its rarity")
+	host.expect(str(cat.crops["red_rot"].rarity) == "uncommon", "red rot keeps its rarity")
+	host.expect(str(cat.crops["sweet_ghoul"].rarity) == "rare", "sweet ghoul keeps its rarity")
+	host.expect(str(cat.crops["sleepy_russet"].rarity) == "uncommon", "sleepy russet is uncommon")
+	host.expect(str(cat.crops["tart_rot"].rarity) == "uncommon", "tart rot keeps its rarity")
+	host.expect(str(cat.crops["grave_crumble"].rarity) == "rare", "grave crumble keeps its rarity")
+	host.expect(str(cat.crops["night_yam"].rarity) == "rare", "night yam keeps its rarity")
+	for recipe_id in cat.mutation_order:
+		var recipe: Dictionary = cat.mutations[recipe_id]
+		var found := false
+		for row in cat.zombie_types:
+			if str(row.get("id", "")) != str(recipe_id):
+				continue
+			found = true
+			host.expect(bool(row.get("playable", false)), str(recipe_id) + " is playable")
+			host.expect(typeof(row.get("combat", null)) == TYPE_DICTIONARY, str(recipe_id) + " has combat")
+			var parents: Array = recipe.parents
+			host.expect(row.get("parents", []) == parents, str(recipe_id) + " parents match the recipe")
+		host.expect(found, str(recipe_id) + " has a zombie row")
+
+	var v1 := {
+		"version": 1,
+		"brains": 8.0,
+		"coins": 5.0,
+		"saved_at": 10,
+		"upgrade_levels": {"extra_plot": 1},
+		"plots": [
+			{"crop_id": "shambler_russet", "elapsed": 12.0},
+			{"crop_id": "red_rot", "elapsed": 3.5},
+		],
+	}
+	var old := Farm.from_dict(cat, v1)
+	host.expect(old != null, "a version 1 save loads")
+	host.expect(old.crew.is_empty(), "a version 1 save has an empty crew")
+	host._expect_starters(old)
+	host.expect(not bool(old.unlocked.get("sleepy_russet", false)), "a version 1 save leaves variants locked")
+	host.expect_near(old.brains, 8.0, "a version 1 wallet keeps brains")
+	host.expect_near(old.coins, 5.0, "a version 1 wallet keeps coins")
+	host.expect_near(float(old.plots[0].elapsed), 12.0, "a version 1 plot keeps its progress")
+	host.expect(str(old.plots[0].crop_id) == "shambler_russet", "a version 1 plot keeps its crop")
+	host.expect(Farm.level(old, "extra_plot") == 1, "a version 1 save keeps the upgrade")
+
+	var v2 := v1.duplicate(true)
+	v2.version = 2
+	v2.brains = 15.0
+	v2.coins = 9.0
+	v2.grown = 6
+	v2.army = {"shambler_russet": 3}
+	v2.battle_wins = {"grubhollow": 1}
+	v2.raid_wait = 12.5
+	v2.active_raid = {"town_id": "marrow_crossing", "squad": {"shambler_russet": 1}}
+	var mid := Farm.from_dict(cat, v2)
+	host.expect(mid != null, "a version 2 save loads")
+	host.expect(mid.crew.is_empty(), "a version 2 save has an empty crew")
+	host._expect_starters(mid)
+	host.expect_near(mid.brains, 15.0, "a version 2 wallet keeps brains")
+	host.expect_near(mid.coins, 9.0, "a version 2 wallet keeps coins")
+	host.expect_near(float(mid.plots[1].elapsed), 3.5, "a version 2 plot keeps its progress")
+	host.expect(mid.grown == 6, "a version 2 save keeps grown")
+	host.expect(int(mid.army.get("shambler_russet", 0)) == 3, "a version 2 save keeps the pile")
+	host.expect(int(mid.battle_wins.get("grubhollow", 0)) == 1, "a version 2 save keeps wins")
+	host.expect_near(mid.raid_wait, 12.5, "a version 2 save keeps the walk home")
+	host.expect(str(mid.active_raid.town_id) == "marrow_crossing", "a version 2 save keeps the raid")
+
+	var writer := Farm.new_game(cat)
+	writer.brains = 11.0
+	writer.coins = 6.0
+	writer.army = {"shambler_russet": 3}
+	host.expect(bool(Workers.assign(cat, writer, "guard", "shambler_russet", 1).ok), "a guard can be assigned before saving")
+	writer.unlocked["sleepy_russet"] = true
+	var blob := Farm.to_dict(writer)
+	host.expect(int(blob.version) == 8, "saves are written as version 8")
+	host.expect(old.eyes == 0 and old.rebirths == 0, "a version 1 save has no rebirth")
+	host.expect(mid.eyes == 0 and mid.rebirths == 0, "a version 2 save has no rebirth")
+	var round_trip := Farm.from_dict(cat, blob)
+	host.expect(int(round_trip.eyes) == 0, "a fresh save has no eyes")
+	host.expect(Workers.count(round_trip, "guard") == 1, "a version 3 save keeps the crew")
+	host.expect(bool(round_trip.unlocked.get("sleepy_russet", false)), "a version 3 save keeps the unlock")
+	host.expect(int(round_trip.army.get("shambler_russet", 0)) == 2, "a version 3 save keeps the pile")
+
+	var lab := Farm.new_game(cat)
+	lab.brains = 80.0
+	lab.coins = 40.0
+	host.expect(Lab.can_research(cat, lab, "sleepy_russet"), "sleepy russet can be researched at cost")
+	var first := Lab.research(cat, lab, "sleepy_russet")
+	host.expect(bool(first.ok), "research spends")
+	host.expect(bool(lab.unlocked.get("sleepy_russet", false)), "research unlocks the new id")
+	host.expect_near(lab.brains, 0.0, "research spends the brains once")
+	host.expect_near(lab.coins, 0.0, "research spends the coins once")
+	Lab.research(cat, lab, "sleepy_russet")
+	host.expect_near(lab.brains, 0.0, "a second research does not spend brains")
+	host.expect_near(lab.coins, 0.0, "a second research does not spend coins")
+	host.expect(bool(lab.unlocked.get("sleepy_russet", false)), "the unlock sticks")
+	host.expect(not Lab.can_research(cat, lab, "sleepy_russet"), "a researched recipe cannot be researched again")
+
+	var blocked := Farm.new_game(cat)
+	blocked.unlocked.erase("sweet_ghoul")
+	blocked.brains = 1000.0
+	blocked.coins = 1000.0
+	var denied := Lab.research(cat, blocked, "night_yam")
+	host.expect(not bool(denied.ok), "a locked parent blocks research")
+	host.expect_near(blocked.brains, 1000.0, "a blocked recipe does not spend")
+	host.expect(not bool(blocked.unlocked.get("night_yam", false)), "a blocked recipe stays locked")
+
+	var march := Farm.new_game(cat)
+	march.grown = 4
+	march.army = {"sleepy_russet": 1}
+	var refused := Raid.begin_raid(cat, march, "grubhollow", {"sleepy_russet": 1})
+	host.expect(not bool(refused.ok), "a locked id is rejected by begin_raid")
+	host.expect(str(refused.reason) != "", "a locked id names a reason")
+	host.expect(int(march.army.get("sleepy_russet", 0)) == 1, "a rejected raid keeps the pile")
+
+	var crew := Farm.new_game(cat)
+	crew.army = {"shambler_russet": 5}
+	var plus := Workers.assign(cat, crew, "harvest", "shambler_russet", 1)
+	host.expect(bool(plus.ok), "assign plus moves a spud onto the job")
+	host.expect(int(crew.army.get("shambler_russet", 0)) == 4, "assign plus removes one from the army")
+	host.expect(Workers.count(crew, "harvest") == 1, "assign plus puts one on the job")
+	host.expect(bool(Workers.assign(cat, crew, "harvest", "shambler_russet", 1).ok), "second harvest hire")
+	host.expect(bool(Workers.assign(cat, crew, "harvest", "shambler_russet", 1).ok), "third harvest hire")
+	host.expect(bool(Workers.assign(cat, crew, "harvest", "shambler_russet", 1).ok), "fourth harvest hire")
+	host.expect(Workers.count(crew, "harvest") == 4, "harvest reaches its max")
+	host.expect(int(crew.army.get("shambler_russet", 0)) == 1, "four hires leave one in the pile")
+	var full := Workers.assign(cat, crew, "harvest", "shambler_russet", 1)
+	host.expect(not bool(full.ok), "a full job refuses another spud")
+	host.expect(Workers.count(crew, "harvest") == 4, "a refused hire keeps the job count")
+	host.expect(int(crew.army.get("shambler_russet", 0)) == 1, "a refused hire keeps the pile")
+	var returned := Workers.assign(cat, crew, "harvest", "shambler_russet", -1)
+	host.expect(bool(returned.ok), "assign minus returns a spud")
+	host.expect(Workers.count(crew, "harvest") == 3, "minus takes one off the job")
+	host.expect(int(crew.army.get("shambler_russet", 0)) == 2, "minus puts the spud back on the pile")
+
+	var scoop := Farm.new_game(cat)
+	var grow0 := Farm.grow_duration(cat, scoop, str(scoop.plots[0].crop_id))
+	Farm.advance(cat, scoop, grow0)
+	host.expect(Farm.is_ready(cat, scoop, 0), "the first plot is ready")
+	host.expect_near(scoop.brains, 0.0, "a ready plot stays unscooped without a crew")
+	Farm.advance(cat, scoop, 5.0)
+	host.expect_near(scoop.brains, 0.0, "an empty crew does not scoop")
+	host.expect(Farm.is_ready(cat, scoop, 0), "the plot is still ready")
+	scoop.army["shambler_russet"] = 1
+	Tutorial.finish(scoop)
+	host.expect(bool(Workers.assign(cat, scoop, "harvest", "shambler_russet", 1).ok), "a scooper is hired")
+	Farm.advance(cat, scoop, 1.0)
+	host.expect_near(scoop.brains, 2.0, "one scooper harvests the first ready plot")
+	host.expect(not Farm.is_ready(cat, scoop, 0), "the scooped plot starts over")
+	host.expect(Farm.is_ready(cat, scoop, 1), "one scooper leaves the next ripe plot")
+
+	var away := Farm.new_game(cat)
+	away.army["shambler_russet"] = 1
+	host.expect(bool(Workers.assign(cat, away, "harvest", "shambler_russet", 1).ok), "offline scooper is hired")
+	var expected: Dictionary = host._capped_offline_wallet(cat, away, float(8 * 3600))
+	var report := Farm.apply_offline(cat, away, float(8 * 3600))
+	host.expect(bool(report.capped), "a multi-hour gap stays capped")
+	host.expect_near(float(report.applied_seconds), Farm.offline_cap(cat, away), "the gap stops at the offline cap")
+	host.expect_near(away.brains, float(expected.brains), "harvest workers do not add a second payout")
+	host.expect_near(away.coins, float(expected.coins), "harvest workers do not add extra coins")
+
+	var seeded := Farm.new_game(cat)
+	Tutorial.finish(seeded)
+	var old_elapsed := 45.0
+	seeded.plots[0].elapsed = old_elapsed
+	var old_crop := str(seeded.plots[0].crop_id)
+	var old_dur := Farm.grow_duration(cat, seeded, old_crop)
+	var ratio := old_elapsed / old_dur
+	seeded.army["shambler_russet"] = 1
+	host.expect(bool(Workers.assign(cat, seeded, "replant", "shambler_russet", 1).ok), "a seed duty spud is hired")
+	Farm.advance(cat, seeded, 0.0)
+	var best := str(seeded.plots[0].crop_id)
+	host.expect(best == "sweet_ghoul", "plot 0 becomes the best unlocked crop")
+	host.expect(str(seeded.plots[1].crop_id) == "red_rot", "one replant worker leaves plot 1 alone")
+	var new_dur := Farm.grow_duration(cat, seeded, best)
+	host.expect_near(float(seeded.plots[0].elapsed) / new_dur, ratio, "replant keeps the grow ratio")
+
+	var guards := Farm.new_game(cat)
+	guards.army = {"shambler_russet": 2}
+	host.expect(bool(Workers.assign(cat, guards, "guard", "shambler_russet", 1).ok), "first guard")
+	host.expect(bool(Workers.assign(cat, guards, "guard", "shambler_russet", 1).ok), "second guard")
+	host.expect_near(Workers.guard_mult(guards), 1.16, "two guards multiply by 1.16")
+	var guarded := BattleSim.build(cat, {"shambler_russet": 1}, host._town_row(cat, "grubhollow"), Workers.guard_mult(guards))
+	var farm_atk := 0.0
+	var town_atk := 0.0
+	for unit in guarded.units:
+		if str(unit.side) == "farm":
+			farm_atk = float(unit.atk)
+		elif str(unit.side) == "town":
+			town_atk = float(unit.atk)
+	var shambler: Dictionary = host._combat_of(cat, "shambler_russet")
+	var scarecrow: Dictionary = host._combat_of(cat, "grub_scarecrow")
+	host.expect_near(farm_atk, float(shambler.atk) * 1.16, "a farm unit's attack takes the guard multiplier")
+	host.expect_near(town_atk, float(scarecrow.atk), "a town unit is not multiplied")
+
+	var squad := {"shambler_russet": 6}
+	var grub := BattleSim.build(cat, squad, host._town_row(cat, "grubhollow"))
+	BattleSim.resolve(grub)
+	host.expect(str(grub.outcome) == "win", "six shamblers beat Grubhollow")
+	var bilge := BattleSim.build(cat, squad, host._town_row(cat, "bilge_orchard"))
+	BattleSim.resolve(bilge)
+	host.expect(str(bilge.outcome) == "lose", "six shamblers lose to Bilge Orchard")
+
+
+static func _test_rebirth_and_regions(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	host.expect(cat.error == "", "rebirth catalog loads " + cat.error)
+	if cat.error != "":
+		return
+	host.expect(cat.regions.size() == 3, "three regions are on the map")
+	var v3 := {
+		"version": 3,
+		"brains": 11.0,
+		"coins": 4.0,
+		"saved_at": 20,
+		"upgrade_levels": {"extra_plot": 1},
+		"grown": 6,
+		"army": {"shambler_russet": 2},
+		"battle_wins": {"grubhollow": 1},
+		"crew": {"guard": {"shambler_russet": 1}},
+		"unlocked": {"sleepy_russet": true},
+		"plots": [{"crop_id": "shambler_russet", "elapsed": 4.0}],
+	}
+	var kept := Farm.from_dict(cat, v3)
+	host.expect(kept != null, "a version 3 save loads")
+	host.expect(kept.eyes == 0 and kept.rebirths == 0, "a version 3 save has no rebirth")
+	host.expect(Workers.count(kept, "guard") == 1, "a version 3 save keeps the crew")
+	host.expect(bool(kept.unlocked.get("sleepy_russet", false)), "a version 3 save keeps the unlock")
+	host.expect_near(kept.brains, 11.0, "a version 3 wallet keeps brains")
+	var fresh := Farm.new_game(cat)
+	host.expect(not Rebirth.perform(cat, fresh).ok, "a new life cannot rebirth")
+	host.expect(fresh.rebirths == 0, "a refused rebirth does not count")
+	fresh.run_brains = 15000.0
+	fresh.eyes = 2
+	host.expect(Rebirth.preview(cat, fresh) == 1, "15000 counted brains bank one eye")
+	host.expect(bool(Rebirth.buy(cat, fresh, "pocket_eyes").ok), "pocket eyes can be bought")
+	host.expect(fresh.eyes == 0, "the buy spends the eyes")
+	var before := Farm.grow_duration(cat, fresh, "shambler_russet")
+	host.expect(bool(Rebirth.buy(cat, fresh, "old_soil").ok) == false, "old soil costs an eye the wallet no longer has")
+	var poor := RowCopy.rebirth(cat, fresh, "old_soil", false)
+	host.expect(poor.button == "Spend 1 eye", "one eye stays singular")
+	host.expect(poor.body.find("Short") < 0, "rebirth rows do not add a short line")
+	fresh.eyes = 1
+	host.expect(bool(Rebirth.buy(cat, fresh, "old_soil").ok), "old soil buys")
+	var faster := Farm.grow_duration(cat, fresh, "shambler_russet")
+	host.expect_near(faster, before / 1.5, "old soil shortens the grow")
+	var banked := Rebirth.perform(cat, fresh)
+	host.expect(bool(banked.ok), "the life can rebirth")
+	host.expect(int(banked.eyes) == 1, "the rebirth banks the one eye")
+	host.expect(fresh.rebirths == 1, "the rebirth counts")
+	host.expect(fresh.eyes == 1, "the banked eye is still there")
+	host.expect(Rebirth.level(fresh, "old_soil") == 1, "old soil survives the rebirth")
+	host.expect(Rebirth.level(fresh, "pocket_eyes") == 1, "pocket eyes survives the rebirth")
+	host.expect_near(fresh.brains, 25.0, "the next life starts with the pocket brains")
+	host.expect(fresh.grown == 0, "a rebirth clears the march gate")
+	host.expect(fresh.battle_wins.is_empty(), "a rebirth clears town wins")
+	host.expect(Workers.count(fresh, "guard") == 0, "a rebirth clears the crew")
+	host.expect_near(fresh.run_brains, 0.0, "a rebirth starts a new count")
+	host.expect(not Rebirth.perform(cat, fresh).ok, "a second rebirth with no count does nothing")
+	host.expect(fresh.rebirths == 1, "the refused rebirth does not add another life")
+	var grown := Farm.new_game(cat)
+	grown.grown = 30
+	host.expect(not Raid.town_unlocked(cat, grown, host._town_row(cat, "brine_dock")), "the salt fen stays shut before Bilge falls")
+	host.expect(not Raid.town_unlocked(cat, grown, host._town_row(cat, "kiln_row")), "cinder stays shut before a rebirth")
+	grown.battle_wins["bilge_orchard"] = 1
+	host.expect(Raid.town_unlocked(cat, grown, host._town_row(cat, "brine_dock")), "Bilge opens the salt fen")
+	host.expect(not Raid.town_unlocked(cat, grown, host._town_row(cat, "wick_post")), "Wick Post still waits on the dock")
+	host.expect(not Raid.town_unlocked(cat, grown, host._town_row(cat, "kiln_row")), "a heartland win does not open cinder")
+	grown.rebirths = 1
+	host.expect(Raid.town_unlocked(cat, grown, host._town_row(cat, "kiln_row")), "a rebirth opens Kiln Row")
+	host.expect(not Raid.town_unlocked(cat, grown, host._town_row(cat, "ash_gate")), "Ash Gate waits on Kiln Row")
+	var town: Dictionary = host._town_row(cat, "brine_dock")
+	grown.brains = 0.0
+	grown.run_brains = 0.0
+	grown.active_raid = {"town_id": "brine_dock", "squad": {}}
+	var paid := Raid.settle_raid(cat, grown, {"outcome": "win", "units": []})
+	host.expect_near(float(paid.brains), float(town.rewards.brains) * 1.5, "the salt fen pays time and a half")
+	host.expect_near(grown.run_brains, float(paid.brains), "fen brains count toward the next eye")
+	var kiln: Dictionary = host._town_row(cat, "kiln_row")
+	var squad := {"shambler_russet": 1}
+	var plain := BattleSim.build(cat, squad, kiln, 1.0, 1.0)
+	var hard := BattleSim.build(cat, squad, kiln, 1.0, Regions.modifier(cat, "kiln_row", "defender_hp"))
+	var plain_hp: float = host._town_hp(plain)
+	var hard_hp: float = host._town_hp(hard)
+	host.expect(plain_hp > 0.0, "kiln has defenders")
+	host.expect_near(hard_hp, plain_hp * 1.15, "cinder defenders are tougher")
+
+
+static func _test_juice(host) -> void:
+	var table := load("res://assets/audio/sounds.tres") as SoundTable
+	host.expect(table != null, "shipped sound table loads")
+	if table == null:
+		return
+	var shipped := table.missing()
+	host.expect(shipped.is_empty(), "shipped sounds missing " + " | ".join(shipped))
+	var buses := {
+		SoundTable.HARVEST: "SFX",
+		SoundTable.BUY: "SFX",
+		SoundTable.HIT: "SFX",
+		SoundTable.REBIRTH: "SFX",
+		SoundTable.PRESS: "UI",
+		SoundTable.PANEL: "UI",
+		SoundTable.MUSIC: "Music",
+		SoundTable.AMBIENCE: "Ambience",
+	}
+	for event_name in buses.keys():
+		var cue := table.get_cue(event_name)
+		host.expect(cue != null and String(cue.bus) == str(buses[event_name]), "bus for " + str(event_name))
+	var music := table.get_cue(SoundTable.MUSIC)
+	host.expect(music != null and music.loop and music.stream != null and music.stream.get_length() >= 17.0, "music bed is a loop of at least seventeen seconds")
+	host.expect(music != null and music.stream.get_length() <= 17.6, "music bed matches Happy Clappy ~17.44s source")
+	host.expect(music != null and music.stream is AudioStreamOggVorbis, "music bed is an ogg")
+	host.expect(absf(linear_to_db(GameSettings.defaults().music) + 12.0) < 0.05, "default music bus is about -12 dB")
+	var ambience := table.get_cue(SoundTable.AMBIENCE)
+	host.expect(ambience != null and ambience.loop and String(ambience.bus) == "Ambience" and ambience.stream != null and ambience.stream.get_length() >= 8.0, "ambience bed is a loop of at least eight seconds")
+	var broken := SoundTable.new()
+	var harvest := SoundCue.new()
+	harvest.event = SoundTable.HARVEST
+	harvest.bus = &"SFX"
+	harvest.stream = load("res://assets/audio/harvest.wav")
+	var again := SoundCue.new()
+	again.event = SoundTable.HARVEST
+	again.bus = &"Master"
+	again.stream = harvest.stream
+	broken.cues = [harvest, again]
+	var problems := " ".join(broken.missing())
+	host.expect(problems.contains("duplicate"), "a duplicate event shows up in missing")
+	host.expect(problems.contains("Master"), "a bad bus shows up in missing")
+	SettingsApply.ensure_buses()
+	var board := SoundBoard.new()
+	board.name = "SoundBoard"
+	host.root.add_child(board)
+	board.setup(table)
+	board.play(SoundTable.HARVEST)
+	var heard := false
+	for child in board.get_children():
+		var player := child as AudioStreamPlayer
+		if player == null or player.stream != harvest.stream:
+			continue
+		heard = true
+		host.expect(player.bus == "SFX", "harvest player uses the SFX bus")
+		host.expect(is_equal_approx(player.volume_db, 0.0), "harvest player leaves volume_db at 0")
+	host.expect(heard, "harvest play reaches a board player")
+	board.free()
+	var fresh := FarmState.new()
+	host.expect(FarmHint.line(fresh) == FarmHint.LINE, "fresh state hint is the loop sentence")
+	var lived := FarmState.new()
+	lived.rebirths = 1
+	lived.tutorial_done = true
+	lived.grown = 0
+	host.expect(FarmHint.line(lived) == "", "a completed tutorial after rebirth hides the loop sentence")
+	var cat := Catalog.load_dir("res://data")
+	host.expect(cat.error == "", "juice catalog loads")
+	if cat.error == "":
+		var blocked := Farm.new_game(cat)
+		blocked.unlocked.erase("sweet_ghoul")
+		host.expect(Lab.block(cat, blocked, "night_yam") == "The parent spuds are still locked.", "a locked parent is the parent sentence")
+	var plots_cat: Catalog = host.fixture()
+	var ripe := Farm.new_game(plots_cat)
+	Farm.advance(plots_cat, ripe, 10.0)
+	var scooped := Farm.collect_ready(plots_cat, ripe)
+	var rows: Array = scooped.plots
+	host.expect(rows.size() == 2, "two ripe plots return two plot entries")
+	var summed := float(rows[0].brains) + float(rows[1].brains)
+	host.expect_near(summed, float(scooped.brains), "plot entries sum to the collected brains")
+	host.expect(Farm.SAVE_VERSION == 8, "save version is 8")
+	for version in [1, 2, 3, 4, 5, 6, 7, 8]:
+		var loaded := Farm.from_dict(plots_cat, {"version": version, "brains": 4, "coins": 1, "plots": []})
+		host.expect(loaded != null, "version %d fixture loads" % version)
+		host.expect_near(loaded.brains, 4.0, "version %d keeps brains" % version)
+		host.expect(not loaded.tutorial_done and loaded.tutorial_step == 0, "version %d restarts the guided tutorial" % version)
+		host.expect(loaded.tutorial_version == Tutorial.VERSION, "version %d adopts the tutorial version" % version)
+	var band := ShellLayout.name_box(28, "Shambler Russet")
+	host.expect(is_equal_approx(band.y, 36.0), "font 28 name band is one line")
+	var long_name := ShellLayout.name_box(28, "Shambler Russet Shambler Russet")
+	host.expect(is_equal_approx(long_name.y, band.y), "a long crop name stays one line")
+	var plot := ShellLayout.plot_size(band)
+	host.expect(is_equal_approx(plot.x, 192.0), "font 28 plot is 192 wide so the potato can sit near 180")
+	var bigger := ShellLayout.name_box(64, "Shambler Russet")
+	host.expect(bigger.y > band.y, "a larger font grows the one-line band")
+	host.expect(is_equal_approx(ShellLayout.plot_size(bigger).y - plot.y, bigger.y - band.y), "the plot grows by only the extra band")
+	var step := ShellLayout.pitch(band)
+	host.expect(step.x >= band.x + 16.0, "same-y plot names keep a 16px gap")
+	host.expect(
+		absf(ShellLayout.iso_row_angle_deg(step) - ShellLayout.ISO_ROW_DEG) <= 1.0,
+		"iso row pitch is 28 degrees got " + str(ShellLayout.iso_row_angle_deg(step))
+	)
+	var home := ShellLayout.hero(Vector2(1920, 1080), Vector2(1200, 800))
+	host.expect(is_equal_approx(home.x, 48.0) and is_equal_approx(home.y, 764.0), "the 16:9 hero stays at x 48 and the bottom offset")
+	var wide := ShellLayout.hero(Vector2(2560, 1080), Vector2(1840, 800))
+	host.expect(is_equal_approx(wide.x, 48.0 + 320.0), "extra width moves the hero with the plots")
+	var tall := ShellLayout.hero(Vector2(1920, 1200), Vector2(1200, 920))
+	host.expect(is_equal_approx(tall.x, 48.0) and is_equal_approx(tall.y, 764.0), "extra height does not drop the hero")
+	var quiet := GameSettings.defaults()
+	quiet.reduced_flashing = true
+	quiet.screen_shake = true
+	host.expect(not GameSettings.allows_motion(quiet), "reduced flashing closes the motion gate")
+	host.expect(not GameSettings.allows_shake(quiet), "reduced flashing closes the shake gate")
+
+
+static func _test_balance_pacing(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	host.expect(cat.error == "", "balance pacing catalog loads " + cat.error)
+	if cat.error != "":
+		return
+	var result := BalancePacing.check_all(cat)
+	print("balance_pacing\n", result.report)
+	host.expect(bool(result.ok), "balance pacing targets met\n" + str(result.report))
+
+
+static func _test_save_fixture(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	host.expect(cat.error == "", "save fixture catalog loads")
+	if cat.error != "":
+		return
+	var path := "res://data/fixtures/save_v2_snapshot.json"
+	host.expect(FileAccess.file_exists(path), "save fixture file exists")
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	host.expect(typeof(parsed) == TYPE_DICTIONARY, "save fixture parses")
+	var loaded := Farm.from_dict(cat, parsed)
+	host.expect(loaded != null, "save fixture loads in m7")
+	if loaded == null:
+		return
+	host.expect(Farm.level(loaded, "extra_plot") == 1, "fixture keeps extra_plot level")
+	host.expect(int(loaded.army.get("shambler_russet", 0)) == 3, "fixture keeps the pile")
+
+
+static func _test_critic_ui(host) -> void:
+	var theme := ShellTheme.build(28)
+	var flat := theme.get_stylebox("normal", "PrimaryFlat") as StyleBoxFlat
+	var flat_off := theme.get_stylebox("disabled", "PrimaryFlat") as StyleBoxFlat
+	host.expect(flat != null and flat.bg_color.is_equal_approx(Color("426e20")), "primary flat fill is #426e20")
+	host.expect(theme.get_color("font_color", "PrimaryFlat").is_equal_approx(Color("f8efda")), "primary flat label is bone")
+	host.expect(flat_off != null and flat_off.bg_color.is_equal_approx(Color("8a7f6c")), "primary flat disabled is the grey face")
+	host.expect(theme.get_color("font_disabled_color", "PrimaryFlat").is_equal_approx(Color("150801")), "primary flat disabled label is ink")
+	host.expect(theme.get_color("font_color", "LockLine").is_equal_approx(Color("ffe14d")), "lock line is gold")
+	var title_font := theme.get_font("font", "TitleMark") as FontVariation
+	host.expect(title_font != null and title_font.base_font != null and str(title_font.base_font.resource_path).ends_with("LilitaOne-Regular.ttf"), "TitleMark theme font is Lilita One")
+	var plot := load("res://scenes/plot.tscn").instantiate() as PlotView
+	host.root.add_child(plot)
+	if not plot.is_node_ready():
+		plot.notification(Node.NOTIFICATION_READY)
+	plot.apply_font(28, "Shambler Russet")
+	plot.show_plot("Shambler Russet", 0.0, 120.0, false, Color.WHITE, true)
+	var name_label := plot.get_node("CropName") as Label
+	host.expect(not name_label.visible, "crop name is hidden by default")
+	plot.mouse_entered.emit()
+	host.expect(name_label.visible, "crop name shows on hover")
+	plot.mouse_exited.emit()
+	host.expect(not name_label.visible, "crop name hides after hover")
+	plot.mouse_entered.emit()
+	plot._pointer_over = true
+	plot.notification(Control.NOTIFICATION_FOCUS_ENTER)
+	plot.grab_focus()
+	plot.button_down.emit()
+	plot.button_up.emit()
+	plot._pointer_over = false
+	plot.mouse_exited.emit()
+	host.expect(not name_label.visible, "crop name hides after click when pointer leaves")
+	plot.notification(Control.NOTIFICATION_FOCUS_EXIT)
+	plot.notification(Control.NOTIFICATION_FOCUS_ENTER)
+	host.expect(name_label.visible, "crop name shows on keyboard focus")
+	plot.notification(Control.NOTIFICATION_FOCUS_EXIT)
+	plot._press_down = true
+	plot._sync_crop_name_visible()
+	host.expect(name_label.visible, "crop name shows while pointer is down")
+	plot._press_down = false
+	plot._sync_crop_name_visible()
+	plot.show_plot("Shambler Russet", 0.0, 120.0, false, Color.WHITE, true)
+	host.expect(name_label.text == "Shambler Russet", "shambler russet shows the full plot name")
+	host.expect(not name_label.text.contains("…"), "shambler russet plot name is not truncated")
+	name_label.text = "Shambler Russet and another Shambler Russet"
+	plot.apply_font(28, name_label.text)
+	host.expect(name_label.autowrap_mode == TextServer.AUTOWRAP_OFF, "crop name does not wrap")
+	host.expect(name_label.text_overrun_behavior == TextServer.OVERRUN_TRIM_ELLIPSIS, "crop name ellipsizes on one line")
+	host.expect(name_label.get_line_count() == 1, "crop name stays on one line")
+	var name_rect := name_label.get_rect()
+	var tile := (plot.get_node("SoilPatch") as Control).get_rect()
+	host.expect(is_equal_approx(name_rect.get_center().x, tile.get_center().x), "name is centered on the tile")
+	host.expect(is_equal_approx(tile.position.y, name_rect.end.y + ShellLayout.GAP), "name sits GAP above the tile")
+	host.expect(plot.get_node_or_null("GrowthBar") == null, "critic plot has no GrowthBar")
+	host.expect(plot.get_node_or_null("GrowthTrack") == null, "critic plot has no GrowthTrack")
+	var sprite := plot.get_node("PotatoSprite") as AnimatedSprite2D
+	var drawn := 256.0 * sprite.scale.x
+	host.expect(drawn >= 176.0 and drawn <= 200.0, "potato tile is about 180px wide got " + str(drawn))
+	host.expect(sprite.position.distance_to(tile.get_center()) < 1.0, "potato center sits on the tile")
+	host._pending_plot = plot
+	var shipped := Catalog.load_dir("res://data")
+	host.expect(shipped.error == "", "critic catalog loads")
+	if shipped.error != "":
+		return
+	var farm := Farm.new_game(shipped)
+	farm.unlocked["sleepy_russet"] = true
+	farm.unlocked["red_rot"] = true
+	farm.army["shambler_russet"] = 2
+	farm.army["red_rot"] = 2
+	farm.brains = 200.0
+	farm.coins = 200.0
+	var lab := LabCard.new()
+	host.root.add_child(lab)
+	lab.theme = theme
+	lab.open(shipped, farm, GameSettings.defaults())
+	var saw_stats := false
+	var saw_tail := false
+	for node in lab.find_children("*", "Label", true, false):
+		var label := node as Label
+		if label.text.find("Uncommon · Drowsy") >= 0:
+			saw_stats = true
+		if label.text.find("Already in the dirt.") >= 0:
+			saw_tail = true
+	host.expect(saw_stats, "lab stats are title case with a middle dot")
+	host.expect(not saw_tail, "unlocked lab cost does not repeat already in the dirt")
+	var research := lab.find_child("Research_tart_rot", true, false) as Button
+	host.expect(research != null and research.get_theme_stylebox("normal") is StyleBoxFlat, "research is a flat button")
+	host.expect(research != null and research.custom_minimum_size.y <= 36.5, "research is the small tier")
+	host.expect(research != null and research.size_flags_horizontal == Control.SIZE_SHRINK_CENTER, "research button does not stretch full width")
+	host.expect(research != null and research.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "research label uses bone")
+	var crew_title := lab.find_child("PanelHeader", true, false)
+	for node in lab.find_children("*", "Label", true, false):
+		var label := node as Label
+		if label.text == "Mutation lab":
+			host.expect(label.get_theme_font_size("font_size") == 28, "lab header is 28px")
+			host.expect(label.label_settings != null and label.label_settings.font_size == 28, "lab header label settings are 28px")
+			var lab_font: Font = label.label_settings.font if label.label_settings != null else null
+			var lab_path := lab_font.resource_path if lab_font != null else ""
+			host.expect(lab_path.ends_with("LilitaOne-Regular.ttf"), "lab header font is Lilita One")
+			break
+	var fade := lab.find_child("LabFade", true, false) as Control
+	host.expect(fade != null and fade.mouse_filter == Control.MOUSE_FILTER_IGNORE, "lab fade does not block the list")
+	lab.free()
+	var crew := CrewCard.new()
+	host.root.add_child(crew)
+	crew.theme = theme
+	crew.open(shipped, farm, GameSettings.defaults())
+	var blob := ""
+	for node in crew.find_children("*", "Label", true, false):
+		blob += (node as Label).text + "\n"
+	host.expect(blob.contains("Scoop duty"), "scoop duty heading is present")
+	host.expect(blob.contains("Seed duty"), "seed duty heading is present")
+	host.expect(blob.find("Scoop duty.") < 0, "job headings have no period after the name")
+	host.expect(blob.contains("no grow-time"), "crew collection shows rarity blurb in UI")
+	host.expect(blob.contains("pile 2"), "crew crop rows show pile counts")
+	host.expect(blob.contains("assigned"), "crew crop rows show assignment counts")
+	var crew_title_label: Label = null
+	for node in crew.find_children("*", "Label", true, false):
+		var label := node as Label
+		if label.text == "The crew":
+			crew_title_label = label
+			break
+	host.expect(crew_title_label != null, "crew title exists")
+	if crew_title_label != null:
+		host.expect(crew_title_label.get_theme_font_size("font_size") == 28, "crew header is 28px on the rendered label")
+		host.expect(host._theme_font_path(crew_title_label.get_theme_font("font")).ends_with("LilitaOne-Regular.ttf"), "crew header font is Lilita One")
+	var crew_rows := crew.find_children("CrewCropRow", "HBoxContainer", true, false)
+	host.expect(crew_rows.size() >= 1, "crew crop row exists")
+	crew.size = Vector2(1280, 720)
+	host._pending_crew = crew
+	var parked_settings := GameSettings.defaults()
+	parked_settings.reduced_flashing = true
+	var parked_catalog := Catalog.load_dir("res://data")
+	host.expect(parked_catalog.error == "", "parked critic catalog loads")
+	var battle := BattleView.new()
+	host.root.add_child(battle)
+	battle.theme = ShellTheme.build(28)
+	battle.size = Vector2(1920, 1080)
+	battle.begin(parked_catalog, parked_settings, {"outcome": "", "tick_seconds": 0.25, "rally_cd": 0.0, "cheer_cd": 0.0}, "Grubhollow")
+	var rally := battle.find_child("RallyButton", true, false) as Button
+	host.expect(rally != null and rally.custom_minimum_size.y <= 36.5, "battle top bar buttons are the small tier")
+	host.expect(rally != null and is_equal_approx(rally.get_theme_stylebox("normal").expand_margin_bottom, 0.0), "battle top bar face is not shrunk")
+	host._pending_battle = battle
+	var rebirth := RebirthCard.new()
+	host.root.add_child(rebirth)
+	rebirth.theme = ShellTheme.build(28)
+	rebirth.size = Vector2(1920, 1080)
+	var rebirth_state := Farm.new_game(parked_catalog)
+	rebirth_state.eyes = 1
+	rebirth.open(parked_catalog, rebirth_state, parked_settings)
+	host._pending_rebirth = rebirth
+
+
+static func _test_playtest(host) -> void:
+	var frames := PlotSheets.build()
+	for state_name in PlotSheets.SHEETS.keys():
+		host.expect(frames.has_animation(state_name), "plot sheets include " + str(state_name))
+		var spec: Dictionary = PlotSheets.SHEETS[state_name]
+		host.expect(frames.get_frame_count(str(state_name)) == int(spec.frames), "plot %s frame count" % str(state_name))
+	for path in DirAccess.get_files_at("res://assets/ui/buttons"):
+		if not path.ends_with(".png.import"):
+			continue
+		var text := FileAccess.get_file_as_string("res://assets/ui/buttons/" + path)
+		host.expect(text.contains("mipmaps/generate=false"), path + " has mipmaps off")
+	var battle_image := Image.load_from_file(ProjectSettings.globalize_path("res://assets/ui/buttons/btn_battle_normal.png"))
+	host.expect(battle_image != null, "battle button image loads")
+	if battle_image != null:
+		var red := false
+		for y in range(100, mini(112, battle_image.get_height())):
+			for x in range(battle_image.get_width()):
+				var pixel := battle_image.get_pixel(x, y)
+				if pixel.r > 0.6 and pixel.g < 0.35 and pixel.b < 0.4 and pixel.a > 0.5:
+					red = true
+		host.expect(not red, "battle button has no red stripe")
+	var fresh := FarmState.new()
+	Tutorial.prepare_new(fresh)
+	host.expect(Tutorial.active(fresh), "a new game starts the guided tutorial")
+	host.expect(str(Tutorial.current(fresh).get("id", "")) == "grow", "the first step is grow")
+	host.expect(not Tutorial.on_event(fresh, "acknowledge"), "grow ignores acknowledge")
+	host.expect(Tutorial.on_event(fresh, "plot_ripe"), "grow advances on plot_ripe")
+	host.expect(fresh.tutorial_step == 1, "plot_ripe moves to scoop")
+	Tutorial.back(fresh)
+	host.expect(fresh.tutorial_step == 0, "back returns to the previous step")
+	host.expect(not Tutorial.skip(fresh), "the first run has no skip")
+	Tutorial.replay(fresh)
+	host.expect(fresh.tutorial_replay and Tutorial.skip(fresh) and fresh.tutorial_done, "replay can skip")
+	var cat := Catalog.load_dir("res://data")
+	host.expect(cat.error == "", "playtest catalog loads")
+	if cat.error != "":
+		return
+	for id in cat.upgrade_order:
+		var upgrade: Dictionary = cat.upgrades[id]
+		var sentence := UpgradeCopy.line(upgrade)
+		host.expect(sentence.length() <= 28, "upgrade line stays short for " + id)
+		var per := float(upgrade.per_level)
+		if str(upgrade.effect) == "grow_speed":
+			host.expect(sentence.contains(str(int(round(per * 100.0)))), "grow line uses per_level")
+		elif str(upgrade.effect) == "plot_slots":
+			host.expect(sentence == "One more plot.", "extra plot line")
+		elif str(upgrade.effect) == "brain_flat":
+			host.expect(sentence.contains("0.5"), "brain line uses per_level")
+	var confirm_state := Farm.new_game(cat)
+	for id in cat.upgrade_order:
+		var upgrade: Dictionary = cat.upgrades[id]
+		var line := UpgradeConfirm.effect_delta(cat, confirm_state, id)
+		if line == "":
+			line = UpgradeCopy.line(upgrade)
+		host.expect(line != "", "confirm body has effect line for " + id)
+		var icon_path := UpgradeConfirm.icon_path(id)
+		host.expect(icon_path != "", "confirm icon path for " + id)
+		host.expect(ResourceLoader.exists(icon_path), "confirm icon resource exists for " + id)
+	var round_state := Farm.new_game(cat)
+	round_state.tutorial_done = false
+	round_state.tutorial_step = 3
+	var again := Farm.from_dict(cat, Farm.to_dict(round_state))
+	host.expect(again != null and not again.tutorial_done and again.tutorial_step == 3, "a current save keeps the tutorial step")
+	host.expect(again.tutorial_version == Tutorial.VERSION, "a current save keeps the tutorial version")
+	var old := Farm.from_dict(cat, {"version": 4, "brains": 1, "coins": 1, "plots": []})
+	host.expect(old != null and not old.tutorial_done and old.tutorial_step == 0, "a version 4 save restarts the guided tutorial")
+
+
+static func _test_tutorial(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	host.expect(cat.error == "", "tutorial catalog loads")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	host.expect(Tutorial.system_visible(state, "raid"), "raid nav exists from the start")
+	host.expect(not Tutorial.nav_interactive(state, "raid"), "raid stays locked until its step")
+	host.expect(Tutorial.system_visible(state, "crew"), "crew nav exists from the start")
+	host.expect(not Tutorial.nav_interactive(state, "crew"), "crew stays locked until its step")
+	host.expect(Tutorial.system_visible(state, "lab"), "lab nav exists from the start")
+	host.expect(not Tutorial.nav_interactive(state, "lab"), "lab stays locked until rebirth")
+	host.expect(Tutorial.system_visible(state, "rebirth"), "rebirth nav exists from the start")
+	host.expect(not Tutorial.nav_interactive(state, "rebirth"), "rebirth stays locked until its preview step")
+	for step in Tutorial.STEPS:
+		host.expect(str(Tutorial.current(state).get("id", "")) == str(step.get("id", "")), "tutorial is on " + str(step.get("id", "")))
+		var body := str(step.get("body", ""))
+		var lines := body.split("\n", false)
+		host.expect(str(step.get("title", "")) != "" and lines.size() >= 1 and lines.size() <= 2, "step copy is one or two lines for " + str(step.get("id", "")))
+		host.expect(str(step.get("target", "")) != "" and str(step.get("event", "")) != "", "step has a target and an event for " + str(step.get("id", "")))
+		host.expect(not Tutorial.on_event(state, "not-this-step"), "a different event does not advance " + str(step.get("id", "")))
+		host.expect(Tutorial.on_event(state, str(step.get("event", ""))), "the step event advances " + str(step.get("id", "")))
+	host.expect(state.tutorial_done, "the last step finishes the tutorial")
+	host.expect(Tutorial.nav_interactive(state, "raid") and Tutorial.nav_interactive(state, "crew"), "finished tutorial unlocks raid and crew")
+	host.expect(not Tutorial.lab_unlocked(state), "lab stays locked before first rebirth")
+	state.rebirths = 1
+	host.expect(Tutorial.lab_unlocked(state), "lab unlocks after first rebirth")
+	var raid_state := Farm.new_game(cat)
+	for i in Tutorial.STEPS.size():
+		if str(Tutorial.STEPS[i].get("id", "")) == "raid_quick":
+			raid_state.tutorial_step = i
+	host.expect(Tutorial.badge_due(raid_state, "raid"), "raid shows a new badge when it appears")
+	host.expect(Tutorial.fresh_tip(raid_state) != "", "a new system has a one-line tip")
+	Tutorial.ack_badge(raid_state, "raid")
+	host.expect(not Tutorial.badge_due(raid_state, "raid"), "the new badge is one time")
+	var offline := Farm.new_game(cat)
+	var before_brains := offline.brains
+	var report := Farm.apply_offline(cat, offline, 200.0)
+	host.expect(int(report.cycles) > 0, "offline time completes a cycle")
+	host.expect(Raid.army_total(offline) > 0, "offline harvest adds spuds to the pile")
+	host.expect(Raid.army_total(offline) <= Workers.stock_cap(cat, offline), "offline harvest respects the pile cap")
+	host.expect(offline.brains > before_brains, "offline harvest still pays brains")
+	var full := Farm.new_game(cat)
+	full.army["shambler_russet"] = Workers.stock_cap(cat, full)
+	var piled := Raid.army_total(full)
+	var paid := full.brains
+	Farm.apply_offline(cat, full, 400.0)
+	host.expect(Raid.army_total(full) == piled, "a full pile does not grow while away")
+	host.expect(full.brains > paid, "a full pile still pays brains and coins")
+	for id in cat.upgrade_order:
+		var upgrade: Dictionary = cat.upgrades[id]
+		var text := UpgradeInfo.shop(cat, state, upgrade)
+		host.expect(text.contains("Lost on rebirth."), id + " says the upgrade is lost on rebirth")
+		host.expect(text.contains("Level"), id + " info names the level")
+		var effect := str(upgrade.get("effect", ""))
+		var marker := ""
+		match effect:
+			"plot_slots":
+				marker = "One more plot"
+			"grow_speed":
+				marker = "15%"
+			"yield_mult":
+				marker = "20%"
+			"offline_seconds":
+				marker = "1 hour"
+			"brain_flat", "coin_flat":
+				marker = "0.5"
+		host.expect(marker != "" and text.contains(marker), id + " info uses its effect numbers")
+	for id in cat.rebirth_order:
+		var row: Dictionary = cat.rebirth[id]
+		var text := UpgradeInfo.rebirth(cat, state, row)
+		host.expect(text.contains("Stays after a rebirth."), id + " stays after a rebirth")
+		host.expect(text.contains("Level"), id + " info names the level")
+		var marker := ""
+		match str(row.get("effect", "")):
+			"grow_speed":
+				marker = "50%"
+			"yield_mult":
+				marker = "20%"
+			"start_brains":
+				marker = "25"
+		host.expect(marker != "" and text.contains(marker), id + " info uses its effect numbers")
+	var lab_text := UpgradeInfo.lab(cat, "sleepy_russet")
+	host.expect(lab_text.contains("Sleepy Russet") and lab_text.contains("Lost on rebirth."), "lab info names the crop and the rebirth rule")
+	var mini := Farm.new_game(cat)
+	mini.tutorial_done = true
+	mini.rebirths = 1
+	mini.brains = 500.0
+	mini.coins = 500.0
+	Tutorial.consider_mini(cat, mini)
+	host.expect(mini.tutorial_mini == "lab", "the lab mini starts when a recipe is affordable")
+	host.expect(Tutorial.on_event(mini, "lab_opened"), "opening the lab advances the mini")
+	host.expect(Tutorial.on_event(mini, "researched"), "research finishes the lab mini")
+	host.expect(mini.lab_tutorial_done and mini.tutorial_mini == "", "the lab mini does not repeat")
+	mini.run_brains = 20000.0
+	Tutorial.consider_mini(cat, mini)
+	host.expect(mini.tutorial_mini == "rebirth", "the rebirth mini starts when an eye is ready")
+	host.expect(not Tutorial.skip(mini), "a first-run mini cannot be skipped")
+	var broke := Farm.new_game(cat)
+	broke.tutorial_done = true
+	broke.rebirths = 1
+	broke.brains = 0.0
+	broke.coins = 0.0
+	Tutorial.consider_mini(cat, broke)
+	host.expect(broke.tutorial_mini == "lab", "the lab lesson starts once a parent is unlocked")
+	var held := Farm.new_game(cat)
+	held.army["shambler_russet"] = 1
+	host.expect(bool(Workers.assign(cat, held, "harvest", "shambler_russet", 1).ok), "the lesson hires a scooper")
+	var grow := Farm.grow_duration(cat, held, str(held.plots[0].crop_id))
+	Farm.advance(cat, held, grow, true)
+	host.expect(Farm.is_ready(cat, held, 0), "crew does not scoop before the scoop lesson")
+	host.expect(held.ripened_plots.has(0), "a ripe plot is an event from the farm")
+	host.expect_near(held.brains, 0.0, "the ripe event does not pay the crew early")
+	held.tutorial_step = Tutorial.STEPS.size()
+	held.tutorial_done = true
+	Farm.advance(cat, held, 0.2)
+	host.expect(not Farm.is_ready(cat, held, 0), "crew scoops again after the scoop lesson")
+	var veteran := {
+		"version": 4,
+		"brains": 12,
+		"coins": 4,
+		"grown": 6,
+		"army": {"shambler_russet": 2},
+		"crew": {"harvest": {"shambler_russet": 1}},
+		"plots": [{"crop_id": "shambler_russet", "elapsed": 0}],
+	}
+	var kept := Farm.from_dict(cat, veteran)
+	host.expect(kept != null and kept.tutorial_done and kept.tutorial_offer, "a progressed save is not forced through the tutorial")
+	host.expect(kept.grown == 6 and Workers.count(kept, "harvest") == 1, "a progressed save keeps the crew and the harvests")
+	Tutorial.decline_offer(kept)
+	host.expect(not kept.tutorial_offer and kept.lab_tutorial_done, "Not now dismisses the offer")
+	var taking := Farm.from_dict(cat, veteran)
+	Tutorial.accept_offer(taking)
+	host.expect(not taking.tutorial_offer and taking.tutorial_replay and not taking.tutorial_done, "Take tutorial replays and allows skip")
+	host.expect(Tutorial.skip_allowed(taking), "the replay can be skipped")
+
+
+static func _test_crew_collection(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	state.army["shambler_russet"] = 3
+	var raw: Dictionary = {"shambler_russet": 1}
+	state.crew["harvest"] = raw
+	var rows := CrewInfo.collection_rows(cat, state)
+	host.expect(rows.size() >= 1, "collection lists owned spuds")
+	var line: Dictionary = rows[0]
+	var t: Dictionary = line.tally
+	host.expect(int(t.pile) == 3 and int(t.assigned) == 1, "collection tally splits pile and jobs")
+	host.expect(str(line.help).contains("Rarity"), "collection explains rarity effects")
+	host.expect(CrewInfo.collection_rarity_blurb().contains("no grow-time"), "collection blurb explains cosmetic rarity")
+	host.expect(CrewInfo.job_help("harvest").contains("one ripe plot"), "harvest help matches one-plot-per-tick rule")
+	host.expect(CrewInfo.job_help("harvest").contains("pile"), "harvest help states pile cost")
+	host.expect(CrewInfo.crop_rarity_line(cat, "shambler_russet").contains("no grow-time"), "rarity help denies pay bonuses")
+
+
+static func _test_tutorial_sim_hold(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	host.expect(cat.error == "", "sim hold catalog loads")
+	if cat.error != "":
+		return
+	var live := Farm.new_game(cat)
+	host.expect(not Farm.sim_hold(live), "a new game file keeps hold off until the farm syncs")
+	Tutorial.sync_sim_hold(live)
+	host.expect(Farm.sim_hold(live), "a fresh guided run holds sim on the farm")
+	var before_brains := live.brains
+	var before_elapsed := float(live.plots[0].elapsed)
+	Farm.advance(cat, live, 60.0)
+	host.expect_near(live.brains, before_brains, "sim hold blocks farm advance")
+	host.expect_near(float(live.plots[0].elapsed), before_elapsed, "sim hold blocks plot growth")
+	var offline := Farm.apply_offline(cat, live, 3600.0)
+	host.expect_near(float(offline.brains), 0.0, "sim hold blocks offline growth")
+	Tutorial.finish(live)
+	host.expect(not Farm.sim_hold(live), "finishing the tutorial releases sim hold")
+	var grow := Farm.new_game(cat)
+	grow.tutorial_step = 1
+	Tutorial.sync_sim_hold(grow)
+	var grow_time := Farm.grow_duration(cat, grow, str(grow.plots[0].crop_id))
+	grow.plots[0]["elapsed"] = maxf(0.0, grow_time - 1.2)
+	Tutorial.pulse_step_sim(cat, grow)
+	host.expect(Farm.is_ready(cat, grow, 0), "a grow pulse ripens the lesson plot once")
+	var saved := Farm.to_dict(grow)
+	host.expect(bool(saved.get("tutorial_sim_hold", false)), "mid-tutorial saves record sim hold")
+	var loaded := Farm.from_dict(cat, saved)
+	host.expect(loaded != null and loaded.tutorial_sim_hold, "a mid-tutorial save reloads on hold")
+
+
+
+const _EXPORT_SHIPPED_ROOTS: PackedStringArray = [
+	"res://scripts/ui/",
+	"res://scripts/tutorial/",
+	"res://scripts/battle/",
+	"res://scripts/economy/",
+	"res://scripts/settings/",
+	"res://scripts/audio/",
+	"res://scripts/anim/",
+	"res://scripts/sim/",
+]
+
+
+static func _test_export_shipped_layering(host) -> void:
+	var presets := FileAccess.get_file_as_string("res://export_presets.cfg")
+	var win_excl := ""
+	var linux_excl := ""
+	for line in presets.split("\n", false):
+		if line.begins_with("exclude_filter="):
+			if win_excl == "":
+				win_excl = line
+			else:
+				linux_excl = line
+	host.expect(win_excl == 'exclude_filter="res://scripts/tools/*"', "Windows export excludes dev tools")
+	host.expect(linux_excl == win_excl, "Linux export-smoke uses the same tools exclude as Windows")
+	for root in _EXPORT_SHIPPED_ROOTS:
+		for path in DirAccess.get_files_at(root):
+			if not path.ends_with(".gd"):
+				continue
+			var full := root + path
+			var text := FileAccess.get_file_as_string(full)
+			host.expect(not text.contains("res://scripts/tools/"), "shipped script has no tools preload: " + full)
+			host.expect(not text.contains("CaptureUtil"), "shipped script does not reference CaptureUtil: " + full)
+	var game_title := FileAccess.get_file_as_string("res://scripts/game_title.gd")
+	host.expect(not game_title.contains("res://scripts/tools/"), "game_title has no tools preload")
+	host.expect(not game_title.contains("CaptureUtil"), "game_title does not reference CaptureUtil")
+
+
+static func _test_pt8_13_no_growth_bars(host) -> void:
+	var band := ShellLayout.name_box(28, "Shambler Russet")
+	var plot_scene := load("res://scenes/plot.tscn").instantiate() as PlotView
+	host.root.add_child(plot_scene)
+	if not plot_scene.is_node_ready():
+		plot_scene.notification(Node.NOTIFICATION_READY)
+	plot_scene.apply_font(28, "Shambler Russet")
+	host.expect(plot_scene.get_node_or_null("GrowthBar") == null, "PT8-13 plot has no GrowthBar")
+	host.expect(plot_scene.get_node_or_null("GrowthTrack") == null, "PT8-13 plot has no GrowthTrack")
+	var tile := (plot_scene.get_node("SoilPatch") as Control).get_rect()
+	var plot_h := ShellLayout.plot_size(band).y
+	var without_bar := band.y + ShellLayout.GAP + ShellLayout.diamond_size().y
+	host.expect(is_equal_approx(plot_h, without_bar), "PT8-13 plot height does not reserve a growth bar row")
+	var name_label := plot_scene.get_node("CropName") as Label
+	var name_rect := name_label.get_rect()
+	host.expect(not name_rect.intersects(tile), "PT8-13 name band stays above the tile")
+	host.expect(is_equal_approx(tile.position.y, name_rect.end.y + ShellLayout.GAP), "PT8-13 name sits GAP above the tile")
+	plot_scene.queue_free()
+
+
+static func run_all(host) -> void:
+	_test_crew_and_lab(host)
+	_test_rebirth_and_regions(host)
+	_test_juice(host)
+	_test_balance_pacing(host)
+	_test_save_fixture(host)
+	_test_pt8_13_no_growth_bars(host)
+	_test_critic_ui(host)
+	_test_playtest(host)
+	_test_tutorial(host)
+	_test_tutorial_sim_hold(host)
+	_test_crew_collection(host)
+	_test_export_shipped_layering(host)

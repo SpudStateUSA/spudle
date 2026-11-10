@@ -1,10 +1,19 @@
 extends RefCounted
 class_name SaveGame
 
+const UserDataCompat = preload("res://scripts/economy/user_data_compat.gd")
+
 const DEFAULT_PATH := "user://spudpocalypse_save.json"
 
 
-static func write(state: FarmState, path: String = DEFAULT_PATH) -> bool:
+static func active_path() -> String:
+	var custom := OS.get_environment("SPUD_SAVE")
+	return custom if custom != "" else DEFAULT_PATH
+
+
+static func write(state: FarmState, path: String = "") -> bool:
+	if path == "":
+		path = active_path()
 	# The live file is replaced only after the temp file is fully written.
 	# A crash mid-write leaves the previous save, or the .bak copy, readable.
 	var payload := JSON.stringify(Farm.to_dict(state), "\t")
@@ -31,15 +40,42 @@ static func write(state: FarmState, path: String = DEFAULT_PATH) -> bool:
 	return true
 
 
-static func read_dict(path: String = DEFAULT_PATH) -> Variant:
-	for candidate in [path, path + ".tmp", path + ".bak"]:
+static func save_family_paths(path: String) -> PackedStringArray:
+	return PackedStringArray([path, path + ".tmp", path + ".bak"])
+
+
+static func save_family_present(path: String) -> bool:
+	for candidate in save_family_paths(path):
+		if FileAccess.file_exists(candidate):
+			return true
+	return false
+
+
+static func read_dict(path: String = "") -> Variant:
+	if path == "":
+		path = active_path()
+	for candidate in save_family_paths(path):
 		var parsed = _parse_file(candidate)
 		if parsed is Dictionary:
 			return parsed
+	if save_family_present(path):
+		push_warning("SaveGame: destination save exists but none of primary/tmp/bak parsed at %s" % path)
+		return null
+	if path == DEFAULT_PATH and not save_family_present(DEFAULT_PATH):
+		for legacy in [
+			UserDataCompat.legacy_save_absolute(),
+			UserDataCompat.legacy_save_absolute() + ".bak",
+		]:
+			var legacy_data = _parse_file(legacy)
+			if legacy_data is Dictionary:
+				push_warning("SaveGame: loaded save from legacy path %s" % legacy)
+				return legacy_data
 	return null
 
 
-static func load_or_new(catalog: Catalog, path: String = DEFAULT_PATH) -> FarmState:
+static func load_or_new(catalog: Catalog, path: String = "") -> FarmState:
+	if path == "":
+		path = active_path()
 	var data = read_dict(path)
 	if data == null:
 		return Farm.new_game(catalog)

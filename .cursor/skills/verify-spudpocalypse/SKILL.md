@@ -34,7 +34,7 @@ Commands:
 .cursor/skills/verify-spudpocalypse/drive.sh milestone 3840x2160
 ```
 
-Ready means stdout contains `VERIFY ready`, Play is visible on the title, the farm and Wallet are not visible, and the window title is Spudpocalypse. Art kit proof prints `VERIFY art kit wired`. A process that only answers while the catalog is still failing is not ready.
+Ready means stdout contains `VERIFY ready`, Play is visible on the title, the farm and Wallet are not visible, and the window title is Spudle (`GameTitle.NAME`). Art kit proof prints `VERIFY art kit wired`. A process that only answers while the catalog is still failing is not ready.
 
 There is no long-lived server. The wrapper starts Godot, waits until that process exits, then tears the display and the data dir down.
 
@@ -45,7 +45,7 @@ There is no long-lived server. The wrapper starts Godot, waits until that proces
 - Godot's version line is in the log.
 - `OS.get_user_data_dir()` sits inside this run's `XDG_DATA_HOME`.
 - `Wallet` and `ScoopButton` exist. Play is visible. The farm and Wallet are not visible.
-- The window title is Spudpocalypse.
+- The window title is Spudle.
 - No label is showing a catalog error.
 - The shell theme font is Lilita One. `TitleLogo` uses `logo_title.png`. `PauseTitle` uses `pause_title.png`. Plot 0's ready frames come from `plot_ready.png`. The hero idle body is `idle_front/body.png`. Settings uses `panel_frame.png` and Quit uses `btn_danger_normal.png`. `res://assets/art_drop` is not a directory. The pause screenshot is taken only after the kit panel fill is in the viewport.
 

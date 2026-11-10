@@ -15,9 +15,12 @@ var dead := false
 var next_scoop_ms := 0
 var next_raid_ms := 0
 var town_picked := false
+var tutorial_ids: PackedStringArray = PackedStringArray()
+var tutorial_i := 0
 var hired_crop := ""
 var wallet_at_research := Vector2(-1, -1)
 var _window_sized := false
+const RAID_UNLOCK_GROWN := 30
 
 
 func _init() -> void:
@@ -53,7 +56,7 @@ func _process(_delta: float) -> bool:
 		go("wait_ready")
 		return false
 	if phase == "wait_ready":
-		if _wallet() != null and str((root as Window).title) == "Spudpocalypse" and shown("PlayButton") and not shown("FarmView"):
+		if _wallet() != null and str((root as Window).title) == GameTitle.NAME and shown("PlayButton") and not shown("FarmView"):
 			print("VERIFY ready")
 			_prove_art()
 			_write_doctor()
@@ -88,10 +91,192 @@ func _process(_delta: float) -> bool:
 		return false
 	if phase == "wait_farm":
 		if shown("FarmView") and shown("ScoopButton") and not shown("TitleScreen"):
-			go("open_settings")
+			if journey == "playtest":
+				go("playtest_fit")
+			elif journey == "tutorial":
+				go("tutorial_fit")
+			else:
+				go("open_settings")
 			return false
 		if _age() > 3.0:
 			die("play did not open the farm")
+		return false
+	if phase == "tutorial_fit":
+		var fitted := root.get_texture().get_image()
+		var fitted_size := Vector2i.ZERO
+		if fitted != null:
+			fitted_size = Vector2i(fitted.get_width(), fitted.get_height())
+		if fitted_size != size:
+			if not _window_sized:
+				main.call("apply_window_size", size)
+				_window_sized = true
+			if _age() > 4.0:
+				die("tutorial viewport is %s, wanted %s" % [str(fitted_size), str(size)])
+			return false
+		if shown("CoachLine"):
+			tutorial_ids = Tutorial.proof_ids()
+			tutorial_i = 0
+			go("tutorial_step")
+			return false
+		if _age() > 4.0:
+			die("tutorial overlay did not appear")
+		return false
+	if phase == "tutorial_step":
+		if tutorial_i >= tutorial_ids.size():
+			main.call("pose_info_panel")
+			go("tutorial_info")
+			return false
+		main.call("pose_tutorial", str(tutorial_ids[tutorial_i]))
+		if _age() > 0.4:
+			_shot("tutorial-%s-%dx%d" % [str(tutorial_ids[tutorial_i]), size.x, size.y])
+			tutorial_i += 1
+			phase_started = Time.get_ticks_msec()
+		return false
+	if phase == "tutorial_info":
+		if _age() > 0.35 and shown("UpgradeInfo"):
+			_shot("upgrade-info-%dx%d" % [size.x, size.y])
+			main.call("pose_how_to")
+			go("tutorial_help")
+			return false
+		if _age() > 4.0:
+			die("upgrade info panel did not appear")
+		return false
+	if phase == "tutorial_help":
+		if _age() > 0.35 and shown("HowToCard"):
+			_shot("how-to-play-%dx%d" % [size.x, size.y])
+			main.call("pose_scoop_chip")
+			go("tutorial_chip")
+			return false
+		if _age() > 4.0:
+			die("how to play card did not appear")
+		return false
+	if phase == "tutorial_chip":
+		if _age() > 0.35 and shown("ScoopChip"):
+			_shot("scoop-chip-%dx%d" % [size.x, size.y])
+			main.call("pose_bottom_nav")
+			go("tutorial_nav")
+			return false
+		if _age() > 4.0:
+			die("scoop chip did not appear")
+		return false
+	if phase == "tutorial_nav":
+		if _age() > 0.35 and shown("RebirthButton") and shown("RaidButton"):
+			_shot("nav-gated-%dx%d" % [size.x, size.y])
+			print("VERIFY OK tutorial")
+			quit(0)
+			return true
+		if _age() > 4.0:
+			die("bottom nav did not appear")
+		return false
+	if phase == "playtest_fit":
+		var fitted := root.get_texture().get_image()
+		var fitted_size := Vector2i.ZERO
+		if fitted != null:
+			fitted_size = Vector2i(fitted.get_width(), fitted.get_height())
+		if fitted_size != size:
+			if not _window_sized:
+				main.call("apply_window_size", size)
+				_window_sized = true
+			if _age() > 4.0:
+				die("playtest viewport is %s, wanted %s" % [str(fitted_size), str(size)])
+			return false
+		if shown("CoachLine"):
+			_shot("coach-%dx%d" % [size.x, size.y])
+			main.call("pose_ready_crop")
+			go("playtest_farm")
+			return false
+		if _age() > 4.0:
+			die("coach mark did not appear")
+		return false
+	if phase == "playtest_farm":
+		if _age() > 0.35:
+			_shot("farm-%dx%d" % [size.x, size.y])
+			_shot("nav-gated-%dx%d" % [size.x, size.y])
+			main.call("skip_tutorial")
+			main.call("open_settings_tab", "audio")
+			go("playtest_audio")
+			return false
+		return false
+	if phase == "playtest_audio":
+		if shown("SettingsMenu") and _label_visible("Music") and _age() > 0.3:
+			_shot("settings-audio-%dx%d" % [size.x, size.y])
+			click(_must("SettingsClose"), "close settings")
+			go("playtest_raid_empty")
+			return false
+		if _age() > 4.0:
+			die("audio settings did not show the music slider")
+		return false
+	if phase == "playtest_raid_empty":
+		if not shown("SettingsMenu"):
+			main.call("pose_raid_picker", false)
+			go("playtest_raid_empty_shot")
+			return false
+		if _age() > 3.0:
+			die("settings stayed open before the raid card")
+		return false
+	if phase == "playtest_raid_empty_shot":
+		if shown("RaidPicker") and shown("MarchButton") and _age() > 0.4:
+			_shot("battle-empty-%dx%d" % [size.x, size.y])
+			main.call("pose_raid_picker", true)
+			go("playtest_raid_filled")
+			return false
+		if _age() > 4.0:
+			die("empty raid card did not open")
+		return false
+	if phase == "playtest_raid_filled":
+		if _age() > 0.4:
+			var march := _must("MarchButton")
+			if march.disabled:
+				die("filled squad left March disabled")
+			_shot("battle-filled-%dx%d" % [size.x, size.y])
+			main.call("close_raid_picker")
+			go("playtest_upgrades")
+			return false
+		return false
+	if phase == "playtest_upgrades":
+		if not shown("RaidPicker") and _age() > 0.25:
+			_shot("upgrades-%dx%d" % [size.x, size.y])
+			main.call("pose_crew")
+			go("playtest_crew")
+			return false
+		if _age() > 3.0:
+			die("raid card stayed open over the shop")
+		return false
+	if phase == "playtest_crew":
+		if shown("CrewCard") and _age() > 0.35:
+			_shot("crew-%dx%d" % [size.x, size.y])
+			main.call("pose_lab")
+			go("playtest_lab")
+			return false
+		if _age() > 4.0:
+			die("crew card did not open")
+		return false
+	if phase == "playtest_lab":
+		if shown("LabCard") and _age() > 0.35:
+			_shot("lab-%dx%d" % [size.x, size.y])
+			main.call("pose_results_card")
+			go("playtest_results")
+			return false
+		if _age() > 4.0:
+			die("lab card did not open")
+		return false
+	if phase == "playtest_results":
+		if shown("ResultsCard") and _age() > 0.35:
+			_shot("results-%dx%d" % [size.x, size.y])
+			main.call("pose_rebirth")
+			go("playtest_rebirth")
+			return false
+		if _age() > 4.0:
+			die("results card did not open")
+		return false
+	if phase == "playtest_rebirth":
+		if shown("RebirthCard") and _age() > 0.35:
+			_shot("rebirth-%dx%d" % [size.x, size.y])
+			print("VERIFY OK playtest")
+			quit(0)
+			return true
+		if _age() > 4.0:
+			die("rebirth card did not open")
 		return false
 	if phase == "open_settings":
 		click(_must("SettingsButton"), "settings")
@@ -247,19 +432,29 @@ func _process(_delta: float) -> bool:
 		return false
 	if phase == "wait_lab":
 		if shown("LabCard"):
-			go("wait_research")
+			go("lab_scroll_shot")
 			return false
 		if _age() > 3.0:
 			die("lab card did not open")
 		return false
+	if phase == "lab_scroll_shot":
+		var scroll := main.find_child("LabScroll", true, false) as ScrollContainer
+		if scroll != null:
+			var bar := scroll.get_v_scroll_bar()
+			if bar.max_value > 0.0:
+				scroll.scroll_vertical = int(bar.max_value * 0.45)
+		_shot("lab-scrolled-%dx%d" % [size.x, size.y])
+		go("wait_research")
+		return false
 	if phase == "wait_research":
+		_try_scoop_cycle()
 		var button := _must("Research_sleepy_russet")
 		if not button.disabled:
 			wallet_at_research = _amounts(wallet_text())
 			click(button, "research sleepy russet")
 			go("wait_researched")
 			return false
-		if _age() > 240.0:
+		if _age() > 540.0:
 			die("sleepy russet stayed too expensive. wallet=" + wallet_text())
 		return false
 	if phase == "wait_researched":
@@ -296,19 +491,20 @@ func _process(_delta: float) -> bool:
 			die("crew key is missing from controls")
 		return false
 	if phase == "wait_buy":
+		_try_scoop_cycle()
 		var offer := _affordable_buy()
-		if offer != null:
+		var grown_ok := _grown_count() >= RAID_UNLOCK_GROWN
+		if offer != null and grown_ok:
 			buy_name = str(offer.name)
 			wallet_at_buy = _amounts(wallet_text())
 			click(offer, "buy")
 			go("wait_bought")
 			return false
-		var now_ms := Time.get_ticks_msec()
-		if _ripe_plot() != null and now_ms >= next_scoop_ms:
-			click(_must("ScoopButton"), "scoop")
-			next_scoop_ms = now_ms + 700
-		if _age() > 300.0:
-			die("nothing became affordable. wallet=" + wallet_text())
+		if _age() > 540.0:
+			die(
+				"nothing became affordable or raid gate stuck. wallet=%s grown=%d want=%d"
+				% [wallet_text(), _grown_count(), RAID_UNLOCK_GROWN]
+			)
 		return false
 	if phase == "wait_bought":
 		if shown("ConfirmSpend"):
@@ -362,14 +558,16 @@ func _process(_delta: float) -> bool:
 			return false
 		if shown("LaterNotice"):
 			die("raid is still a later notice. " + _notice_text())
+		_try_scoop_cycle()
 		var now_ms := Time.get_ticks_msec()
-		if now_ms >= next_raid_ms:
-			if _ripe_plot() != null:
-				click(_must("ScoopButton"), "scoop")
+		if now_ms >= next_raid_ms and _grown_count() >= RAID_UNLOCK_GROWN:
 			click(_must("RaidButton"), "raid")
 			next_raid_ms = now_ms + 1500
-		if _age() > 120.0:
-			die("raid picker never opened. status=" + status_text())
+		if _age() > 180.0:
+			die(
+				"raid picker never opened. status=%s grown=%d want=%d"
+				% [status_text(), _grown_count(), RAID_UNLOCK_GROWN]
+			)
 		return false
 	if phase == "fill_squad":
 		if not shown("RaidPicker"):
@@ -489,7 +687,7 @@ func _prove_art() -> void:
 	var ready_tex := potato.sprite_frames.get_frame_texture("ready", 0) as AtlasTexture
 	if ready_tex == null or ready_tex.atlas == null or not str(ready_tex.atlas.resource_path).ends_with("plot_ready.png"):
 		die("plot ready animation is not plot_ready")
-	if potato.sprite_frames.get_frame_count("grow") != 6:
+	if not potato.sprite_frames.has_animation("grow") or potato.sprite_frames.get_frame_count("grow") != 6:
 		die("plot grow sheet frame count is wrong")
 	var hero := main.find_child("HeroRig", true, false) as Node2D
 	if hero == null:
@@ -505,9 +703,8 @@ func _prove_art() -> void:
 	if panel_tex == null or not str(panel_tex.resource_path).ends_with("panel_frame.png"):
 		die("settings card is not the kit panel")
 	var quit_button := main.find_child("QuitButton", true, false) as Button
-	var quit_box := quit_button.get_theme_stylebox("normal") if quit_button != null else null
-	var quit_tex: Texture2D = (quit_box as StyleBoxTexture).texture if quit_box is StyleBoxTexture else null
-	if quit_tex == null or not str(quit_tex.resource_path).ends_with("btn_danger_normal.png"):
+	var quit_box := quit_button.get_theme_stylebox("normal") as StyleBoxFlat if quit_button != null else null
+	if quit_box == null or not quit_box.bg_color.is_equal_approx(Color("9b3a2e")):
 		die("Quit is not the danger button")
 	print("VERIFY art kit wired")
 
@@ -549,6 +746,28 @@ func _pick_resolution() -> void:
 	print("VERIFY resolution ", wanted)
 
 
+func _grown_count() -> int:
+	if not FileAccess.file_exists(_save_path()):
+		return 0
+	var text := FileAccess.get_file_as_string(_save_path())
+	var parsed = JSON.parse_string(text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return 0
+	return maxi(0, int(parsed.get("grown", 0)))
+
+
+func _try_scoop_cycle() -> void:
+	var now_ms := Time.get_ticks_msec()
+	if now_ms < next_scoop_ms:
+		return
+	var plot := _ripe_plot()
+	if plot != null:
+		click(plot, "ripe plot")
+	else:
+		click(_must("ScoopButton"), "scoop")
+	next_scoop_ms = now_ms + 500
+
+
 func _ripe_plot() -> Button:
 	var field := main.find_child("IsoField", true, false)
 	if field == null:
@@ -569,8 +788,9 @@ func _affordable_buy() -> Button:
 			continue
 		if button.disabled or not button.is_visible_in_tree():
 			continue
-		if button.text.begins_with("Buy"):
-			return button
+		if button.text == "Maxed":
+			continue
+		return button
 	return null
 
 

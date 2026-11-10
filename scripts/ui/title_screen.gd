@@ -13,7 +13,7 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_STOP
 	var bg := ColorRect.new()
 	bg.name = "TitleBackground"
-	bg.color = Color("1a120b")
+	bg.color = ShellTheme.SCENE_BG
 	bg.set_anchors_preset(PRESET_FULL_RECT)
 	bg.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(bg)
@@ -29,32 +29,33 @@ func _ready() -> void:
 	var logo := TextureRect.new()
 	logo.name = "TitleLogo"
 	logo.texture = LOGO_TEX
+	logo.visible = false
 	logo.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo.custom_minimum_size = Vector2(900, 220)
 	logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(logo)
+	var title := Label.new()
+	title.name = "TitleWordmark"
+	title.text = GameTitle.NAME
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ShellTheme.style_panel_header(title)
+	title.custom_minimum_size = Vector2(480, 120)
+	column.add_child(title)
+	column.add_theme_constant_override("separation", 12)
 	var play := Button.new()
 	play.name = "PlayButton"
-	play.text = "Play"
-	play.custom_minimum_size = Vector2(320, 64)
-	play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ShellTheme.paint(play, "primary", "Play")
 	play.pressed.connect(func() -> void: play_pressed.emit())
 	column.add_child(play)
 	var settings := Button.new()
 	settings.name = "TitleSettingsButton"
-	settings.text = "Settings"
-	settings.theme_type_variation = &"SecondaryButton"
-	settings.custom_minimum_size = Vector2(320, 64)
-	settings.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ShellTheme.paint(settings, "secondary", "Settings")
 	settings.pressed.connect(func() -> void: settings_pressed.emit())
 	column.add_child(settings)
 	var quit := Button.new()
 	quit.name = "TitleQuitButton"
-	quit.text = "Quit"
-	quit.theme_type_variation = &"SecondaryButton"
-	quit.custom_minimum_size = Vector2(320, 64)
-	quit.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ShellTheme.paint(quit, "secondary", "Quit game")
 	quit.pressed.connect(func() -> void: quit_pressed.emit())
 	column.add_child(quit)

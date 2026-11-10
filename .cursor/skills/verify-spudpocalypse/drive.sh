@@ -3,18 +3,18 @@
 set -euo pipefail
 
 if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
-	printf 'usage: drive.sh <doctor|harvest|milestone|crew|rebirth> [1280x720|1920x1080|3840x2160]\n' >&2
+	printf 'usage: drive.sh <doctor|harvest|milestone|crew|rebirth|playtest|tutorial> [1280x720|1920x1080|2560x1440|3840x2160]\n' >&2
 	exit 2
 fi
 
 JOURNEY="$1"
 SIZE="${2:-1280x720}"
 case "$JOURNEY" in
-	doctor|harvest|milestone|crew|rebirth) ;;
+	doctor|harvest|milestone|crew|rebirth|playtest|tutorial) ;;
 	*) printf 'VERIFY FAIL unknown journey %s\n' "$JOURNEY" >&2; exit 2 ;;
 esac
 case "$SIZE" in
-	1280x720|1920x1080|3840x2160) ;;
+	1280x720|1920x1080|2560x1440|3840x2160) ;;
 	*) printf 'VERIFY FAIL unknown size %s\n' "$SIZE" >&2; exit 2 ;;
 esac
 
@@ -65,9 +65,11 @@ trap cleanup EXIT
 case "$JOURNEY" in
 	doctor) LIMIT=45 ;;
 	harvest) LIMIT=150 ;;
+	playtest) LIMIT=150 ;;
+	tutorial) LIMIT=120 ;;
 	rebirth) LIMIT=90 ;;
-	crew) LIMIT=420 ;;
-	milestone) LIMIT=420 ;;
+	crew) LIMIT=720 ;;
+	milestone) LIMIT=720 ;;
 esac
 
 if [ ! -f "$ROOT/.godot/global_script_class_cache.cfg" ]; then

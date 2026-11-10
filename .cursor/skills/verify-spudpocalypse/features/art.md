@@ -5,6 +5,7 @@ Every driven screen uses the shared Theme from `ShellTheme.build`. The title sho
 ## Sub-features
 
 - Shared Theme with Lilita One and kit StyleBoxTexture buttons/panels.
+- Tooltip popups use a flat cream TooltipPanel (no `tooltip.png` 9-slice seam).
 - Title logo and pause title textures from the UI kit.
 - Farm plot strips empty/planted/grow/ready/harvest from `assets/plots/`.
 - Hero cutout bodies from `assets/hero_rig/` via `rig.json`.

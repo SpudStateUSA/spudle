@@ -76,7 +76,7 @@ default_font LilitaOne + FontVariation(spacing_glyph=+6% for caps), default_font
 Label: font_color #f8efda, outline #150801, outline_size 6
 Button: StyleBoxTexture btn_green_*; variations SecondaryButton(btn_soil_*), BattleButton(btn_battle_*), DangerButton(btn_danger_*)
 Panel/PanelContainer: panel_frame (48), content_margin 40
-TooltipPanel: tooltip (32); TooltipLabel font_color #150801, outline 0
+TooltipPanel: StyleBoxFlat cream #f8efda, border #150801 width 2, corner 16; TooltipLabel font_color #150801, outline 0
 HSlider: slider=bar_track, grabber_area=bar_fill_growth, grabber=slider_knob
 CheckButton: toggle_on / toggle_off
 HealthBar/GrowthBar/XPBar: TextureProgressBar scenes

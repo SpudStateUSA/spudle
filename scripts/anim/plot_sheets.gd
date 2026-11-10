@@ -23,12 +23,14 @@ static func build() -> SpriteFrames:
 	for state_name in SHEETS.keys():
 		var spec: Dictionary = SHEETS[state_name]
 		var path := str(spec.strip)
-		if not FileAccess.file_exists(path):
+		if not ResourceLoader.exists(path):
+			continue
+		var texture := load(path) as Texture2D
+		if texture == null:
 			continue
 		built.add_animation(state_name)
 		built.set_animation_loop(state_name, bool(spec.loop))
 		built.set_animation_speed(state_name, float(spec.fps))
-		var texture := load(path) as Texture2D
 		var count := int(spec.frames)
 		for i in count:
 			var atlas := AtlasTexture.new()
@@ -43,7 +45,7 @@ static func validate() -> String:
 	for state_name in SHEETS.keys():
 		var spec: Dictionary = SHEETS[state_name]
 		var path := str(spec.strip)
-		if not FileAccess.file_exists(path):
+		if not ResourceLoader.exists(path):
 			return "plot sheet missing: " + state_name
 		var frames := int(spec.frames)
 		if frames < 1:

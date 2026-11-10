@@ -4,8 +4,16 @@ class_name SettingsMenu
 signal closed
 signal changed
 signal quit_requested
+signal replay_requested
 
 const TABS: PackedStringArray = ["audio", "video", "controls", "gameplay", "accessibility"]
+const CARD_MIN_W := 720.0
+const CARD_MAX_W := 920.0
+const TAB_COL_W := 196.0
+const CARD_PAD := 28
+const BODY_GAP := 24
+const TAB_GAP := 8
+const ROW_LABEL_W := 168.0
 
 var settings: GameSettings
 var native := Vector2i.ZERO
@@ -14,6 +22,12 @@ var listening := ""
 var content: VBoxContainer
 var note: Label
 var tab_buttons: Dictionary = {}
+var _card: Panel
+var _margin: MarginContainer
+var _column: VBoxContainer
+var _body: HBoxContainer
+var _tabs: VBoxContainer
+var _scroll: ScrollContainer
 
 
 func setup(next_settings: GameSettings, native_size: Vector2i) -> void:
@@ -30,6 +44,7 @@ func show_tab(name: String) -> void:
 	listening = ""
 	_paint_tabs()
 	_fill()
+	_sync_layout()
 
 
 func cycle_tab() -> void:
@@ -48,6 +63,7 @@ func handle_key(event: InputEventKey) -> bool:
 	if key == KEY_ESCAPE:
 		listening = ""
 		note.text = "Rebind cancelled."
+		note.visible = false
 		_fill()
 		return true
 	var trial := settings.binds.duplicate()
@@ -59,6 +75,7 @@ func handle_key(event: InputEventKey) -> bool:
 	settings.binds[listening] = key
 	listening = ""
 	note.text = "Binding saved."
+	note.visible = false
 	changed.emit()
 	_fill()
 	return true
@@ -72,31 +89,31 @@ func _build() -> void:
 	offset_bottom = 0
 	var dim := ColorRect.new()
 	dim.name = "SettingsDim"
-	dim.color = Color(0, 0, 0, 0.72)
+	dim.color = ShellTheme.SCRIM
 	dim.set_anchors_preset(PRESET_FULL_RECT)
 	add_child(dim)
-	var card := Panel.new()
-	card.name = "SettingsCard"
-	card.anchor_left = 0.0
-	card.anchor_top = 0.0
-	card.anchor_right = 1.0
-	card.anchor_bottom = 1.0
-	card.offset_left = 16
-	card.offset_top = 12
-	card.offset_right = -16
-	card.offset_bottom = -12
-	card.grow_horizontal = GROW_DIRECTION_BOTH
-	card.grow_vertical = GROW_DIRECTION_BOTH
-	add_child(card)
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(PRESET_FULL_RECT)
+	_card = Panel.new()
+	_card.name = "SettingsCard"
+	_card.anchor_left = 0.5
+	_card.anchor_right = 0.5
+	_card.anchor_top = 0.5
+	_card.anchor_bottom = 0.5
+	_card.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_card.grow_vertical = Control.GROW_DIRECTION_BOTH
+	add_child(_card)
+	_margin = MarginContainer.new()
+	_margin.name = "SettingsMargin"
+	_margin.set_anchors_preset(PRESET_FULL_RECT)
 	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-		margin.add_theme_constant_override(side, 28)
-	card.add_child(margin)
-	var column := VBoxContainer.new()
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	margin.add_child(column)
+		_margin.add_theme_constant_override(side, CARD_PAD)
+	_card.add_child(_margin)
+	_column = VBoxContainer.new()
+	_column.name = "SettingsColumn"
+	_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_column.add_theme_constant_override("separation", 16)
+	_margin.add_child(_column)
+	var column := _column
 	var logo := TextureRect.new()
 	logo.name = "PauseTitle"
 	logo.texture = load("res://assets/ui/logo/pause_title.png")
@@ -110,29 +127,35 @@ func _build() -> void:
 	title.text = "Settings"
 	title.visible = false
 	column.add_child(title)
-	var body := HBoxContainer.new()
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 8)
-	column.add_child(body)
-	var tabs := VBoxContainer.new()
-	tabs.name = "SettingsTabs"
-	tabs.custom_minimum_size = Vector2(260, 0)
-	body.add_child(tabs)
+	_body = HBoxContainer.new()
+	_body.name = "SettingsBody"
+	_body.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_body.add_theme_constant_override("separation", BODY_GAP)
+	column.add_child(_body)
+	var body := _body
+	_tabs = VBoxContainer.new()
+	_tabs.name = "SettingsTabs"
+	_tabs.custom_minimum_size = Vector2(TAB_COL_W, 0)
+	_tabs.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_tabs.add_theme_constant_override("separation", TAB_GAP)
+	body.add_child(_tabs)
 	for tab_name in TABS:
 		var button := Button.new()
 		button.name = "Tab_" + tab_name
 		button.text = tab_name.capitalize()
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_paint_tab_button(button)
 		button.pressed.connect(show_tab.bind(tab_name))
-		tabs.add_child(button)
+		_tabs.add_child(button)
 		tab_buttons[tab_name] = button
-	var scroll := ScrollContainer.new()
-	scroll.name = "SettingsScroll"
-	scroll.custom_minimum_size = Vector2(280, 180)
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.name = "SettingsScroll"
+	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(_scroll)
+	var scroll := _scroll
 	content = VBoxContainer.new()
 	content.name = "SettingsContent"
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -142,26 +165,45 @@ func _build() -> void:
 	note.name = "SettingsNote"
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_color_override("font_color", Color("b3a18c"))
+	note.visible = false
 	column.add_child(note)
-	var actions := HBoxContainer.new()
-	actions.add_theme_constant_override("separation", 8)
-	column.add_child(actions)
-	var close := Button.new()
-	close.name = "SettingsClose"
-	close.text = "Resume"
-	close.pressed.connect(func() -> void: closed.emit())
-	actions.add_child(close)
+	var footer := HBoxContainer.new()
+	footer.name = "SettingsFooter"
+	footer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.alignment = BoxContainer.ALIGNMENT_END
+	footer.add_theme_constant_override("separation", 12)
+	column.add_child(footer)
+	var help := Button.new()
+	help.name = "HowToPlay"
+	help.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	ShellTheme.paint(help, "secondary", "How to play")
+	help.pressed.connect(_open_help)
+	footer.add_child(help)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(gap)
 	var quit := Button.new()
 	quit.name = "QuitButton"
-	quit.text = "Quit"
-	quit.theme_type_variation = &"DangerButton"
+	ShellTheme.paint(quit, "danger", "Quit game")
 	quit.pressed.connect(func() -> void: quit_requested.emit())
-	actions.add_child(quit)
+	footer.add_child(quit)
+	var replay := Button.new()
+	replay.name = "ReplayTutorial"
+	ShellTheme.paint(replay, "secondary", "Replay tutorial")
+	replay.pressed.connect(func() -> void: replay_requested.emit())
+	footer.add_child(replay)
+	var close := Button.new()
+	close.name = "SettingsClose"
+	ShellTheme.paint(close, "primary", "Resume")
+	close.pressed.connect(func() -> void: closed.emit())
+	footer.add_child(close)
+	_sync_layout()
 
 
 func _fill() -> void:
 	for child in content.get_children():
-		child.queue_free()
+		content.remove_child(child)
+		child.free()
 	match tab:
 		"audio":
 			_fill_audio()
@@ -216,7 +258,7 @@ func _fill_video() -> void:
 	_check("VSync", settings.vsync, func(v: bool) -> void: settings.vsync = v)
 	var fps := OptionButton.new()
 	fps.name = "FpsCap"
-	var fps_labels: PackedStringArray = ["30", "60", "120", "144", "Unlimited"]
+	var fps_labels: PackedStringArray = ["30", "60", "120", "144"]
 	var selected_fps := 0
 	for i in GameSettings.FPS_CAPS.size():
 		fps.add_item(fps_labels[i])
@@ -239,18 +281,29 @@ func _fill_video() -> void:
 func _fill_controls() -> void:
 	for action in GameSettings.DEFAULT_BINDS.keys():
 		var row := HBoxContainer.new()
+		row.name = "BindRow_" + str(action)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_theme_constant_override("separation", 24)
 		var label := Label.new()
+		label.name = "BindLabel_" + str(action)
 		label.text = _bind_label(str(action))
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.custom_minimum_size = Vector2(360, 0)
+		label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		label.clip_text = false
+		label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		label.add_theme_color_override("font_color", Color("f0e2c8"))
 		row.add_child(label)
 		var key_button := Button.new()
 		key_button.name = "Bind_" + str(action)
-		key_button.theme_type_variation = &"SecondaryButton"
+		key_button.clip_text = false
+		key_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		key_button.add_theme_font_size_override("font_size", 18)
 		var key := int(settings.binds.get(action, GameSettings.DEFAULT_BINDS[action]))
 		key_button.text = OS.get_keycode_string(key as Key) if listening != str(action) else "Press a key"
 		key_button.pressed.connect(_listen.bind(str(action)))
+		key_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 		row.add_child(key_button)
+		_fit_key_chip(key_button)
 		content.add_child(row)
 	_reset("Reset controls", func() -> void: GameSettings.reset_controls(settings))
 
@@ -303,15 +356,49 @@ func _bind_label(action: String) -> String:
 			return "Open the crew"
 		"open_mutation_lab":
 			return "Open the mutation lab"
-		"open_workers":
-			return "Open the crew"
 		_:
-			return action.replace("_", " ")
+			var words := action.replace("_", " ")
+			if words == "":
+				return words
+			return words.substr(0, 1).to_upper() + words.substr(1)
+
+
+func _fit_key_chip(button: Button) -> void:
+	button.theme_type_variation = &""
+	button.clip_text = false
+	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
+		button.add_theme_color_override(color_name, ShellTheme.INK)
+	button.add_theme_constant_override("outline_size", 0)
+	var font := ShellTheme.body_font(700)
+	button.add_theme_font_override("font", font)
+	var px := 18
+	button.add_theme_font_size_override("font_size", px)
+	var text_w := 0.0
+	if font != null:
+		text_w = font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var width := maxf(48.0, text_w + 24.0)
+	button.custom_minimum_size = Vector2(width, 40.0)
+	button.size = Vector2(width, 40.0)
+	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color("6a5340")
+		if state_name == "hover" or state_name == "focus":
+			box.bg_color = Color("7a6248")
+		elif state_name == "pressed":
+			box.bg_color = Color("564432")
+		box.set_corner_radius_all(8)
+		box.content_margin_left = 12
+		box.content_margin_right = 12
+		box.content_margin_top = 0
+		box.content_margin_bottom = 0
+		button.add_theme_stylebox_override(state_name, box)
 
 
 func _listen(action: String) -> void:
 	listening = action
 	note.text = "Press a key for " + action.replace("_", " ") + ". Esc cancels."
+	note.visible = true
 	call_deferred("_fill")
 
 
@@ -321,6 +408,7 @@ func _slider(label_text: String, value: float, on_change: Callable) -> void:
 	slider.max_value = 1.0
 	slider.step = 0.05
 	slider.value = clampf(value, 0.0, 1.0)
+	slider.custom_minimum_size.y = 32.0
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.value_changed.connect(func(v: float) -> void:
 		on_change.call(v)
@@ -330,24 +418,46 @@ func _slider(label_text: String, value: float, on_change: Callable) -> void:
 
 
 func _check(label_text: String, value: bool, on_change: Callable) -> void:
+	var row := HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 16)
+	var label := Label.new()
+	label.text = label_text
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.clip_text = false
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_color_override("font_color", Color("f0e2c8"))
+	row.add_child(label)
 	var check := CheckButton.new()
-	check.text = label_text
+	check.text = ""
+	check.focus_mode = Control.FOCUS_ALL
+	check.custom_minimum_size = Vector2(52, 40)
+	check.size_flags_horizontal = Control.SIZE_SHRINK_END
 	check.button_pressed = value
 	check.toggled.connect(func(v: bool) -> void:
 		on_change.call(v)
 		changed.emit()
 	)
-	content.add_child(check)
+	row.add_child(check)
+	content.add_child(row)
 
 
-func _labeled(label_text: String, control: Control) -> void:
+func _labeled(label_text: String, control: Control, label_width: float = ROW_LABEL_W) -> void:
 	var row := HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 16)
 	var label := Label.new()
 	label.text = label_text
-	label.custom_minimum_size = Vector2(280, 0)
+	label.custom_minimum_size = Vector2(label_width, 0)
+	label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	label.clip_text = false
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	label.add_theme_color_override("font_color", Color("f0e2c8"))
 	row.add_child(label)
 	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	control.size_flags_stretch_ratio = 1.0
+	if control is Button and not (control is OptionButton):
+		ShellTheme.paint(control as Button, "small")
 	row.add_child(control)
 	content.add_child(row)
 
@@ -355,42 +465,152 @@ func _labeled(label_text: String, control: Control) -> void:
 func _paint_tabs() -> void:
 	for key in tab_buttons.keys():
 		var button := tab_buttons[key] as Button
-		var active := str(key) == tab
-		button.modulate = Color.WHITE
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color("8a5a2b") if active else Color("5a3617")
-		box.set_corner_radius_all(8)
-		box.content_margin_left = 16
-		box.content_margin_right = 16
-		box.content_margin_top = 10
-		box.content_margin_bottom = 10
-		if active:
-			box.border_color = Color("7fc24a")
-			box.border_width_bottom = 4
-		for state_name in ["normal", "hover", "pressed", "focus", "disabled"]:
-			button.add_theme_stylebox_override(state_name, box)
-		for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
-			button.add_theme_color_override(color_name, Color("f8efda"))
-		button.add_theme_color_override("font_outline_color", Color("150801"))
-		button.add_theme_constant_override("outline_size", 6)
+		_paint_tab_button(button, str(key) == tab)
+
+
+func _paint_tab_button(button: Button, active: bool = false) -> void:
+	ShellTheme.paint(button, "tab_on" if active else "tab", button.text)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.custom_minimum_size.y = maxf(button.custom_minimum_size.y, 40.0)
+
+
+func _sync_layout() -> void:
+	if _card == null or _column == null or _body == null or _scroll == null:
+		return
+	var view := get_viewport_rect().size
+	var max_w := minf(CARD_MAX_W, view.x - 48.0)
+	var card_w := clampf(max_w, CARD_MIN_W, max_w)
+	var max_card_h := maxf(320.0, view.y - 48.0)
+	var max_body_h := clampf(max_card_h - 240.0, 160.0, 560.0)
+	_column.custom_minimum_size.x = card_w - CARD_PAD * 2.0
+	_layout_sort(_column)
+	var content_h := content.get_combined_minimum_size().y
+	var tab_h := _tabs.get_combined_minimum_size().y
+	var body_h := clampf(maxf(content_h, tab_h), 168.0, max_body_h)
+	_body.custom_minimum_size = Vector2(0, body_h)
+	_scroll.custom_minimum_size = Vector2(0, body_h)
+	_layout_sort(_column)
+	var col_h := _column.get_combined_minimum_size().y
+	var total_h := minf(col_h + CARD_PAD * 2.0, max_card_h)
+	_card.custom_minimum_size = Vector2(card_w, total_h)
+	_card.size = _card.custom_minimum_size
+	_card.offset_left = -card_w * 0.5
+	_card.offset_right = card_w * 0.5
+	_card.offset_top = -total_h * 0.5
+	_card.offset_bottom = total_h * 0.5
+
+
+func _layout_sort(node: Control) -> void:
+	if node == null:
+		return
+	if node is Container:
+		(node as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
+	for child in node.get_children():
+		if child is Control:
+			_layout_sort(child as Control)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		call_deferred("_sync_layout")
+
+
+func inner_bounds() -> Rect2:
+	if _margin == null:
+		return Rect2()
+	return _margin.get_global_rect()
 
 
 func _reset(label_text: String, on_reset: Callable, width: float = -1.0) -> void:
 	var button := Button.new()
 	button.text = label_text
-	button.theme_type_variation = &"SecondaryButton"
+	ShellTheme.paint(button, "small", label_text)
 	button.pressed.connect(func() -> void:
 		on_reset.call()
 		changed.emit()
 		call_deferred("_fill")
 	)
-	if width > 0.0:
-		button.custom_minimum_size = Vector2(width, 0)
-		button.size_flags_horizontal = Control.SIZE_SHRINK_END
-		var row := HBoxContainer.new()
-		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.alignment = BoxContainer.ALIGNMENT_END
-		row.add_child(button)
-		content.add_child(row)
+	var row := HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_child(button)
+	content.add_child(row)
+
+
+const HELP_LINES: Array[Dictionary] = [
+	{"icon": "res://assets/ui/icons/glyph_sprout.png", "text": "Plots ripen on their own. A full bar is ready."},
+	{"icon": "res://assets/ui/icons/glyph_seed.png", "text": "Scoop a ripe plot. The spud joins your pile."},
+	{"icon": "res://assets/ui/icons/glyph_coin.png", "text": "Coins and brains buy upgrades and new plots."},
+	{"icon": "res://assets/ui/icons/glyph_crew.png", "text": "Crew on Scoop duty harvests while you are busy."},
+	{"icon": "res://assets/ui/icons/glyph_fist.png", "text": "Raids spend the pile. Wins pay, then the town waits."},
+	{"icon": "res://assets/ui/icons/glyph_flask.png", "text": "The lab breeds crops. Rebirth keeps a few bonuses."},
+]
+
+
+func open_help() -> void:
+	_open_help()
+
+
+func _open_help() -> void:
+	var existing := get_node_or_null("HowToCard")
+	if existing != null:
+		existing.visible = true
 		return
-	content.add_child(button)
+	var card := Control.new()
+	card.name = "HowToCard"
+	card.set_anchors_preset(Control.PRESET_FULL_RECT)
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	card.z_index = 4
+	add_child(card)
+	var dim := ColorRect.new()
+	dim.color = ShellTheme.SCRIM
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	card.add_child(dim)
+	var panel := PanelContainer.new()
+	panel.name = "HowToPanel"
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.offset_left = -360
+	panel.offset_top = -280
+	panel.offset_right = 360
+	panel.offset_bottom = 280
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("2a1d12")
+	box.border_color = Color("150801")
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(10)
+	box.content_margin_left = 24
+	box.content_margin_right = 24
+	box.content_margin_top = 20
+	box.content_margin_bottom = 20
+	panel.add_theme_stylebox_override("panel", box)
+	card.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	panel.add_child(column)
+	var title := Label.new()
+	title.name = "HowToTitle"
+	title.text = "How to play"
+	ShellTheme.style_sized(title, 28, Color("f8efda"), true)
+	column.add_child(title)
+	for line in HELP_LINES:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		var icon := TextureRect.new()
+		icon.custom_minimum_size = Vector2(28, 28)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.texture = load(str(line.get("icon", ""))) as Texture2D
+		row.add_child(icon)
+		var label := Label.new()
+		label.text = str(line.get("text", ""))
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ShellTheme.style_body(label, 18, false, Color("f8efda"))
+		row.add_child(label)
+		column.add_child(row)
+	var back := Button.new()
+	back.name = "HowToClose"
+	ShellTheme.paint(back, "primary", "Back")
+	back.pressed.connect(func() -> void: card.visible = false)
+	column.add_child(back)

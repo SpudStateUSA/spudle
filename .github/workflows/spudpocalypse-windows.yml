@@ -1,0 +1,89 @@
+name: spudpocalypse-windows
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  export-windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot
+        run: |
+          mkdir -p /tmp/godot
+          curl -sL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/4.7-stable/Godot_v4.7-stable_linux.x86_64.zip"
+          unzip -qo /tmp/godot.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot_v4.7-stable_linux.x86_64
+          curl -sL -o /tmp/export.zip "https://github.com/godotengine/godot/releases/download/4.7-stable/Godot_v4.7-stable_export_templates.tpz"
+          mkdir -p ~/.local/share/godot/export_templates/4.7.stable
+          unzip -qo /tmp/export.zip -d /tmp/exporttpl
+          cp -r /tmp/exporttpl/templates/* ~/.local/share/godot/export_templates/4.7.stable/
+
+      - name: Import and test
+        run: |
+          GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64
+          $GODOT --headless --path . --import --quit
+          $GODOT --headless --path . --script res://scripts/tests/run_tests.gd
+
+      - name: Export Windows desktop (unsigned)
+        run: |
+          GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64
+          mkdir -p build
+          $GODOT --headless --path . --export-release "Windows Desktop" build/Spudpocalypse.exe
+
+      - name: Export Linux and fail on ERROR
+        run: |
+          GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64
+          mkdir -p build
+          $GODOT --headless --path . --export-release "Linux" build/Spudpocalypse.x86_64
+          chmod +x build/Spudpocalypse.x86_64
+          set +e
+          SPUD_EXPORT_CHECK=1 timeout 12 ./build/Spudpocalypse.x86_64 --headless --audio-driver Dummy > build/export-smoke.log 2>&1
+          status=$?
+          set -e
+          echo "export smoke exit $status"
+          # Godot prints this on quit if an audio playback is still dropping its last ref.
+          # Every other ERROR line, including a missing plot animation, still fails the job.
+          if grep "ERROR:" build/export-smoke.log | grep -v "resources still in use at exit" | grep -q "ERROR:"; then
+            echo "exported build printed ERROR"
+            grep -n "ERROR:" build/export-smoke.log || true
+            exit 1
+          fi
+          if [ "$status" -ne 0 ] && [ "$status" -ne 124 ]; then
+            exit "$status"
+          fi
+
+      - name: Upload export smoke log
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: export-smoke-log
+          path: build/export-smoke.log
+
+      - name: Upload unsigned exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: Spudpocalypse-unsigned-windows
+          path: build/Spudpocalypse.exe
+
+  tutorial-slow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot
+        run: |
+          mkdir -p /tmp/godot
+          curl -sL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/4.7-stable/Godot_v4.7-stable_linux.x86_64.zip"
+          unzip -qo /tmp/godot.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot_v4.7-stable_linux.x86_64
+
+      - name: Import and slow tutorial test
+        run: |
+          GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64
+          $GODOT --headless --path . --import --quit
+          $GODOT --headless --path . --script res://scripts/tests/run_tutorial_slow.gd

@@ -4,8 +4,25 @@ class_name ShellTheme
 const LOCK := Color("ffe14d")
 const INK := Color("f8efda")
 const OUTLINE := Color("150801")
+const SCENE_BG := Color("1c1814")
+const LANE := Color("8a7560")
+const SCRIM := Color("0d080599")
+const PRICE_FACE := Color("8a7f6c")
+const PRICE_FACE_LOCKED := Color("5a5348")
 const FONT_PATH := "res://assets/fonts/LilitaOne-Regular.ttf"
+const BODY_FONT_PATH := "res://assets/fonts/Nunito-Variable.ttf"
+# Nunito is a variable font. Its default instance is weight 200, and a string
+# key in variation_opentype is stored without changing the glyphs. The text
+# server applies the axis only when the key is the OpenType tag 'wght'.
+const WGHT_TAG := 2003265652
 const UI := "res://assets/ui"
+
+const FACE_TOP := 6
+const FACE_BOTTOM := 20
+const PRESSED_TOP := 8
+const PRESSED_BOTTOM := 18
+const SIDE := 24
+const KIT_HEIGHT := 64
 
 
 static func build(font_px: int) -> Theme:
@@ -34,22 +51,426 @@ static func build(font_px: int) -> Theme:
 	theme.set_color("font_color", "TitleMark", INK)
 	theme.set_color("font_outline_color", "TitleMark", OUTLINE)
 	theme.set_constant("outline_size", "TitleMark", 6)
+	theme.set_type_variation("PanelHeader", "Label")
+	theme.set_font("font", "PanelHeader", theme.default_font)
+	theme.set_font_size("font_size", "PanelHeader", 28)
+	theme.set_color("font_color", "PanelHeader", INK)
+	theme.set_color("font_outline_color", "PanelHeader", OUTLINE)
+	theme.set_constant("outline_size", "PanelHeader", 4)
+	theme.set_type_variation("ShopMuted", "Label")
+	theme.set_font_size("font_size", "ShopMuted", 16)
+	theme.set_color("font_color", "ShopMuted", Color("b3a18c"))
+	theme.set_color("font_outline_color", "ShopMuted", OUTLINE)
+	theme.set_constant("outline_size", "ShopMuted", 4)
+	theme.set_type_variation("ShopTitleLine", "Label")
+	theme.set_font("font", "ShopTitleLine", theme.default_font)
+	theme.set_font_size("font_size", "ShopTitleLine", 22)
+	theme.set_color("font_color", "ShopTitleLine", INK)
+	theme.set_color("font_outline_color", "ShopTitleLine", OUTLINE)
+	theme.set_constant("outline_size", "ShopTitleLine", 4)
+	theme.set_type_variation("ShopLevel", "Label")
+	theme.set_font("font", "ShopLevel", ThemeDB.fallback_font)
+	theme.set_font_size("font_size", "ShopLevel", 14)
+	theme.set_color("font_color", "ShopLevel", Color("b3a18c"))
+	theme.set_constant("outline_size", "ShopLevel", 0)
+	theme.set_type_variation("ShopEffect", "Label")
+	theme.set_font("font", "ShopEffect", ThemeDB.fallback_font)
+	theme.set_font_size("font_size", "ShopEffect", 16)
+	theme.set_color("font_color", "ShopEffect", Color("b3a18c"))
+	theme.set_constant("outline_size", "ShopEffect", 0)
 	return theme
 
 
+static func style_panel_header(label: Label) -> void:
+	# LabelSettings is what the label paints. Theme overrides alone were losing to the shell theme.
+	var base := load(FONT_PATH) as FontFile
+	var settings := LabelSettings.new()
+	settings.font_size = 28
+	settings.font_color = INK
+	settings.outline_size = 4
+	settings.outline_color = OUTLINE
+	if base != null:
+		settings.font = base
+		label.add_theme_font_override("font", base)
+	label.label_settings = settings
+	label.add_theme_font_size_override("font_size", 28)
+	label.add_theme_color_override("font_color", INK)
+	label.add_theme_constant_override("outline_size", 4)
+
+
+static func body_font(weight: int = 400) -> Font:
+	var file := load(BODY_FONT_PATH) as FontFile
+	if file == null:
+		return null
+	var variation := FontVariation.new()
+	variation.base_font = file
+	variation.set_variation_opentype({WGHT_TAG: weight})
+	return variation
+
+
+static func style_body(label: Label, px: int = 16, bold: bool = false, color: Color = Color("f0e2c8")) -> void:
+	var settings := LabelSettings.new()
+	settings.font_size = px
+	settings.font_color = color
+	settings.outline_size = 0
+	var font := body_font(700 if bold else 400)
+	if font != null:
+		settings.font = font
+		label.add_theme_font_override("font", font)
+	label.label_settings = settings
+	label.add_theme_font_size_override("font_size", px)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_constant_override("outline_size", 0)
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0))
+
+
+static func pin_kit_height(button: Button, width: float = -1.0) -> void:
+	if button == null:
+		return
+	var next_width := button.custom_minimum_size.x
+	if width > 0.0:
+		next_width = width
+	button.custom_minimum_size = Vector2(next_width, float(KIT_HEIGHT))
+
+
+static func style_sized(label: Label, px: int, color: Color, use_lilita: bool) -> void:
+	var settings := LabelSettings.new()
+	settings.font_size = px
+	settings.font_color = color
+	settings.outline_size = 0
+	if use_lilita:
+		var base := load(FONT_PATH) as FontFile
+		if base != null:
+			settings.font = base
+			label.add_theme_font_override("font", base)
+		settings.outline_size = 4
+		settings.outline_color = OUTLINE
+	label.label_settings = settings
+	label.add_theme_font_size_override("font_size", px)
+	label.add_theme_color_override("font_color", color)
+
+
+static func kit_button_width(font: Font, font_px: int, label: String) -> float:
+	var size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, -1, font_px)
+	return maxf(size.x + float(SIDE * 2), 96.0)
+
+
+static func fit_primary_button(button: Button, theme: Theme, label: String, height: float = 64.0) -> void:
+	var font := theme.get_font("font", "Button")
+	var px := theme.get_font_size("font_size", "Button")
+	if px < 1:
+		px = theme.default_font_size
+	button.text = label
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	button.custom_minimum_size = Vector2(kit_button_width(font, px, label), height)
+
+
+static func lift_lstar(color: Color, factor: float) -> Color:
+	var lin := color.srgb_to_linear()
+	var y := 0.2126 * lin.r + 0.7152 * lin.g + 0.0722 * lin.b
+	y = maxf(y, 0.0001)
+	var lstar := (116.0 * pow(y, 1.0 / 3.0) - 16.0) if y > 0.008856 else (y * 903.3)
+	var next := clampf(lstar * factor, 1.0, 100.0)
+	var scale := next / maxf(lstar, 0.001)
+	return Color(
+		clampf(lin.r * scale, 0.0, 1.0),
+		clampf(lin.g * scale, 0.0, 1.0),
+		clampf(lin.b * scale, 0.0, 1.0),
+		color.a
+	).linear_to_srgb()
+
+
+static func keep_icon_colors(button: Button, disabled_alpha: float = 1.0) -> void:
+	if button == null:
+		return
+	var full := Color(1, 1, 1, 1)
+	for icon_color in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color"]:
+		button.add_theme_color_override(icon_color, full)
+	button.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, disabled_alpha))
+
+
+static func style_stepper(button: Button) -> void:
+	paint(button, "stepper")
+
+
+static func paint(button: Button, tier: String, label: String = "", locked: bool = false) -> void:
+	if button == null:
+		return
+	if label != "":
+		button.text = label
+	var spec := _tier_spec(tier)
+	var px := int(spec.px)
+	var font: Font = (load(FONT_PATH) as Font) if bool(spec.lilita) else body_font(800)
+	if font != null:
+		button.add_theme_font_override("font", font)
+	button.add_theme_font_size_override("font_size", px)
+	button.add_theme_constant_override("outline_size", 0)
+	button.clip_text = false
+	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var text_w := 0.0
+	if font != null and button.text != "":
+		text_w = font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_CENTER, -1, px).x
+	var icon_extra := 0.0
+	if tier == "price" and button.icon != null:
+		icon_extra = 26.0
+		button.add_theme_constant_override("icon_max_width", 20)
+		button.add_theme_constant_override("h_separation", 6)
+	elif button.icon != null and tier != "icon" and tier != "gear" and tier != "stepper":
+		icon_extra = 32.0
+	if locked:
+		icon_extra = 32.0
+		button.icon = _lock_glyph()
+		button.expand_icon = true
+		button.add_theme_constant_override("icon_max_width", 18)
+	var height := float(spec.h)
+	var width := maxf(float(spec.min_w), text_w + float(spec.pad) * 2.0 + icon_extra)
+	if tier == "icon" or tier == "gear" or tier == "stepper":
+		width = height
+	button.custom_minimum_size = Vector2(width, height)
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+		button.add_theme_stylebox_override(state_name, _tier_box(spec, state_name, tier, locked))
+		var color: Color = spec.color
+		if tier != "row_locked" and (locked or state_name == "disabled"):
+			color = Color("150801")
+		elif tier == "tab" and (state_name == "hover" or state_name == "focus"):
+			color = INK
+		button.add_theme_color_override(_font_state(state_name), color)
+
+
+static func _font_state(state_name: String) -> String:
+	if state_name == "normal":
+		return "font_color"
+	return "font_%s_color" % state_name
+
+
+static func _tier_spec(tier: String) -> Dictionary:
+	var primary := {
+		"h": 48, "pad": 24, "min_w": 128, "px": 22, "radius": 10, "lilita": true,
+		"fill": Color("426e20"), "hover": Color("487826"), "pressed": Color("36591a"),
+		"color": INK, "circle": false, "ghost": false, "indicator": "",
+	}
+	var secondary := {
+		"h": 48, "pad": 20, "min_w": 112, "px": 22, "radius": 10, "lilita": false,
+		"fill": Color("6b4424"), "hover": Color("7d5130"), "pressed": Color("5a3a1e"),
+		"color": INK, "circle": false, "ghost": false, "indicator": "",
+	}
+	match tier:
+		"primary", "small_primary":
+			if tier == "small_primary":
+				primary.h = 36
+				primary.pad = 14
+				primary.min_w = 72
+				primary.px = 18
+				primary.radius = 8
+				primary.lilita = false
+			return primary
+		"secondary":
+			return secondary
+		"danger":
+			secondary.fill = Color("9b3a2e")
+			secondary.hover = Color("b04436")
+			secondary.pressed = Color("7a2e24")
+			return secondary
+		"small":
+			secondary.h = 36
+			secondary.pad = 14
+			secondary.min_w = 72
+			secondary.px = 18
+			secondary.radius = 8
+			return secondary
+		"ghost":
+			return {
+				"h": 36, "pad": 14, "min_w": 72, "px": 18, "radius": 8, "lilita": false,
+				"fill": Color(0, 0, 0, 0), "hover": Color("b3a18c", 0.16), "pressed": Color("b3a18c", 0.28),
+				"color": Color("b3a18c"), "circle": false, "ghost": true, "indicator": "",
+			}
+		"tab":
+			return {
+				"h": 40, "pad": 16, "min_w": 96, "px": 18, "radius": 8, "lilita": false,
+				"fill": Color("2a1d12"), "hover": Color("3a2a1c"), "pressed": Color("24180f"),
+				"color": Color("b3a18c"), "circle": false, "ghost": false, "indicator": "",
+			}
+		"tab_on":
+			return {
+				"h": 40, "pad": 16, "min_w": 96, "px": 18, "radius": 8, "lilita": false,
+				"fill": Color("734d25"), "hover": Color("734d25"), "pressed": Color("5e3e1e"),
+				"color": INK, "circle": false, "ghost": false, "indicator": "left",
+			}
+		"nav":
+			return {
+				"h": 40, "pad": 16, "min_w": 96, "px": 18, "radius": 8, "lilita": false,
+				"fill": Color("6b4424"), "hover": Color("7d5130"), "pressed": Color("5a3a1e"),
+				"color": INK, "circle": false, "ghost": false, "indicator": "",
+			}
+		"nav_on":
+			return {
+				"h": 40, "pad": 16, "min_w": 96, "px": 18, "radius": 8, "lilita": false,
+				"fill": Color("f8efda"), "hover": Color("f8efda"), "pressed": Color("e6dcc4"),
+				"color": OUTLINE, "circle": false, "ghost": false, "indicator": "",
+			}
+		"icon":
+			return {
+				"h": 40, "pad": 0, "min_w": 40, "px": 18, "radius": 20, "lilita": true,
+				"fill": Color("6b4424"), "hover": Color("7d5130"), "pressed": Color("5a3a1e"),
+				"color": INK, "circle": true, "ghost": false, "indicator": "",
+			}
+		"gear":
+			return {
+				"h": 48, "pad": 0, "min_w": 48, "px": 18, "radius": 24, "lilita": true,
+				"fill": Color(0, 0, 0, 0), "hover": Color("ffffff", 0.08), "pressed": Color("ffffff", 0.16),
+				"color": INK, "circle": true, "ghost": true, "indicator": "",
+			}
+		"stepper":
+			return {
+				"h": 36, "pad": 0, "min_w": 36, "px": 22, "radius": 18, "lilita": true,
+				"fill": Color("6b4424"), "hover": Color("7d5130"), "pressed": Color("5a3a1e"),
+				"color": INK, "circle": true, "ghost": false, "indicator": "",
+			}
+		"price":
+			return {
+				"h": 40, "pad": 12, "min_w": 104, "px": 22, "radius": 8, "lilita": true,
+				"fill": Color("8a7f6c"), "hover": Color("9a8e78"), "pressed": Color("756c5c"),
+				"color": OUTLINE, "circle": false, "ghost": false, "indicator": "",
+			}
+		"row_on":
+			return {
+				"h": 44, "pad": 16, "min_w": 0, "px": 22, "radius": 8, "lilita": false,
+				"fill": Color("426e20"), "hover": Color("487826"), "pressed": Color("36591a"),
+				"color": INK, "circle": false, "ghost": false, "indicator": "",
+			}
+		"row_locked":
+			return {
+				"h": 44, "pad": 16, "min_w": 0, "px": 18, "radius": 0, "lilita": false,
+				"fill": Color(0, 0, 0, 0), "hover": Color(0, 0, 0, 0), "pressed": Color(0, 0, 0, 0),
+				"color": Color("b3a18c"), "circle": false, "ghost": true, "indicator": "",
+			}
+		_:
+			return {
+				"h": 44, "pad": 16, "min_w": 0, "px": 22, "radius": 8, "lilita": false,
+				"fill": Color("2a1d12"), "hover": Color("3a2a1c"), "pressed": Color("24180f"),
+				"color": INK, "circle": false, "ghost": false, "indicator": "",
+			}
+
+
+static func _tier_box(spec: Dictionary, state_name: String, tier: String, locked: bool) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	var fill: Color = spec.fill
+	if tier == "price" and (locked or state_name == "disabled"):
+		fill = PRICE_FACE_LOCKED
+	elif tier != "row_locked" and (locked or state_name == "disabled"):
+		fill = Color("8a7f6c")
+	elif state_name == "hover" or state_name == "focus":
+		fill = spec.hover
+	elif state_name == "pressed":
+		fill = spec.pressed
+	box.bg_color = fill
+	box.draw_center = not bool(spec.ghost) or fill.a > 0.01
+	var seamless := tier in ["nav", "nav_on", "tab", "tab_on"]
+	var radius := int(spec.radius)
+	box.set_corner_radius_all(radius)
+	var pad := float(spec.pad)
+	box.content_margin_left = pad
+	box.content_margin_right = pad
+	var vpad := 4.0
+	if bool(spec.circle):
+		vpad = 0.0
+	if state_name == "pressed":
+		box.content_margin_top = vpad + 2.0
+		box.content_margin_bottom = 0.0
+		box.shadow_size = 0
+		box.shadow_offset = Vector2.ZERO
+	else:
+		box.content_margin_top = vpad
+		box.content_margin_bottom = vpad
+		if not locked and not bool(spec.ghost) and not bool(spec.circle) and state_name != "disabled":
+			box.shadow_color = Color("0d0805")
+			box.shadow_offset = Vector2(0, 3)
+			box.shadow_size = 0
+	if bool(spec.ghost):
+		box.border_color = Color("b3a18c")
+		box.set_border_width_all(2)
+		box.draw_center = fill.a > 0.01
+	elif seamless:
+		box.set_border_width_all(0)
+		box.shadow_size = 0
+		box.shadow_offset = Vector2.ZERO
+	elif not locked and state_name == "focus":
+		box.border_color = Color("ffe14d")
+		box.set_border_width_all(2)
+	elif not locked and state_name != "disabled":
+		box.border_color = OUTLINE
+		box.set_border_width_all(2)
+	if str(spec.indicator) == "left":
+		box.border_color = Color("ffe14d")
+		box.border_width_left = 3
+	return box
+
+
+static func _lock_glyph() -> Texture2D:
+	var image := Image.create(18, 18, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0, 0, 0, 0))
+	var ink := OUTLINE
+	for y in range(7, 16):
+		for x in range(3, 15):
+			image.set_pixel(x, y, ink)
+	for y in range(3, 9):
+		image.set_pixel(5, y, ink)
+		image.set_pixel(6, y, ink)
+		image.set_pixel(11, y, ink)
+		image.set_pixel(12, y, ink)
+	for x in range(5, 13):
+		image.set_pixel(x, 3, ink)
+		image.set_pixel(x, 4, ink)
+	return ImageTexture.create_from_image(image)
+
+
+static func face_center_y(button_height: float, pressed: bool) -> float:
+	var top := float(PRESSED_TOP if pressed else FACE_TOP)
+	var bottom := float(PRESSED_BOTTOM if pressed else FACE_BOTTOM)
+	return top + (button_height - top - bottom) * 0.5
+
+
 static func _buttons(theme: Theme) -> void:
-	# Corner radius on the 2x buttons is 32. Battle's left cap includes the fist.
-	_button_set(theme, "Button", "btn_green", 32, 32, 32, 32, 28)
+	_install_flat(theme, "Button", "primary")
 	theme.set_type_variation("SecondaryButton", "Button")
-	_button_set(theme, "SecondaryButton", "btn_soil", 32, 32, 32, 32, 28)
+	_install_flat(theme, "SecondaryButton", "secondary")
 	theme.set_type_variation("BattleButton", "Button")
-	_button_set(theme, "BattleButton", "btn_battle", 112, 32, 32, 32, 112)
+	_install_flat(theme, "BattleButton", "secondary")
 	theme.set_type_variation("DangerButton", "Button")
-	_button_set(theme, "DangerButton", "btn_danger", 32, 32, 32, 32, 28)
-	# OptionButton inherits Button, which would paint every video row green.
-	_button_set(theme, "OptionButton", "btn_soil", 32, 32, 32, 32, 28)
+	_install_flat(theme, "DangerButton", "danger")
+	_install_flat(theme, "OptionButton", "secondary")
 	_option_arrow(theme)
 	_flat_primary(theme)
+	_shop_price(theme)
+
+
+static func _install_flat(theme: Theme, type_name: String, tier: String) -> void:
+	var spec := _tier_spec(tier)
+	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var box := _tier_box(spec, state_name, tier, false)
+		if type_name == "OptionButton":
+			box.content_margin_right = 48
+		theme.set_stylebox(state_name, type_name, box)
+	theme.set_color("font_color", type_name, spec.color)
+	theme.set_color("font_hover_color", type_name, spec.color)
+	theme.set_color("font_pressed_color", type_name, spec.color)
+	theme.set_color("font_focus_color", type_name, spec.color)
+	theme.set_color("font_disabled_color", type_name, OUTLINE)
+	theme.set_constant("outline_size", type_name, 0)
+	var font: Font = (load(FONT_PATH) as Font) if bool(spec.lilita) else body_font(800)
+	if font != null:
+		theme.set_font("font", type_name, font)
+	theme.set_font_size("font_size", type_name, int(spec.px))
+
+
+static func _apply_kit_margins(box: StyleBoxTexture, state_name: String) -> void:
+	var pressed := state_name == "pressed"
+	box.content_margin_left = SIDE
+	box.content_margin_right = SIDE
+	box.content_margin_top = PRESSED_TOP if pressed else FACE_TOP
+	box.content_margin_bottom = PRESSED_BOTTOM if pressed else FACE_BOTTOM
 
 
 static func _button_set(
@@ -60,7 +481,6 @@ static func _button_set(
 	mt: int,
 	mr: int,
 	mb: int,
-	content_left: int,
 ) -> void:
 	for pair in [
 		["normal", "normal"],
@@ -69,6 +489,7 @@ static func _button_set(
 		["disabled", "disabled"],
 		["focus", "hover"],
 	]:
+		var state_name := str(pair[0])
 		var box := _tex(
 			"%s/buttons/%s_%s.png" % [UI, stem, pair[1]],
 			ml,
@@ -76,23 +497,11 @@ static func _button_set(
 			mr,
 			mb,
 		)
-		var top := 14
-		var bottom := 14
-		# Red lip is texture y104-107 on the 128px battle art, 24px from the bottom.
-		if stem == "btn_battle":
-			bottom = 30
-		if str(pair[0]) == "pressed":
-			top += 4
-			if stem != "btn_battle":
-				bottom = 10
-		box.content_margin_left = content_left
-		var right := 28
+		_apply_kit_margins(box, state_name)
+		box.expand_margin_bottom = 0
 		if type_name == "OptionButton":
-			right = 48
-		box.content_margin_right = right
-		box.content_margin_top = top
-		box.content_margin_bottom = bottom
-		theme.set_stylebox(str(pair[0]), type_name, box)
+			box.content_margin_right = 48
+		theme.set_stylebox(state_name, type_name, box)
 	theme.set_color("font_color", type_name, INK)
 	theme.set_color("font_hover_color", type_name, INK)
 	theme.set_color("font_pressed_color", type_name, INK)
@@ -100,6 +509,12 @@ static func _button_set(
 	theme.set_color("font_disabled_color", type_name, INK)
 	theme.set_color("font_outline_color", type_name, OUTLINE)
 	theme.set_constant("outline_size", type_name, 6)
+	if type_name == "BattleButton":
+		var fist := load("%s/icons/glyph_fist_battle.png" % UI) as Texture2D
+		if fist != null:
+			theme.set_icon("icon", type_name, fist)
+			theme.set_constant("icon_max_width", type_name, 32)
+			theme.set_constant("h_separation", type_name, 8)
 
 
 static func _panels(theme: Theme) -> void:
@@ -117,7 +532,18 @@ static func _panels(theme: Theme) -> void:
 	plain.content_margin_bottom = 24
 	theme.set_type_variation("PlainPanel", "Panel")
 	theme.set_stylebox("panel", "PlainPanel", plain)
-	var tip := _tex("%s/panels/tooltip.png" % UI, 32, 32, 32, 32)
+	var shop_panel := _tex("%s/panels/panel_plain.png" % UI, 32, 32, 32, 32)
+	shop_panel.content_margin_left = 16
+	shop_panel.content_margin_right = 16
+	shop_panel.content_margin_top = 16
+	shop_panel.content_margin_bottom = 16
+	theme.set_type_variation("ShopPanel", "Panel")
+	theme.set_stylebox("panel", "ShopPanel", shop_panel)
+	var tip := StyleBoxFlat.new()
+	tip.bg_color = INK
+	tip.border_color = OUTLINE
+	tip.set_border_width_all(2)
+	tip.set_corner_radius_all(16)
 	tip.content_margin_left = 24
 	tip.content_margin_right = 24
 	tip.content_margin_top = 16
@@ -149,7 +575,6 @@ static func _slider(theme: Theme) -> void:
 
 
 static func _toggle(theme: Theme) -> void:
-	# The toggle art is the whole control. An empty box keeps the green button off it.
 	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
 		theme.set_stylebox(state_name, "CheckButton", StyleBoxEmpty.new())
 	theme.set_constant("icon_max_width", "CheckButton", 96)
@@ -171,24 +596,33 @@ static func _toggle(theme: Theme) -> void:
 
 static func _flat_primary(theme: Theme) -> void:
 	theme.set_type_variation("PrimaryFlat", "Button")
-	var fill := Color("426e20")
-	var disabled_fill := Color("8a7f6c")
+	_install_flat(theme, "PrimaryFlat", "primary")
+
+
+static func _shop_price(theme: Theme) -> void:
+	theme.set_type_variation("ShopPriceButton", "Button")
 	for state_name in ["normal", "hover", "pressed", "focus", "disabled"]:
 		var box := StyleBoxFlat.new()
-		box.bg_color = disabled_fill if state_name == "disabled" else fill
-		box.set_corner_radius_all(16)
-		box.content_margin_left = 24
-		box.content_margin_right = 24
-		box.content_margin_top = 12
-		box.content_margin_bottom = 12
-		theme.set_stylebox(state_name, "PrimaryFlat", box)
-	theme.set_color("font_color", "PrimaryFlat", INK)
-	theme.set_color("font_hover_color", "PrimaryFlat", INK)
-	theme.set_color("font_pressed_color", "PrimaryFlat", INK)
-	theme.set_color("font_focus_color", "PrimaryFlat", INK)
-	theme.set_color("font_disabled_color", "PrimaryFlat", OUTLINE)
-	theme.set_color("font_outline_color", "PrimaryFlat", OUTLINE)
-	theme.set_constant("outline_size", "PrimaryFlat", 6)
+		box.bg_color = PRICE_FACE_LOCKED if state_name == "disabled" else PRICE_FACE
+		box.set_corner_radius_all(12)
+		box.content_margin_left = 10
+		box.content_margin_right = 10
+		box.content_margin_top = 4
+		box.content_margin_bottom = 4
+		theme.set_stylebox(state_name, "ShopPriceButton", box)
+	theme.set_color("font_color", "ShopPriceButton", INK)
+	theme.set_color("font_hover_color", "ShopPriceButton", INK)
+	theme.set_color("font_pressed_color", "ShopPriceButton", INK)
+	theme.set_color("font_focus_color", "ShopPriceButton", INK)
+	theme.set_color("font_disabled_color", "ShopPriceButton", OUTLINE)
+	theme.set_color("font_outline_color", "ShopPriceButton", OUTLINE)
+	theme.set_constant("outline_size", "ShopPriceButton", 4)
+	theme.set_constant("icon_max_width", "ShopPriceButton", 24)
+	theme.set_constant("h_separation", "ShopPriceButton", 8)
+	var icon_full := Color(1, 1, 1, 1)
+	for icon_color in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color"]:
+		theme.set_color(icon_color, "ShopPriceButton", icon_full)
+	theme.set_color("icon_disabled_color", "ShopPriceButton", Color(1, 1, 1, 0.6))
 
 
 static func _option_arrow(theme: Theme) -> void:

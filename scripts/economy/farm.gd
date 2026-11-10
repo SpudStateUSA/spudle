@@ -1,7 +1,11 @@
 extends RefCounted
 class_name Farm
 
-const SAVE_VERSION := 4
+const SAVE_VERSION := 8
+
+
+static func sim_hold(state: FarmState) -> bool:
+	return state != null and state.tutorial_sim_hold
 
 
 static func new_game(catalog: Catalog) -> FarmState:
@@ -11,6 +15,7 @@ static func new_game(catalog: Catalog) -> FarmState:
 	state.crew = {}
 	state.unlocked = _read_unlocks(catalog, null)
 	_ensure_plots(catalog, state)
+	Tutorial.prepare_new(state)
 	return state
 
 
@@ -88,8 +93,13 @@ static func is_ready(catalog: Catalog, state: FarmState, index: int) -> bool:
 	return float(plot.elapsed) + 0.0001 >= grow
 
 
-static func advance(catalog: Catalog, state: FarmState, seconds: float) -> void:
-	Workers.retarget(catalog, state)
+static func advance(catalog: Catalog, state: FarmState, seconds: float, ignore_sim_hold: bool = false) -> void:
+	if not ignore_sim_hold and sim_hold(state):
+		return
+	var crew_works := Tutorial.crew_acts(state)
+	if crew_works:
+		Workers.retarget(catalog, state)
+	state.ripened_plots.clear()
 	if seconds <= 0.0:
 		return
 	Raid.tick_wait(state, seconds)
@@ -98,8 +108,12 @@ static func advance(catalog: Catalog, state: FarmState, seconds: float) -> void:
 	for i in n:
 		var plot: Dictionary = state.plots[i]
 		var grow := grow_duration(catalog, state, str(plot.crop_id))
-		plot.elapsed = min(float(plot.elapsed) + seconds, grow)
-	Workers.live_scoop(catalog, state)
+		var before := float(plot.elapsed)
+		plot.elapsed = min(before + seconds, grow)
+		if before + 0.0001 < grow and float(plot.elapsed) + 0.0001 >= grow:
+			state.ripened_plots.append(i)
+	if crew_works:
+		Workers.live_scoop(catalog, state)
 
 
 static func collect_plot(catalog: Catalog, state: FarmState, index: int) -> Dictionary:
@@ -174,7 +188,65 @@ static func buy(catalog: Catalog, state: FarmState, id: String) -> Dictionary:
 	return {"ok": true, "cost": price}
 
 
+## PT7-4: quote a multi-level purchase. [param want_count] is levels to buy; [param max_buy] uses all affordable levels.
+static func quote_batch(catalog: Catalog, state: FarmState, id: String, want_count: int, max_buy: bool = false) -> Dictionary:
+	var sim := state.clone()
+	var qty := 0
+	var total := 0.0
+	var currency := ""
+	while true:
+		if not max_buy and want_count > 0 and qty >= want_count:
+			break
+		var price := cost(catalog, sim, id)
+		if price < 0.0 or not can_buy(catalog, sim, id):
+			break
+		if currency == "":
+			currency = str(catalog.upgrades[id].currency)
+		total += price
+		if currency == "brains":
+			sim.brains -= price
+		else:
+			sim.coins -= price
+		sim.upgrade_levels[id] = level(sim, id) + 1
+		qty += 1
+		if max_buy:
+			continue
+		if want_count > 0 and qty >= want_count:
+			break
+	return {"ok": qty > 0, "quantity": qty, "total_cost": total, "currency": currency}
+
+
+static func buy_batch(catalog: Catalog, state: FarmState, id: String, want_count: int, max_buy: bool = false) -> Dictionary:
+	var quote := quote_batch(catalog, state, id, want_count, max_buy)
+	if not bool(quote.ok):
+		return {"ok": false, "cost": 0.0, "quantity": 0}
+	var spent := 0.0
+	var bought := 0
+	var currency := str(quote.currency)
+	for _i in int(quote.quantity):
+		if not can_buy(catalog, state, id):
+			break
+		var price := cost(catalog, state, id)
+		if currency == "brains":
+			state.brains -= price
+		else:
+			state.coins -= price
+		state.upgrade_levels[id] = level(state, id) + 1
+		spent += price
+		bought += 1
+	_ensure_plots(catalog, state)
+	return {"ok": bought > 0, "cost": spent, "quantity": bought}
+
+
 static func apply_offline(catalog: Catalog, state: FarmState, seconds: float) -> Dictionary:
+	if sim_hold(state):
+		return {
+			"applied_seconds": 0.0,
+			"capped": false,
+			"brains": 0.0,
+			"coins": 0.0,
+			"cycles": 0,
+		}
 	var cap := offline_cap(catalog, state)
 	var applied := seconds
 	var capped := false
@@ -216,6 +288,15 @@ static func apply_offline(catalog: Catalog, state: FarmState, seconds: float) ->
 
 
 static func resume(catalog: Catalog, state: FarmState, now_unix: int) -> Dictionary:
+	if sim_hold(state):
+		state.saved_at = now_unix
+		return {
+			"applied_seconds": 0.0,
+			"capped": false,
+			"brains": 0.0,
+			"coins": 0.0,
+			"cycles": 0,
+		}
 	var gap := 0
 	if state.saved_at > 0 and now_unix > state.saved_at:
 		gap = now_unix - state.saved_at
@@ -243,6 +324,20 @@ static func to_dict(state: FarmState) -> Dictionary:
 		"rebirth_levels": state.rebirth_levels.duplicate(true),
 		"rebirths": state.rebirths,
 		"run_brains": state.run_brains,
+		"tutorial_done": state.tutorial_done,
+		"tutorial_step": state.tutorial_step,
+		"tutorial_version": state.tutorial_version,
+		"tutorial_replay": state.tutorial_replay,
+		"tutorial_setup": state.tutorial_setup,
+		"tutorial_mini": state.tutorial_mini,
+		"tutorial_mini_step": state.tutorial_mini_step,
+		"tutorial_focus": state.tutorial_focus,
+		"lab_tutorial_done": state.lab_tutorial_done,
+		"rebirth_tutorial_done": state.rebirth_tutorial_done,
+		"tutorial_badges": state.tutorial_badges.duplicate(true),
+		"tutorial_offer": state.tutorial_offer,
+		"tutorial_sim_hold": state.tutorial_sim_hold,
+		"nav_force_locked": state.nav_force_locked,
 	}
 
 
@@ -262,6 +357,7 @@ static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 	state.eyes = maxi(0, int(data.get("eyes", 0)))
 	state.rebirths = maxi(0, int(data.get("rebirths", 0)))
 	state.run_brains = maxf(0.0, float(data.get("run_brains", 0)))
+	Tutorial.migrate(state, data)
 	var rebirth_levels = data.get("rebirth_levels", {})
 	if typeof(rebirth_levels) == TYPE_DICTIONARY:
 		for key in rebirth_levels.keys():

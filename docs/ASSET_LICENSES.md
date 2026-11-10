@@ -1,0 +1,11 @@
+# Asset licenses
+
+## Music
+
+`assets/audio/music.ogg` is [Happy Clappy Loop](https://opengameart.org/content/happy-clappy-loop) by [OwlishMedia](https://opengameart.org/users/owlishmedia), lossless source **17.44 s** (see `assets/audio/README.md`).
+
+- Page: https://opengameart.org/content/happy-clappy-loop
+- Author: OwlishMedia
+- License: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+
+The game plays it on the Music bus at about −12 dB by default (`GameSettings.defaults().music`). Loop wrap checked on source WAV (head/tail diff + `silencedetect`); Godot import uses `loop=true`, `loop_offset=0`.

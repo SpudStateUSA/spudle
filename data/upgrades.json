@@ -1,8 +1,8 @@
 [
   {
     "id": "extra_plot",
-    "name": "Another grave-row",
-    "description": "Open one more plot in the dirt.",
+    "name": "Extra plot",
+    "description": "One more plot.",
     "currency": "coins",
     "base_cost": 40,
     "cost_growth": 1.65,
@@ -12,8 +12,8 @@
   },
   {
     "id": "faster_rot",
-    "name": "Faster rot",
-    "description": "Plots finish sooner.",
+    "name": "Fast rot",
+    "description": "Grows 15% faster.",
     "currency": "brains",
     "base_cost": 50,
     "cost_growth": 1.55,
@@ -24,7 +24,7 @@
   {
     "id": "fatter_yield",
     "name": "Wetter yield",
-    "description": "Each harvest pays more.",
+    "description": "Pays 20% more.",
     "currency": "coins",
     "base_cost": 60,
     "cost_growth": 1.6,
@@ -34,8 +34,8 @@
   },
   {
     "id": "longer_nap",
-    "name": "Deeper nap",
-    "description": "The farm keeps working longer while you are gone. Adds one hour to the cap.",
+    "name": "Deep nap",
+    "description": "+1 hour away.",
     "currency": "brains",
     "base_cost": 100,
     "cost_growth": 1.75,
@@ -45,8 +45,8 @@
   },
   {
     "id": "extra_gray_matter",
-    "name": "Extra gray matter",
-    "description": "Each harvest drips more brains.",
+    "name": "Gray matter",
+    "description": "+0.5 brains per crop.",
     "currency": "brains",
     "base_cost": 30,
     "cost_growth": 1.5,
@@ -57,7 +57,7 @@
   {
     "id": "pocket_lint",
     "name": "Pocket lint",
-    "description": "Each harvest drops more coins.",
+    "description": "+0.5 coins per crop.",
     "currency": "coins",
     "base_cost": 30,
     "cost_growth": 1.5,

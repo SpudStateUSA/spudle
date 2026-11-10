@@ -44,14 +44,28 @@ static func apply_display(settings: GameSettings, window: Window) -> void:
 	if settings.window_mode == "windowed":
 		window.size = settings.resolution
 		DisplayServer.window_set_size(settings.resolution)
-	var vsync_mode := DisplayServer.VSYNC_ENABLED if settings.vsync else DisplayServer.VSYNC_DISABLED
-	DisplayServer.window_set_vsync_mode(vsync_mode)
-	Engine.max_fps = settings.fps_cap
+	apply_fps_cap(settings)
 	window.content_scale_size = DisplayScale.BASE
 	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	window.content_scale_factor = 1.0
 	window.content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
+
+
+static func apply_fps_cap(settings: GameSettings) -> void:
+	settings.fps_cap = GameSettings.normalize_fps_cap(settings.fps_cap)
+	var cap := settings.fps_cap
+	var refresh := DisplayServer.screen_get_refresh_rate()
+	if refresh <= 1.0:
+		refresh = float(ProjectSettings.get_setting("application/run/max_fps", 60))
+	if refresh <= 1.0:
+		refresh = 60.0
+	if cap < int(refresh + 0.5):
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	else:
+		var capped_vsync := DisplayServer.VSYNC_ENABLED if settings.vsync else DisplayServer.VSYNC_DISABLED
+		DisplayServer.window_set_vsync_mode(capped_vsync)
+	Engine.max_fps = cap
 
 
 static func bind_keycode(action: String) -> int:

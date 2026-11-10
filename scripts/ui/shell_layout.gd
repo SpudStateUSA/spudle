@@ -9,33 +9,61 @@ const NAME_WIDTH := 192.0
 const BASE_BAND := 36.0
 const BASE_FONT := 28.0
 const DESIGN := Vector2(1920, 1080)
+const ISO_ROW_DEG := 28.0
+# Opaque soil in plot_empty.png frame 0. The mound is the lower half of the 256 sheet.
+const DIAMOND_LEFT := 7.0
+const DIAMOND_RIGHT := 249.0
+const DIAMOND_TOP := 122.0
+const DIAMOND_BOTTOM := 249.0
 
 
-static func name_box(font_px: int, sample: String) -> Vector2:
+static func name_box(font_px: int, _sample: String) -> Vector2:
 	var line_h := int(ceil(float(font_px) * BASE_BAND / BASE_FONT))
-	var est := int(ceil(float(sample.length()) * float(font_px) * 0.56))
-	var lines := 1
-	if est > int(NAME_WIDTH):
-		lines = int(ceil(float(est) / NAME_WIDTH))
-	return Vector2(NAME_WIDTH, float(line_h * lines))
+	return Vector2(NAME_WIDTH, float(line_h))
 
 
 static func potato_scale() -> float:
-	# 1.5x the 128px frame. The diamond inside the 256 sheet is about 180px.
 	return TILE / FRAME
 
 
+static func diamond_size() -> Vector2:
+	var scale := potato_scale()
+	return Vector2((DIAMOND_RIGHT - DIAMOND_LEFT) * scale, (DIAMOND_BOTTOM - DIAMOND_TOP) * scale)
+
+
+static func diamond_offset() -> Vector2:
+	var tex_y := (DIAMOND_TOP + DIAMOND_BOTTOM) * 0.5
+	return Vector2(0.0, FRAME * 0.5 - tex_y)
+
+
 static func plot_size(box: Vector2) -> Vector2:
-	return Vector2(TILE, box.y + GAP + TILE + GAP + BAR)
+	return Vector2(TILE, box.y + GAP + diamond_size().y)
 
 
 static func plot_anchor(box: Vector2) -> Vector2:
-	return Vector2(TILE * 0.5, box.y + GAP + TILE * 0.5)
+	var top := box.y + GAP
+	return Vector2(TILE * 0.5, top + diamond_size().y * 0.5)
+
+
+static func diamond_contains(point: Vector2, center: Vector2, half: Vector2) -> bool:
+	if half.x <= 0.0 or half.y <= 0.0:
+		return false
+	return absf(point.x - center.x) / half.x + absf(point.y - center.y) / half.y <= 1.0
+
+
+static func iso_row_angle_deg(step: Vector2) -> float:
+	if step.x <= 0.0:
+		return 0.0
+	return rad_to_deg(atan2(step.y, step.x))
 
 
 static func pitch(box: Vector2) -> Vector2:
-	var extra := maxf(0.0, box.y - BASE_BAND)
-	return Vector2(180.0, 120.0 + extra)
+	var diamond := diamond_size()
+	# Row spacing follows the soil diamond (~28°); crop names sit in the band above and
+	# toggle on hover/focus so they must not inflate the iso step.
+	var span := maxf(diamond.x, box.x + 16.0)
+	var step_y := span * tan(deg_to_rad(ISO_ROW_DEG))
+	return Vector2(span, step_y)
 
 
 static func hero(canvas: Vector2, field_size: Vector2) -> Vector2:
@@ -60,10 +88,18 @@ static func center_on(card: Control, width: float) -> void:
 	var h := card.get_combined_minimum_size().y
 	if h < 1.0:
 		if not card.has_meta("center_wait"):
+			var tree := card.get_tree()
+			if tree == null:
+				return
 			card.set_meta("center_wait", true)
-			card.get_tree().process_frame.connect(func() -> void:
-				card.remove_meta("center_wait")
-				center_on(card, width)
+			var card_id := card.get_instance_id()
+			tree.process_frame.connect(func() -> void:
+				var waiting := instance_from_id(card_id) as Control
+				if waiting == null:
+					return
+				if waiting.has_meta("center_wait"):
+					waiting.remove_meta("center_wait")
+				center_on(waiting, width)
 			, CONNECT_ONE_SHOT)
 		return
 	card.anchor_left = 0.5

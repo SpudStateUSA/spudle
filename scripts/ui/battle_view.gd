@@ -3,6 +3,7 @@ class_name BattleView
 
 signal finished(sim: Dictionary)
 signal dismissed
+signal rallied
 signal hit_landed
 
 var catalog: Catalog
@@ -27,7 +28,7 @@ var _cheer: Button
 var _speed: Button
 var _results: Panel
 var _results_title: Label
-var _results_body: Label
+var _results_grid: GridContainer
 
 
 func begin(next_catalog: Catalog, next_settings: GameSettings, next_sim: Dictionary, town_name: String) -> void:
@@ -47,12 +48,18 @@ func begin(next_catalog: Catalog, next_settings: GameSettings, next_sim: Diction
 	visible = true
 	_set_results_visible(false)
 	_speed.text = "Speed %sx" % str(_speeds()[0])
+	_fit_top_bar()
 	_spawn()
 	_sync(false)
 
 
 func showing_results() -> bool:
-	return _results != null and _results.visible
+	# Whole view can be hidden while the results panel still has visible=true; Esc must not stall on that.
+	return visible and _results != null and _results.visible
+
+
+func dismiss_results_overlay() -> void:
+	_set_results_visible(false)
 
 
 func skip() -> void:
@@ -75,6 +82,7 @@ func press_rally() -> void:
 	if sim.is_empty() or float(sim.rally_cd) > 0.0 or str(sim.outcome) != "":
 		return
 	_want_rally = true
+	rallied.emit()
 
 
 func press_cheer() -> void:
@@ -87,6 +95,7 @@ func cycle_speed() -> void:
 	var speeds := _speeds()
 	_speed_i = (_speed_i + 1) % speeds.size()
 	_speed.text = "Speed %sx" % str(speeds[_speed_i])
+	_fit_top_bar()
 
 
 func show_results(receipt: Dictionary) -> void:
@@ -100,16 +109,16 @@ func show_results(receipt: Dictionary) -> void:
 		var town := Raid.town_by_id(catalog, str(receipt.get("town_id", "")))
 		name = str(town.get("name", "The town"))
 	_results_title.text = "%s yields." % name if won else "%s kept its snacks." % name
-	var lines: PackedStringArray = PackedStringArray()
-	lines.append("Brains +%s" % BigNumber.format(float(receipt.get("brains", 0)), settings.number_format))
-	lines.append("Coins +%s" % BigNumber.format(float(receipt.get("coins", 0)), settings.number_format))
-	lines.append("Still shambling: " + _names(receipt.get("survivors", {})))
-	lines.append("Back in the dirt: " + _names(receipt.get("fallen", {})))
+	ShellTheme.style_panel_header(_results_title)
+	_clear_results()
+	_add_result_row("Brains", "+%s" % BigNumber.format(float(receipt.get("brains", 0)), settings.number_format))
+	_add_result_row("Coins", "+%s" % BigNumber.format(float(receipt.get("coins", 0)), settings.number_format))
+	_add_result_row("Still shambling", _names(receipt.get("survivors", {})))
+	_add_result_row("Back in the dirt", _names(receipt.get("fallen", {})))
 	var unlocked := str(receipt.get("unlocked", ""))
 	if unlocked != "":
 		var next := Raid.town_by_id(catalog, unlocked)
-		lines.append(str(next.get("name", unlocked)) + " left a gate open.")
-	_results_body.text = "\n".join(lines)
+		_add_result_row("Next gate", str(next.get("name", unlocked)))
 	var font_px := get_theme_default_font_size()
 	if font_px < 1:
 		font_px = 28
@@ -136,7 +145,7 @@ func _process(delta: float) -> void:
 		_want_cheer = false
 		var rally_ready := float(sim.rally_cd) <= 0.0
 		BattleSim.tick(sim, tick, commands)
-		if bool(commands.rally) and rally_ready and float(sim.rally_left) > 0.0:
+		if bool(commands.get("rally", false)) and rally_ready and float(sim.rally_left) > 0.0:
 			_shake()
 		_sync(true)
 		steps += 1
@@ -148,7 +157,8 @@ func _build() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	var bg := ColorRect.new()
-	bg.color = Color("1c1814")
+	bg.name = "BattleBackground"
+	bg.color = ShellTheme.SCENE_BG
 	bg.set_anchors_preset(PRESET_FULL_RECT)
 	bg.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(bg)
@@ -159,7 +169,8 @@ func _build() -> void:
 	_field.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(_field)
 	_ground = ColorRect.new()
-	_ground.color = Color("3d342c")
+	_ground.color = ShellTheme.LANE
+	_ground.name = "BattleLane"
 	_ground.anchor_left = 0.08
 	_ground.anchor_right = 0.92
 	_ground.anchor_top = 0.70
@@ -207,12 +218,12 @@ func _build() -> void:
 	bar.add_child(_speed)
 	var skip_button := Button.new()
 	skip_button.name = "SkipButton"
-	skip_button.text = "Skip"
+	skip_button.text = "Skip battle"
 	skip_button.theme_type_variation = &"SecondaryButton"
 	skip_button.pressed.connect(skip)
 	bar.add_child(skip_button)
 	_results_dim = ColorRect.new()
-	_results_dim.color = Color(0, 0, 0, 0.55)
+	_results_dim.color = ShellTheme.SCRIM
 	_results_dim.set_anchors_preset(PRESET_FULL_RECT)
 	_results_dim.visible = false
 	_results_dim.mouse_filter = MOUSE_FILTER_STOP
@@ -232,27 +243,31 @@ func _build() -> void:
 	var results_margin := MarginContainer.new()
 	results_margin.set_anchors_preset(PRESET_FULL_RECT)
 	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-		results_margin.add_theme_constant_override(side, 28)
+		results_margin.add_theme_constant_override(side, 24)
 	_results.add_child(results_margin)
 	var results_column := VBoxContainer.new()
 	results_column.size_flags_horizontal = SIZE_EXPAND_FILL
 	results_column.size_flags_vertical = SIZE_EXPAND_FILL
-	results_column.add_theme_constant_override("separation", 8)
+	results_column.add_theme_constant_override("separation", 16)
 	results_margin.add_child(results_column)
 	_results_title = Label.new()
+	_results_title.name = "ResultsTitle"
 	_results_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_results_title.clip_text = false
-	_results_title.add_theme_color_override("font_color", Color("f0e2c8"))
+	ShellTheme.style_panel_header(_results_title)
 	results_column.add_child(_results_title)
-	_results_body = Label.new()
-	_results_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_results_body.clip_text = false
-	_results_body.add_theme_color_override("font_color", Color("f0e2c8"))
-	results_column.add_child(_results_body)
+	_results_grid = GridContainer.new()
+	_results_grid.name = "ResultsGrid"
+	_results_grid.columns = 2
+	_results_grid.size_flags_horizontal = SIZE_EXPAND_FILL
+	_results_grid.add_theme_constant_override("h_separation", 24)
+	_results_grid.add_theme_constant_override("v_separation", 8)
+	results_column.add_child(_results_grid)
 	var dismiss := Button.new()
 	dismiss.name = "ResultsDismiss"
-	dismiss.text = "Back to the dirt"
+	ShellTheme.paint(dismiss, "primary", "Back to farm")
 	dismiss.pressed.connect(func() -> void:
+		dismiss_results_overlay()
 		visible = false
 		dismissed.emit()
 	)
@@ -260,12 +275,36 @@ func _build() -> void:
 
 
 func _set_results_visible(show_card: bool) -> void:
-	if _field != null:
-		_field.visible = not show_card
 	if _results_dim != null:
 		_results_dim.visible = show_card
 	if _results != null:
 		_results.visible = show_card
+
+
+func _clear_results() -> void:
+	if _results_grid == null:
+		return
+	for child in _results_grid.get_children():
+		_results_grid.remove_child(child)
+		child.free()
+
+
+func _add_result_row(label_text: String, value_text: String) -> void:
+	if _results_grid == null:
+		return
+	var label := Label.new()
+	label.name = "ResultsLabel"
+	label.text = label_text
+	label.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	ShellTheme.style_body(label, 18, true, Color("b3a18c"))
+	_results_grid.add_child(label)
+	var value := Label.new()
+	value.name = "ResultsValue"
+	value.text = value_text
+	value.size_flags_horizontal = SIZE_EXPAND_FILL
+	value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ShellTheme.style_body(value, 18, true, ShellTheme.INK)
+	_results_grid.add_child(value)
 
 
 func _on_resized() -> void:
@@ -288,8 +327,13 @@ func _spawn() -> void:
 		title = find_child("BattleTown", true, false)
 	if title is Label:
 		(title as Label).text = _town_name
-	_rally.text = str(catalog.rules.battle.rally.name)
-	_cheer.text = str(catalog.rules.battle.cheer.name)
+	var battle_rules: Dictionary = catalog.rules.get("battle", {})
+	var rally: Dictionary = battle_rules.get("rally", {})
+	var cheer: Dictionary = battle_rules.get("cheer", {})
+	_rally.text = str(rally.get("name", "Huddle"))
+	_cheer.text = str(cheer.get("name", "Cheer"))
+	if not sim.has("units"):
+		return
 	for unit in sim.units:
 		var type_id := str(unit.type_id)
 		var frames := _frames_for(type_id)
@@ -306,7 +350,7 @@ func _spawn() -> void:
 
 
 func _sync(from_tick: bool) -> void:
-	if _field == null or sim.is_empty():
+	if _field == null or sim.is_empty() or not sim.has("lane_length"):
 		return
 	var rules: Dictionary = catalog.rules.battle
 	var lane := float(sim.lane_length)
@@ -396,12 +440,12 @@ func _emit_finished() -> void:
 
 
 func _wrap_result_labels(width: float) -> void:
-	for label in [_results_title, _results_body]:
-		if label == null:
-			continue
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.clip_text = false
-		label.custom_minimum_size.x = maxf(0.0, width - 32.0)
+	if _results_title != null:
+		_results_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_results_title.clip_text = false
+		_results_title.custom_minimum_size.x = maxf(0.0, width - 48.0)
+	if _results_grid != null:
+		_results_grid.custom_minimum_size.x = maxf(0.0, width - 48.0)
 
 
 func _shake() -> void:
@@ -449,3 +493,11 @@ func _type_name(id: String) -> String:
 	if row.is_empty():
 		return id
 	return str(row.get("name", id))
+
+
+func _fit_top_bar() -> void:
+	for node_name in ["RallyButton", "CheerButton", "SpeedButton", "SkipButton"]:
+		var button := find_child(node_name, true, false) as Button
+		if button == null:
+			continue
+		ShellTheme.paint(button, "small", button.text)

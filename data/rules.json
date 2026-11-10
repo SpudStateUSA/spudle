@@ -9,7 +9,7 @@
   "battle": {
     "stock_cap": 24,
     "squad_size": 6,
-    "unlock_grown": 4,
+    "unlock_grown": 30,
     "tick_seconds": 0.25,
     "max_seconds": 40,
     "lane_length": 640,
@@ -29,7 +29,7 @@
     }
   },
   "rebirth": {
-    "brains_per_eye": 32000,
-    "min_brains": 32000
+    "brains_per_eye": 15000,
+    "min_brains": 15000
   }
 }

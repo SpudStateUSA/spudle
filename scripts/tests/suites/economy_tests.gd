@@ -1,0 +1,337 @@
+extends RefCounted
+
+class_name EconomyTests
+
+static func _test_format(host) -> void:
+	host.expect(BigNumber.format(0.0) == "0", "format zero")
+	host.expect(BigNumber.format(999.0) == "999", "format below K")
+	host.expect(BigNumber.format(12.5) == "12.5", "format one decimal")
+	host.expect(BigNumber.format(1500.0) == "1.50K", "format thousands")
+	host.expect(BigNumber.format(1000000.0) == "1.00M", "format millions")
+	host.expect(BigNumber.format(1500000000.0) == "1.50B", "format billions")
+	host.expect(BigNumber.format(-1500.0) == "-1.50K", "format negative")
+
+
+static func _test_growth_and_collect(host) -> void:
+	var cat: Catalog = host.fixture()
+	host.expect(cat.error == "", "fixture catalog loads")
+	var state := Farm.new_game(cat)
+	host.expect(state.plots.size() == 2, "new game opens starting plots")
+	Farm.advance(cat, state, 3.0)
+	var early := Farm.collect_plot(cat, state, 0)
+	host.expect(not bool(early.ok), "unready plot pays nothing")
+	host.expect_near(state.brains, 0.0, "unready collect keeps brains")
+	Farm.advance(cat, state, 7.0)
+	host.expect(Farm.is_ready(cat, state, 0), "plot is ready at its grow time")
+	var paid := Farm.collect_plot(cat, state, 0)
+	host.expect(bool(paid.ok), "ready plot collects")
+	host.expect_near(float(paid.brains), 2.0, "collect pays crop brains")
+	host.expect_near(float(paid.coins), 1.0, "collect pays crop coins")
+	host.expect_near(state.brains, 2.0, "wallet receives brains")
+	var again := Farm.collect_plot(cat, state, 0)
+	host.expect(not bool(again.ok), "second collect without growth pays nothing")
+	host.expect_near(state.brains, 2.0, "second collect does not double brains")
+	Farm.advance(cat, state, 10.0)
+	Farm.advance(cat, state, 50.0)
+	host.expect(Farm.is_ready(cat, state, 0), "online growth waits at ready")
+	var one := Farm.collect_plot(cat, state, 0)
+	host.expect_near(float(one.brains), 2.0, "waiting plot pays a single harvest")
+
+
+static func _test_costs_and_effects(host) -> void:
+	var cat: Catalog = host.fixture()
+	var state := Farm.new_game(cat)
+	host.expect_near(Farm.cost(cat, state, "plots"), 10.0, "first cost is the base")
+	state.coins = 10.0
+	host.expect(Farm.can_buy(cat, state, "plots"), "exact coins can buy")
+	var bought := Farm.buy(cat, state, "plots")
+	host.expect(bool(bought.ok), "buy spends")
+	host.expect_near(state.coins, 0.0, "buy subtracts the cost")
+	host.expect(Farm.level(state, "plots") == 1, "buy raises the level")
+	host.expect(Farm.plot_count(cat, state) == 3, "plot upgrade opens a plot")
+	host.expect(state.plots.size() == 3, "new plot is in the state")
+	host.expect_near(Farm.cost(cat, state, "plots"), 20.0, "cost scales by growth")
+	var broke := Farm.buy(cat, state, "plots")
+	host.expect(not bool(broke.ok), "short wallet cannot buy")
+	host.expect(Farm.level(state, "plots") == 1, "failed buy keeps the level")
+	host.expect_near(state.coins, 0.0, "failed buy keeps the coins")
+	state.coins = 1000.0
+	Farm.buy(cat, state, "plots")
+	host.expect(Farm.level(state, "plots") == 2, "second plot buy lands")
+	host.expect(Farm.cost(cat, state, "plots") < 0.0, "maxed upgrade has no cost")
+	host.expect(not Farm.can_buy(cat, state, "plots"), "maxed upgrade cannot be bought")
+	var capped := Farm.buy(cat, state, "plots")
+	host.expect(not bool(capped.ok), "buying maxed again changes nothing")
+	host.expect(Farm.level(state, "plots") == 2, "maxed level stays")
+
+	var speed := Farm.new_game(cat)
+	speed.brains = 5.0
+	host.expect_near(Farm.grow_duration(cat, speed, "spud_a"), 10.0, "base grow duration")
+	host.expect(bool(Farm.buy(cat, speed, "speed").ok), "speed upgrade buys")
+	host.expect_near(Farm.grow_duration(cat, speed, "spud_a"), 5.0, "speed upgrade halves grow time")
+	Farm.advance(cat, speed, 5.0)
+	host.expect(Farm.is_ready(cat, speed, 0), "faster plot is ready on the new timer")
+
+	var rich := Farm.new_game(cat)
+	rich.coins = 8.0
+	rich.brains = 100.0
+	Farm.buy(cat, rich, "yield")
+	Farm.buy(cat, rich, "gray")
+	Farm.advance(cat, rich, 10.0)
+	var paid := Farm.collect_plot(cat, rich, 0)
+	host.expect_near(float(paid.brains), 6.0, "flat brains are multiplied by yield")
+	host.expect_near(float(paid.coins), 2.0, "yield doubles coin payout")
+
+
+static func _test_offline_cap(host) -> void:
+	var cat: Catalog = host.fixture()
+	var state := Farm.new_game(cat)
+	var report := Farm.apply_offline(cat, state, 250.0)
+	host.expect(bool(report.capped), "offline time above the cap is marked capped")
+	host.expect_near(float(report.applied_seconds), 100.0, "offline apply stops at the cap")
+	host.expect(int(report.cycles) == 30, "capped offline completes the capped cycles")
+	host.expect_near(float(report.brains), 40.0, "capped offline brains")
+	host.expect_near(float(report.coins), 90.0, "capped offline coins")
+	host.expect_near(state.brains, 40.0, "offline brains land in the wallet")
+	var longer := Farm.new_game(cat)
+	longer.brains = 4.0
+	Farm.buy(cat, longer, "nap")
+	host.expect_near(Farm.offline_cap(cat, longer), 150.0, "nap upgrade raises the cap")
+	var raised := Farm.apply_offline(cat, longer, 1000.0)
+	host.expect_near(float(raised.applied_seconds), 150.0, "raised cap is what gets applied")
+
+
+static func _test_resume_is_stable(host) -> void:
+	var cat: Catalog = host.fixture()
+	var state := Farm.new_game(cat)
+	state.saved_at = 1000
+	var first := Farm.resume(cat, state, 1030)
+	host.expect(int(first.cycles) > 0, "resume banks the gap")
+	var brains := state.brains
+	var coins := state.coins
+	var second := Farm.resume(cat, state, 1030)
+	host.expect(int(second.cycles) == 0, "resume at the same timestamp banks nothing")
+	host.expect_near(state.brains, brains, "second resume keeps brains")
+	host.expect_near(state.coins, coins, "second resume keeps coins")
+	host.expect(state.saved_at == 1030, "resume stamps the timestamp it applied")
+
+
+static func _test_save_round_trip(host) -> void:
+	var cat: Catalog = host.fixture()
+	var state := Farm.new_game(cat)
+	state.brains = 12.5
+	state.coins = 3.0
+	state.saved_at = 50
+	state.upgrade_levels["plots"] = 1
+	Farm._ensure_plots(cat, state)
+	state.plots[0].elapsed = 4.25
+	var path := "/tmp/spudpocalypse-test-save.json"
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(path + ".bak")
+	DirAccess.remove_absolute(path + ".tmp")
+	host.expect(SaveGame.write(state, path), "save writes")
+	host.expect(FileAccess.file_exists(path), "save file exists")
+	host.expect(not FileAccess.file_exists(path + ".tmp"), "temp save is not left behind")
+	var loaded := SaveGame.load_or_new(cat, path)
+	host.expect_near(loaded.brains, 12.5, "load keeps brains")
+	host.expect_near(loaded.coins, 3.0, "load keeps coins")
+	host.expect(loaded.saved_at == 50, "load keeps timestamp")
+	host.expect(Farm.level(loaded, "plots") == 1, "load keeps upgrade level")
+	host.expect_near(float(loaded.plots[0].elapsed), 4.25, "load keeps plot progress")
+	loaded.brains = 99.0
+	host.expect(SaveGame.write(loaded, path), "second save writes")
+	var again := SaveGame.load_or_new(cat, path)
+	host.expect_near(again.brains, 99.0, "second save replaces the first")
+	host.expect_near(again.coins, 3.0, "second save keeps coins")
+	var junk := {"version": 99, "brains": 5}
+	var rejected = Farm.from_dict(cat, junk)
+	host.expect(rejected == null, "unknown save version is rejected")
+	DirAccess.remove_absolute(path)
+
+
+static func _test_bad_catalog(host) -> void:
+	var rules := {
+		"starting_plots": 1,
+		"max_plots": 2,
+		"base_offline_seconds": 10.0,
+		"autosave_seconds": 15.0,
+		"starting_brains": 0.0,
+		"starting_coins": 0.0,
+		"plot_crop_pattern": ["spud_a"],
+	}
+	var crops: Array = [
+		{"id": "spud_a", "name": "A", "grow_seconds": 10.0, "brains": 1.0, "coins": 1.0},
+	]
+	var bad: Array = [
+		{"id": "nope", "name": "Nope", "description": "", "currency": "coins", "base_cost": 1.0, "cost_growth": 1.5, "max_level": 0, "effect": "battle_damage", "per_level": 1.0},
+	]
+	var cat := Catalog.from_parts(rules, crops, bad, [], [], [], [], [])
+	host.expect(cat.error.begins_with("unknown effect"), "unknown effect is rejected")
+	var dup_crops: Array = crops.duplicate(true)
+	dup_crops.append({"id": "spud_a", "name": "A2", "grow_seconds": 4.0, "brains": 1.0, "coins": 1.0})
+	var dup := Catalog.from_parts(rules, dup_crops, [
+		{"id": "ok", "name": "Ok", "description": "", "currency": "coins", "base_cost": 1.0, "cost_growth": 1.5, "max_level": 0, "effect": "coin_flat", "per_level": 1.0},
+	], [], [], [], [], [])
+	host.expect(dup.error.begins_with("duplicate crop"), "duplicate crop id is rejected")
+
+
+static func _test_shipped_catalog(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	host.expect(cat.error == "", "shipped catalog loads: " + cat.error)
+	if cat.error != "":
+		return
+	host.expect(cat.crop_order.size() >= 3, "at least 3 crops")
+	host.expect(cat.upgrade_order.size() >= 6, "at least 6 upgrades")
+	host.expect(cat.buildings.size() >= 4, "buildings catalog is present")
+	host.expect(cat.towns.size() >= 1, "towns catalog is present")
+	host.expect(cat.zombie_types.size() >= 3, "zombie types catalog is present")
+	var state := Farm.new_game(cat)
+	host.expect(state.plots.size() == int(cat.rules.starting_plots), "shipped new game matches starting plots")
+	host.expect(GameTitle.NAME == "Spudle", "title constant")
+
+
+static func _test_format_shop(host) -> void:
+	host.expect(BigNumber.format_shop(12.5) == "13", "shop short rounds under 1K")
+	host.expect(BigNumber.format_shop(438050000000000.0) == "438T", "shop short drops decimals at T")
+	host.expect(BigNumber.format_shop(1630000000000000.0) == "2Qa", "shop short rounds suffix roll")
+	host.expect(BigNumber.format_shop(1500.0) == "2K", "shop short rounds thousands")
+	host.expect(BigNumber.format(12.5) == "12.5", "wallet short keeps one decimal")
+	host.expect(BigNumber.format_shop(1500.0, "scientific") == "2e3", "shop scientific integer mantissa")
+	host.expect(BigNumber.format_shop(12.5, "scientific") == "13", "shop scientific under 1K is whole")
+	host.expect(BigNumber.format_shop(1500000.0, "engineering") == "2e6", "shop engineering integer mantissa")
+	host.expect(BigNumber.format_shop(100000.0, "engineering") == "100e3", "shop engineering 100e3 mantissa")
+	host.expect(BigNumber.format_shop(12000.0, "engineering") == "12e3", "shop engineering 12e3 mantissa")
+	host.expect(BigNumber.format_shop(999500.0, "engineering") == "1e6", "shop engineering 1000-roll to next exponent")
+
+
+static func _test_number_modes(host) -> void:
+	host.expect(BigNumber.format(1500.0, "scientific") == "1.50e3", "scientific thousands")
+	host.expect(BigNumber.format(1500000.0, "engineering") == "1.50e6", "engineering millions")
+	host.expect(BigNumber.format(12.5, "scientific") == "1.25e1", "scientific small")
+	host.expect(BigNumber.format(0.0, "scientific") == "0", "scientific zero")
+	host.expect(BigNumber.format(-1500.0, "scientific") == "-1.50e3", "scientific negative")
+	host.expect(BigNumber.format(1500.0) == "1.50K", "default format stays short")
+
+
+
+static func _test_upgrade_batch(host) -> void:
+	var cat: Catalog = host.fixture()
+	var state := Farm.new_game(cat)
+	state.brains = 1e9
+	var single := Farm.cost(cat, state, "speed")
+	host.expect(single > 0.0, "batch fixture has a speed price")
+	var quote5 := Farm.quote_batch(cat, state, "speed", 5, false)
+	host.expect(int(quote5.quantity) == 5, "a 5x quote buys five levels")
+	var sim_cost := 0.0
+	var sim := state.clone()
+	for _i in 5:
+		var price := Farm.cost(cat, sim, "speed")
+		sim_cost += price
+		sim.brains -= price
+		sim.upgrade_levels["speed"] = Farm.level(sim, "speed") + 1
+	host.expect_near(float(quote5.total_cost), sim_cost, "batch quote sums the cost curve")
+	var poor := Farm.new_game(cat)
+	var bumped := poor.clone()
+	bumped.upgrade_levels["speed"] = 1
+	var second := Farm.cost(cat, bumped, "speed")
+	poor.brains = single + second - 0.01
+	var partial := Farm.quote_batch(cat, poor, "speed", 5, false)
+	host.expect(int(partial.quantity) == 1, "batch stops when funds run out")
+	poor = Farm.new_game(cat)
+	poor.brains = single + second + 0.01
+	partial = Farm.quote_batch(cat, poor, "speed", 5, false)
+	host.expect(int(partial.quantity) == 2, "batch buys two when two are affordable")
+	var bought := Farm.buy_batch(cat, poor, "speed", 5, false)
+	host.expect(int(bought.quantity) == 2, "batch buy matches the partial quote")
+	var maxed := Farm.new_game(cat)
+	maxed.coins = 1e12
+	var cap: Dictionary = cat.upgrades["plots"]
+	var cap_lv := int(cap.max_level)
+	var max_q := Farm.quote_batch(cat, maxed, "plots", 0, true)
+	host.expect(int(max_q.quantity) == cap_lv, "max buys through the level cap")
+	var max_buyer := Farm.new_game(cat)
+	max_buyer.brains = 1e12
+	var max_quote := Farm.quote_batch(cat, max_buyer, "speed", 0, true)
+	var max_qty := int(max_quote.quantity)
+	host.expect(max_qty > 5, "max quote returns many levels")
+	var brains_before := max_buyer.brains
+	var lv_before := Farm.level(max_buyer, "speed")
+	var max_purchase := Farm.buy_batch(cat, max_buyer, "speed", max_qty, false)
+	host.expect(int(max_purchase.quantity) == max_qty, "buy uses the max quote quantity exactly")
+	host.expect(Farm.level(max_buyer, "speed") == lv_before + max_qty, "max purchase applies every quoted level")
+
+
+static func _test_batch_max_quote_matches_mode(host) -> void:
+	var cat: Catalog = host.fixture()
+	var state := Farm.new_game(cat)
+	state.brains = 1e9
+	var five := Farm.quote_batch(cat, state, "speed", 5, false)
+	var maxed := Farm.quote_batch(cat, state, "speed", 0, true)
+	host.expect(int(maxed.quantity) > int(five.quantity), "max mode quotes more than 5x")
+	var requote := Farm.quote_batch(cat, state, "speed", 0, true)
+	host.expect(int(requote.quantity) == int(maxed.quantity), "shell max path requotes the same qty")
+	var bought := Farm.buy_batch(cat, state, "speed", int(maxed.quantity), false)
+	host.expect(int(bought.quantity) == int(maxed.quantity), "purchase buys the full max quote")
+
+
+static func _test_grow_batch_preview(host) -> void:
+	var cat: Catalog = Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	state.brains = 1e12
+	var one := UpgradeConfirm.effect_delta(cat, state, "faster_rot")
+	var five := UpgradeConfirm.effect_delta_batch(cat, state, "faster_rot", 5)
+	host.expect(one != five, "batch preview differs from one level")
+	host.expect(five.contains("→"), "batch preview shows an arrow delta")
+
+
+static func _test_rarity_no_economy_bonus(host) -> void:
+	var cat: Catalog = Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	if not cat.crops.has("shambler_russet") or not cat.crops.has("red_rot"):
+		return
+	var common := Farm.grow_duration(cat, state, "shambler_russet")
+	var uncommon := Farm.grow_duration(cat, state, "red_rot")
+	var pay_a: Dictionary = Farm.payout(cat, state, "shambler_russet")
+	var pay_b: Dictionary = Farm.payout(cat, state, "red_rot")
+	host.expect_near(common, float(cat.crops.shambler_russet.grow_seconds), "common grow ignores rarity")
+	host.expect_near(uncommon, float(cat.crops.red_rot.grow_seconds), "uncommon grow ignores rarity")
+	host.expect(float(cat.crops.shambler_russet.brains) != float(cat.crops.red_rot.brains) or str(cat.crops.shambler_russet.rarity) != str(cat.crops.red_rot.rarity), "fixture crops differ by design")
+	host.expect_near(float(pay_a.brains), float(cat.crops.shambler_russet.brains), "common pay uses crop brains only")
+	host.expect_near(float(pay_b.brains), float(cat.crops.red_rot.brains), "uncommon pay uses crop brains only")
+
+
+static func _test_harvest_one_per_worker(host) -> void:
+	var cat: Catalog = Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
+	state.crew["harvest"] = {"shambler_russet": 2}
+	for i in Farm.plot_count(cat, state):
+		var plot: Dictionary = state.plots[i]
+		plot.elapsed = Farm.grow_duration(cat, state, str(plot.crop_id))
+	var n := Workers.live_scoop(cat, state)
+	host.expect(n <= 2, "live scoop harvests at most one plot per worker")
+	host.expect(n == 2, "two workers scoop two ripe plots in one tick")
+
+
+static func run_all(host) -> void:
+	_test_format(host)
+	_test_format_shop(host)
+	_test_growth_and_collect(host)
+	_test_costs_and_effects(host)
+	_test_offline_cap(host)
+	_test_resume_is_stable(host)
+	_test_save_round_trip(host)
+	_test_bad_catalog(host)
+	_test_shipped_catalog(host)
+	_test_number_modes(host)
+	_test_upgrade_batch(host)
+	_test_batch_max_quote_matches_mode(host)
+	_test_grow_batch_preview(host)
+	_test_rarity_no_economy_bonus(host)
+	_test_harvest_one_per_worker(host)

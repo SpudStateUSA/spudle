@@ -13,8 +13,8 @@ static func shop(catalog: Catalog, state: FarmState, id: String, tooltips: bool,
 	var offer := Offer.new()
 	var upgrade: Dictionary = catalog.upgrades[id]
 	offer.title = "%s  lv %d" % [str(upgrade.name), Farm.level(state, id)]
-	offer.body = str(upgrade.description)
-	offer.tip = offer.body if tooltips else ""
+	offer.body = UpgradeCopy.line(upgrade)
+	offer.tip = ""
 	var price := Farm.cost(catalog, state, id)
 	if price < 0.0:
 		offer.button = "Maxed"
@@ -23,9 +23,6 @@ static func shop(catalog: Catalog, state: FarmState, id: String, tooltips: bool,
 	var currency := str(upgrade.currency)
 	offer.button = "Buy  %s %s" % [BigNumber.format(price, mode), currency]
 	offer.disabled = not Farm.can_buy(catalog, state, id)
-	var have := state.brains if currency == "brains" else state.coins
-	if have + 0.0001 < price:
-		offer.body += " Short %s %s." % [BigNumber.format(price - have, mode), currency]
 	return offer
 
 
@@ -34,14 +31,12 @@ static func rebirth(catalog: Catalog, state: FarmState, id: String, tooltips: bo
 	var row: Dictionary = catalog.rebirth[id]
 	offer.title = "%s  lv %d" % [str(row.name), Rebirth.level(state, id)]
 	offer.body = str(row.description)
-	offer.tip = offer.body if tooltips else ""
+	offer.tip = ""
 	var price := Rebirth.cost(catalog, state, id)
 	if price < 0:
 		offer.button = "Maxed"
 		offer.disabled = true
 		return offer
-	offer.button = "Spend %d eyes" % price
+	offer.button = "Spend 1 eye" if price == 1 else "Spend %d eyes" % price
 	offer.disabled = not Rebirth.can_buy(catalog, state, id)
-	if state.eyes < price:
-		offer.body += " Short %d eyes." % (price - state.eyes)
 	return offer
