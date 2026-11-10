@@ -1,7 +1,7 @@
 extends RefCounted
 class_name UpgradeInfo
 
-const EXAMPLE_CROP := "shambler_russet"
+const EXAMPLE_CROP := "plain_potato"
 
 
 static func shop(catalog: Catalog, state: FarmState, upgrade: Dictionary) -> String:
@@ -154,10 +154,19 @@ static func _row_amount(effect: String, per: float, level: int) -> String:
 
 
 static func _example(catalog: Catalog) -> Dictionary:
+	var pattern: Array = []
+	if typeof(catalog.rules) == TYPE_DICTIONARY and catalog.rules.has("plot_crop_pattern"):
+		pattern = catalog.rules.plot_crop_pattern
+	for raw_id in pattern:
+		var crop_id := str(raw_id)
+		if catalog.crops.has(crop_id):
+			var crop: Dictionary = catalog.crops[crop_id].duplicate(true)
+			crop["id"] = crop_id
+			return crop
 	if catalog.crops.has(EXAMPLE_CROP):
-		var crop: Dictionary = catalog.crops[EXAMPLE_CROP].duplicate(true)
-		crop["id"] = EXAMPLE_CROP
-		return crop
+		var fallback: Dictionary = catalog.crops[EXAMPLE_CROP].duplicate(true)
+		fallback["id"] = EXAMPLE_CROP
+		return fallback
 	if catalog.crop_order.is_empty():
 		return {}
 	var id := str(catalog.crop_order[0])

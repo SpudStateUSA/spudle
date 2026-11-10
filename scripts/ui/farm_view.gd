@@ -1076,7 +1076,7 @@ func _style_nav() -> void:
 	var collection := find_child("CollectionButton", true, false) as Button
 	var lab := find_child("LabButton", true, false) as Button
 	var rebirth := find_child("RebirthButton", true, false) as Button
-	var rebirth_locked := catalog == null or state == null or not Rebirth.preview(catalog, state) >= 1
+	var rebirth_locked := catalog == null or state == null or Rebirth.nav_soft_lock(catalog, state)
 	_style_nav_button(collection, "collection", "Spuds you have unlocked.")
 	_style_nav_button(lab, "lab", "Breed a new crop.")
 	var rebirth_tip := "Start over and keep a few bonuses."
@@ -1116,8 +1116,7 @@ func _nav_signature(_ready: bool) -> String:
 	for system in ["collection", "lab", "rebirth"]:
 		parts.append("1" if Tutorial.nav_unlocked(state, system) else "0")
 		parts.append("1" if Tutorial.badge_due(state, system) else "0")
-	var rebirth_open := Rebirth.preview(catalog, state) >= 1
-	parts.append("1" if rebirth_open else "0")
+	parts.append("1" if not Rebirth.nav_soft_lock(catalog, state) else "0")
 	parts.append(Tutorial.fresh_tip(state))
 	return "|".join(parts)
 
@@ -1218,7 +1217,7 @@ func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> 
 	var nav_ok := Tutorial.nav_unlocked(state, system)
 	var soft_lock := false
 	if system == "rebirth":
-		soft_lock = Rebirth.preview(catalog, state) < 1
+		soft_lock = Rebirth.nav_soft_lock(catalog, state)
 	# M7: keep nav slots on-screen; lock with muted fill + tooltip until the tutorial unlocks.
 	button.visible = true
 	if not nav_ok:

@@ -963,6 +963,110 @@ static func _test_export_shipped_layering(host) -> void:
 	host.expect(not game_title.contains("CaptureUtil"), "game_title does not reference CaptureUtil")
 
 
+const _PT9_RETIRED_DISPLAY_NAMES: PackedStringArray = ["Shambler Russet"]
+const _PT9_PLAYER_FACE_ROOTS: PackedStringArray = [
+	"res://scripts/ui",
+	"res://scripts/tutorial",
+	"res://scenes",
+]
+
+
+static func _pt9_player_facing_files() -> PackedStringArray:
+	var files := PackedStringArray()
+	for root in _PT9_PLAYER_FACE_ROOTS:
+		var stack: Array = [root]
+		while not stack.is_empty():
+			var here: String = str(stack.pop_back())
+			var dir := DirAccess.open(here)
+			if dir == null:
+				continue
+			dir.list_dir_begin()
+			var name := dir.get_next()
+			while name != "":
+				if name == "." or name == "..":
+					name = dir.get_next()
+					continue
+				var full := here.path_join(name)
+				if dir.current_is_dir():
+					stack.append(full)
+				elif name.ends_with(".gd") or name.ends_with(".tscn"):
+					files.append(full)
+				name = dir.get_next()
+			dir.list_dir_end()
+	return files
+
+
+static func _test_pt9_5_roster_names(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	host.expect(not cat.upgrade_order.is_empty(), "PT9-5 upgrade catalog loads")
+	var sample_id := "faster_rot"
+	host.expect(cat.upgrades.has(sample_id), "PT9-5 faster_rot exists for grow copy")
+	var shop_text := UpgradeInfo.shop(cat, state, cat.upgrades[sample_id])
+	host.expect(shop_text.contains("Potato"), "PT9-5 shop upgrade example uses roster Potato")
+	host.expect(not shop_text.contains("Shambler Russet"), "PT9-5 shop upgrade example omits retired starter name")
+	for path in _pt9_player_facing_files():
+		var text := FileAccess.get_file_as_string(path)
+		for banned in _PT9_RETIRED_DISPLAY_NAMES:
+			host.expect(not text.contains(banned), "PT9-5 player-facing file omits retired name %s in %s" % [banned, path])
+
+
+static func _test_pt9_6_rebirth_tab_after_rebirth(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var lived := Farm.new_game(cat)
+	Tutorial.finish(lived)
+	lived.run_brains = 20000.0
+	var rebirth := Rebirth.perform(cat, lived)
+	host.expect(bool(rebirth.ok), "PT9-6 case 1 perform rebirth banks an eye")
+	var view := FarmView.new()
+	host.root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1280, 720)
+	view.setup(cat, lived, GameSettings.defaults())
+	view.refresh()
+	var tab := view.find_child("RebirthButton", true, false) as Button
+	host.expect(tab != null and not tab.disabled, "PT9-6 case 1 rebirth tab is clickable after first rebirth")
+	host.expect(Rebirth.can_buy(cat, lived, "old_soil"), "PT9-6 case 1 rebirth spend works on old_soil")
+	view.queue_free()
+	var round := Farm.to_dict(lived)
+	var reloaded := Farm.from_dict(cat, round)
+	var view2 := FarmView.new()
+	host.root.add_child(view2)
+	view2.theme = ShellTheme.build(28)
+	view2.size = Vector2(1280, 720)
+	view2.setup(cat, reloaded, GameSettings.defaults())
+	view2.refresh()
+	var tab2 := view2.find_child("RebirthButton", true, false) as Button
+	host.expect(tab2 != null and not tab2.disabled, "PT9-6 case 2 rebirth tab stays reachable after save reload")
+	view2.queue_free()
+	var veteran := Farm.from_dict(cat, {
+		"version": Farm.SAVE_VERSION,
+		"tutorial_version": Tutorial.VERSION,
+		"tutorial_done": true,
+		"eyes": 2,
+		"rebirths": 0,
+		"run_brains": 0.0,
+		"brains": 1.0,
+		"coins": 1.0,
+		"plots": [{"crop_id": "plain_potato", "elapsed": 0.0}],
+		"unlocked": {"plain_potato": true},
+	})
+	host.expect(veteran != null and veteran.eyes == 2, "PT9-6 case 3 veteran save loads eyes")
+	var view3 := FarmView.new()
+	host.root.add_child(view3)
+	view3.theme = ShellTheme.build(28)
+	view3.size = Vector2(1280, 720)
+	view3.setup(cat, veteran, GameSettings.defaults())
+	view3.refresh()
+	var tab3 := view3.find_child("RebirthButton", true, false) as Button
+	host.expect(tab3 != null and not tab3.disabled, "PT9-6 case 3 rebirth tab reachable with eyes from old save")
+	view3.queue_free()
+
+
 static func _test_pt8_13_no_growth_bars(host) -> void:
 	var band := ShellLayout.name_box(28, "Shambler Russet")
 	var plot_scene := load("res://scenes/plot.tscn").instantiate() as PlotView
@@ -997,5 +1101,7 @@ static func run_all(host) -> void:
 	_test_crew_collection(host)
 	_test_pre_milestone_b_save(host)
 	_test_bottom_nav_kit(host)
+	_test_pt9_5_roster_names(host)
+	_test_pt9_6_rebirth_tab_after_rebirth(host)
 	_test_auto_harvest_milestone_b(host)
 	_test_export_shipped_layering(host)
