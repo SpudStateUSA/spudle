@@ -23,6 +23,7 @@ var _boot_modal = null
 var _pending_shop: FarmView = null
 var _pending_crew: CrewCard = null
 var _pending_collection: Array = []
+var _pending_lab: LabCard = null
 var _pending_battle: BattleView = null
 var _pending_rebirth: RebirthCard = null
 var _pending_plot: PlotView = null
@@ -141,6 +142,10 @@ func _process(delta: float) -> bool:
 		MetaTests._assert_pt10_collection_portraits(self, crew)
 		crew.queue_free()
 	_pending_collection.clear()
+	if _pending_lab != null:
+		MetaTests._assert_pt10_lab_frames(self, _pending_lab)
+		_pending_lab.queue_free()
+		_pending_lab = null
 	if _pending_battle != null:
 		_pending_battle.queue_free()
 		_pending_battle = null

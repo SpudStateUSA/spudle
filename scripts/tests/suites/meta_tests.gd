@@ -1655,6 +1655,13 @@ static func _test_pt10_collection_grid(host) -> void:
 		host.expect(shown != null and shown.text == "Potato", "PT10 discovered card reads Potato at %s" % str(window))
 		var chip := crew.find_child("RarityChip_plain_potato", true, false) as ColorRect
 		host.expect(chip != null and chip.color.is_equal_approx(RarityColors.color_for("common", false)), "PT10 rarity chip matches the common color at %s" % str(window))
+		host.expect(_rarity_word(crew, "plain_potato") == "Common", "PT10 rarity word is Common at %s" % str(window))
+		host.expect(_rarity_word(crew, "red_rot") == "Uncommon", "PT10 rarity word is Uncommon at %s" % str(window))
+		host.expect(_rarity_word(crew, "sweet_ghoul") == "Rare", "PT10 rarity word is Rare at %s" % str(window))
+		var locked_art := crew.find_child("Portrait_red_rot", true, false) as TextureRect
+		host.expect(_dark_silhouette(locked_art), "PT10 locked card is a dark silhouette without a face at %s" % str(window))
+		var potato := crew.find_child("Portrait_plain_potato", true, false) as TextureRect
+		host.expect(_real_potato_sprite(potato), "PT10 unlocked Potato uses the real brown sprite at %s" % str(window))
 		crew.set_meta("pt10_window", window)
 		host._pending_collection.append(crew)
 
@@ -1729,7 +1736,8 @@ static func _test_pt10_critic_r2(host) -> void:
 	if rebirth_btn != null and research != null and rebirth_btn.icon != null and research.icon != null:
 		host.expect(_same_tex(rebirth_btn.icon, research.icon), "PT10 rebirth lock matches the research lock")
 	view2.queue_free()
-	lab.queue_free()
+	lab.set_meta("pt10_window", Vector2(1920, 1080))
+	host._pending_lab = lab
 	var rebirth := RebirthCard.new()
 	host.root.add_child(rebirth)
 	rebirth.theme = ShellTheme.build(28)
@@ -1752,6 +1760,72 @@ static func _test_pt10_critic_r2(host) -> void:
 	rebirth.queue_free()
 
 
+static func _rarity_word(crew: Node, crop_id: String) -> String:
+	var word := crew.find_child("RarityWord_" + crop_id, true, false) as Label
+	if word == null:
+		return ""
+	return word.text
+
+
+static func _dark_silhouette(portrait: TextureRect) -> bool:
+	if portrait == null or portrait.texture == null:
+		return false
+	var image := portrait.texture.get_image()
+	if image == null:
+		return false
+	var dark := Color("3a2a1c")
+	var opaque := 0
+	for y in image.get_height():
+		for x in image.get_width():
+			var pixel := image.get_pixel(x, y)
+			if pixel.a < 0.5:
+				continue
+			opaque += 1
+			if pixel.r > 0.4 or absf(pixel.r - dark.r) > 0.08 or absf(pixel.g - dark.g) > 0.08 or absf(pixel.b - dark.b) > 0.08:
+				return false
+	return opaque > 80
+
+
+static func _real_potato_sprite(portrait: TextureRect) -> bool:
+	if portrait == null or portrait.texture == null:
+		return false
+	var path := str(portrait.texture.resource_path)
+	if not path.ends_with("potato_plain_potato.png"):
+		return false
+	var image := portrait.texture.get_image()
+	if image == null:
+		return false
+	var body := Color("ac6920")
+	for y in image.get_height():
+		for x in image.get_width():
+			var pixel := image.get_pixel(x, y)
+			if pixel.a < 0.9:
+				continue
+			if absf(pixel.r - body.r) <= 0.03 and absf(pixel.g - body.g) <= 0.03 and absf(pixel.b - body.b) <= 0.03:
+				return true
+	return false
+
+
+static func _assert_pt10_lab_frames(host, lab: LabCard) -> void:
+	var frames: Array[Control] = []
+	for node in lab.find_children("PortraitFrame_*", "Panel", true, false):
+		var frame := node as Control
+		if frame == null:
+			continue
+		var row := frame.get_parent() as Container
+		if row != null:
+			row.notification(Container.NOTIFICATION_SORT_CHILDREN)
+		frames.append(frame)
+	host.expect(frames.size() >= 2, "PT10 lab has a portrait frame on every row got %d" % frames.size())
+	var height := -1.0
+	for frame in frames:
+		host.expect(absf(frame.size.x - frame.size.y) <= 1.0, "PT10 lab portrait frame is square at 1920 got %s" % str(frame.size))
+		host.expect(absf(frame.size.x - float(RosterPortrait.FRAME_PX)) <= 2.0, "PT10 lab portrait frame stays about 96px at 1920 got %s" % str(frame.size))
+		if height < 0.0:
+			height = frame.size.y
+		host.expect(absf(frame.size.y - height) <= 1.0, "PT10 lab portrait frames share one height at 1920 got %s" % str(frame.size))
+
+
 static func _assert_pt10_collection_portraits(host, crew: CrewCard) -> void:
 	var window: Variant = crew.get_meta("pt10_window", Vector2.ZERO)
 	var card := crew.find_child("CrewCollectible_plain_potato", true, false) as Control
@@ -1769,6 +1843,15 @@ static func _assert_pt10_collection_portraits(host, crew: CrewCard) -> void:
 	var fraction := RosterPortrait.content_fraction(portrait.texture)
 	var fill := portrait.size.x / frame.size.x * fraction
 	host.expect(fill >= 0.65 and fill <= 0.8, "PT10 collection portrait fills about 70 percent of the frame at %s got %.2f" % [str(window), fill])
+	var name_h := -1.0
+	for node in crew.find_children("CollectibleName_*", "Label", true, false):
+		var title := node as Label
+		if title == null:
+			continue
+		if name_h < 0.0:
+			name_h = title.size.y
+		host.expect(absf(title.size.y - name_h) <= 1.0, "PT10 collection names share one height at %s got %s" % [str(window), str(title.size)])
+	host.expect(name_h >= float(ShellTheme.BODY_LG) * 2.0 - 1.0, "PT10 collection names reserve two lines at %s got %.0f" % [str(window), name_h])
 
 
 static func run_all(host) -> void:
