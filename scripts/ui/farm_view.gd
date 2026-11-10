@@ -93,6 +93,8 @@ var _flights := 0
 
 const COLS := 4
 var _shop_sig := ""
+var _nav_sig := ""
+var _scoop_button: Button
 var _plot_sig := -1
 var _hold_id := ""
 var _hold: Timer
@@ -114,6 +116,7 @@ func setup(next_catalog: Catalog, next_state: FarmState, next_settings: GameSett
 	settings = next_settings
 	# Capture resets call setup once per resolution. A second _build stacked IsoField,
 	# BottomBar, and a full-rect ColorRect over the plate (dark ground + ghost plots).
+	_nav_sig = ""
 	if not _ui_built:
 		_build()
 		_ui_built = true
@@ -1109,12 +1112,23 @@ func set_nav_selected(which: String) -> void:
 
 
 func _style_nav() -> void:
+	var ready := _any_ready()
+	var sig := _nav_signature(ready)
+	if sig == _nav_sig and _nav_sig != "":
+		if ready:
+			var cached := _scoop_button_cached()
+			if cached != null:
+				_pulse_scoop(cached)
+				return
+		else:
+			return
+	_nav_sig = sig
 	var scoop := find_child("ScoopButton", true, false) as Button
+	_scoop_button = scoop
 	var raid := find_child("RaidButton", true, false) as Button
 	var crew := find_child("CrewButton", true, false) as Button
 	var lab := find_child("LabButton", true, false) as Button
 	var rebirth := find_child("RebirthButton", true, false) as Button
-	var ready := _any_ready()
 	var covered := _crew_covers_plots()
 	var teaching_scoop := false
 	if state != null and not state.tutorial_done:
@@ -1153,11 +1167,51 @@ func _any_ready() -> bool:
 	return false
 
 
+func _nav_signature(ready: bool) -> String:
+	var parts := PackedStringArray()
+	parts.append("1" if ready else "0")
+	parts.append("1" if _crew_covers_plots() else "0")
+	var teaching := false
+	if state != null and not state.tutorial_done:
+		var step: Dictionary = Tutorial.current(state)
+		teaching = str(step.get("id", "")) == "scoop_all"
+	parts.append("1" if teaching else "0")
+	parts.append("1" if settings != null and settings.tooltips else "0")
+	parts.append(str(_font_px()))
+	if field != null:
+		parts.append("%.0f" % field.size.x)
+		parts.append("%.0f" % field.size.y)
+	parts.append("%.0f" % size.x)
+	parts.append("%.0f" % size.y)
+	if catalog == null or state == null:
+		return "|".join(parts)
+	for system in ["raid", "crew", "lab", "rebirth"]:
+		parts.append("1" if Tutorial.nav_unlocked(state, system) else "0")
+		parts.append("1" if Tutorial.badge_due(state, system) else "0")
+	var rebirth_open := Rebirth.preview(catalog, state) >= 1
+	parts.append("1" if rebirth_open else "0")
+	parts.append("1" if state.raid_wait > 0.0 else "0")
+	parts.append(Tutorial.fresh_tip(state))
+	return "|".join(parts)
+
+
+func _scoop_button_cached() -> Button:
+	if _scoop_button != null and is_instance_valid(_scoop_button):
+		return _scoop_button
+	_scoop_button = find_child("ScoopButton", true, false) as Button
+	return _scoop_button
+
+
 func _paint_scoop(button: Button, ready: bool) -> void:
 	if button == null:
 		return
 	ShellTheme.paint(button, "primary", "Scoop the ripe ones")
-	if not ready:
+	if ready:
+		_pulse_scoop(button)
+
+
+func _pulse_scoop(button: Button) -> void:
+	if button == null:
 		return
 	var wave := sin(float(Time.get_ticks_msec()) / 1000.0 * TAU) * 0.5 + 0.5
 	var glow := Color("ffe14d", 0.55 + 0.45 * wave)

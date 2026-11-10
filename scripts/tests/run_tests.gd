@@ -118,6 +118,7 @@ func _process(delta: float) -> bool:
 	_assert_pt8_farm_cover()
 	_assert_tutorial_scrim_seam()
 	_assert_raid_walk_home_nav()
+	_assert_idle_nav_keeps_stylebox()
 	_assert_raid_walk_home_reload()
 	_assert_raid_walk_home_tutorial_raid_step()
 	_assert_raid_walk_home_results_ready()
@@ -1266,6 +1267,47 @@ func _assert_pt8_farm_cover() -> void:
 		expect(is_equal_approx(bg.size.x, field.size.x + 12.0), "pt8 plate width covers field at %s" % str(window))
 		expect(is_equal_approx(bg.size.y, field.size.y + 12.0), "pt8 plate height covers field at %s got %s" % [str(window), str(bg.size)])
 		view.queue_free()
+
+
+func _assert_idle_nav_keeps_stylebox() -> void:
+	var shipped := Catalog.load_dir("res://data")
+	expect(shipped.error == "", "idle nav catalog loads")
+	if shipped.error != "":
+		return
+	var farm := Farm.new_game(shipped)
+	Tutorial.finish(farm)
+	var view := FarmView.new()
+	root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1920, 1080)
+	view.setup(shipped, farm, GameSettings.defaults())
+	var scoop := view.find_child("ScoopButton", true, false) as Button
+	var raid := view.find_child("RaidButton", true, false) as Button
+	expect(scoop != null and raid != null, "scoop and raid nav exist")
+	if scoop == null or raid == null:
+		view.queue_free()
+		return
+	view.refresh()
+	var scoop_box := scoop.get_theme_stylebox("normal")
+	var raid_box := raid.get_theme_stylebox("normal")
+	view.refresh()
+	expect(scoop.get_theme_stylebox("normal") == scoop_box, "idle refresh keeps the scoop stylebox")
+	expect(raid.get_theme_stylebox("normal") == raid_box, "idle refresh keeps the raid stylebox")
+	var plot: Dictionary = farm.plots[0]
+	plot.elapsed = Farm.grow_duration(shipped, farm, str(plot.crop_id))
+	view.refresh()
+	var ready_box := scoop.get_theme_stylebox("normal") as StyleBoxFlat
+	expect(ready_box != null and ready_box.border_color.r > 0.5, "a ripe plot turns the scoop border gold")
+	view.refresh()
+	expect(scoop.get_theme_stylebox("normal") == ready_box, "ripe refresh keeps the scoop stylebox")
+	farm.raid_wait = 8.25
+	view.refresh()
+	var walk_box := raid.get_theme_stylebox("normal")
+	view.refresh()
+	expect(raid.get_theme_stylebox("normal") == walk_box, "walk-home refresh keeps the raid stylebox")
+	var raid_nav := raid as RaidNavButton
+	expect(raid_nav != null and raid_nav.walk_home_locked, "walk-home lock still applies when the nav style is cached")
+	view.queue_free()
 
 
 func _assert_raid_walk_home_nav() -> void:

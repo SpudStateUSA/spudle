@@ -1,0 +1,112 @@
+===== PLAYING HEADLESS 5 x 600 =====
+BENCH_HOST utc=2026-11-10T00:17:58Z nproc=4
+ 00:17:58 up 16 min,  0 user,  load average: 0.51, 0.31, 0.15
+BENCH_CMD mode=playing surface=headless runs=5 frames=600 warmup=180 godot=4.7.stable.official.5b4e0cb0f
+BENCH_RUN mode=playing surface=headless run=1 exit=0 log_errors=0 log=/tmp/spud-bench-playing-headless-1.log
+BENCH_FRAME mode=playing surface=headless frames=600 entered=1 tutorial_done=1 sim_hold=0 plots=4 save_changed=0 wallet=Brains 0    Coins 0    Eyes 0
+BENCH_FRAME wall_us median=16666.0 min=10374.0 p95=16852.0 max=22799.0 mean=16665.9 over_20ms=3
+BENCH_FRAME script_us median=3889.0 min=3322.0 p95=6022.0 max=13288.0 mean=4231.4
+BENCH_FRAME memory_static start=61855515 end=61855515 delta=0 objects start=2824 end=2824 delta=0 nodes start=327 end=327 delta=0 orphans start=0 end=0 delta=0
+BENCH_FRAME max_fps=60 low_processor=true
+BENCH_RUN mode=playing surface=headless run=2 exit=0 log_errors=0 log=/tmp/spud-bench-playing-headless-2.log
+BENCH_FRAME mode=playing surface=headless frames=600 entered=1 tutorial_done=1 sim_hold=0 plots=4 save_changed=0 wallet=Brains 0    Coins 0    Eyes 0
+BENCH_FRAME wall_us median=16666.0 min=9628.0 p95=16822.0 max=19771.0 mean=16666.0 over_20ms=0
+BENCH_FRAME script_us median=4314.0 min=3530.0 p95=6528.0 max=19538.0 mean=4811.6
+BENCH_FRAME memory_static start=61855515 end=61855515 delta=0 objects start=2824 end=2824 delta=0 nodes start=327 end=327 delta=0 orphans start=0 end=0 delta=0
+BENCH_FRAME max_fps=60 low_processor=true
+BENCH_RUN mode=playing surface=headless run=3 exit=0 log_errors=0 log=/tmp/spud-bench-playing-headless-3.log
+BENCH_FRAME mode=playing surface=headless frames=600 entered=1 tutorial_done=1 sim_hold=0 plots=4 save_changed=0 wallet=Brains 0    Coins 0    Eyes 0
+BENCH_FRAME wall_us median=16665.0 min=16147.0 p95=16823.0 max=17168.0 mean=16666.0 over_20ms=0
+BENCH_FRAME script_us median=3892.0 min=3361.0 p95=5337.0 max=8948.0 mean=4102.8
+BENCH_FRAME memory_static start=61855515 end=61855515 delta=0 objects start=2824 end=2824 delta=0 nodes start=327 end=327 delta=0 orphans start=0 end=0 delta=0
+BENCH_FRAME max_fps=60 low_processor=true
+BENCH_RUN mode=playing surface=headless run=4 exit=0 log_errors=0 log=/tmp/spud-bench-playing-headless-4.log
+BENCH_FRAME mode=playing surface=headless frames=600 entered=1 tutorial_done=1 sim_hold=0 plots=4 save_changed=0 wallet=Brains 0    Coins 0    Eyes 0
+BENCH_FRAME wall_us median=16665.0 min=16306.0 p95=16807.0 max=17084.0 mean=16665.9 over_20ms=0
+BENCH_FRAME script_us median=3745.0 min=3291.0 p95=5506.0 max=8836.0 mean=4008.1
+BENCH_FRAME memory_static start=61855515 end=61855515 delta=0 objects start=2824 end=2824 delta=0 nodes start=327 end=327 delta=0 orphans start=0 end=0 delta=0
+BENCH_FRAME max_fps=60 low_processor=true
+BENCH_RUN mode=playing surface=headless run=5 exit=0 log_errors=0 log=/tmp/spud-bench-playing-headless-5.log
+BENCH_FRAME mode=playing surface=headless frames=600 entered=1 tutorial_done=1 sim_hold=0 plots=4 save_changed=0 wallet=Brains 0    Coins 0    Eyes 0
+BENCH_FRAME wall_us median=16665.0 min=16211.0 p95=16820.0 max=17116.0 mean=16666.0 over_20ms=0
+BENCH_FRAME script_us median=4008.0 min=3378.0 p95=5428.0 max=8043.0 mean=4193.4
+BENCH_FRAME memory_static start=61855515 end=61855515 delta=0 objects start=2824 end=2824 delta=0 nodes start=327 end=327 delta=0 orphans start=0 end=0 delta=0
+BENCH_FRAME max_fps=60 low_processor=true
+===== WORK HEADLESS 5 x 300 =====
+BENCH_HOST utc=2026-11-10T00:19:07Z nproc=4
+ 00:19:07 up 17 min,  0 user,  load average: 0.38, 0.32, 0.17
+BENCH_CMD mode=work surface=headless runs=5 frames=300 warmup=180 godot=4.7.stable.official.5b4e0cb0f
+BENCH_RUN mode=work surface=headless run=1 exit=0 log_errors=0 log=/tmp/spud-bench-work-headless-1.log
+BENCH_FRAME mode=work surface=headless frames=300 entered=1 tutorial_done=1 sim_hold=0 plots=4 save_changed=0 wallet=Brains 0    Coins 0    Eyes 0
+BENCH_FRAME wall_us median=6899.0 min=6610.0 p95=7062.0 max=7209.0 mean=6899.8 over_20ms=0
+BENCH_FRAME script_us median=3717.0 min=3341.0 p95=5441.0 max=5832.0 mean=3952.7
+BENCH_FRAME memory_static start=61850703 end=61850703 delta=0 objects start=2824 end=2824 delta=0 nodes start=327 end=327 delta=0 orphans start=0 end=0 delta=0
+BENCH_FRAME max_fps=0 low_processor=false
+BENCH_RUN mode=work surface=headless run=2 exit=0 log_errors=0 log=/tmp/spud-bench-work-headless-2.log
+BENCH_FRAME mode=work surface=headless frames=300 entered=1 tutorial_done=1 sim_hold=0 plots=4 save_changed=0 wallet=Brains 0    Coins 0    Eyes 0
+BENCH_FRAME wall_us median=6902.0 min=5157.0 p95=7074.0 max=8054.0 mean=6899.9 over_20ms=0
+BENCH_FRAME script_us median=3662.0 min=3131.0 p95=6025.0 max=7923.0 mean=4089.1
+BENCH_FRAME memory_static start=61850703 end=61850703 delta=0 objects start=2824 end=2824 delta=0 nodes start=327 end=327 delta=0 orphans start=0 end=0 delta=0
+BENCH_FRAME max_fps=0 low_processor=false
+BENCH_RUN mode=work surface=headless run=3 exit=0 log_errors=0 log=/tmp/spud-bench-work-headless-3.log
+BENCH_FRAME mode=work surface=headless frames=300 entered=1 tutorial_done=1 sim_hold=0 plots=4 save_changed=0 wallet=Brains 0    Coins 0    Eyes 0
+BENCH_FRAME wall_us median=6898.0 min=6441.0 p95=7077.0 max=7166.0 mean=6900.6 over_20ms=0
+BENCH_FRAME script_us median=3671.0 min=3279.0 p95=5143.0 max=5714.0 mean=3836.9
+BENCH_FRAME memory_static start=61850703 end=61850703 delta=0 objects start=2824 end=2824 delta=0 nodes start=327 end=327 delta=0 orphans start=0 end=0 delta=0
+BENCH_FRAME max_fps=0 low_processor=false
+BENCH_RUN mode=work surface=headless run=4 exit=0 log_errors=0 log=/tmp/spud-bench-work-headless-4.log
+BENCH_FRAME mode=work surface=headless frames=300 entered=1 tutorial_done=1 sim_hold=0 plots=4 save_changed=0 wallet=Brains 0    Coins 0    Eyes 0
+BENCH_FRAME wall_us median=6898.0 min=6489.0 p95=7070.0 max=7200.0 mean=6900.1 over_20ms=0
+BENCH_FRAME script_us median=3667.0 min=3330.0 p95=4007.0 max=5256.0 mean=3689.2
+BENCH_FRAME memory_static start=61850703 end=61850703 delta=0 objects start=2824 end=2824 delta=0 nodes start=327 end=327 delta=0 orphans start=0 end=0 delta=0
+BENCH_FRAME max_fps=0 low_processor=false
+BENCH_RUN mode=work surface=headless run=5 exit=0 log_errors=0 log=/tmp/spud-bench-work-headless-5.log
+BENCH_FRAME mode=work surface=headless frames=300 entered=1 tutorial_done=1 sim_hold=0 plots=4 save_changed=0 wallet=Brains 0    Coins 0    Eyes 0
+BENCH_FRAME wall_us median=6905.0 min=5970.0 p95=7043.0 max=7848.0 mean=6899.9 over_20ms=0
+BENCH_FRAME script_us median=3624.0 min=3275.0 p95=4605.0 max=5795.0 mean=3739.5
+BENCH_FRAME memory_static start=61850703 end=61850703 delta=0 objects start=2824 end=2824 delta=0 nodes start=327 end=327 delta=0 orphans start=0 end=0 delta=0
+BENCH_FRAME max_fps=0 low_processor=false
+===== EMPTY_WORK HEADLESS 3 x 120 =====
+BENCH_HOST utc=2026-11-10T00:19:38Z nproc=4
+ 00:19:38 up 18 min,  0 user,  load average: 0.28, 0.30, 0.17
+BENCH_CMD mode=empty_work surface=headless runs=3 frames=120 warmup=180 godot=4.7.stable.official.5b4e0cb0f
+BENCH_RUN mode=empty_work surface=headless run=1 exit=0 log_errors=0 log=/tmp/spud-bench-empty_work-headless-1.log
+BENCH_FRAME mode=empty_work surface=headless frames=120 entered=0 tutorial_done=0 sim_hold=0 plots=0 save_changed=0 wallet=
+BENCH_FRAME wall_us median=6904.0 min=6619.0 p95=7016.0 max=7129.0 mean=6900.2 over_20ms=0
+BENCH_FRAME script_us median=11.0 min=3.0 p95=15.0 max=82.0 mean=12.0
+BENCH_FRAME memory_static start=26280830 end=26280830 delta=0 objects start=1494 end=1494 delta=0 nodes start=2 end=2 delta=0 orphans start=0 end=0 delta=0
+BENCH_FRAME max_fps=0 low_processor=false
+BENCH_RUN mode=empty_work surface=headless run=2 exit=0 log_errors=0 log=/tmp/spud-bench-empty_work-headless-2.log
+BENCH_FRAME mode=empty_work surface=headless frames=120 entered=0 tutorial_done=0 sim_hold=0 plots=0 save_changed=0 wallet=
+BENCH_FRAME wall_us median=6901.0 min=6529.0 p95=7075.0 max=7285.0 mean=6900.8 over_20ms=0
+BENCH_FRAME script_us median=11.0 min=2.0 p95=13.0 max=53.0 mean=11.1
+BENCH_FRAME memory_static start=26280830 end=26280830 delta=0 objects start=1494 end=1494 delta=0 nodes start=2 end=2 delta=0 orphans start=0 end=0 delta=0
+BENCH_FRAME max_fps=0 low_processor=false
+BENCH_RUN mode=empty_work surface=headless run=3 exit=0 log_errors=0 log=/tmp/spud-bench-empty_work-headless-3.log
+BENCH_FRAME mode=empty_work surface=headless frames=120 entered=0 tutorial_done=0 sim_hold=0 plots=0 save_changed=0 wallet=
+BENCH_FRAME wall_us median=6900.0 min=6562.0 p95=7083.0 max=7188.0 mean=6900.9 over_20ms=0
+BENCH_FRAME script_us median=11.0 min=8.0 p95=15.0 max=18.0 mean=11.4
+BENCH_FRAME memory_static start=26280830 end=26280830 delta=0 objects start=1494 end=1494 delta=0 nodes start=2 end=2 delta=0 orphans start=0 end=0 delta=0
+BENCH_FRAME max_fps=0 low_processor=false
+===== WORK WINDOWED 3 x 120 =====
+BENCH_HOST utc=2026-11-10T00:19:51Z nproc=4
+ 00:19:51 up 18 min,  0 user,  load average: 0.22, 0.29, 0.16
+BENCH_CMD mode=work surface=windowed runs=3 frames=120 warmup=180 godot=4.7.stable.official.5b4e0cb0f
+BENCH_RUN mode=work surface=windowed run=1 exit=0 log_errors=0 log=/tmp/spud-bench-work-windowed-1.log
+BENCH_FRAME mode=work surface=windowed frames=120 entered=1 tutorial_done=1 sim_hold=0 plots=4 save_changed=0 wallet=Brains 0    Coins 0    Eyes 0
+BENCH_FRAME wall_us median=14048.0 min=12267.0 p95=15916.0 max=17057.0 mean=14122.7 over_20ms=0
+BENCH_FRAME script_us median=3589.0 min=3338.0 p95=3858.0 max=4132.0 mean=3592.7
+BENCH_FRAME memory_static start=48638724 end=48638724 delta=0 objects start=2753 end=2753 delta=0 nodes start=327 end=327 delta=0 orphans start=0 end=0 delta=0
+BENCH_FRAME max_fps=0 low_processor=false
+BENCH_RUN mode=work surface=windowed run=2 exit=0 log_errors=0 log=/tmp/spud-bench-work-windowed-2.log
+BENCH_FRAME mode=work surface=windowed frames=120 entered=1 tutorial_done=1 sim_hold=0 plots=4 save_changed=0 wallet=Brains 0    Coins 0    Eyes 0
+BENCH_FRAME wall_us median=13832.0 min=12311.0 p95=15841.0 max=16605.0 mean=14004.6 over_20ms=0
+BENCH_FRAME script_us median=3673.0 min=3309.0 p95=3973.0 max=4197.0 mean=3671.0
+BENCH_FRAME memory_static start=48638724 end=48638724 delta=0 objects start=2753 end=2753 delta=0 nodes start=327 end=327 delta=0 orphans start=0 end=0 delta=0
+BENCH_FRAME max_fps=0 low_processor=false
+BENCH_RUN mode=work surface=windowed run=3 exit=0 log_errors=0 log=/tmp/spud-bench-work-windowed-3.log
+BENCH_FRAME mode=work surface=windowed frames=120 entered=1 tutorial_done=1 sim_hold=0 plots=4 save_changed=0 wallet=Brains 0    Coins 0    Eyes 0
+BENCH_FRAME wall_us median=14119.0 min=12606.0 p95=16061.0 max=16700.0 mean=14290.4 over_20ms=0
+BENCH_FRAME script_us median=3734.0 min=3314.0 p95=4438.0 max=6095.0 mean=3809.1
+BENCH_FRAME memory_static start=48638724 end=48638724 delta=0 objects start=2753 end=2753 delta=0 nodes start=327 end=327 delta=0 orphans start=0 end=0 delta=0
+BENCH_FRAME max_fps=0 low_processor=false
