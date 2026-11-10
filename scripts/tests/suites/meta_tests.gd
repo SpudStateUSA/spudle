@@ -1042,8 +1042,17 @@ static func _test_windows_icon_not_godot_default(host) -> void:
 	var expected := FileAccess.get_file_as_string(AppIcon.WINDOWS_ICO_SHA256).strip_edges()
 	host.expect(digest.length() == 64, "PT9-9 windows ico sha256 computed")
 	host.expect(digest == expected, "PT9-9 windows ico sha256 matches sidecar")
+	host.expect(digest == AppIcon.APPROVED_ICO_SHA256, "PT9-9 windows ico sha256 matches approved face bytes")
 	host.expect(digest != AppIcon.RETIRED_V3_SKY_ICO_SHA256, "PT9-9 windows ico is not v3 sky stand-in")
-	host.expect(not digest.is_empty(), "PT9-9 windows ico sha256 is not empty")
+	host.expect(digest != AppIcon.STANDIN_ICO_SHA256, "PT9-9 windows ico is not generated stand-in")
+	host.expect(
+		AppIcon.sha256_file(AppIcon.MASTER_PNG) == AppIcon.APPROVED_MASTER_SHA256,
+		"PT9-9 master png sha256 matches approved face bytes"
+	)
+	host.expect(
+		AppIcon.sha256_file(AppIcon.ICON_512_PNG) == AppIcon.APPROVED_512_SHA256,
+		"PT9-9 512 png sha256 matches approved face bytes"
+	)
 	var tree := DirAccess.open("res://icon/branding")
 	host.expect(tree == null, "PT9-9 retired icon/branding folder removed")
 
