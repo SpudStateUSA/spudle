@@ -50,6 +50,8 @@ jobs:
           test "$REF" = "$EXE"
           python3 scripts/tools/extract_exe_icon_hash.py assets/branding/spudle-icon.ico --raw | tee /tmp/ico-raw.sha
           test "$(cat assets/branding/spudle-icon.ico.sha256)" = "$(cat /tmp/ico-raw.sha)"
+          python3 scripts/tools/extract_exe_icon_hash.py assets/branding/spudle-icon.ico --has-size 24
+          python3 scripts/tools/extract_exe_icon_hash.py build/Spudle.exe --has-size 24
 
       - name: Export Linux and fail on ERROR
         run: |

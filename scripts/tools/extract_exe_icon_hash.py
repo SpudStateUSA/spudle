@@ -109,15 +109,73 @@ def ico_bytes_hash(path: Path) -> str:
     return _sha256_bytes(path.read_bytes())
 
 
+def ico_frame_sizes(path: Path) -> list[int]:
+    data = path.read_bytes()
+    if len(data) < 6:
+        return []
+    count = struct.unpack_from("<HHH", data, 0)[2]
+    sizes: list[int] = []
+    for i in range(count):
+        at = 6 + i * 16
+        if at >= len(data):
+            break
+        raw = data[at]
+        sizes.append(256 if raw == 0 else raw)
+    return sizes
+
+
+def _pe_group_sizes(exe: Path) -> list[int]:
+    if pefile is None:
+        return []
+    pe = pefile.PE(str(exe), fast_load=True)
+    pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_RESOURCE"]])
+    if not hasattr(pe, "DIRECTORY_ENTRY_RESOURCE"):
+        return []
+    sizes: list[int] = []
+    for type_entry in pe.DIRECTORY_ENTRY_RESOURCE.entries:
+        # RT_GROUP_ICON
+        if type_entry.struct.Id != 14:
+            continue
+        for id_entry in type_entry.directory.entries:
+            for res_entry in id_entry.directory.entries:
+                offset = res_entry.data.struct.OffsetToData
+                size = res_entry.data.struct.Size
+                data = pe.get_data(offset, size)
+                if len(data) < 6:
+                    continue
+                count = struct.unpack_from("<HHH", data, 0)[2]
+                for i in range(count):
+                    at = 6 + i * 14
+                    if at >= len(data):
+                        break
+                    raw = data[at]
+                    sizes.append(256 if raw == 0 else raw)
+    return sizes
+
+
+def icon_frame_sizes(path: Path) -> list[int]:
+    if path.suffix.lower() == ".exe":
+        return _pe_group_sizes(path)
+    return ico_frame_sizes(path)
+
+
 def main() -> int:
     if len(sys.argv) < 2:
-        print("usage: extract_exe_icon_hash.py <file.ico|Spudle.exe> [--raw]", file=sys.stderr)
+        print("usage: extract_exe_icon_hash.py <file.ico|Spudle.exe> [--raw|--has-size N]", file=sys.stderr)
         return 2
     path = Path(sys.argv[1])
-    raw = len(sys.argv) > 2 and sys.argv[2] == "--raw"
     if not path.is_file():
         print(f"missing {path}", file=sys.stderr)
         return 2
+    if len(sys.argv) > 3 and sys.argv[2] == "--has-size":
+        want = int(sys.argv[3])
+        sizes = icon_frame_sizes(path)
+        if want not in sizes:
+            print(f"missing {want}px frame in {path}: {sizes}", file=sys.stderr)
+            return 1
+        print(want)
+        return 0
+    raw = len(sys.argv) > 2 and sys.argv[2] == "--raw"
     if raw and path.suffix.lower() == ".ico":
         print(ico_bytes_hash(path))
     else:

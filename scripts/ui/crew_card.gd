@@ -3,6 +3,7 @@ class_name CrewCard
 
 const CrewInfo = preload("res://scripts/ui/crew_info.gd")
 const TooltipWrap = preload("res://scripts/ui/tooltip_wrap.gd")
+const RosterPortrait = preload("res://scripts/ui/roster_portrait.gd")
 
 signal closed
 signal changed
@@ -13,6 +14,7 @@ var settings: GameSettings
 var _card: Panel
 var _list: VBoxContainer
 var _collection: VBoxContainer
+var _grid: GridContainer
 var _title: Label
 var _info_panel: InfoPanel
 
@@ -44,6 +46,7 @@ func _build() -> void:
 	dim.mouse_filter = MOUSE_FILTER_STOP
 	add_child(dim)
 	_card = Panel.new()
+	_card.name = "CrewCardPanel"
 	_card.set_anchors_preset(PRESET_CENTER)
 	_card.offset_left = -460
 	_card.offset_top = -320
@@ -72,8 +75,10 @@ func _build() -> void:
 	header_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(header_gap)
 	var scroll := ScrollContainer.new()
+	scroll.name = "CrewScroll"
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	scroll.size_flags_horizontal = SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	column.add_child(scroll)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -117,6 +122,27 @@ func _fit_card() -> void:
 	_card.offset_top = -box.y * 0.5
 	_card.offset_bottom = box.y * 0.5
 	_card.custom_minimum_size = box
+	layout_collection()
+
+
+func layout_collection() -> void:
+	if _grid == null:
+		return
+	var font_px := get_theme_default_font_size()
+	if font_px < 1:
+		font_px = 28
+	var inner := ShellLayout.big_card(font_px).x - 56.0
+	var card_w := 196.0
+	var gap := 12.0
+	var cols := maxi(1, int((inner + gap) / (card_w + gap)))
+	_grid.columns = cols
+	_grid.add_theme_constant_override("h_separation", int(gap))
+	_grid.add_theme_constant_override("v_separation", int(gap))
+	for child in _grid.get_children():
+		var card := child as Control
+		if card == null:
+			continue
+		card.custom_minimum_size.x = card_w
 
 
 func _fill_collection() -> void:
@@ -125,6 +151,7 @@ func _fill_collection() -> void:
 	var rarity_note := Label.new()
 	rarity_note.name = "CrewCollectionRarityNote"
 	rarity_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rarity_note.clip_text = false
 	rarity_note.text = CrewInfo.collection_rarity_blurb()
 	ShellTheme.style_body(rarity_note, ShellTheme.BODY_SM, false, Color("b3a18c"))
 	_collection.add_child(rarity_note)
@@ -132,27 +159,56 @@ func _fill_collection() -> void:
 	if rows.is_empty():
 		var empty := Label.new()
 		empty.theme_type_variation = "LockLine"
-		empty.text = "Unlocked spuds appear here as you breed or find them."
+		empty.text = "Spuds appear here as you breed or find them."
 		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_collection.add_child(empty)
 		return
+	_grid = GridContainer.new()
+	_grid.name = "CrewCollectionGrid"
+	_grid.size_flags_horizontal = SIZE_EXPAND_FILL
+	_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_collection.add_child(_grid)
+	var colorblind := settings != null and settings.colorblind
 	for row in rows:
 		if typeof(row) != TYPE_DICTIONARY:
 			continue
 		var entry: Dictionary = row
-		var line := Label.new()
-		line.name = "CrewCollectionRow"
-		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		var status := "unlocked" if bool(entry.get("unlocked", false)) else "locked"
-		line.text = "%s (%s) — %s" % [
-			str(entry.name),
-			str(entry.rarity).capitalize(),
-			status,
-		]
-		ShellTheme.style_body(line, ShellTheme.BODY_SM, false, ShellTheme.INK)
-		if settings != null and settings.tooltips:
-			line.tooltip_text = str(entry.help)
-			TooltipWrap.bind(line)
+		var crop_id := str(entry.get("id", ""))
+		var unlocked := bool(entry.get("unlocked", false))
+		var card := VBoxContainer.new()
+		card.name = "CrewCollectible_" + crop_id
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.clip_contents = false
+		card.add_theme_constant_override("separation", 8)
+		var tex: Texture2D = null
+		if unlocked:
+			tex = RosterPortrait.texture(catalog, crop_id)
+		elif ResourceLoader.exists(RosterPortrait.SILHOUETTE_PATH):
+			tex = load(RosterPortrait.SILHOUETTE_PATH) as Texture2D
+		RosterPortrait.mount_frame(card, tex, crop_id)
+		var name_row := HBoxContainer.new()
+		name_row.add_theme_constant_override("separation", 8)
+		name_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		card.add_child(name_row)
+		var chip := ColorRect.new()
+		chip.name = "RarityChip_" + crop_id
+		chip.custom_minimum_size = Vector2(18, 18)
+		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.color = RarityColors.color_for(str(entry.get("rarity", "common")), colorblind)
+		name_row.add_child(chip)
+		var title := Label.new()
+		title.name = "CollectibleName_" + crop_id
+		title.text = str(entry.get("shown", "???"))
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		title.clip_text = false
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ShellTheme.style_body(title, ShellTheme.BODY_LG, true, Color("f0e2c8"))
+		if settings != null and settings.tooltips and unlocked:
+			title.tooltip_text = str(entry.get("help", ""))
+			TooltipWrap.bind(title)
 		else:
-			line.tooltip_text = ""
-		_collection.add_child(line)
+			title.tooltip_text = ""
+		name_row.add_child(title)
+		_grid.add_child(card)
+	layout_collection()

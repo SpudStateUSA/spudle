@@ -28,7 +28,7 @@ static func job_help(job_id: String) -> String:
 
 
 static func collection_rarity_blurb() -> String:
-	return "Rarity is a label on collection finds and lab mutations only—no grow-time or harvest-pay bonus."
+	return "Rarity is cosmetic."
 
 
 static func crop_rarity_line(catalog: Catalog, crop_id: String) -> String:
@@ -68,11 +68,11 @@ static func collection_rows(catalog: Catalog, state: FarmState) -> Array:
 		var id := str(crop_id)
 		var crop: Dictionary = catalog.crops[id]
 		var unlocked := bool(state.unlocked.get(id, false))
-		if not unlocked:
-			continue
+		var roster_name := catalog.roster_name(id)
 		rows.append({
 			"id": id,
-			"name": catalog.roster_name(id),
+			"name": roster_name,
+			"shown": roster_name if unlocked else "???",
 			"rarity": str(crop.get("rarity", "common")),
 			"unlocked": unlocked,
 			"help": crop_rarity_line(catalog, id),

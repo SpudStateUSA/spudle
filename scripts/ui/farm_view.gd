@@ -1090,8 +1090,8 @@ func _paint_tab(button: Button, _which: String, muted: bool, icon: Texture2D, ic
 	button.disabled = muted and block_press
 	button.icon = null if muted else icon
 	button.expand_icon = button.icon != null
-	ShellTheme.paint(button, "nav", button.text, false)
-	if button.icon != null:
+	ShellTheme.paint(button, "nav", button.text, muted)
+	if icon != null and button.icon != null:
 		button.custom_minimum_size.x += 32.0
 	if icon_px > 0 and button.icon != null:
 		button.add_theme_constant_override("icon_max_width", icon_px)
@@ -1186,7 +1186,7 @@ func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> 
 	button.visible = true
 	if not nav_ok:
 		button.disabled = true
-		ShellTheme.paint(button, "nav", button.text, false)
+		ShellTheme.paint(button, "nav", button.text, true)
 		_mute_nav(button)
 		_tip(button, Tutorial.nav_lock_reason(catalog, state, system))
 		_mark_new(button, false)
