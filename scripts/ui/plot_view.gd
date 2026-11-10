@@ -24,7 +24,7 @@ var _focus_hint := false
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_FOCUS_ENTER:
-		_focus_hint = true
+		_focus_hint = not _pointer_over and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 		_sync_crop_name_visible()
 	elif what == NOTIFICATION_FOCUS_EXIT:
 		_focus_hint = false
@@ -86,7 +86,7 @@ func _ready() -> void:
 func _sync_crop_name_visible() -> void:
 	if crop_name == null:
 		return
-	crop_name.visible = _pointer_over or is_hovered() or has_focus() or _focus_hint or _press_down
+	crop_name.visible = _pointer_over or is_hovered() or _focus_hint or _press_down
 
 
 func set_phase(phase: float) -> void:
