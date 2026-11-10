@@ -31,6 +31,7 @@ static func resolve(catalog: Catalog, crop_id: String) -> Dictionary:
 
 
 const FILL_OF_FRAME := 0.70
+const FRAME_PX := 96
 
 
 static func content_fraction(tex: Texture2D) -> float:
@@ -61,7 +62,39 @@ static func fill_scale(tex: Texture2D) -> float:
 	var fraction := content_fraction(tex)
 	if fraction <= 0.05:
 		return 1.0
-	return clampf(FILL_OF_FRAME / fraction, 1.0, 2.4)
+	return clampf(FILL_OF_FRAME / fraction, FILL_OF_FRAME, 2.4)
+
+
+static func mount_frame(parent: Node, tex: Texture2D, node_id: String, px: int = FRAME_PX) -> Panel:
+	var frame := Panel.new()
+	frame.name = "PortraitFrame_" + node_id
+	frame.custom_minimum_size = Vector2(px, px)
+	frame.custom_maximum_size = Vector2(px, px)
+	frame.size = Vector2(px, px)
+	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	frame.clip_contents = true
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("1a120b")
+	box.border_color = Color("865a29")
+	box.set_border_width_all(3)
+	box.set_corner_radius_all(10)
+	frame.add_theme_stylebox_override("panel", box)
+	var portrait := TextureRect.new()
+	portrait.name = "Portrait_" + node_id
+	portrait.texture = tex
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var zoom := fill_scale(tex)
+	var drawn := float(px) * zoom
+	portrait.custom_minimum_size = Vector2(drawn, drawn)
+	portrait.size = Vector2(drawn, drawn)
+	portrait.position = Vector2((float(px) - drawn) * 0.5, (float(px) - drawn) * 0.5)
+	frame.add_child(portrait)
+	parent.add_child(frame)
+	return frame
 
 
 static func texture(catalog: Catalog, crop_id: String) -> Texture2D:

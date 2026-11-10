@@ -775,6 +775,32 @@ func pose_offline_welcome() -> void:
 	})
 
 
+func pose_away_minutes() -> void:
+	if state == null or away == null or away_body == null or away_card == null:
+		return
+	_hide_cards()
+	if menu != null:
+		menu.visible = false
+	if guide != null:
+		guide.hide_mark()
+	Tutorial.finish(state)
+	for system in Tutorial.SYSTEMS:
+		Tutorial.ack_badge(state, system)
+	if view != null:
+		view.refresh()
+	var format_name := "short" if settings == null else settings.number_format
+	away_body.text = away_body_text({
+		"applied_seconds": 480.0,
+		"capped": false,
+		"brains": 8.0,
+		"coins": 4.0,
+		"cycles": 4,
+	}, format_name)
+	away.visible = true
+	away.z_index = 85
+	_present_dialog(away_card)
+
+
 func _hide_cards() -> void:
 	if picker != null:
 		picker.visible = false
@@ -786,6 +812,8 @@ func _hide_cards() -> void:
 		rebirth_card.visible = false
 	if battle != null:
 		battle.visible = false
+	if away != null:
+		away.visible = false
 
 
 ## Spend-confirm modal for proof shots (icon + effect line; cost is in the effect string).

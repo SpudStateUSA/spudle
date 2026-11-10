@@ -65,6 +65,7 @@ func _build() -> void:
 	ShellTheme.style_panel_header(title)
 	column.add_child(title)
 	_gain = Label.new()
+	_gain.name = "RebirthGain"
 	_gain.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_gain.clip_text = false
 	ShellTheme.style_body(_gain, ShellTheme.BODY_SM, false, Color("f0e2c8"))
@@ -130,17 +131,21 @@ func _notification(what: int) -> void:
 		_sync_list_layout()
 
 
+func _life_line(eyes: int, gain: int, brains: float) -> String:
+	if gain < 1 and brains < 1.0:
+		return "Eyes %d." % eyes
+	if gain < 1:
+		return "Eyes %d. This life has not banked another eye." % eyes
+	return "Eyes %d. This life banks %d more." % [eyes, gain]
+
+
 func _fill() -> void:
 	if _list == null or catalog == null or state == null:
 		return
 	for child in _list.get_children():
 		child.queue_free()
 	var gain := Rebirth.preview(catalog, state)
-	_gain.text = "Eyes %d. This life would bank %d more. Brains counted %s." % [
-		state.eyes,
-		gain,
-		BigNumber.format(state.run_brains),
-	]
+	_gain.text = _life_line(state.eyes, gain, state.run_brains)
 	_do.disabled = gain < 1
 	ShellTheme.paint(_do, "primary", "Rebirth now", gain < 1)
 	_note.text = "The field, the crew, the lab, and the town wins reset. Eyes and these upgrades stay."

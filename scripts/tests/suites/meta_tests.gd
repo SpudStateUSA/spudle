@@ -6,6 +6,13 @@ const CrewInfo = preload("res://scripts/ui/crew_info.gd")
 const RosterPortrait = preload("res://scripts/ui/roster_portrait.gd")
 const ShellScript = preload("res://scripts/ui/shell.gd")
 
+const _V5B_ICO_SHA256 := "9e9966296812d1082e88b97b732179afa99e9fb7756f7cc616d575e212b2ab42"
+const _V5B_MASTER_SHA256 := "3d3f425de711a163b2a237a117fe6ff2da1129e0dcc29126fe272084be8947e4"
+const _V5B_512_SHA256 := "b46d50cb7d07bde8e1603b584a22d8137fbe6b9cae2d2bfca91a63635ddec584"
+const _FACE_CROP_ICO_SHA256 := "4492ee1e9002bd60b6b7a88406fcd45c466bb5961a9ae669f24ce17c5f70f6d2"
+const _FACE_CROP_MASTER_SHA256 := "9e4aecc79dbcdf52abac2f3ac5c48e14f3ec6e6d3856aaf8e54bcafcbb4fe274"
+const _FACE_CROP_512_SHA256 := "7bf0070842c59628850a208c7dbea070ef86192cdb7cab7410dafb3ad3da537c"
+
 static func _test_crew_and_lab(host) -> void:
 	var plain: Catalog = host.fixture()
 	host.expect(str(plain.crops["spud_a"].rarity) == "common", "omitted rarity defaults to common")
@@ -514,7 +521,7 @@ static func _test_critic_ui(host) -> void:
 	var blob := ""
 	for node in crew.find_children("*", "Label", true, false):
 		blob += (node as Label).text + "\n"
-	host.expect(blob.contains("no grow-time"), "collection shows rarity blurb in UI")
+	host.expect(blob.contains("Rarity is cosmetic."), "collection shows rarity blurb in UI")
 	host.expect(blob.contains("Potato"), "collection lists the starter potato")
 	host.expect(not blob.contains("pile "), "collection has no pile counts")
 	host.expect(not blob.contains("assigned"), "collection has no assignment counts")
@@ -770,12 +777,24 @@ static func _test_crew_collection(host) -> void:
 	host.expect(not bool(state.unlocked.get("shambler_russet", false)), "shambler is not a starter unlock")
 	host.expect(str(state.plots[0].crop_id) == "plain_potato", "new plots plant the starter")
 	var rows := CrewInfo.collection_rows(cat, state)
-	host.expect(rows.size() == 1, "collection lists unlocked spuds only")
-	var line: Dictionary = rows[0]
-	host.expect(str(line.id) == "plain_potato" and str(line.name) == "Potato", "collection shows Potato")
-	host.expect(bool(line.unlocked), "collection marks the starter unlocked")
-	host.expect(str(line.help).contains("Rarity"), "collection explains rarity effects")
-	host.expect(CrewInfo.collection_rarity_blurb().contains("no grow-time"), "collection blurb explains cosmetic rarity")
+	host.expect(rows.size() == cat.crop_order.size(), "collection lists every spud got %d" % rows.size())
+	var line: Dictionary = {}
+	var saw_hidden := false
+	for row in rows:
+		if typeof(row) != TYPE_DICTIONARY:
+			continue
+		var entry: Dictionary = row
+		if str(entry.get("id", "")) == "plain_potato":
+			line = entry
+		if str(entry.get("id", "")) == "shambler_russet":
+			saw_hidden = true
+			host.expect(str(entry.get("shown", "")) == "???", "undiscovered collection name is ???")
+	host.expect(str(line.get("id", "")) == "plain_potato" and str(line.get("name", "")) == "Potato", "collection shows Potato")
+	host.expect(bool(line.get("unlocked", false)), "collection marks the starter unlocked")
+	host.expect(str(line.get("shown", "")) == "Potato", "discovered collection name is Potato")
+	host.expect(saw_hidden, "collection includes a locked spud")
+	host.expect(str(line.get("help", "")).contains("Rarity"), "collection explains rarity effects")
+	host.expect(CrewInfo.collection_rarity_blurb() == "Rarity is cosmetic.", "collection blurb explains cosmetic rarity")
 
 
 static func _test_bottom_nav_kit(host) -> void:
@@ -1046,14 +1065,21 @@ static func _test_windows_icon_not_godot_default(host) -> void:
 	host.expect(digest == AppIcon.APPROVED_ICO_SHA256, "PT9-9 windows ico sha256 matches approved face bytes")
 	host.expect(digest != AppIcon.RETIRED_V3_SKY_ICO_SHA256, "PT9-9 windows ico is not v3 sky stand-in")
 	host.expect(digest != AppIcon.STANDIN_ICO_SHA256, "PT9-9 windows ico is not generated stand-in")
+	host.expect(digest == _V5B_ICO_SHA256, "PT10 v5b windows ico sha256")
+	host.expect(digest != _FACE_CROP_ICO_SHA256, "PT10 windows ico is not the retired face crop")
 	host.expect(
 		AppIcon.sha256_file(AppIcon.MASTER_PNG) == AppIcon.APPROVED_MASTER_SHA256,
 		"PT9-9 master png sha256 matches approved face bytes"
 	)
+	host.expect(AppIcon.sha256_file(AppIcon.MASTER_PNG) == _V5B_MASTER_SHA256, "PT10 v5b master png sha256")
+	host.expect(AppIcon.sha256_file(AppIcon.MASTER_PNG) != _FACE_CROP_MASTER_SHA256, "PT10 master png is not the retired face crop")
 	host.expect(
 		AppIcon.sha256_file(AppIcon.ICON_512_PNG) == AppIcon.APPROVED_512_SHA256,
 		"PT9-9 512 png sha256 matches approved face bytes"
 	)
+	host.expect(AppIcon.sha256_file(AppIcon.ICON_512_PNG) == _V5B_512_SHA256, "PT10 v5b 512 png sha256")
+	host.expect(AppIcon.sha256_file(AppIcon.ICON_512_PNG) != _FACE_CROP_512_SHA256, "PT10 512 png is not the retired face crop")
+	host.expect(_ico_widths(AppIcon.WINDOWS_ICO).has(24), "PT10 windows ico packs a 24px frame")
 	var tree := DirAccess.open("res://icon/branding")
 	host.expect(tree == null, "PT9-9 retired icon/branding folder removed")
 
@@ -1140,11 +1166,6 @@ static func _test_pt9_7_mutation_lab_roster(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "":
 		return
-	host.expect(LabCard.PURPOSE_HEADER != "", "PT9-7 lab purpose header is defined")
-	host.expect(
-		LabCard.PURPOSE_HEADER.to_lower().contains("collection") and LabCard.PURPOSE_HEADER.to_lower().contains("not"),
-		"PT9-7 lab purpose header explains collection-only unlocks"
-	)
 	for recipe_id in cat.mutation_order:
 		var id := str(recipe_id)
 		var row: Dictionary = RosterPortrait.resolve(cat, id)
@@ -1167,10 +1188,11 @@ static func _test_pt9_7_mutation_lab_roster(host) -> void:
 	state.coins = 500.0
 	state.unlocked["plain_potato"] = true
 	lab.open(cat, state, GameSettings.defaults())
-	var purpose := lab.find_child("LabPurposeHeader", true, false) as Label
-	host.expect(purpose != null, "PT9-7 lab purpose label exists")
-	if purpose != null:
-		host.expect(purpose.text == LabCard.PURPOSE_HEADER, "PT9-7 lab purpose label text")
+	host.expect(lab.find_child("LabPurposeHeader", true, false) == null, "PT10 lab drops the dev purpose line")
+	var aside := ""
+	for node in lab.find_children("*", "Label", true, false):
+		aside += (node as Label).text + "\n"
+	host.expect(not aside.contains("not stat upgrades"), "PT10 lab omits the shop-or-rebirth aside")
 	for recipe_id in cat.mutation_order:
 		var id := str(recipe_id)
 		var portrait := lab.find_child("Portrait_" + id, true, false) as TextureRect
@@ -1529,6 +1551,309 @@ static func _test_critic_visual_r1(host) -> void:
 	host.expect(true, "J10 apply_window_icon returns on a headless window")
 
 
+static func _ico_widths(path: String) -> PackedInt32Array:
+	var widths := PackedInt32Array()
+	var bytes := FileAccess.get_file_as_bytes(path)
+	if bytes.size() < 6:
+		return widths
+	var count := bytes.decode_u16(4)
+	for i in count:
+		var at := 6 + i * 16
+		if at >= bytes.size():
+			break
+		var raw := int(bytes[at])
+		widths.append(256 if raw == 0 else raw)
+	return widths
+
+
+static func _same_tex(a: Texture2D, b: Texture2D) -> bool:
+	if a == null or b == null:
+		return false
+	var left := a.get_image()
+	var right := b.get_image()
+	if left == null or right == null:
+		return false
+	if left.get_width() != right.get_width() or left.get_height() != right.get_height():
+		return false
+	for y in left.get_height():
+		for x in left.get_width():
+			if not left.get_pixel(x, y).is_equal_approx(right.get_pixel(x, y)):
+				return false
+	return true
+
+
+static func _rebirth_dev_copy(card: Node) -> bool:
+	for node in card.find_children("*", "Label", true, false):
+		var text := (node as Label).text
+		if text.find("bank 0") >= 0 or text.find("Brains counted") >= 0 or text.find("would bank") >= 0:
+			return true
+	return false
+
+
+static func _rebirth_has_eyes(card: Node) -> bool:
+	for node in card.find_children("*", "Label", true, false):
+		if (node as Label).text.begins_with("Eyes"):
+			return true
+	return false
+
+
+static func _test_pt10_collection_grid(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
+	for window in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]:
+		var crew := CrewCard.new()
+		host.root.add_child(crew)
+		crew.theme = ShellTheme.build(28)
+		crew.size = window
+		crew.open(cat, state, GameSettings.defaults())
+		if crew.has_method("layout_collection"):
+			crew.layout_collection()
+		var note := crew.find_child("CrewCollectionRarityNote", true, false) as Label
+		host.expect(note != null and note.text == "Rarity is cosmetic.", "PT10 collection note at %s" % str(window))
+		if note != null:
+			host.expect(note.get_theme_font_size("font_size") == ShellTheme.BODY_SM, "PT10 rarity note is 18px body at %s" % str(window))
+			host.expect(_body_face(note.get_theme_font("font")), "PT10 rarity note uses the body face at %s" % str(window))
+		var grid := crew.find_child("CrewCollectionGrid", true, false) as GridContainer
+		host.expect(grid != null, "PT10 collection is a grid at %s" % str(window))
+		var cards := 0
+		if grid != null:
+			var gap := float(grid.get_theme_constant("h_separation"))
+			var span := 0.0
+			for child in grid.get_children():
+				var card := child as Control
+				if card == null or not str(card.name).begins_with("CrewCollectible_"):
+					continue
+				cards += 1
+				span = maxf(span, card.custom_minimum_size.x)
+				host.expect(not card.clip_contents, "PT10 card does not clip at %s" % str(window))
+				var crop_id := str(card.name).trim_prefix("CrewCollectible_")
+				var title := card.find_child("CollectibleName_" + crop_id, true, false) as Label
+				host.expect(title != null and not title.clip_text, "PT10 name is not clipped at %s" % str(window))
+				if title != null:
+					host.expect(title.get_theme_font_size("font_size") == ShellTheme.BODY_LG, "PT10 name is 24px body at %s got %d" % [str(window), title.get_theme_font_size("font_size")])
+					host.expect(_body_face(title.get_theme_font("font")), "PT10 name uses the body face at %s" % str(window))
+				var frame := card.find_child("PortraitFrame_" + crop_id, true, false) as Panel
+				host.expect(frame != null, "PT10 portrait frame exists at %s" % str(window))
+			var inner := ShellLayout.big_card(28).x - 56.0
+			var width := float(grid.columns) * span + maxf(0.0, float(grid.columns - 1)) * gap
+			host.expect(grid.columns >= 2, "PT10 grid has at least two columns at %s got %d" % [str(window), grid.columns])
+			host.expect(width <= inner + 1.0, "PT10 grid fits the card at %s width %.0f inner %.0f" % [str(window), width, inner])
+			var box := ShellLayout.big_card(28)
+			host.expect(box.x <= window.x and box.y <= window.y, "PT10 collection card fits %s" % str(window))
+		host.expect(cards == cat.crop_order.size(), "PT10 one card per spud at %s got %d" % [str(window), cards])
+		var hidden := crew.find_child("CollectibleName_shambler_russet", true, false) as Label
+		host.expect(hidden != null and hidden.text == "???", "PT10 undiscovered card reads ??? at %s" % str(window))
+		var hidden_art := crew.find_child("Portrait_shambler_russet", true, false) as TextureRect
+		host.expect(
+			hidden_art != null and hidden_art.texture != null and str(hidden_art.texture.resource_path) == RosterPortrait.SILHOUETTE_PATH,
+			"PT10 undiscovered card uses the silhouette at %s" % str(window)
+		)
+		var shown := crew.find_child("CollectibleName_plain_potato", true, false) as Label
+		host.expect(shown != null and shown.text == "Potato", "PT10 discovered card reads Potato at %s" % str(window))
+		var chip := crew.find_child("RarityChip_plain_potato", true, false) as ColorRect
+		host.expect(chip != null and chip.color.is_equal_approx(RarityColors.color_for("common", false)), "PT10 rarity chip matches the common color at %s" % str(window))
+		host.expect(_rarity_word(crew, "plain_potato") == "Common", "PT10 rarity word is Common at %s" % str(window))
+		host.expect(_rarity_word(crew, "red_rot") == "Uncommon", "PT10 rarity word is Uncommon at %s" % str(window))
+		host.expect(_rarity_word(crew, "sweet_ghoul") == "Rare", "PT10 rarity word is Rare at %s" % str(window))
+		var locked_art := crew.find_child("Portrait_red_rot", true, false) as TextureRect
+		host.expect(_dark_silhouette(locked_art), "PT10 locked card is a dark silhouette without a face at %s" % str(window))
+		var potato := crew.find_child("Portrait_plain_potato", true, false) as TextureRect
+		host.expect(_real_potato_sprite(potato), "PT10 unlocked Potato uses the real brown sprite at %s" % str(window))
+		crew.set_meta("pt10_window", window)
+		host._pending_collection.append(crew)
+
+
+static func _test_pt10_critic_r2(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
+	state.unlocked["sleepy_russet"] = true
+	state.brains = 900.0
+	state.coins = 900.0
+	var lab := LabCard.new()
+	host.root.add_child(lab)
+	lab.theme = ShellTheme.build(28)
+	lab.size = Vector2(1920, 1080)
+	lab.open(cat, state, GameSettings.defaults())
+	var dirt: Label = null
+	for node in lab.find_children("*", "Label", true, false):
+		var label := node as Label
+		if label.text == "That spud is already in the dirt.":
+			dirt = label
+	host.expect(dirt != null, "PT10 dirt line is on the lab row")
+	if dirt != null:
+		var settings := dirt.label_settings
+		host.expect(settings != null and settings.font_size >= 16 and settings.font_size <= 18, "PT10 dirt line is 16 to 18px body got %s" % str(settings.font_size if settings != null else -1))
+		host.expect(settings != null and settings.outline_size == 0, "PT10 dirt line drops the display outline")
+		var font: Font = settings.font if settings != null else null
+		host.expect(_body_face(font), "PT10 dirt line uses the body face")
+	var frame := lab.find_child("PortraitFrame_sleepy_russet", true, false) as Panel
+	host.expect(frame != null, "PT10 lab portrait is a framed panel")
+	if frame != null:
+		var box := frame.get_theme_stylebox("panel") as StyleBoxFlat
+		host.expect(box != null and box.border_width_left >= 2, "PT10 lab portrait frame has a border")
+		host.expect(frame.custom_minimum_size.x > 48.0, "PT10 lab portrait frame is larger than a 48px circle")
+		var portrait := frame.find_child("Portrait_sleepy_russet", true, false) as TextureRect
+		if portrait != null and portrait.texture != null and frame.custom_minimum_size.x > 1.0:
+			var fraction := RosterPortrait.content_fraction(portrait.texture)
+			var zoom := portrait.custom_minimum_size.x / frame.custom_minimum_size.x
+			var fill := zoom * fraction
+			host.expect(fill >= 0.65 and fill <= 0.8, "PT10 lab portrait fills about 70 percent got %.2f" % fill)
+	var research := lab.find_child("Research_sleepy_russet", true, false) as Button
+	host.expect(research != null and research.icon != null, "PT10 locked research shows a lock glyph")
+	var fresh := Farm.new_game(cat)
+	var view := FarmView.new()
+	host.root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1920, 1080)
+	view.setup(cat, fresh, GameSettings.defaults())
+	view.refresh()
+	for nm in ["CollectionButton", "LabButton", "RebirthButton"]:
+		var btn := view.find_child(nm, true, false) as Button
+		host.expect(btn != null and btn.disabled and btn.icon != null, "PT10 locked %s shows the lock glyph" % nm)
+		if btn != null and research != null and btn.icon != null and research.icon != null:
+			host.expect(_same_tex(btn.icon, research.icon), "PT10 %s lock matches the research lock" % nm)
+	view.queue_free()
+	var lived := Farm.new_game(cat)
+	Tutorial.finish(lived)
+	var view2 := FarmView.new()
+	host.root.add_child(view2)
+	view2.theme = ShellTheme.build(28)
+	view2.size = Vector2(1920, 1080)
+	view2.setup(cat, lived, GameSettings.defaults())
+	view2.refresh()
+	var lab_btn := view2.find_child("LabButton", true, false) as Button
+	host.expect(lab_btn != null and lab_btn.disabled and lab_btn.icon != null, "PT10 lab stays locked with a glyph before rebirth")
+	if lab_btn != null and research != null and lab_btn.icon != null and research.icon != null:
+		host.expect(_same_tex(lab_btn.icon, research.icon), "PT10 lab lock matches the research lock")
+	var rebirth_btn := view2.find_child("RebirthButton", true, false) as Button
+	host.expect(rebirth_btn != null and rebirth_btn.disabled and rebirth_btn.icon != null, "PT10 rebirth soft lock shows the lock glyph")
+	if rebirth_btn != null and research != null and rebirth_btn.icon != null and research.icon != null:
+		host.expect(_same_tex(rebirth_btn.icon, research.icon), "PT10 rebirth lock matches the research lock")
+	view2.queue_free()
+	lab.set_meta("pt10_window", Vector2(1920, 1080))
+	host._pending_lab = lab
+	var rebirth := RebirthCard.new()
+	host.root.add_child(rebirth)
+	rebirth.theme = ShellTheme.build(28)
+	var zero := Farm.new_game(cat)
+	Tutorial.finish(zero)
+	rebirth.open(cat, zero, GameSettings.defaults())
+	host.expect(not _rebirth_dev_copy(rebirth), "PT10 a zero life hides the bank sentence")
+	host.expect(_rebirth_has_eyes(rebirth), "PT10 a zero life still shows eyes")
+	zero.run_brains = 100.0
+	rebirth.open(cat, zero, GameSettings.defaults())
+	host.expect(not _rebirth_dev_copy(rebirth), "PT10 a short life does not say bank 0")
+	zero.run_brains = 15000.0
+	rebirth.open(cat, zero, GameSettings.defaults())
+	host.expect(not _rebirth_dev_copy(rebirth), "PT10 a banked life drops the counted-brains line")
+	var banked := false
+	for node in rebirth.find_children("*", "Label", true, false):
+		if (node as Label).text.find("banks 1") >= 0:
+			banked = true
+	host.expect(banked, "PT10 a full life says it banks 1 more")
+	rebirth.queue_free()
+
+
+static func _rarity_word(crew: Node, crop_id: String) -> String:
+	var word := crew.find_child("RarityWord_" + crop_id, true, false) as Label
+	if word == null:
+		return ""
+	return word.text
+
+
+static func _dark_silhouette(portrait: TextureRect) -> bool:
+	if portrait == null or portrait.texture == null:
+		return false
+	var image := portrait.texture.get_image()
+	if image == null:
+		return false
+	var dark := Color("3a2a1c")
+	var opaque := 0
+	for y in image.get_height():
+		for x in image.get_width():
+			var pixel := image.get_pixel(x, y)
+			if pixel.a < 0.5:
+				continue
+			opaque += 1
+			if pixel.r > 0.4 or absf(pixel.r - dark.r) > 0.08 or absf(pixel.g - dark.g) > 0.08 or absf(pixel.b - dark.b) > 0.08:
+				return false
+	return opaque > 80
+
+
+static func _real_potato_sprite(portrait: TextureRect) -> bool:
+	if portrait == null or portrait.texture == null:
+		return false
+	var path := str(portrait.texture.resource_path)
+	if not path.ends_with("potato_plain_potato.png"):
+		return false
+	var image := portrait.texture.get_image()
+	if image == null:
+		return false
+	var body := Color("ac6920")
+	for y in image.get_height():
+		for x in image.get_width():
+			var pixel := image.get_pixel(x, y)
+			if pixel.a < 0.9:
+				continue
+			if absf(pixel.r - body.r) <= 0.03 and absf(pixel.g - body.g) <= 0.03 and absf(pixel.b - body.b) <= 0.03:
+				return true
+	return false
+
+
+static func _assert_pt10_lab_frames(host, lab: LabCard) -> void:
+	var frames: Array[Control] = []
+	for node in lab.find_children("PortraitFrame_*", "Panel", true, false):
+		var frame := node as Control
+		if frame == null:
+			continue
+		var row := frame.get_parent() as Container
+		if row != null:
+			row.notification(Container.NOTIFICATION_SORT_CHILDREN)
+		frames.append(frame)
+	host.expect(frames.size() >= 2, "PT10 lab has a portrait frame on every row got %d" % frames.size())
+	var height := -1.0
+	for frame in frames:
+		host.expect(absf(frame.size.x - frame.size.y) <= 1.0, "PT10 lab portrait frame is square at 1920 got %s" % str(frame.size))
+		host.expect(absf(frame.size.x - float(RosterPortrait.FRAME_PX)) <= 2.0, "PT10 lab portrait frame stays about 96px at 1920 got %s" % str(frame.size))
+		if height < 0.0:
+			height = frame.size.y
+		host.expect(absf(frame.size.y - height) <= 1.0, "PT10 lab portrait frames share one height at 1920 got %s" % str(frame.size))
+
+
+static func _assert_pt10_collection_portraits(host, crew: CrewCard) -> void:
+	var window: Variant = crew.get_meta("pt10_window", Vector2.ZERO)
+	var card := crew.find_child("CrewCollectible_plain_potato", true, false) as Control
+	var frame := crew.find_child("PortraitFrame_plain_potato", true, false) as Control
+	var portrait := crew.find_child("Portrait_plain_potato", true, false) as TextureRect
+	host.expect(card != null and frame != null and portrait != null, "PT10 collection portrait is on screen at %s" % str(window))
+	if card == null or frame == null or portrait == null or portrait.texture == null:
+		return
+	if card is Container:
+		(card as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
+	host.expect(absf(frame.size.x - frame.size.y) <= 1.0, "PT10 collection portrait frame is square at %s got %s" % [str(window), str(frame.size)])
+	host.expect(absf(frame.size.x - float(RosterPortrait.FRAME_PX)) <= 1.0, "PT10 collection portrait frame stays the lab size at %s got %s" % [str(window), str(frame.size)])
+	var center := (card.size.x - frame.size.x) * 0.5
+	host.expect(absf(frame.position.x - center) <= 1.5, "PT10 collection portrait frame is centered in the card at %s got %.1f want %.1f" % [str(window), frame.position.x, center])
+	var fraction := RosterPortrait.content_fraction(portrait.texture)
+	var fill := portrait.size.x / frame.size.x * fraction
+	host.expect(fill >= 0.65 and fill <= 0.8, "PT10 collection portrait fills about 70 percent of the frame at %s got %.2f" % [str(window), fill])
+	var name_h := -1.0
+	for node in crew.find_children("CollectibleName_*", "Label", true, false):
+		var title := node as Label
+		if title == null:
+			continue
+		if name_h < 0.0:
+			name_h = title.size.y
+		host.expect(absf(title.size.y - name_h) <= 1.0, "PT10 collection names share one height at %s got %s" % [str(window), str(title.size)])
+	host.expect(name_h >= float(ShellTheme.BODY_LG) * 2.0 - 1.0, "PT10 collection names reserve two lines at %s got %.0f" % [str(window), name_h])
+
+
 static func run_all(host) -> void:
 	_test_crew_and_lab(host)
 	_test_rebirth_and_regions(host)
@@ -1551,3 +1876,5 @@ static func run_all(host) -> void:
 	_test_critic_visual_r1(host)
 	_test_auto_harvest_milestone_b(host)
 	_test_export_shipped_layering(host)
+	_test_pt10_collection_grid(host)
+	_test_pt10_critic_r2(host)

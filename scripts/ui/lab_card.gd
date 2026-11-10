@@ -7,8 +7,7 @@ signal closed
 signal changed
 
 const LIST_FADE := 24.0
-const PORTRAIT_PX := 72
-const PURPOSE_HEADER := "Research here unlocks new potatoes for your collection—not stat upgrades from the farm shop or rebirth menu."
+const PORTRAIT_PX := 96
 
 var catalog: Catalog
 var state: FarmState
@@ -83,16 +82,6 @@ func _build() -> void:
 	header_gap.custom_minimum_size.y = 8
 	header_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(header_gap)
-	var purpose := Label.new()
-	purpose.name = "LabPurposeHeader"
-	purpose.text = PURPOSE_HEADER
-	purpose.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ShellTheme.style_body(purpose, ShellTheme.BODY_SM, false, Color("b3a18c"))
-	column.add_child(purpose)
-	var purpose_gap := Control.new()
-	purpose_gap.custom_minimum_size.y = 8
-	purpose_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(purpose_gap)
 	_note = Label.new()
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.add_theme_color_override("font_color", Color("b3a18c"))
@@ -150,22 +139,7 @@ func _fill() -> void:
 		var block := HBoxContainer.new()
 		block.custom_minimum_size.y = float(PORTRAIT_PX)
 		block.add_theme_constant_override("separation", 12)
-		var portrait_frame := Control.new()
-		portrait_frame.name = "PortraitFrame_" + row_id
-		portrait_frame.custom_minimum_size = Vector2(PORTRAIT_PX, PORTRAIT_PX)
-		portrait_frame.clip_contents = true
-		var portrait := TextureRect.new()
-		portrait.name = "Portrait_" + row_id
-		portrait.texture = RosterPortrait.texture(catalog, row_id)
-		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		var zoom := RosterPortrait.fill_scale(portrait.texture)
-		var drawn := float(PORTRAIT_PX) * zoom
-		portrait.custom_minimum_size = Vector2(drawn, drawn)
-		portrait.size = Vector2(drawn, drawn)
-		portrait.position = Vector2((float(PORTRAIT_PX) - drawn) * 0.5, (float(PORTRAIT_PX) - drawn) * 0.5)
-		portrait_frame.add_child(portrait)
-		block.add_child(portrait_frame)
+		RosterPortrait.mount_frame(block, RosterPortrait.texture(catalog, row_id), row_id, PORTRAIT_PX)
 		var text := VBoxContainer.new()
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		block.add_child(text)
@@ -210,11 +184,11 @@ func _fill() -> void:
 		var reason := Lab.block(catalog, state, str(recipe_id))
 		var lock := Label.new()
 		lock.name = "Block_" + str(recipe_id)
-		lock.theme_type_variation = "LockLine"
 		lock.text = reason
 		lock.visible = reason != ""
 		lock.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lock.clip_text = false
+		ShellTheme.style_body(lock, ShellTheme.BODY_SM, false, ShellTheme.LOCK)
 		text.add_child(lock)
 		var action := HBoxContainer.new()
 		action.alignment = BoxContainer.ALIGNMENT_END
@@ -246,10 +220,14 @@ func layout_lists() -> void:
 	if size.y > 200.0:
 		box.y = minf(box.y, size.y - 48.0)
 	var host_h := _list_host.size.y if _list_host != null else 0.0
+	# Host size can be the full book before the card assigns the viewport.
+	var allocated := host_h > 80.0 and host_h <= box.y + 1.0
 	var avail := maxf(float(PORTRAIT_PX), box.y - 220.0 - LIST_FADE)
-	if host_h > 80.0:
+	if allocated:
 		avail = maxf(float(PORTRAIT_PX), host_h - LIST_FADE)
 	var span := ShellLayout.snapped_row_span(heights, 10.0, avail)
+	if allocated:
+		span = minf(span, maxf(float(PORTRAIT_PX), host_h - LIST_FADE))
 	_scroll.custom_minimum_size.y = span
 	_scroll.size.y = span
 

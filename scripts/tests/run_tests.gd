@@ -22,6 +22,8 @@ var _play_started := false
 var _boot_modal = null
 var _pending_shop: FarmView = null
 var _pending_crew: CrewCard = null
+var _pending_collection: Array = []
+var _pending_lab: LabCard = null
 var _pending_battle: BattleView = null
 var _pending_rebirth: RebirthCard = null
 var _pending_plot: PlotView = null
@@ -136,6 +138,14 @@ func _process(delta: float) -> bool:
 		_assert_crew_layout(_pending_crew)
 		_pending_crew.queue_free()
 		_pending_crew = null
+	for crew in _pending_collection:
+		MetaTests._assert_pt10_collection_portraits(self, crew)
+		crew.queue_free()
+	_pending_collection.clear()
+	if _pending_lab != null:
+		MetaTests._assert_pt10_lab_frames(self, _pending_lab)
+		_pending_lab.queue_free()
+		_pending_lab = null
 	if _pending_battle != null:
 		_pending_battle.queue_free()
 		_pending_battle = null
@@ -828,8 +838,8 @@ func _assert_crew_layout(crew: CrewCard) -> void:
 			var live_w := header_font.get_string_size("Collection", HORIZONTAL_ALIGNMENT_LEFT, -1, header_px).x
 			var face_w := lilita.get_string_size("Collection", HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
 			expect(absf(live_w - face_w) <= 1.0, "collection header shapes as Lilita 28 got %s want %s" % [str(live_w), str(face_w)])
-	var row := crew.find_child("CrewCollectionRow", true, false) as Label
-	expect(row != null, "collection row label exists")
+	var row := crew.find_child("CrewCollectible_plain_potato", true, false) as Control
+	expect(row != null, "collection card exists")
 	expect(crew.find_child("CrewDuty", true, false) == null, "milestone B removes crew duty rows")
 	expect(crew.find_child("CrewCount", true, false) == null, "milestone B removes crew steppers")
 
