@@ -126,7 +126,7 @@ func _fill_collection() -> void:
 	rarity_note.name = "CrewCollectionRarityNote"
 	rarity_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rarity_note.text = CrewInfo.collection_rarity_blurb()
-	ShellTheme.style_body(rarity_note, 15, false, Color("b3a18c"))
+	ShellTheme.style_body(rarity_note, ShellTheme.BODY_SM, false, Color("b3a18c"))
 	_collection.add_child(rarity_note)
 	var rows: Array = CrewInfo.collection_rows(catalog, state)
 	if rows.is_empty():
@@ -149,7 +149,7 @@ func _fill_collection() -> void:
 			str(entry.rarity).capitalize(),
 			status,
 		]
-		ShellTheme.style_body(line, 16, false, ShellTheme.INK)
+		ShellTheme.style_body(line, ShellTheme.BODY_SM, false, ShellTheme.INK)
 		if settings != null and settings.tooltips:
 			line.tooltip_text = str(entry.help)
 			TooltipWrap.bind(line)

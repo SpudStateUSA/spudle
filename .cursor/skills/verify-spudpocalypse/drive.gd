@@ -656,11 +656,12 @@ func _prove_art() -> void:
 		die("TitleLogo is missing")
 	if not str(logo.texture.resource_path).ends_with("logo_title.png"):
 		die("TitleLogo is not the kit logo")
-	var pause_logo := main.find_child("PauseTitle", true, false) as TextureRect
-	if pause_logo == null or pause_logo.texture == null:
+	var pause_logo := main.find_child("PauseTitle", true, false) as Label
+	if pause_logo == null or pause_logo.text != "PAUSED":
 		die("PauseTitle is missing")
-	if not str(pause_logo.texture.resource_path).ends_with("pause_title.png"):
-		die("PauseTitle is not the kit pause title")
+	var pause_font := pause_logo.get_theme_font("font")
+	if pause_font == null or not str(pause_font.resource_path).ends_with("LilitaOne-Regular.ttf"):
+		die("PauseTitle is not the kit display face")
 	if main.theme == null:
 		die("shell has no Theme")
 	var variation := main.theme.default_font as FontVariation
