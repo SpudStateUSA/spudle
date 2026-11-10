@@ -279,7 +279,11 @@ static func back(state: FarmState) -> void:
 
 
 static func skip_allowed(state: FarmState) -> bool:
-	return state != null and state.tutorial_replay and active(state)
+	if state == null or not active(state):
+		return false
+	if state.tutorial_mini != "":
+		return state.tutorial_replay
+	return true
 
 
 static func skip(state: FarmState) -> bool:
