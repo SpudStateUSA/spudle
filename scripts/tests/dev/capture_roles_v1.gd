@@ -23,6 +23,8 @@ func _init() -> void:
 		_plan.append({"size": size, "name": "lab-full-%s" % tag, "kind": "lab_full"})
 		_plan.append({"size": size, "name": "farm-fresh-%s" % tag, "kind": "farm_fresh"})
 		_plan.append({"size": size, "name": "farm-roles-%s" % tag, "kind": "farm_roles"})
+		if size.x == 1280:
+			_plan.append({"size": size, "name": "found-specs-%s" % tag, "kind": "found"})
 	_plan.append({"size": Vector2i.ZERO, "name": "lineup-ingame-scale", "kind": "lineup"})
 
 
@@ -61,6 +63,13 @@ func _process(_delta: float) -> bool:
 				scroll.scroll_vertical = 0
 		elif str(posed.kind) == "collection_bottom":
 			_scroll_to("tempo")
+		elif str(posed.kind).begins_with("lab"):
+			var lab := _main.find_child("LabCard", true, false)
+			if lab != null and lab.has_method("layout_lists"):
+				lab.layout_lists()
+			var lab_scroll := _main.find_child("LabScroll", true, false) as ScrollContainer
+			if lab_scroll != null:
+				lab_scroll.scroll_vertical = 0
 		return false
 	if _phase == "shot" and _step >= 14:
 		var shot: Dictionary = _plan[_index]
@@ -109,6 +118,9 @@ func _apply_size(shot: Dictionary) -> void:
 
 func _pose(shot: Dictionary) -> void:
 	_hide_away()
+	var later := _main.find_child("LaterNotice", true, false) as CanvasItem
+	if later != null:
+		later.visible = false
 	var kind := str(shot.kind)
 	if kind == "lineup":
 		_draw_lineup()
@@ -140,6 +152,9 @@ func _pose(shot: Dictionary) -> void:
 		"farm_roles":
 			_several()
 			_main.call("pose_bottom_nav")
+		"found":
+			_fresh()
+			_find_specs()
 	_hide_away()
 
 
@@ -163,6 +178,17 @@ func _several() -> void:
 		return
 	for role_id in ["riff", "tempo", "diggs", "ember", "doc", "anchor"]:
 		state.unlocked[role_id] = true
+
+
+func _find_specs() -> void:
+	var state: FarmState = _main.get("state")
+	var catalog: Catalog = _main.get("catalog")
+	if state == null or catalog == null or state.plots.is_empty():
+		return
+	state.plots[0].elapsed = Farm.grow_duration(catalog, state, "plain_potato")
+	_main.call("_on_collect", 0)
+	if _main.has_method("_present_finds"):
+		_main.call("_present_finds")
 
 
 func _arm_lab() -> void:

@@ -84,4 +84,5 @@ static func perform(catalog: Catalog, state: FarmState) -> Dictionary:
 	state.eyes += gain
 	state.rebirths += 1
 	Farm.reset_run(catalog, state)
+	RoleRoster.claim(catalog, state)
 	return {"ok": true, "eyes": gain}

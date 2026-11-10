@@ -8,6 +8,8 @@ static func run_all(host) -> void:
 	_test_one_body_scale(host)
 	_test_bust_placement(host)
 	_test_old_save(host)
+	_test_stage_finds(host)
+	_test_lab_keeps_grave(host)
 	_test_field_stays_shared(host)
 
 
@@ -161,6 +163,141 @@ static func _test_old_save(host) -> void:
 	host.expect(bool(old.unlocked.get("plain_potato", false)), "a version 1 save keeps Potato")
 	host.expect(not bool(old.unlocked.get("riff", false)), "a version 1 save does not unlock Riff")
 	host.expect(not bool(old.unlocked.get("tempo", false)), "a version 1 save does not unlock Tempo")
+	host.expect(not bool(old.unlocked.get("specs", false)), "a version 1 save has not found Specs")
+
+
+static func _test_stage_finds(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	host.expect(cat.error == "", "find catalog loads " + cat.error)
+	if cat.error != "":
+		return
+	var finds = RoleRoster.table().get("finds", [])
+	host.expect(typeof(finds) == TYPE_ARRAY and finds.size() == 15, "the finds table has one row per role")
+	var seen := {}
+	if typeof(finds) == TYPE_ARRAY:
+		for row in finds:
+			var id := str(row.get("id", ""))
+			host.expect(RoleRoster.is_role(id) and not seen.has(id), "find row %s is one role" % id)
+			seen[id] = true
+	var fresh := Farm.new_game(cat)
+	host.expect(not bool(fresh.unlocked.get("specs", false)), "a fresh save has not found Specs")
+	var grow := Farm.grow_duration(cat, fresh, "plain_potato")
+	fresh.plots[0].elapsed = grow
+	var paid := Farm.collect_plot(cat, fresh, 0)
+	host.expect(bool(paid.ok), "the first harvest pays")
+	host.expect(bool(fresh.unlocked.get("specs", false)), "the first harvest finds Specs")
+	host.expect(not bool(fresh.unlocked.get("cannonball", false)), "one harvest does not find Cannonball")
+	host.expect(fresh.pending_finds.has("specs"), "the first harvest leaves a found moment")
+	var shop := Farm.new_game(cat)
+	shop.coins = 80.0
+	host.expect(bool(Farm.buy(cat, shop, "extra_plot").ok), "the first extra plot can be bought")
+	host.expect(bool(shop.unlocked.get("deputy", false)), "buying the first extra plot finds Deputy")
+	host.expect(not bool(shop.unlocked.get("specs", false)), "a shop purchase does not find Specs")
+	var lab_state := Farm.new_game(cat)
+	lab_state.brains = 200.0
+	lab_state.coins = 200.0
+	host.expect(bool(Lab.research(cat, lab_state, "sleepy_russet").ok), "Sleepy Russet can be researched")
+	host.expect(bool(lab_state.unlocked.get("ember", false)), "researching Sleepy Russet finds Ember")
+	host.expect(not bool(lab_state.unlocked.get("wizzle", false)), "one recipe does not find Wizzle")
+	var life := Farm.new_game(cat)
+	life.plots[0].elapsed = Farm.grow_duration(cat, life, "plain_potato")
+	Farm.collect_plot(cat, life, 0)
+	life.run_brains = 15000.0
+	host.expect(bool(Rebirth.perform(cat, life).ok), "a life that found Specs can rebirth")
+	host.expect(bool(life.unlocked.get("specs", false)), "a rebirth keeps Specs")
+	host.expect(bool(life.unlocked.get("doc", false)), "the first rebirth finds Doc")
+	host.expect(not bool(life.unlocked.get("wizzle", false)), "a rebirth does not find Wizzle")
+	host.expect(life.grown == 0, "a rebirth still clears the harvest count")
+	var v9 := {
+		"version": 9,
+		"brains": 11.0,
+		"coins": 7.0,
+		"grown": 3,
+		"battle_wins": {"grubhollow": 1},
+		"rebirths": 0,
+		"plots": [{"crop_id": "plain_potato", "elapsed": 4.0}],
+		"unlocked": {"plain_potato": true},
+		"upgrade_levels": {"extra_plot": 1},
+	}
+	var loaded := Farm.from_dict(cat, v9)
+	host.expect(loaded != null, "a version 9 save still loads")
+	if loaded == null:
+		return
+	host.expect(loaded.brains == 11.0 and loaded.coins == 7.0, "a version 9 save keeps the wallet")
+	host.expect(loaded.grown == 3, "a version 9 save keeps the harvest count")
+	host.expect(int(loaded.battle_wins.get("grubhollow", 0)) == 1, "a version 9 save keeps the Grubhollow win")
+	host.expect(str(loaded.plots[0].crop_id) == "plain_potato", "a version 9 save keeps the field")
+	host.expect(int(loaded.upgrade_levels.get("extra_plot", 0)) == 1, "a version 9 save keeps Extra plot")
+	host.expect(bool(loaded.unlocked.get("specs", false)), "a version 9 save past the first harvest finds Specs on load")
+	host.expect(bool(loaded.unlocked.get("deputy", false)), "a version 9 save with Extra plot finds Deputy on load")
+	host.expect(bool(loaded.unlocked.get("anchor", false)), "a version 9 save that beat Grubhollow finds Anchor on load")
+	host.expect(not bool(loaded.unlocked.get("cannonball", false)), "three harvests do not find Cannonball")
+	host.expect(not bool(loaded.unlocked.get("diggs", false)), "a version 9 save does not find Diggs without Marrow")
+	host.expect(not bool(loaded.unlocked.get("wizzle", false)), "a version 9 save does not find Wizzle")
+	host.expect(loaded.pending_finds.is_empty(), "loading does not replay the found moment")
+	var again := Farm.from_dict(cat, Farm.to_dict(loaded))
+	host.expect(again != null and again.brains == 11.0 and again.grown == 3, "a version 9 save round-trips the wallet and the harvest count")
+	host.expect(int(Farm.to_dict(loaded).get("version", 0)) == 9, "the round trip stays on version 9")
+	if again != null:
+		host.expect(bool(again.unlocked.get("anchor", false)) and bool(again.unlocked.get("specs", false)), "a version 9 save round-trips the finds it earned")
+		host.expect(not bool(again.unlocked.get("wizzle", false)), "a version 9 save round-trips without the finds it has not earned")
+	loaded.grown = 8
+	RoleRoster.claim(cat, loaded)
+	host.expect(bool(loaded.unlocked.get("cannonball", false)), "a loaded save can still find Cannonball")
+	host.expect(not bool(loaded.unlocked.get("wizzle", false)), "a later harvest still does not find Wizzle")
+	var early := Farm.from_dict(cat, {"version": 9, "brains": 2.0, "coins": 1.0, "grown": 0})
+	host.expect(early != null and early.brains == 2.0, "a version 9 save with no progress keeps its wallet")
+	if early != null:
+		host.expect(not bool(early.unlocked.get("specs", false)) and not bool(early.unlocked.get("doc", false)), "a version 9 save does not receive every role")
+
+
+static func _test_lab_keeps_grave(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	host.expect(cat.error == "", "grave catalog loads " + cat.error)
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
+	state.rebirths = 1
+	for role_id in RoleRoster.ids():
+		state.unlocked[role_id] = true
+	var lab := LabCard.new()
+	host.root.add_child(lab)
+	lab.theme = ShellTheme.build(28)
+	lab.size = Vector2(1280, 720)
+	lab.open(cat, state, GameSettings.defaults())
+	lab.open(cat, state, GameSettings.defaults())
+	var host_box := lab.find_child("LabList", true, false) as Control
+	if host_box != null:
+		host_box.size = Vector2(860, 520)
+	lab.layout_lists()
+	var scroll := lab.find_child("LabScroll", true, false) as ScrollContainer
+	var grave := lab.find_child("UnlockName_grave_crumble", true, false) as Label
+	host.expect(scroll != null and grave != null, "the lab still lists Grave Crumble")
+	if scroll != null and grave != null and scroll.get_child_count() > 0:
+		var rows := scroll.get_child(0) as Container
+		var top := 0.0
+		var grave_top := -1.0
+		var grave_h := 0.0
+		var n := 0
+		if rows != null:
+			for child in rows.get_children():
+				var row := child as Control
+				if row == null or row.is_queued_for_deletion():
+					continue
+				var h := maxf(row.custom_minimum_size.y, row.get_combined_minimum_size().y)
+				if h < 1.0:
+					continue
+				if n > 0:
+					top += 10.0
+				if row.find_child("UnlockName_grave_crumble", true, false) != null:
+					grave_top = top
+					grave_h = h
+				host.expect(ShellLayout.row_is_whole(top, h, scroll.custom_minimum_size.y), "a lab row stays whole at 1280")
+				top += h
+				n += 1
+		host.expect(grave_top >= 0.0 and grave_top + grave_h <= scroll.custom_minimum_size.y + 1.0, "Grave Crumble stays in the lab list at 1280 got top %.1f height %.1f view %.1f" % [grave_top, grave_h, scroll.custom_minimum_size.y])
+	lab.queue_free()
 
 
 static func _test_field_stays_shared(host) -> void:

@@ -337,6 +337,7 @@ func _process(delta: float) -> void:
 		view.refresh()
 	_sync_tutorial_capture_safe()
 	_track_pointer()
+	_present_finds()
 	if capture:
 		return
 	_track_pointer()
@@ -1698,6 +1699,30 @@ func _show_notice(text: String) -> void:
 	notice_body.text = text
 	notice.visible = true
 	_present_dialog(notice_card)
+
+
+func _present_finds() -> void:
+	if state == null or catalog == null or state.pending_finds.is_empty():
+		return
+	if away != null and away.visible:
+		return
+	if notice != null and notice.visible:
+		return
+	var names := PackedStringArray()
+	for id in state.pending_finds:
+		var crop_id := str(id)
+		if catalog.crops.has(crop_id):
+			names.append(str(catalog.crops[crop_id].name))
+	state.pending_finds = PackedStringArray()
+	if names.is_empty():
+		return
+	var line := "You found %s." % ", ".join(names)
+	if Tutorial.current(state).is_empty():
+		if notice == null:
+			return
+		_show_notice(line)
+	elif view != null:
+		view.set_status(line)
 
 
 func _dimmer(node_name: String) -> Panel:

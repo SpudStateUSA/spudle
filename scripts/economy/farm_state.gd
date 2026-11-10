@@ -34,6 +34,8 @@ var tutorial_sim_hold: bool = false
 ## even if `tutorial_done` is true — no coach card because there is no active step.
 var nav_force_locked: bool = false
 var ripened_plots: Array[int] = []
+## Finds earned this frame. Not saved. Loading clears it so an old save does not replay the moment.
+var pending_finds: PackedStringArray = PackedStringArray()
 
 
 func clone() -> FarmState:

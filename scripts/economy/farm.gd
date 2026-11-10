@@ -31,7 +31,14 @@ static func reset_run(catalog: Catalog, state: FarmState) -> void:
 	state.active_raid = null
 	state.crew = {}
 	state.run_brains = 0.0
+	var kept_roles: Array[String] = []
+	for key in state.unlocked.keys():
+		var role_id := str(key)
+		if RoleRoster.is_role(role_id) and bool(state.unlocked[key]):
+			kept_roles.append(role_id)
 	state.unlocked = _read_unlocks(catalog, null)
+	for role_id in kept_roles:
+		state.unlocked[role_id] = true
 	_ensure_plots(catalog, state)
 
 
@@ -187,6 +194,7 @@ static func buy(catalog: Catalog, state: FarmState, id: String) -> Dictionary:
 		state.coins -= price
 	state.upgrade_levels[id] = level(state, id) + 1
 	_ensure_plots(catalog, state)
+	RoleRoster.claim(catalog, state)
 	return {"ok": true, "cost": price}
 
 
@@ -237,6 +245,8 @@ static func buy_batch(catalog: Catalog, state: FarmState, id: String, want_count
 		spent += price
 		bought += 1
 	_ensure_plots(catalog, state)
+	if bought > 0:
+		RoleRoster.claim(catalog, state)
 	return {"ok": bought > 0, "cost": spent, "quantity": bought}
 
 
@@ -394,6 +404,8 @@ static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 	_ensure_plots(catalog, state)
 	if _plots_need_normalize(catalog, state):
 		normalize_field_plots(catalog, state)
+	RoleRoster.claim(catalog, state)
+	state.pending_finds.clear()
 	return state
 
 

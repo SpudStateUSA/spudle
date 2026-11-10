@@ -301,9 +301,13 @@ func _clear_battle_results_for_test() -> void:
 		var c: Variant = _esc_shell.get(prop)
 		if c is CanvasItem:
 			(c as CanvasItem).visible = false
+	var later := _esc_shell.find_child("LaterNotice", true, false) as CanvasItem
+	if later != null:
+		later.visible = false
 	# Esc regression targets the calm farm; tutorial overlay / offer steal the first Esc otherwise.
 	var st: FarmState = _esc_shell.get("state") as FarmState
 	if st != null:
+		st.pending_finds.clear()
 		st.tutorial_done = true
 		st.tutorial_mini = ""
 		st.tutorial_mini_step = 0

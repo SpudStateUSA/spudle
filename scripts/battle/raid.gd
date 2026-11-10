@@ -6,6 +6,7 @@ static func note_harvest(catalog: Catalog, state: FarmState, crop_id: String, co
 	if not _has_battle(catalog) or count <= 0:
 		return
 	state.grown += count
+	RoleRoster.claim(catalog, state)
 
 
 static func tick_wait(state: FarmState, seconds: float) -> void:
@@ -135,6 +136,7 @@ static func settle_raid(catalog: Catalog, state: FarmState, sim: Dictionary) -> 
 	if outcome == "win":
 		var won := str(town.get("id", ""))
 		state.battle_wins[won] = int(state.battle_wins.get(won, 0)) + 1
+	RoleRoster.claim(catalog, state)
 	var survivors := _survivors(sim)
 	var fallen := {}
 	for key in squad.keys():

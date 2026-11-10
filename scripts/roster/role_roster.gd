@@ -265,3 +265,37 @@ static func apply(cat: Catalog) -> String:
 	if cat.crops.has("plain_potato"):
 		cat.crops["plain_potato"]["portrait"] = POTATO_BUST
 	return ""
+
+
+static func claim(catalog: Catalog, state: FarmState) -> void:
+	if catalog == null or state == null:
+		return
+	var rows = table().get("finds", [])
+	if typeof(rows) != TYPE_ARRAY:
+		return
+	for row in rows:
+		if typeof(row) != TYPE_DICTIONARY:
+			continue
+		var id := str(row.get("id", ""))
+		if id == "" or not catalog.crops.has(id) or bool(state.unlocked.get(id, false)):
+			continue
+		if not _reached(state, row):
+			continue
+		state.unlocked[id] = true
+		state.pending_finds.append(id)
+
+
+static func _reached(state: FarmState, row: Dictionary) -> bool:
+	var kind := str(row.get("kind", ""))
+	if kind == "grown":
+		return state.grown >= int(row.get("count", 1))
+	if kind == "upgrade":
+		var levels: Dictionary = state.upgrade_levels
+		return int(levels.get(str(row.get("upgrade", "")), 0)) >= int(row.get("level", 1))
+	if kind == "win":
+		return int(state.battle_wins.get(str(row.get("town", "")), 0)) >= 1
+	if kind == "rebirths":
+		return state.rebirths >= int(row.get("count", 1))
+	if kind == "unlock":
+		return bool(state.unlocked.get(str(row.get("crop", "")), false))
+	return false
