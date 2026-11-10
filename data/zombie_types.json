@@ -567,7 +567,7 @@
     "family": "red",
     "playable": true,
     "parents": [
-      "red_rot"
+      "shambler_russet"
     ],
     "combat": {
       "hp": 28,
@@ -640,7 +640,7 @@
     "playable": true,
     "parents": [
       "shambler_russet",
-      "sweet_ghoul"
+      "sleepy_russet"
     ],
     "combat": {
       "hp": 64,
@@ -712,7 +712,7 @@
     "family": "sweet",
     "playable": true,
     "parents": [
-      "sweet_ghoul"
+      "sleepy_russet"
     ],
     "combat": {
       "hp": 44,

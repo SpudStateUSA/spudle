@@ -72,7 +72,7 @@ static func collection_rows(catalog: Catalog, state: FarmState) -> Array:
 			continue
 		rows.append({
 			"id": id,
-			"name": str(crop.name),
+			"name": catalog.roster_name(id),
 			"rarity": str(crop.get("rarity", "common")),
 			"unlocked": unlocked,
 			"help": crop_rarity_line(catalog, id),

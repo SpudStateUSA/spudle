@@ -470,9 +470,8 @@ static func _test_critic_ui(host) -> void:
 		return
 	var farm := Farm.new_game(shipped)
 	farm.unlocked["sleepy_russet"] = true
-	farm.unlocked["red_rot"] = true
-	farm.army["shambler_russet"] = 2
-	farm.army["red_rot"] = 2
+	farm.unlocked["shambler_russet"] = true
+	farm.army["shambler_russet"] = 4
 	farm.brains = 200.0
 	farm.coins = 200.0
 	var lab := LabCard.new()
@@ -934,7 +933,6 @@ static func _test_export_shipped_layering(host) -> void:
 	host.expect(not game_title.contains("CaptureUtil"), "game_title does not reference CaptureUtil")
 
 
-const _PT9_RETIRED_DISPLAY_NAMES: PackedStringArray = ["Shambler Russet"]
 const _PT9_PLAYER_FACE_ROOTS: PackedStringArray = [
 	"res://scripts/ui",
 	"res://scripts/tutorial",
@@ -967,21 +965,68 @@ static func _pt9_player_facing_files() -> PackedStringArray:
 	return files
 
 
+static func _pt9_midgame_lab_state(cat: Catalog) -> FarmState:
+	var state := Farm.new_game(cat)
+	state.tutorial_done = true
+	state.rebirths = 1
+	state.brains = 800.0
+	state.coins = 800.0
+	state.unlocked["plain_potato"] = true
+	state.unlocked["shambler_russet"] = true
+	state.unlocked["sleepy_russet"] = true
+	state.army["shambler_russet"] = 2
+	return state
+
+
 static func _test_pt9_5_roster_names(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "":
 		return
+	var retired := RetiredRoster.table()
+	host.expect(not retired.is_empty(), "PT9-5 retired roster data loads")
+	host.expect(RetiredRoster.plot_era_display_names().size() >= 2, "PT9-5 retired roster lists plot-era names")
 	var state := Farm.new_game(cat)
 	host.expect(not cat.upgrade_order.is_empty(), "PT9-5 upgrade catalog loads")
 	var sample_id := "faster_rot"
 	host.expect(cat.upgrades.has(sample_id), "PT9-5 faster_rot exists for grow copy")
 	var shop_text := UpgradeInfo.shop(cat, state, cat.upgrades[sample_id])
 	host.expect(shop_text.contains("Potato"), "PT9-5 shop upgrade example uses roster Potato")
-	host.expect(not shop_text.contains("Shambler Russet"), "PT9-5 shop upgrade example omits retired starter name")
+	for crop_id in RetiredRoster.starter_crop_ids():
+		var misuse := RetiredRoster.starter_misuse_label("shambler_russet")
+		if misuse != "":
+			host.expect(not shop_text.contains(misuse), "PT9-5 shop upgrade example omits starter misuse Shambler Russet")
 	for path in _pt9_player_facing_files():
 		var text := FileAccess.get_file_as_string(path)
-		for banned in _PT9_RETIRED_DISPLAY_NAMES:
-			host.expect(not text.contains(banned), "PT9-5 player-facing file omits retired name %s in %s" % [banned, path])
+		for banned in RetiredRoster.plot_era_display_names():
+			host.expect(not text.contains(banned), "PT9-5 player-facing file omits plot-era name %s in %s" % [banned, path])
+	for recipe_id in cat.mutation_order:
+		var id := str(recipe_id)
+		host.expect(cat.roster_name(id) == catalog_roster_name_zombie(cat, id), "PT9-5 lab id %s name comes from roster data" % id)
+		var tool := UpgradeInfo.lab(cat, id)
+		for banned in RetiredRoster.plot_era_display_names():
+			host.expect(not tool.contains(banned), "PT9-5 lab tooltip for %s omits plot-era parent name %s" % [id, banned])
+	var lab := LabCard.new()
+	host.root.add_child(lab)
+	lab.theme = ShellTheme.build(28)
+	lab.size = Vector2(1920, 1080)
+	lab.open(cat, _pt9_midgame_lab_state(cat), GameSettings.defaults())
+	for recipe_id in cat.mutation_order:
+		var id := str(recipe_id)
+		var want := cat.roster_name(id)
+		var label := lab.find_child("UnlockName_" + id, true, false) as Label
+		host.expect(label != null, "PT9-5 mid-game lab has unlock name for " + id)
+		if label != null:
+			host.expect(label.text == want, "PT9-5 mid-game lab shows roster name %s for %s" % [want, id])
+		for banned in RetiredRoster.plot_era_display_names():
+			host.expect(not want.contains(banned), "PT9-5 lab roster row %s is not plot-era name" % id)
+	lab.queue_free()
+
+
+static func catalog_roster_name_zombie(cat: Catalog, crop_id: String) -> String:
+	for row in cat.zombie_types:
+		if typeof(row) == TYPE_DICTIONARY and str(row.get("id", "")) == crop_id:
+			return str(row.get("name", crop_id))
+	return crop_id
 
 
 const _PT9_8_PLOT_LINT_PATHS: PackedStringArray = [
@@ -1092,7 +1137,7 @@ static func _test_pt9_7_mutation_lab_roster(host) -> void:
 		var id := str(recipe_id)
 		var row: Dictionary = RosterPortrait.resolve(cat, id)
 		host.expect(str(row.id) == id, "PT9-7 mutation %s roster id" % id)
-		host.expect(str(row.name) == str(cat.crops[id].name), "PT9-7 mutation %s roster name" % id)
+		host.expect(str(row.name) == cat.roster_name(id), "PT9-7 mutation %s roster name" % id)
 		var path := str(row.portrait_path)
 		host.expect(path != "", "PT9-7 mutation %s portrait path" % id)
 		host.expect(
@@ -1119,7 +1164,7 @@ static func _test_pt9_7_mutation_lab_roster(host) -> void:
 		var portrait := lab.find_child("Portrait_" + id, true, false) as TextureRect
 		host.expect(portrait != null and portrait.texture != null, "PT9-7 lab row portrait for " + id)
 		var name_label := lab.find_child("UnlockName_" + id, true, false) as Label
-		host.expect(name_label != null and name_label.text == str(cat.crops[id].name), "PT9-7 lab row unlock name for " + id)
+		host.expect(name_label != null and name_label.text == cat.roster_name(id), "PT9-7 lab row unlock name for " + id)
 	lab.queue_free()
 
 

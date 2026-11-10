@@ -11,7 +11,7 @@
   {
     "id": "tart_rot",
     "verb": "mutate",
-    "parents": ["red_rot"],
+    "parents": ["shambler_russet"],
     "cost": {"brains": 90, "coins": 50},
     "rarity": "uncommon",
     "trait": "sour",
@@ -20,7 +20,7 @@
   {
     "id": "grave_crumble",
     "verb": "splice",
-    "parents": ["shambler_russet", "sweet_ghoul"],
+    "parents": ["shambler_russet", "sleepy_russet"],
     "cost": {"brains": 140, "coins": 100},
     "rarity": "rare",
     "trait": "crumbly",
@@ -29,7 +29,7 @@
   {
     "id": "night_yam",
     "verb": "mutate",
-    "parents": ["sweet_ghoul"],
+    "parents": ["sleepy_russet"],
     "cost": {"brains": 160, "coins": 120},
     "rarity": "rare",
     "trait": "night owl",

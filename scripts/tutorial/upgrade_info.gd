@@ -16,17 +16,12 @@ static func lab(catalog: Catalog, recipe_id: String) -> String:
 	if not catalog.mutations.has(recipe_id) or not catalog.crops.has(recipe_id):
 		return ""
 	var recipe: Dictionary = catalog.mutations[recipe_id]
-	var crop: Dictionary = catalog.crops[recipe_id]
 	var parents: Array = recipe.get("parents", [])
 	var names: PackedStringArray = []
 	for parent_id in parents:
-		var parent := str(parent_id)
-		if catalog.crops.has(parent):
-			names.append(str(catalog.crops[parent].get("name", parent)))
-		else:
-			names.append(parent)
+		names.append(catalog.roster_name(str(parent_id)))
 	return "%s\n%s\nCosts %s brains and %s coins.\nParents: %s.\nLost on rebirth." % [
-		str(crop.get("name", recipe_id)),
+		catalog.roster_name(recipe_id),
 		str(recipe.get("blurb", "")),
 		_num(float(recipe.get("brains", 0))),
 		_num(float(recipe.get("coins", 0))),

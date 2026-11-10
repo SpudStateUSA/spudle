@@ -9,9 +9,10 @@ static func resolve(catalog: Catalog, crop_id: String) -> Dictionary:
 	var id := str(crop_id)
 	var name := id
 	var path := SILHOUETTE_PATH
+	if catalog != null:
+		name = catalog.roster_name(id)
 	if catalog != null and catalog.crops.has(id):
 		var crop: Dictionary = catalog.crops[id]
-		name = str(crop.get("name", id))
 		var explicit := str(crop.get("portrait", ""))
 		if explicit != "" and ResourceLoader.exists(explicit):
 			path = explicit

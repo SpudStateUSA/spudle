@@ -146,7 +146,6 @@ func _fill() -> void:
 		return
 	for recipe_id in catalog.mutation_order:
 		var recipe: Dictionary = catalog.mutations[recipe_id]
-		var crop: Dictionary = catalog.crops[recipe_id]
 		var row_id := str(recipe_id)
 		var block := HBoxContainer.new()
 		block.add_theme_constant_override("separation", 12)
@@ -168,7 +167,7 @@ func _fill() -> void:
 		text.add_child(title_row)
 		var heading := Label.new()
 		heading.name = "UnlockName_" + row_id
-		heading.text = str(crop.name)
+		heading.text = catalog.roster_name(row_id)
 		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		heading.add_theme_color_override("font_color", Color("f0e2c8"))
 		title_row.add_child(heading)

@@ -1,0 +1,8 @@
+{
+  "plot_era_crop_ids": ["red_rot", "sweet_ghoul"],
+  "plot_era_display_names": ["Red Rot", "Sweet Ghoul"],
+  "starter_crop_ids": ["plain_potato"],
+  "starter_misuse": {
+    "shambler_russet": "Shambler Russet"
+  }
+}
