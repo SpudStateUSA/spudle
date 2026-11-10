@@ -411,7 +411,7 @@ func fixture() -> Catalog:
 		"autosave_seconds": 15.0,
 		"starting_brains": 0.0,
 		"starting_coins": 0.0,
-		"plot_crop_pattern": ["spud_a", "spud_b"],
+		"plot_crop_pattern": ["spud_a"],
 	}
 	var crops: Array = [
 		{"id": "spud_a", "name": "A", "grow_seconds": 10.0, "brains": 2.0, "coins": 1.0},
@@ -651,7 +651,7 @@ func _battle_catalog(max_seconds: float) -> Catalog:
 		"autosave_seconds": 15.0,
 		"starting_brains": 0.0,
 		"starting_coins": 0.0,
-		"plot_crop_pattern": ["spud_a", "spud_b"],
+		"plot_crop_pattern": ["spud_a"],
 		"battle": {
 			"stock_cap": 4,
 			"squad_size": 2,
@@ -1347,9 +1347,9 @@ func _assert_harvest_popup() -> void:
 	if field != null:
 		field.size = Vector2(1200, 800)
 	view.refresh()
-	var first_name := (view.plot_nodes[0] as Control).get_node("CropName") as Control
-	var later_name := (view.plot_nodes[1] as Control).get_node("CropName") as Control
-	expect(later_name.get_global_rect().position.y > first_name.get_global_rect().position.y + 8.0, "later plots sit below the first crop name")
+	var first_soil := (view.plot_nodes[0] as Control).get_node("SoilPatch") as Control
+	var later_soil := (view.plot_nodes[1] as Control).get_node("SoilPatch") as Control
+	expect(later_soil.get_global_rect().position.y > first_soil.get_global_rect().position.y + 8.0, "later plots sit below the first mound")
 	for plot_index in view.plot_nodes.size():
 		var previous := view.find_child("HarvestPopup", true, false)
 		if previous != null:
@@ -1365,19 +1365,7 @@ func _assert_harvest_popup() -> void:
 		expect(is_equal_approx(popup_rect.get_center().x, soil.get_global_rect().get_center().x), "harvest popup is centered on the tile")
 		expect(popup.z_index > plot.z_index, "harvest popup draws above the plot")
 		expect(popup_rect.size.y > 1.0, "harvest popup has height at spawn")
-		var covered := ""
-		for node in view.find_children("CropName", "Label", true, false):
-			var label := node as Label
-			if label == null or not label.is_visible_in_tree():
-				continue
-			if popup_rect.intersects(label.get_global_rect()):
-				covered = label.text
-				break
-		expect(covered == "", "harvest popup does not cover a crop name on plot %d %s" % [plot_index, covered])
-		var crop := plot.get_node_or_null("CropName") as Control
-		if crop != null and crop.visible:
-			var gap := crop.get_global_rect().position.y - popup_rect.end.y
-			expect(gap >= 4.0, "harvest popup sits at least 4px above the crop name got " + str(gap))
+		expect(popup_rect.end.y <= soil.get_global_rect().position.y + 1.0 or popup_rect.position.y < soil.get_global_rect().position.y, "harvest popup stays above the soil tile on plot %d" % plot_index)
 		if plot_index != 0:
 			continue
 		var lines := popup.get_children()

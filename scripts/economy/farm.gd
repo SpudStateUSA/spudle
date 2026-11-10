@@ -392,6 +392,8 @@ static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 			})
 	_migrate_collection_loop(catalog, state, version)
 	_ensure_plots(catalog, state)
+	if _plots_need_normalize(catalog, state):
+		normalize_field_plots(catalog, state)
 	return state
 
 
@@ -408,6 +410,7 @@ static func _migrate_collection_loop(catalog: Catalog, state: FarmState, from_ve
 				continue
 			if str(plot.get("crop_id", "")) == "shambler_russet" and not bool(state.unlocked.get("shambler_russet", false)):
 				plot.crop_id = "plain_potato"
+		normalize_field_plots(catalog, state)
 
 
 static func _auto_harvest_ripe(catalog: Catalog, state: FarmState) -> void:
@@ -481,13 +484,38 @@ static func _read_unlocks(catalog: Catalog, raw) -> Dictionary:
 	return unlocked
 
 
+static func field_crop_id(catalog: Catalog, state: FarmState) -> String:
+	var best := Workers.best_unlocked(catalog, state)
+	if best != "":
+		return best
+	return _unlocked_pattern(catalog, state, 0)
+
+
+static func normalize_field_plots(catalog: Catalog, state: FarmState) -> void:
+	if catalog == null or state == null:
+		return
+	Workers.retarget_all_plots(catalog, state)
+
+
+static func _plots_need_normalize(catalog: Catalog, state: FarmState) -> bool:
+	var target := field_crop_id(catalog, state)
+	if target == "":
+		return false
+	for plot in state.plots:
+		if typeof(plot) != TYPE_DICTIONARY:
+			continue
+		if str(plot.get("crop_id", "")) != target:
+			return true
+	return false
+
+
 static func _ensure_plots(catalog: Catalog, state: FarmState) -> void:
 	var pattern: Array = catalog.rules.plot_crop_pattern
 	if pattern.is_empty():
 		return
 	var n := plot_count(catalog, state)
+	var crop_id := field_crop_id(catalog, state)
 	while state.plots.size() < n:
-		var crop_id := _unlocked_pattern(catalog, state, state.plots.size())
 		state.plots.append({"crop_id": crop_id, "elapsed": 0.0})
 
 

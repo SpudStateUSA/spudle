@@ -57,7 +57,8 @@ static func _test_crew_and_lab(host) -> void:
 	host.expect(not bool(old.unlocked.get("sleepy_russet", false)), "a version 1 save leaves variants locked")
 	host.expect_near(old.brains, 8.0, "a version 1 wallet keeps brains")
 	host.expect_near(old.coins, 5.0, "a version 1 wallet keeps coins")
-	host.expect_near(float(old.plots[0].elapsed), 12.0, "a version 1 plot keeps its progress")
+	host.expect(float(old.plots[0].elapsed) > 0.0, "a version 1 plot keeps progress after field normalize")
+	host.expect(str(old.plots[0].crop_id) == str(old.plots[1].crop_id), "a migrated field uses one crop on every mound")
 	host.expect(str(old.plots[0].crop_id) == "plain_potato", "a migrated plot swaps starter crops to plain potato")
 	host.expect(Farm.level(old, "extra_plot") == 1, "a version 1 save keeps the upgrade")
 
@@ -76,7 +77,8 @@ static func _test_crew_and_lab(host) -> void:
 	host._expect_starters(mid)
 	host.expect_near(mid.brains, 15.0, "a version 2 wallet keeps brains")
 	host.expect_near(mid.coins, 9.0, "a version 2 wallet keeps coins")
-	host.expect_near(float(mid.plots[1].elapsed), 3.5, "a version 2 plot keeps its progress")
+	host.expect(float(mid.plots[1].elapsed) > 0.0, "a version 2 plot keeps progress after field normalize")
+	host.expect(str(mid.plots[0].crop_id) == str(mid.plots[1].crop_id), "a version 2 field uses one crop on every mound")
 	host.expect(mid.grown == 6, "a version 2 save keeps grown")
 	host.expect(mid.army.is_empty(), "a migrated save drops the pile")
 	host.expect(int(mid.battle_wins.get("grubhollow", 0)) == 1, "a version 2 save keeps wins")
@@ -449,44 +451,12 @@ static func _test_critic_ui(host) -> void:
 	host.root.add_child(plot)
 	if not plot.is_node_ready():
 		plot.notification(Node.NOTIFICATION_READY)
-	plot.apply_font(28, "Shambler Russet")
-	plot.show_plot("Shambler Russet", 0.0, 120.0, false, Color.WHITE, true)
-	var name_label := plot.get_node("CropName") as Label
-	host.expect(not name_label.visible, "crop name is hidden by default")
-	plot.mouse_entered.emit()
-	host.expect(name_label.visible, "crop name shows on hover")
-	plot.mouse_exited.emit()
-	host.expect(not name_label.visible, "crop name hides after hover")
-	plot.mouse_entered.emit()
-	plot._pointer_over = true
-	plot.notification(Control.NOTIFICATION_FOCUS_ENTER)
-	plot.grab_focus()
-	plot.button_down.emit()
-	plot.button_up.emit()
-	plot._pointer_over = false
-	plot.mouse_exited.emit()
-	host.expect(not name_label.visible, "crop name hides after click when pointer leaves")
-	plot.notification(Control.NOTIFICATION_FOCUS_EXIT)
-	plot.notification(Control.NOTIFICATION_FOCUS_ENTER)
-	host.expect(name_label.visible, "crop name shows on keyboard focus")
-	plot.notification(Control.NOTIFICATION_FOCUS_EXIT)
-	plot._press_down = true
-	plot._sync_crop_name_visible()
-	host.expect(name_label.visible, "crop name shows while pointer is down")
-	plot._press_down = false
-	plot._sync_crop_name_visible()
-	plot.show_plot("Shambler Russet", 0.0, 120.0, false, Color.WHITE, true)
-	host.expect(name_label.text == "Shambler Russet", "shambler russet shows the full plot name")
-	host.expect(not name_label.text.contains("…"), "shambler russet plot name is not truncated")
-	name_label.text = "Shambler Russet and another Shambler Russet"
-	plot.apply_font(28, name_label.text)
-	host.expect(name_label.autowrap_mode == TextServer.AUTOWRAP_OFF, "crop name does not wrap")
-	host.expect(name_label.text_overrun_behavior == TextServer.OVERRUN_TRIM_ELLIPSIS, "crop name ellipsizes on one line")
-	host.expect(name_label.get_line_count() == 1, "crop name stays on one line")
-	var name_rect := name_label.get_rect()
+	plot.apply_layout(1.0)
+	plot.show_mound(0.0, 120.0, false, true)
+	host.expect(plot.get_node_or_null("CropName") == null, "milestone B mound has no crop name label")
+	host.expect(plot.get_node_or_null("RarityStripe") == null, "milestone B mound has no rarity stripe")
 	var tile := (plot.get_node("SoilPatch") as Control).get_rect()
-	host.expect(is_equal_approx(name_rect.get_center().x, tile.get_center().x), "name is centered on the tile")
-	host.expect(is_equal_approx(tile.position.y, name_rect.end.y + ShellLayout.GAP), "name sits GAP above the tile")
+	host.expect(tile.size.y > 48.0, "mound soil tile keeps grow readout space")
 	host.expect(plot.get_node_or_null("GrowthBar") == null, "critic plot has no GrowthBar")
 	host.expect(plot.get_node_or_null("GrowthTrack") == null, "critic plot has no GrowthTrack")
 	var sprite := plot.get_node("PotatoSprite") as AnimatedSprite2D
@@ -1014,6 +984,65 @@ static func _test_pt9_5_roster_names(host) -> void:
 			host.expect(not text.contains(banned), "PT9-5 player-facing file omits retired name %s in %s" % [banned, path])
 
 
+const _PT9_8_PLOT_LINT_PATHS: PackedStringArray = [
+	"res://scenes/plot.tscn",
+	"res://scripts/ui/plot_view.gd",
+]
+
+
+static func _test_pt9_8_uniform_mounds(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	for path in _PT9_8_PLOT_LINT_PATHS:
+		var text := FileAccess.get_file_as_string(path)
+		host.expect(not text.contains("RarityStripe"), "PT9-8 plot lint omits RarityStripe in " + path)
+		host.expect(not text.contains("RarityColors"), "PT9-8 plot lint omits RarityColors in " + path)
+	var plot_scene := load("res://scenes/plot.tscn").instantiate() as PlotView
+	host.root.add_child(plot_scene)
+	if not plot_scene.is_node_ready():
+		plot_scene.notification(Node.NOTIFICATION_READY)
+	host.expect(plot_scene.get_node_or_null("RarityStripe") == null, "PT9-8 plot has no rarity stripe node")
+	host.expect(plot_scene.get_node_or_null("CropName") == null, "PT9-8 plot has no crop name label node")
+	plot_scene.apply_layout(1.0)
+	plot_scene.show_mound(30.0, 120.0, false, true)
+	host.expect(plot_scene.get_node_or_null("CropName") == null, "PT9-8 show_mound does not expose a name label")
+	plot_scene.queue_free()
+	var mixed := {
+		"version": Farm.SAVE_VERSION,
+		"tutorial_version": Tutorial.VERSION,
+		"tutorial_done": true,
+		"brains": 0.0,
+		"coins": 0.0,
+		"unlocked": {"plain_potato": true, "red_rot": true},
+		"plots": [
+			{"crop_id": "plain_potato", "elapsed": 10.0},
+			{"crop_id": "red_rot", "elapsed": 20.0},
+			{"crop_id": "plain_potato", "elapsed": 0.0},
+			{"crop_id": "red_rot", "elapsed": 5.0},
+		],
+	}
+	var loaded := Farm.from_dict(cat, mixed)
+	host.expect(loaded != null, "PT9-8 mixed plot save loads")
+	if loaded == null:
+		return
+	var field_id := Farm.field_crop_id(cat, loaded)
+	host.expect(field_id != "", "PT9-8 field crop resolves")
+	for plot in loaded.plots:
+		host.expect(str(plot.crop_id) == field_id, "PT9-8 mixed save normalizes mound crop to field crop")
+	var baseline := Farm.new_game(cat)
+	baseline.unlocked["red_rot"] = true
+	var grow := Farm.grow_duration(cat, baseline, field_id)
+	baseline.plots[0].elapsed = grow - 0.01
+	var pay_before := baseline.brains
+	Farm.collect_plot(cat, baseline, 0)
+	var pay_gain := baseline.brains - pay_before
+	loaded.plots[0].elapsed = Farm.grow_duration(cat, loaded, field_id) - 0.01
+	pay_before = loaded.brains
+	Farm.collect_plot(cat, loaded, 0)
+	host.expect_near(loaded.brains - pay_before, pay_gain, "PT9-8 normalized field pays like baseline")
+
+
 static func _test_pt9_7_mutation_lab_roster(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "":
@@ -1113,22 +1142,18 @@ static func _test_pt9_6_rebirth_tab_after_rebirth(host) -> void:
 
 
 static func _test_pt8_13_no_growth_bars(host) -> void:
-	var band := ShellLayout.name_box(28, "Shambler Russet")
 	var plot_scene := load("res://scenes/plot.tscn").instantiate() as PlotView
 	host.root.add_child(plot_scene)
 	if not plot_scene.is_node_ready():
 		plot_scene.notification(Node.NOTIFICATION_READY)
-	plot_scene.apply_font(28, "Shambler Russet")
+	plot_scene.apply_layout(1.0)
 	host.expect(plot_scene.get_node_or_null("GrowthBar") == null, "PT8-13 plot has no GrowthBar")
 	host.expect(plot_scene.get_node_or_null("GrowthTrack") == null, "PT8-13 plot has no GrowthTrack")
 	var tile := (plot_scene.get_node("SoilPatch") as Control).get_rect()
-	var plot_h := ShellLayout.plot_size(band).y
-	var without_bar := band.y + ShellLayout.GAP + ShellLayout.diamond_size().y
-	host.expect(is_equal_approx(plot_h, without_bar), "PT8-13 plot height does not reserve a growth bar row")
-	var name_label := plot_scene.get_node("CropName") as Label
-	var name_rect := name_label.get_rect()
-	host.expect(not name_rect.intersects(tile), "PT8-13 name band stays above the tile")
-	host.expect(is_equal_approx(tile.position.y, name_rect.end.y + ShellLayout.GAP), "PT8-13 name sits GAP above the tile")
+	var plot_h := ShellLayout.mound_size().y
+	var expected_h := ShellLayout.GAP + ShellLayout.diamond_size().y
+	host.expect(is_equal_approx(plot_h, expected_h), "PT8-13 mound height is soil plus gap only")
+	host.expect(tile.position.y >= ShellLayout.GAP - 0.5, "PT8-13 soil starts after layout gap")
 	plot_scene.queue_free()
 
 
@@ -1149,5 +1174,6 @@ static func run_all(host) -> void:
 	_test_pt9_5_roster_names(host)
 	_test_pt9_6_rebirth_tab_after_rebirth(host)
 	_test_pt9_7_mutation_lab_roster(host)
+	_test_pt9_8_uniform_mounds(host)
 	_test_auto_harvest_milestone_b(host)
 	_test_export_shipped_layering(host)

@@ -489,10 +489,10 @@ func _layout_iso() -> void:
 	if field.size.x < 1.0 or field.size.y < 1.0:
 		return
 	_place_farm_plate()
-	var box := ShellLayout.name_box(_font_px(), _longest_name())
+	var box := ShellLayout.mound_box()
 	var step := ShellLayout.pitch(box)
-	var plot_size := ShellLayout.plot_size(box)
-	var foot := ShellLayout.plot_anchor(box)
+	var plot_size := ShellLayout.mound_size()
+	var foot := ShellLayout.mound_anchor()
 	var min_p := Vector2(INF, INF)
 	var max_p := Vector2(-INF, -INF)
 	var spots: Array[Vector2] = []
@@ -558,7 +558,7 @@ func _apply_iso_positions(scale: float, origin_y: float, spots: Array, min_p: Ve
 func _plot_world_bounds(node: PlotView) -> Rect2:
 	var r := Rect2()
 	var first := true
-	for node_name in ["CropName", "SoilPatch"]:
+	for node_name in ["SoilPatch"]:
 		var piece := node.find_child(node_name, true, false) as Control
 		if piece == null or not piece.visible:
 			continue
@@ -598,20 +598,6 @@ func _iso_clear_of_nav_and_labels() -> bool:
 		for nr in nav_rects:
 			if b.intersects(nr.grow(pad)):
 				return false
-	var n := plot_nodes.size()
-	for i in n:
-		var li := plot_nodes[i].find_child("CropName", true, false) as Control
-		if li == null or not li.visible:
-			continue
-		var ri := li.get_global_rect()
-		for j in range(i + 1, n):
-			var lj := plot_nodes[j].find_child("CropName", true, false) as Control
-			if lj == null or not lj.visible:
-				continue
-			var rj := lj.get_global_rect()
-			var overlap := ri.grow(1.0).intersection(rj.grow(1.0))
-			if overlap.size.x > 0.5 and overlap.size.y > 0.5 and overlap.get_area() > 12.0:
-				return false
 	return true
 
 
@@ -646,20 +632,6 @@ func assert_max_plot_field_clearance() -> String:
 			var nr: Rect2 = nav_rects[ni]
 			if b.intersects(nr.grow(pad)):
 				return "PT6_2_FAIL plot%d bounds %s intersects nav[%d] %s" % [idx, str(b), ni, str(nr)]
-	var n := plot_nodes.size()
-	for i in n:
-		var li := plot_nodes[i].find_child("CropName", true, false) as Control
-		if li == null or not li.visible:
-			continue
-		var ri := li.get_global_rect()
-		for j in range(i + 1, n):
-			var lj := plot_nodes[j].find_child("CropName", true, false) as Control
-			if lj == null or not lj.visible:
-				continue
-			var rj := lj.get_global_rect()
-			var overlap := ri.grow(1.0).intersection(rj.grow(1.0))
-			if overlap.size.x > 0.5 and overlap.size.y > 0.5 and overlap.get_area() > 12.0:
-				return "PT6_2_FAIL label overlap plot%d vs plot%d area=%.1f" % [i, j, overlap.get_area()]
 	return ""
 
 
@@ -699,18 +671,16 @@ func _sync_plot_visuals(scale: float) -> void:
 	if catalog == null or state == null or settings == null:
 		return
 	var motion := not settings.reduced_flashing
+	var field_crop := Farm.field_crop_id(catalog, state)
+	var grow := Farm.grow_duration(catalog, state, field_crop)
 	for i in plot_nodes.size():
 		var plot: Dictionary = state.plots[i]
-		var crop: Dictionary = catalog.crops[str(plot.crop_id)]
-		var grow := Farm.grow_duration(catalog, state, str(plot.crop_id))
 		var node := plot_nodes[i] as PlotView
-		node.apply_font(_font_px(), _longest_name(), scale)
-		node.show_plot(
-			str(crop.name),
+		node.apply_layout(scale)
+		node.show_mound(
 			float(plot.elapsed),
 			grow,
 			Farm.is_ready(catalog, state, i),
-			RarityColors.color_for(str(crop.get("rarity", "common")), settings.colorblind),
 			motion,
 		)
 
@@ -724,17 +694,6 @@ func _font_px() -> int:
 	if px < 1:
 		return 28
 	return px
-
-
-func _longest_name() -> String:
-	var best := ""
-	if catalog == null:
-		return best
-	for crop_id in catalog.crop_order:
-		var crop_name := str(catalog.crops[crop_id].name)
-		if crop_name.length() > best.length():
-			best = crop_name
-	return best
 
 
 func _to_local(point: Vector2) -> Vector2:
@@ -782,16 +741,6 @@ func _harvest_popup_position(plot: Control, bounds: Vector2) -> Vector2:
 	var tile := soil.get_global_rect() if soil != null else plot.get_global_rect()
 	var top_left := tile.position + Vector2(tile.size.x * 0.5 - bounds.x * 0.5, -48.0)
 	var bottom := top_left.y + bounds.y
-	for node in find_children("CropName", "Label", true, false):
-		var label := node as Control
-		if label == null or not label.is_visible_in_tree():
-			continue
-		var name_rect := label.get_global_rect()
-		if top_left.x + bounds.x <= name_rect.position.x or top_left.x >= name_rect.end.x:
-			continue
-		var cap := name_rect.position.y - 4.0
-		if bottom > cap:
-			bottom = cap
 	top_left.y = bottom - bounds.y
 	return _to_local(top_left)
 

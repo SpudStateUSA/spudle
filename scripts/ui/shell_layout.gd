@@ -36,13 +36,25 @@ static func diamond_offset() -> Vector2:
 	return Vector2(0.0, FRAME * 0.5 - tex_y)
 
 
+static func mound_box() -> Vector2:
+	return Vector2(TILE, 0.0)
+
+
 static func plot_size(box: Vector2) -> Vector2:
 	return Vector2(TILE, box.y + GAP + diamond_size().y)
+
+
+static func mound_size() -> Vector2:
+	return plot_size(mound_box())
 
 
 static func plot_anchor(box: Vector2) -> Vector2:
 	var top := box.y + GAP
 	return Vector2(TILE * 0.5, top + diamond_size().y * 0.5)
+
+
+static func mound_anchor() -> Vector2:
+	return plot_anchor(mound_box())
 
 
 static func diamond_contains(point: Vector2, center: Vector2, half: Vector2) -> bool:

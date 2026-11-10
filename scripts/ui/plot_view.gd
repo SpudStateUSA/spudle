@@ -5,8 +5,6 @@ signal pressed_plot
 
 @onready var soil: TextureRect = $SoilPatch
 @onready var potato: AnimatedSprite2D = $PotatoSprite
-@onready var crop_name: Label = $CropName
-@onready var rarity: ColorRect = $RarityStripe
 
 var _mode := ""
 var _harvesting := false
@@ -15,18 +13,6 @@ var _time := 0.0
 var _motion := true
 var _base := Vector2.ZERO
 var _particles: CPUParticles2D
-var _pointer_over := false
-var _press_down := false
-var _focus_hint := false
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_FOCUS_ENTER:
-		_focus_hint = not _pointer_over and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-		_sync_crop_name_visible()
-	elif what == NOTIFICATION_FOCUS_EXIT:
-		_focus_hint = false
-		_sync_crop_name_visible()
 
 
 func _ready() -> void:
@@ -39,7 +25,6 @@ func _ready() -> void:
 	potato.sprite_frames = PlotSheets.build()
 	potato.animation_finished.connect(_on_anim_finished)
 	_base = potato.position
-	# Flat button so the Theme button chrome does not draw on each plot.
 	var clear := StyleBoxEmpty.new()
 	add_theme_stylebox_override("normal", clear)
 	add_theme_stylebox_override("hover", clear)
@@ -61,72 +46,18 @@ func _ready() -> void:
 	_particles.emitting = false
 	add_child(_particles)
 	set_process(false)
-	mouse_entered.connect(func() -> void:
-		_pointer_over = true
-		_sync_crop_name_visible()
-	)
-	mouse_exited.connect(func() -> void:
-		_pointer_over = false
-		_sync_crop_name_visible()
-	)
-	focus_entered.connect(_sync_crop_name_visible)
-	focus_exited.connect(_sync_crop_name_visible)
-	button_down.connect(func() -> void:
-		_press_down = true
-		_sync_crop_name_visible()
-	)
-	button_up.connect(func() -> void:
-		_press_down = false
-		_sync_crop_name_visible()
-	)
 
 
-func _sync_crop_name_visible() -> void:
-	if crop_name == null:
-		return
-	crop_name.visible = _pointer_over or is_hovered() or _focus_hint or _press_down
-
-
-func set_phase(phase: float) -> void:
-	_phase = phase
-
-
-func apply_font(font_px: int, sample: String, layout_scale: float = 1.0) -> void:
+func apply_layout(layout_scale: float = 1.0) -> void:
 	var ls := maxf(0.16, layout_scale)
-	var base_box := ShellLayout.name_box(font_px, sample)
-	var plot := ShellLayout.plot_size(base_box) * ls
-	var box := Vector2(base_box.x * ls, base_box.y * ls)
-	var pscale := ShellLayout.potato_scale() * ls
-	var center := ShellLayout.plot_anchor(base_box) * ls
+	var plot := ShellLayout.mound_size() * ls
+	var center := ShellLayout.mound_anchor() * ls
 	var diamond := ShellLayout.diamond_size() * ls
-	var diamond_top := (base_box.y + ShellLayout.GAP) * ls
+	var diamond_top := ShellLayout.GAP * ls
 	var diamond_bottom := diamond_top + diamond.y
+	var pscale := ShellLayout.potato_scale() * ls
 	custom_minimum_size = plot
 	size = plot
-	crop_name.offset_left = 0.0
-	crop_name.offset_top = 0.0
-	crop_name.offset_right = plot.x
-	crop_name.offset_bottom = box.y
-	crop_name.autowrap_mode = TextServer.AUTOWRAP_OFF
-	crop_name.clip_text = true
-	crop_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	crop_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	crop_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var label_px := maxi(12, int(round(float(font_px) * ls)))
-	var font := crop_name.get_theme_font("font")
-	if font == null:
-		font = ThemeDB.fallback_font
-	while label_px > 12:
-		var need := font.get_string_size(sample, HORIZONTAL_ALIGNMENT_CENTER, -1, label_px).x
-		if need <= plot.x - 2.0:
-			break
-		label_px -= 1
-	crop_name.add_theme_font_size_override("font_size", label_px)
-	var fitted := font.get_string_size(sample, HORIZONTAL_ALIGNMENT_CENTER, -1, label_px).x
-	if fitted <= plot.x - 2.0:
-		crop_name.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-	else:
-		crop_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	potato.centered = true
 	potato.scale = Vector2(pscale, pscale)
 	potato.offset = ShellLayout.diamond_offset() * ls
@@ -136,10 +67,6 @@ func apply_font(font_px: int, sample: String, layout_scale: float = 1.0) -> void
 	soil.offset_top = diamond_top
 	soil.offset_right = center.x + diamond.x * 0.5
 	soil.offset_bottom = diamond_bottom
-	rarity.offset_left = center.x - 24.0 * ls
-	rarity.offset_right = center.x + 24.0 * ls
-	rarity.offset_top = diamond_top + 8.0 * ls
-	rarity.offset_bottom = rarity.offset_top + 6.0 * ls
 	if _particles != null:
 		_particles.position = Vector2(center.x, diamond_bottom - 16.0 * ls)
 
@@ -151,26 +78,13 @@ func _has_point(point: Vector2) -> bool:
 	return ShellLayout.diamond_contains(point, rect.get_center(), rect.size * 0.5)
 
 
-func show_plot(
-	crop_name_text: String,
-	elapsed: float,
-	grow: float,
-	ready: bool,
-	rarity_color: Color,
-	motion: bool,
-) -> void:
-	crop_name.text = crop_name_text
-	rarity.color = rarity_color
+func show_mound(elapsed: float, grow: float, ready: bool, motion: bool) -> void:
 	if potato.sprite_frames != PlotSheets.build():
 		potato.sprite_frames = PlotSheets.build()
 		_mode = ""
 	var ratio := 0.0
 	if grow > 0.0:
 		ratio = clampf(elapsed / grow, 0.0, 1.0)
-	if ready:
-		crop_name.modulate = Color("f8efda")
-	else:
-		crop_name.modulate = Color("b3a18c")
 	_motion = motion
 	if _harvesting:
 		return
@@ -186,7 +100,6 @@ func show_plot(
 	if not motion:
 		potato.position = _base
 	_sync_bob_process()
-	_sync_crop_name_visible()
 
 
 func play_harvest(motion: bool) -> void:
@@ -195,7 +108,6 @@ func play_harvest(motion: bool) -> void:
 	if not motion:
 		_harvesting = false
 		return
-	# The plot harvest strip already pops. Scaling the whole tile would squash the diamond.
 	_particles.restart()
 	_particles.emitting = true
 
@@ -208,6 +120,10 @@ func flash_hit(motion: bool) -> void:
 	potato.modulate = Color(1.0, 0.65, 0.65)
 	var tween := create_tween()
 	tween.tween_property(potato, "modulate", Color.WHITE, 0.18)
+
+
+func set_phase(phase: float) -> void:
+	_phase = phase
 
 
 func _sync_bob_process() -> void:
