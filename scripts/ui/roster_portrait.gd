@@ -65,7 +65,7 @@ static func fill_scale(tex: Texture2D) -> float:
 	return clampf(FILL_OF_FRAME / fraction, FILL_OF_FRAME, 2.4)
 
 
-static func mount_frame(parent: Node, tex: Texture2D, node_id: String, px: int = FRAME_PX) -> Panel:
+static func mount_frame(parent: Node, tex: Texture2D, node_id: String, px: int = FRAME_PX, bust: bool = false) -> Panel:
 	var frame := Panel.new()
 	frame.name = "PortraitFrame_" + node_id
 	frame.custom_minimum_size = Vector2(px, px)
@@ -76,9 +76,9 @@ static func mount_frame(parent: Node, tex: Texture2D, node_id: String, px: int =
 	frame.clip_contents = true
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color("1a120b")
-	box.border_color = Color("865a29")
-	box.set_border_width_all(3)
+	box.bg_color = Color(str(RoleRoster.table().get("well", "3a2a1c")))
+	box.border_color = Color(str(RoleRoster.table().get("rim", "c4843a")))
+	box.set_border_width_all(2)
 	box.set_corner_radius_all(10)
 	frame.add_theme_stylebox_override("panel", box)
 	var portrait := TextureRect.new()
@@ -87,11 +87,20 @@ static func mount_frame(parent: Node, tex: Texture2D, node_id: String, px: int =
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var zoom := fill_scale(tex)
-	var drawn := float(px) * zoom
+	var drawn := float(px)
+	var origin := Vector2((float(px) - drawn) * 0.5, (float(px) - drawn) * 0.5)
+	if bust and tex != null and tex.get_image() != null:
+		var image := tex.get_image()
+		var place: Dictionary = RoleRoster.portrait_place(float(image.get_width()), RoleRoster.eye_y(node_id), RoleRoster.opaque_center_x(image), float(px))
+		drawn = float(place.drawn)
+		origin = place.position
+	else:
+		var zoom := fill_scale(tex)
+		drawn = float(px) * zoom
+		origin = Vector2((float(px) - drawn) * 0.5, (float(px) - drawn) * 0.5)
 	portrait.custom_minimum_size = Vector2(drawn, drawn)
 	portrait.size = Vector2(drawn, drawn)
-	portrait.position = Vector2((float(px) - drawn) * 0.5, (float(px) - drawn) * 0.5)
+	portrait.position = origin
 	frame.add_child(portrait)
 	parent.add_child(frame)
 	return frame

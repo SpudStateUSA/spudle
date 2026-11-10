@@ -185,7 +185,7 @@ func _fill_collection() -> void:
 			tex = RosterPortrait.texture(catalog, crop_id)
 		elif ResourceLoader.exists(RosterPortrait.SILHOUETTE_PATH):
 			tex = load(RosterPortrait.SILHOUETTE_PATH) as Texture2D
-		RosterPortrait.mount_frame(card, tex, crop_id)
+		RosterPortrait.mount_frame(card, tex, crop_id, RosterPortrait.FRAME_PX, unlocked and RoleRoster.uses_bust(crop_id))
 		var rarity_row := HBoxContainer.new()
 		rarity_row.add_theme_constant_override("separation", 8)
 		rarity_row.alignment = BoxContainer.ALIGNMENT_CENTER

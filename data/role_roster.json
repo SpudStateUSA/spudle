@@ -1,0 +1,55 @@
+{
+  "id_note": "No stage-find roster exists in the catalog. Each role slug is the crop id.",
+  "pose_to_states": {
+    "idle": ["idle", "grow", "ready"],
+    "walk": ["walk"],
+    "cheer": ["harvest", "attack"],
+    "startled": ["hit", "death"]
+  },
+  "state_timing": {
+    "idle": {"fps": 6, "loop": true},
+    "grow": {"fps": 8, "loop": false},
+    "ready": {"fps": 8, "loop": true},
+    "harvest": {"fps": 12, "loop": false},
+    "walk": {"fps": 8, "loop": true},
+    "attack": {"fps": 10, "loop": false},
+    "hit": {"fps": 10, "loop": false},
+    "death": {"fps": 6, "loop": false}
+  },
+  "frame_size": 256,
+  "frames": 6,
+  "pivot": [128, 256],
+  "portrait_eye_fraction": 0.45,
+  "portrait_margin": 4,
+  "well": "3a2a1c",
+  "rim": "c4843a",
+  "locked_fill": "4a3828",
+  "crop": {
+    "grow_seconds": 240,
+    "brains": 0,
+    "coins": 0,
+    "rarity": "uncommon",
+    "family": "russet"
+  },
+  "starter_bust": {
+    "id": "plain_potato",
+    "eye_y": 169
+  },
+  "roles": [
+    {"slug": "anchor", "id": "anchor", "name": "Anchor", "eye_y": 152, "bust_sha256": "4fa528b8296285b4dbd1fe2a07b2c584bc4668ebd54033ce01ac8bd81fec6939"},
+    {"slug": "brick", "id": "brick", "name": "Brick", "eye_y": 161, "bust_sha256": "5faa3b68c454def8cdedb386a313cefda996f93efa4cb3e197118067b9e6718d"},
+    {"slug": "cannonball", "id": "cannonball", "name": "Cannonball", "eye_y": 152, "bust_sha256": "8019ede451bb8023bffcb59bf5e5b8918823538ceaf57de6752516649e80df20"},
+    {"slug": "caped_russet", "id": "caped_russet", "name": "Caped Russet", "eye_y": 163, "bust_sha256": "2729f50a3416c2e2ec18ecfbea810899126cde095453093afc9884fcf9b6239f"},
+    {"slug": "deputy", "id": "deputy", "name": "Deputy", "eye_y": 176, "bust_sha256": "ddf07150dc40ce935c3d4b98ce0ebc8e9af54567454d56eb4f9b44e9fc659e56"},
+    {"slug": "diggs", "id": "diggs", "name": "Diggs", "eye_y": 147, "bust_sha256": "b2bba6ae7c7aa60f0347048909bbc306340e9bb203eebb6caf999d539b818d41"},
+    {"slug": "doc", "id": "doc", "name": "Doc", "eye_y": 134, "bust_sha256": "af4a539c763310ed6b5b7df9bae8915ee144dd863ad7e4fd483b5af810fc5742"},
+    {"slug": "ember", "id": "ember", "name": "Ember", "eye_y": 153, "bust_sha256": "ab198ee4f74ccb8ae1e5fe0d35ebca8507e2d9df7dd59f039b006d327a9cf18a"},
+    {"slug": "patch", "id": "patch", "name": "Patch", "eye_y": 155, "bust_sha256": "5831d88bf504d80b10725a5d72070505a26c77decedd5771d23341892ea282d1"},
+    {"slug": "riff", "id": "riff", "name": "Riff", "eye_y": 141, "bust_sha256": "9c84d38a5d5ee0501590cfe72de80747b6bb86673bf048419bc6748355e86fd3"},
+    {"slug": "souffle", "id": "souffle", "name": "Soufflé", "eye_y": 122, "bust_sha256": "3576ed8198c9f0637acf7ce6e54ab588a901e577017fe120a121833075ed5bce"},
+    {"slug": "specs", "id": "specs", "name": "Specs", "eye_y": 140, "bust_sha256": "5e90a5a82f60735aa135690b9b5ef15862e70cd382cb17d4577e490a2521c6b1"},
+    {"slug": "spudnik", "id": "spudnik", "name": "Spudnik", "eye_y": 142, "bust_sha256": "6dd3332e88c92838f98c1ab6b1d7d3f6b9817c5a6c70fd77ea80011cb9b287a9"},
+    {"slug": "tempo", "id": "tempo", "name": "Tempo", "eye_y": 151, "bust_sha256": "95a897edd6c6a28e84aefdbebe25cc96d21d9326741457c4333dd6c872f19580"},
+    {"slug": "wizzle", "id": "wizzle", "name": "Wizzle", "eye_y": 177, "bust_sha256": "79d087e53630eebc5477f732568b2f103cb890b8a0ae6b1e5d5a9939134620a8"}
+  ]
+}

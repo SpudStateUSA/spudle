@@ -5,6 +5,7 @@ const SettingsTests = preload("res://scripts/tests/suites/settings_tests.gd")
 const AnimationTests = preload("res://scripts/tests/suites/animation_tests.gd")
 const CombatTests = preload("res://scripts/tests/suites/combat_tests.gd")
 const MetaTests = preload("res://scripts/tests/suites/meta_tests.gd")
+const RoleTests = preload("res://scripts/tests/suites/role_tests.gd")
 const UserDataTests = preload("res://scripts/tests/suites/user_data_tests.gd")
 const SaveGameTests = preload("res://scripts/tests/suites/save_game_tests.gd")
 const TooltipWrap = preload("res://scripts/ui/tooltip_wrap.gd")
@@ -398,6 +399,7 @@ func _run() -> void:
 	AnimationTests.run_all(self)
 	CombatTests.run_all(self)
 	MetaTests.run_all(self)
+	RoleTests.run_all(self)
 	_assert_crew_tooltip_wrap()
 
 func expect(cond: bool, name: String) -> void:

@@ -64,7 +64,13 @@ static func load_dir(dir: String) -> Catalog:
 		var broken := Catalog.new()
 		broken.error = "regions and rebirth must be arrays"
 		return broken
-	return from_parts(rules_data, crops_data, upgrades_data, buildings_data, towns_data, types_data, jobs_data, mutations_data, regions_data, rebirth_data)
+	var cat := from_parts(rules_data, crops_data, upgrades_data, buildings_data, towns_data, types_data, jobs_data, mutations_data, regions_data, rebirth_data)
+	if cat.error != "":
+		return cat
+	var role_err := RoleRoster.apply(cat)
+	if role_err != "":
+		cat.error = role_err
+	return cat
 
 
 static func from_parts(
