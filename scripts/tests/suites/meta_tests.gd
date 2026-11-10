@@ -807,6 +807,46 @@ static func _test_crew_collection(host) -> void:
 	host.expect(CrewInfo.collection_rarity_blurb().contains("no grow-time"), "collection blurb explains cosmetic rarity")
 
 
+static func _test_bottom_nav_kit(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	for i in Tutorial.STEPS.size():
+		if str(Tutorial.STEPS[i].get("id", "")) == "buy_upgrade":
+			state.tutorial_step = i
+			break
+	var view := FarmView.new()
+	host.root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1280, 720)
+	view.setup(cat, state, GameSettings.defaults())
+	view.refresh()
+	var muted := Color("3a2a1c")
+	var nav_fill := Color("6b4424")
+	for nm in ["CollectionButton", "LabButton", "RebirthButton"]:
+		var btn := view.find_child(nm, true, false) as Button
+		host.expect(btn != null, nm + " exists")
+		if btn == null:
+			continue
+		host.expect(btn.custom_minimum_size.y <= 40.5 and btn.custom_minimum_size.y >= 36.0, nm + " uses nav height 40")
+		var normal := btn.get_theme_stylebox("normal")
+		host.expect(normal is StyleBoxFlat, nm + " normal style is StyleBoxFlat")
+		if not (normal is StyleBoxFlat):
+			continue
+		var flat := normal as StyleBoxFlat
+		host.expect(flat.content_margin_left >= 14.0 and flat.content_margin_right >= 14.0, nm + " nav side padding")
+		host.expect(flat.bg_color.is_equal_approx(muted), nm + " mid-tutorial nav uses muted kit fill")
+		host.expect(btn.get_theme_font_size("font_size") == 18, nm + " nav label is 18px")
+	Tutorial.finish(state)
+	view.refresh()
+	var collection := view.find_child("CollectionButton", true, false) as Button
+	if collection != null:
+		var enabled := collection.get_theme_stylebox("normal") as StyleBoxFlat
+		host.expect(enabled != null and enabled.bg_color.is_equal_approx(nav_fill), "unlocked collection uses nav fill")
+	view.queue_free()
+
+
 static func _test_pre_milestone_b_save(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "":
@@ -956,5 +996,6 @@ static func run_all(host) -> void:
 	_test_tutorial_sim_hold(host)
 	_test_crew_collection(host)
 	_test_pre_milestone_b_save(host)
+	_test_bottom_nav_kit(host)
 	_test_auto_harvest_milestone_b(host)
 	_test_export_shipped_layering(host)

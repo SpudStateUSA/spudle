@@ -19,6 +19,7 @@ var _chrome: Node
 var _chrome_frames := -1
 var _play = null
 var _play_started := false
+var _boot_modal = null
 var _pending_shop: FarmView = null
 var _pending_crew: CrewCard = null
 var _pending_battle: BattleView = null
@@ -64,6 +65,11 @@ func _process(delta: float) -> bool:
 		if _tick_settings_layout():
 			_settings_active = false
 			_boot_chrome()
+		return false
+	if _boot_modal != null:
+		if _boot_modal.tick(delta):
+			_boot_modal = null
+			_start_tutorial_play()
 		return false
 	if _play != null:
 		if _play.tick(delta):
@@ -152,7 +158,17 @@ func _finish_chrome_phase() -> void:
 		_chrome.free()
 		_chrome = null
 	_chrome_frames = -1
-	_start_tutorial_play()
+	_start_boot_modal_play()
+
+
+func _start_boot_modal_play() -> void:
+	var script: GDScript = load("res://scripts/tests/boot_modal_play.gd")
+	if script == null:
+		expect(false, "boot modal play script loads")
+		_start_tutorial_play()
+		return
+	_boot_modal = script.new()
+	_boot_modal.setup(self)
 
 
 func _start_tutorial_play() -> void:

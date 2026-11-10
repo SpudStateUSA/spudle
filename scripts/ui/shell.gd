@@ -185,7 +185,7 @@ func _ready() -> void:
 	guide = TutorialOverlay.new()
 	guide.name = "TutorialOverlay"
 	guide.visible = false
-	guide.z_index = 40
+	guide.z_index = 35
 	guide.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(guide)
 	guide.went_back.connect(_on_tutorial_back)
@@ -195,6 +195,8 @@ func _ready() -> void:
 	_build_offer(overlay)
 	# CanvasLayer sits between this Control and the cards, so the theme stops there.
 	_apply_theme()
+	if view != null:
+		view.refresh()
 	_autosave_timer = Timer.new()
 	_autosave_timer.name = "AutosaveTimer"
 	_autosave_timer.timeout.connect(_stamp_and_save)
@@ -1027,7 +1029,7 @@ func _sync_tutorial_impl(run_tutorial_automation: bool) -> void:
 	if guide == null or state == null or catalog == null:
 		return
 	_sync_offer()
-	if _screen != "farm" or (menu != null and menu.visible):
+	if _screen != "farm" or _farm_modal_open():
 		guide.hide_mark()
 		return
 	if state.tutorial_offer:
@@ -1439,7 +1441,10 @@ func _show_away(report: Dictionary) -> void:
 		BigNumber.format(float(report.coins), settings.number_format),
 		str(report.cycles),
 	]
+	if guide != null:
+		guide.hide_mark()
 	away.visible = true
+	away.z_index = 85
 	_present_dialog(away_card)
 
 
@@ -1464,8 +1469,14 @@ func _build_away(overlay: CanvasLayer) -> void:
 	var dismiss := Button.new()
 	dismiss.name = "AwayDismiss"
 	ShellTheme.paint(dismiss, "primary", "Back to farm")
-	dismiss.pressed.connect(func() -> void: away.visible = false)
+	dismiss.pressed.connect(_on_away_dismiss)
 	box.add_child(dismiss)
+
+
+func _on_away_dismiss() -> void:
+	if away != null:
+		away.visible = false
+	_sync_tutorial()
 
 
 func _build_confirm(overlay: CanvasLayer) -> void:
@@ -1560,10 +1571,24 @@ func _build_offer(overlay: CanvasLayer) -> void:
 	row.add_child(take)
 
 
+func _farm_modal_open() -> bool:
+	if menu != null and menu.visible:
+		return true
+	if away != null and away.visible:
+		return true
+	if confirm != null and confirm.visible:
+		return true
+	if notice != null and notice.visible:
+		return true
+	if offer != null and offer.visible:
+		return true
+	return false
+
+
 func _sync_offer() -> void:
 	if offer == null or state == null:
 		return
-	var show := state.tutorial_offer and _screen == "farm" and (menu == null or not menu.visible)
+	var show := state.tutorial_offer and _screen == "farm" and not _farm_modal_open()
 	if show == offer.visible and (not show or _offer_open):
 		return
 	offer.visible = show
