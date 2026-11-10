@@ -4,7 +4,7 @@
 2. **Farm sim** — `scripts/economy/farm.gd` save v9, auto-harvest/replant after tutorial wallet step, migration strips pile/crew/raid state, wallet-only harvest.
 3. **Raid pile** — `scripts/battle/raid.gd` `note_harvest` no longer fills `army` (grown counter kept for sim).
 4. **Workers** — `scripts/economy/workers.gd` `retarget_all_plots` / `best_unlocked` for auto replant (crew jobs remain for balance sim only).
-5. **Tutorial v4** — `scripts/tutorial/tutorial.gd` drops scoop/crew/raid steps; collection nav badge; auto-harvest gated via `crew_acts` after wallet lesson.
+5. **Tutorial v4** — `scripts/tutorial/tutorial.gd` drops scoop/crew/raid steps; collection nav badge; wallet lesson runs sim + pays ripe plots; auto-harvest after lesson via `crew_acts`; coach targets `ResourcePill`.
 6. **UI shell** — `scripts/ui/farm_view.gd` Collection/Lab/Rebirth nav only; no farm hero rig; `scripts/ui/crew_card.gd` + `crew_info.gd` roster-only collection; `scripts/ui/shell.gd` wallet tutorial events.
 7. **Balance** — `scripts/sim/balance_pacing.gd` economy ticks without crew/raid bots.
 8. **Tests** — `run_tests.gd`, suites (`meta`, `economy`, `combat`), `tutorial_play*.gd`; nav and save expectations updated for milestone B.

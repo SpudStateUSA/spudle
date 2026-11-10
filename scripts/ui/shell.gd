@@ -274,11 +274,15 @@ func open_settings_tab(tab_name: String) -> void:
 
 
 func apply_window_size(size: Vector2i) -> void:
+	if settings == null:
+		settings = GameSettings.load_from()
 	settings.resolution = size
 	settings.window_mode = "windowed"
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_size(size)
-	SettingsApply.apply_display(settings, get_window())
+	var win := get_window()
+	if win != null:
+		SettingsApply.apply_display(settings, win)
 	_apply_theme()
 
 
@@ -1114,6 +1118,7 @@ func _tutorial_pulse_step_sim() -> void:
 		return
 	_tutorial_pulse_key = key
 	Tutorial.pulse_step_sim(catalog, state)
+	_note_wallet_gain()
 	var step := Tutorial.current(state)
 	if step.is_empty():
 		return

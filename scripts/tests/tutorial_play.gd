@@ -107,6 +107,8 @@ func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 		if phase == "fresh" and grow_ms < 0:
 			grow_ms = 0
 	if id != step_id:
+		if step_id != "":
+			seen[step_id] = true
 		step_id = id
 		step_age = 0.0
 		seen[id] = true
@@ -131,13 +133,12 @@ func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 	if event_name == "plot_ripe":
 		return
 	if event_name == "wallet_updated":
+		if str(Tutorial.current(state).get("event", "")) != "wallet_updated":
+			return
 		var cat: Catalog = shell.get("catalog")
 		if cat != null and state.brains < 0.001:
 			Tutorial.pulse_step_sim(cat, state)
-			shell.call("_note_wallet_gain")
-		if str(Tutorial.current(state).get("event", "")) == "wallet_updated":
-			Tutorial.on_event(state, "wallet_updated")
-			shell.set("state", state)
+		shell.call("_note_wallet_gain")
 		return
 	if event_name == "collection_opened":
 		var node := shell.find_child("CollectionButton", true, false) as Control

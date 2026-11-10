@@ -111,7 +111,9 @@ static func advance(catalog: Catalog, state: FarmState, seconds: float, ignore_s
 		plot.elapsed = min(before + seconds, grow)
 		if before + 0.0001 < grow and float(plot.elapsed) + 0.0001 >= grow:
 			state.ripened_plots.append(i)
-	if not sim_hold(state) and Tutorial.crew_acts(state):
+	if Tutorial.wallet_lesson(state):
+		_auto_harvest_ripe(catalog, state)
+	elif not sim_hold(state) and Tutorial.crew_acts(state):
 		_auto_harvest_ripe(catalog, state)
 
 

@@ -753,15 +753,17 @@ static func _test_tutorial(host) -> void:
 	host.expect(broke.tutorial_mini == "lab", "the lab lesson starts once a parent is unlocked")
 	var held := Farm.new_game(cat)
 	held.tutorial_step = 1
+	Tutorial.sync_sim_hold(held)
 	var grow := Farm.grow_duration(cat, held, str(held.plots[0].crop_id))
 	Farm.advance(cat, held, grow, true)
-	host.expect(Farm.is_ready(cat, held, 0), "a ripe plot is an event from the farm during wallet lesson")
-	host.expect_near(held.brains, 0.0, "wallet lesson does not auto-pay before crew_acts")
+	host.expect(held.brains > 0.0, "wallet lesson auto-pays ripe plots")
+	host.expect(not Farm.is_ready(cat, held, 0), "wallet lesson harvest clears the ripe plot")
 	held.tutorial_done = true
+	Tutorial.sync_sim_hold(held)
+	held.plots[0].elapsed = maxf(0.0, grow - 0.05)
 	var brains_before := held.brains
 	Farm.advance(cat, held, 0.2)
 	host.expect(held.brains > brains_before, "auto harvest pays after the tutorial unlocks it")
-	host.expect(not Farm.is_ready(cat, held, 0), "auto harvest clears the ripe plot")
 	var veteran := {
 		"version": 4,
 		"brains": 12,
@@ -837,10 +839,14 @@ static func _test_tutorial_sim_hold(host) -> void:
 	var grow := Farm.new_game(cat)
 	grow.tutorial_step = 1
 	Tutorial.sync_sim_hold(grow)
+	host.expect(not Farm.sim_hold(grow), "wallet lesson releases sim hold so plots can ripen")
 	var grow_time := Farm.grow_duration(cat, grow, str(grow.plots[0].crop_id))
 	grow.plots[0]["elapsed"] = maxf(0.0, grow_time - 1.2)
 	Tutorial.pulse_step_sim(cat, grow)
-	host.expect(Farm.is_ready(cat, grow, 0), "a grow pulse ripens the lesson plot once")
+	host.expect(grow.brains > 0.0, "wallet pulse pays ripe plots into the wallet")
+	host.expect(not Farm.is_ready(cat, grow, 0), "wallet pulse harvest clears the plot")
+	grow.tutorial_step = 0
+	Tutorial.sync_sim_hold(grow)
 	var saved := Farm.to_dict(grow)
 	host.expect(bool(saved.get("tutorial_sim_hold", false)), "mid-tutorial saves record sim hold")
 	var loaded := Farm.from_dict(cat, saved)

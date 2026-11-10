@@ -17,7 +17,7 @@ const STEPS: Array[Dictionary] = [
 		"id": "wallet_gain",
 		"title": "Harvest pays out",
 		"body": "Ripe plots pay brains and coins straight to your wallet.\nNo scoop button needed.",
-		"target": "Wallet",
+		"target": "ResourcePill",
 		"event": "wallet_updated",
 		"setup": "speed_all",
 	},
@@ -191,7 +191,17 @@ static func on_event(state: FarmState, event_name: String) -> bool:
 static func sync_sim_hold(state: FarmState) -> void:
 	if state == null:
 		return
+	var id := str(current(state).get("id", ""))
+	if id == "wallet_gain":
+		state.tutorial_sim_hold = false
+		return
 	state.tutorial_sim_hold = active(state) and not state.tutorial_offer
+
+
+static func wallet_lesson(state: FarmState) -> bool:
+	if state == null or state.tutorial_done:
+		return false
+	return str(current(state).get("id", "")) == "wallet_gain"
 
 
 static func pulse_key(state: FarmState) -> String:
