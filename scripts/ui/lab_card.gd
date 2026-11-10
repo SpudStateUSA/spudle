@@ -1,10 +1,14 @@
 extends Control
 class_name LabCard
 
+const RosterPortrait = preload("res://scripts/ui/roster_portrait.gd")
+
 signal closed
 signal changed
 
 const LIST_FADE := 24.0
+const PORTRAIT_PX := 72
+const PURPOSE_HEADER := "Research here unlocks new potatoes for your collection—not stat upgrades from the farm shop or rebirth menu."
 
 var catalog: Catalog
 var state: FarmState
@@ -76,9 +80,19 @@ func _build() -> void:
 	ShellTheme.style_panel_header(title)
 	column.add_child(title)
 	var header_gap := Control.new()
-	header_gap.custom_minimum_size.y = 16
+	header_gap.custom_minimum_size.y = 8
 	header_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(header_gap)
+	var purpose := Label.new()
+	purpose.name = "LabPurposeHeader"
+	purpose.text = PURPOSE_HEADER
+	purpose.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ShellTheme.style_body(purpose, ShellTheme.BODY_SM, false, Color("b3a18c"))
+	column.add_child(purpose)
+	var purpose_gap := Control.new()
+	purpose_gap.custom_minimum_size.y = 8
+	purpose_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(purpose_gap)
 	_note = Label.new()
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.add_theme_color_override("font_color", Color("b3a18c"))
@@ -91,7 +105,7 @@ func _build() -> void:
 	column.add_child(_list_host)
 	_scroll = ScrollContainer.new()
 	_scroll.name = "LabScroll"
-	_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	_scroll.size_flags_vertical = SIZE_SHRINK_BEGIN
 	_scroll.size_flags_horizontal = SIZE_EXPAND_FILL
 	_list_host.add_child(_scroll)
 	_fade = TextureRect.new()
@@ -132,30 +146,55 @@ func _fill() -> void:
 		return
 	for recipe_id in catalog.mutation_order:
 		var recipe: Dictionary = catalog.mutations[recipe_id]
-		var crop: Dictionary = catalog.crops[recipe_id]
+		var row_id := str(recipe_id)
 		var block := HBoxContainer.new()
+		block.custom_minimum_size.y = float(PORTRAIT_PX)
 		block.add_theme_constant_override("separation", 12)
-		var badge := InfoPanel.badge(preload("res://assets/ui/icons/icon_flask.png"), "LabIcon_" + str(recipe_id))
-		var recipe_key := str(recipe_id)
+		var portrait_frame := Control.new()
+		portrait_frame.name = "PortraitFrame_" + row_id
+		portrait_frame.custom_minimum_size = Vector2(PORTRAIT_PX, PORTRAIT_PX)
+		portrait_frame.clip_contents = true
+		var portrait := TextureRect.new()
+		portrait.name = "Portrait_" + row_id
+		portrait.texture = RosterPortrait.texture(catalog, row_id)
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		var zoom := RosterPortrait.fill_scale(portrait.texture)
+		var drawn := float(PORTRAIT_PX) * zoom
+		portrait.custom_minimum_size = Vector2(drawn, drawn)
+		portrait.size = Vector2(drawn, drawn)
+		portrait.position = Vector2((float(PORTRAIT_PX) - drawn) * 0.5, (float(PORTRAIT_PX) - drawn) * 0.5)
+		portrait_frame.add_child(portrait)
+		block.add_child(portrait_frame)
+		var text := VBoxContainer.new()
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		block.add_child(text)
+		var title_row := HBoxContainer.new()
+		title_row.add_theme_constant_override("separation", 8)
+		text.add_child(title_row)
+		var heading := Label.new()
+		heading.name = "UnlockName_" + row_id
+		heading.text = catalog.roster_name(row_id)
+		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		heading.clip_text = false
+		ShellTheme.style_body(heading, ShellTheme.BODY_LG, true, Color("f0e2c8"))
+		title_row.add_child(heading)
+		var recipe_key := row_id
 		if _info == null:
 			_info = InfoPanel.new()
 			_info.name = "LabInfo"
 			add_child(_info)
+		var badge := InfoPanel.badge(preload("res://assets/ui/icons/icon_flask.png"), "LabIcon_" + row_id)
 		InfoPanel.bind(badge, self, _info, func() -> String:
 			return UpgradeInfo.lab(catalog, recipe_key)
 		)
-		block.add_child(badge)
-		var text := VBoxContainer.new()
-		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		block.add_child(text)
-		var heading := Label.new()
-		heading.text = str(crop.name)
-		heading.add_theme_color_override("font_color", Color("f0e2c8"))
-		text.add_child(heading)
+		title_row.add_child(badge)
 		var blurb := Label.new()
 		blurb.text = str(recipe.blurb)
 		blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		blurb.add_theme_color_override("font_color", Color("b3a18c"))
+		blurb.clip_text = false
+		ShellTheme.style_body(blurb, ShellTheme.BODY_SM, false, Color("b3a18c"))
 		text.add_child(blurb)
 		var cost := Label.new()
 		cost.text = "%d brains, %d coins. %s · %s" % [
@@ -165,7 +204,8 @@ func _fill() -> void:
 			str(recipe.trait).capitalize(),
 		]
 		cost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		cost.add_theme_color_override("font_color", Color("f0e2c8"))
+		cost.clip_text = false
+		ShellTheme.style_body(cost, ShellTheme.BODY_SM, false, Color("f0e2c8"))
 		text.add_child(cost)
 		var reason := Lab.block(catalog, state, str(recipe_id))
 		var lock := Label.new()
@@ -186,13 +226,40 @@ func _fill() -> void:
 		ShellTheme.paint(button, "small_primary" if reason == "" else "small", "Research", reason != "")
 		action.add_child(button)
 		_list.add_child(block)
+	layout_lists()
+
+
+func layout_lists() -> void:
+	if _list == null or _scroll == null:
+		return
+	var heights := PackedFloat32Array()
+	for child in _list.get_children():
+		var row := child as Control
+		if row == null:
+			continue
+		var h := maxf(row.custom_minimum_size.y, row.get_combined_minimum_size().y)
+		heights.append(h)
+	var font_px := get_theme_default_font_size()
+	if font_px < 1:
+		font_px = 28
+	var box := ShellLayout.big_card(font_px)
+	if size.y > 200.0:
+		box.y = minf(box.y, size.y - 48.0)
+	var host_h := _list_host.size.y if _list_host != null else 0.0
+	var avail := maxf(float(PORTRAIT_PX), box.y - 220.0 - LIST_FADE)
+	if host_h > 80.0:
+		avail = maxf(float(PORTRAIT_PX), host_h - LIST_FADE)
+	var span := ShellLayout.snapped_row_span(heights, 10.0, avail)
+	_scroll.custom_minimum_size.y = span
+	_scroll.size.y = span
 
 
 func _place_list_fade() -> void:
 	if _list_host == null or _scroll == null or _fade == null:
 		return
+	layout_lists()
 	_scroll.position = Vector2.ZERO
-	_scroll.size = _list_host.size
+	_scroll.size.x = _list_host.size.x
 	_fade.position = Vector2(0.0, maxf(0.0, _list_host.size.y - LIST_FADE))
 	_fade.size = Vector2(_list_host.size.x, LIST_FADE)
 

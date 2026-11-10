@@ -114,13 +114,13 @@ func _build() -> void:
 	_column.add_theme_constant_override("separation", 16)
 	_margin.add_child(_column)
 	var column := _column
-	var logo := TextureRect.new()
+	var logo := Label.new()
 	logo.name = "PauseTitle"
-	logo.texture = load("res://assets/ui/logo/pause_title.png")
-	logo.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	logo.custom_minimum_size = Vector2(320, 80)
+	logo.text = "PAUSED"
+	logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	logo.clip_text = false
+	logo.custom_minimum_size = Vector2(320, 64)
+	ShellTheme.style_sized(logo, 48, ShellTheme.INK, true)
 	column.add_child(logo)
 	var title := Label.new()
 	title.name = "SettingsTitle"
@@ -434,6 +434,7 @@ func _check(label_text: String, value: bool, on_change: Callable) -> void:
 	check.custom_minimum_size = Vector2(52, 40)
 	check.size_flags_horizontal = Control.SIZE_SHRINK_END
 	check.button_pressed = value
+	ShellTheme.apply_toggle(check)
 	check.toggled.connect(func(v: bool) -> void:
 		on_change.call(v)
 		changed.emit()
@@ -538,11 +539,10 @@ func _reset(label_text: String, on_reset: Callable, width: float = -1.0) -> void
 
 
 const HELP_LINES: Array[Dictionary] = [
-	{"icon": "res://assets/ui/icons/glyph_sprout.png", "text": "Plots ripen on their own. A full bar is ready."},
-	{"icon": "res://assets/ui/icons/glyph_seed.png", "text": "Scoop a ripe plot. The spud joins your pile."},
+	{"icon": "res://assets/ui/icons/glyph_sprout.png", "text": FarmHint.PLAY_LINE},
+	{"icon": "res://assets/ui/icons/glyph_brain.png", "text": "Harvest fills your wallet automatically after the tutorial."},
 	{"icon": "res://assets/ui/icons/glyph_coin.png", "text": "Coins and brains buy upgrades and new plots."},
-	{"icon": "res://assets/ui/icons/glyph_crew.png", "text": "Crew on Scoop duty harvests while you are busy."},
-	{"icon": "res://assets/ui/icons/glyph_fist.png", "text": "Raids spend the pile. Wins pay, then the town waits."},
+	{"icon": "res://assets/ui/icons/glyph_crew.png", "text": "Collection lists every potato type you have unlocked."},
 	{"icon": "res://assets/ui/icons/glyph_flask.png", "text": "The lab breeds crops. Rebirth keeps a few bonuses."},
 ]
 
@@ -551,16 +551,26 @@ func open_help() -> void:
 	_open_help()
 
 
+func _set_pause_title_visible(show_title: bool) -> void:
+	var pause := find_child("PauseTitle", true, false) as CanvasItem
+	if pause != null:
+		pause.visible = show_title
+
+
 func _open_help() -> void:
+	_set_pause_title_visible(false)
+	if _card != null:
+		_card.visible = false
 	var existing := get_node_or_null("HowToCard")
 	if existing != null:
 		existing.visible = true
+		existing.z_index = 20
 		return
 	var card := Control.new()
 	card.name = "HowToCard"
 	card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	card.z_index = 4
+	card.z_index = 20
 	add_child(card)
 	var dim := ColorRect.new()
 	dim.color = ShellTheme.SCRIM
@@ -591,7 +601,8 @@ func _open_help() -> void:
 	var title := Label.new()
 	title.name = "HowToTitle"
 	title.text = "How to play"
-	ShellTheme.style_sized(title, 28, Color("f8efda"), true)
+	title.clip_text = false
+	ShellTheme.style_sized(title, ShellTheme.BODY_LG, Color("f8efda"), true)
 	column.add_child(title)
 	for line in HELP_LINES:
 		var row := HBoxContainer.new()
@@ -606,11 +617,16 @@ func _open_help() -> void:
 		label.text = str(line.get("text", ""))
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ShellTheme.style_body(label, 18, false, Color("f8efda"))
+		ShellTheme.style_body(label, ShellTheme.BODY_SM, false, Color("f8efda"))
 		row.add_child(label)
 		column.add_child(row)
 	var back := Button.new()
 	back.name = "HowToClose"
 	ShellTheme.paint(back, "primary", "Back")
-	back.pressed.connect(func() -> void: card.visible = false)
+	back.pressed.connect(func() -> void:
+		card.visible = false
+		if _card != null:
+			_card.visible = true
+		_set_pause_title_visible(true)
+	)
 	column.add_child(back)

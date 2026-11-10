@@ -12,7 +12,7 @@ var wallet_at_buy := Vector2(-1, -1)
 var wallet_at_march := Vector2(-1, -1)
 var buy_name := ""
 var dead := false
-var next_scoop_ms := 0
+var next_harvest_poll_ms := 0
 var next_raid_ms := 0
 var town_picked := false
 var tutorial_ids: PackedStringArray = PackedStringArray()
@@ -90,7 +90,7 @@ func _process(_delta: float) -> bool:
 			die("title screen was not ready to shoot")
 		return false
 	if phase == "wait_farm":
-		if shown("FarmView") and shown("ScoopButton") and not shown("TitleScreen"):
+		if shown("FarmView") and shown("CollectionButton") and not shown("TitleScreen"):
 			if journey == "playtest":
 				go("playtest_fit")
 			elif journey == "tutorial":
@@ -144,27 +144,39 @@ func _process(_delta: float) -> bool:
 	if phase == "tutorial_help":
 		if _age() > 0.35 and shown("HowToCard"):
 			_shot("how-to-play-%dx%d" % [size.x, size.y])
-			main.call("pose_scoop_chip")
-			go("tutorial_chip")
+			main.call("pose_tutorial", "collection_open")
+			go("tutorial_collection")
 			return false
 		if _age() > 4.0:
 			die("how to play card did not appear")
 		return false
-	if phase == "tutorial_chip":
-		if _age() > 0.35 and shown("ScoopChip"):
-			_shot("scoop-chip-%dx%d" % [size.x, size.y])
-			main.call("pose_bottom_nav")
+	if phase == "tutorial_collection":
+		if _age() > 0.35 and shown("CoachLine"):
+			_shot("tutorial-collection_open-%dx%d" % [size.x, size.y])
+			main.call("pose_tutorial", "rebirth_preview")
+			go("tutorial_rebirth_preview")
+			return false
+		if _age() > 4.0:
+			die("collection tutorial step did not appear")
+		return false
+	if phase == "tutorial_rebirth_preview":
+		if _age() > 0.35 and shown("CoachLine"):
+			_shot("tutorial-rebirth_preview-%dx%d" % [size.x, size.y])
+			main.call("pose_gated_nav")
 			go("tutorial_nav")
 			return false
 		if _age() > 4.0:
-			die("scoop chip did not appear")
+			die("rebirth preview tutorial step did not appear")
 		return false
 	if phase == "tutorial_nav":
-		if _age() > 0.35 and shown("RebirthButton") and shown("RaidButton"):
-			_shot("nav-gated-%dx%d" % [size.x, size.y])
-			print("VERIFY OK tutorial")
-			quit(0)
-			return true
+		if _age() > 0.35 and shown("CollectionButton") and shown("LabButton") and shown("RebirthButton"):
+			var lab := main.find_child("LabButton", true, false) as BaseButton
+			var rebirth := main.find_child("RebirthButton", true, false) as BaseButton
+			if lab != null and rebirth != null and lab.disabled and rebirth.disabled:
+				_shot("nav-gated-%dx%d" % [size.x, size.y])
+				print("VERIFY OK tutorial")
+				quit(0)
+				return true
 		if _age() > 4.0:
 			die("bottom nav did not appear")
 		return false
@@ -322,6 +334,8 @@ func _process(_delta: float) -> bool:
 			if journey == "rebirth":
 				go("open_rebirth")
 			else:
+				if journey in ["harvest", "milestone", "crew"]:
+					main.call("skip_tutorial")
 				go("press_speed")
 			return false
 		if _age() > 3.0:
@@ -366,22 +380,10 @@ func _process(_delta: float) -> bool:
 			die("double time did not stick. status=" + status_text())
 		return false
 	if phase == "wait_ripe":
-		var plot := _ripe_plot()
-		if plot != null:
-			click(plot, "ripe plot")
-			go("wait_harvest")
-			return false
-		if _age() > 90.0:
-			die("no plot became ready")
-		return false
-	if phase == "wait_harvest":
+		_poll_auto_harvest()
 		var now := _amounts(wallet_text())
 		if now.x > wallet_before.x or now.y > wallet_before.y:
-			if not status_text().begins_with("Scooped"):
-				die("wallet moved but status was " + status_text())
 			_write_text("wallet-after.txt", wallet_text())
-			if not _hero_playing("idle"):
-				die("the hero is not idling on the farm")
 			_shot("farm-%dx%d" % [size.x, size.y])
 			_copy_save()
 			var saved := _save_dict()
@@ -397,8 +399,8 @@ func _process(_delta: float) -> bool:
 				return false
 			go("wait_buy")
 			return false
-		if _age() > 3.0:
-			die("ripe click did not pay. status=" + status_text())
+		if _age() > 90.0:
+			die("auto harvest did not pay the wallet")
 		return false
 	if phase == "open_crew":
 		click(_must("CrewButton"), "the crew")
@@ -447,7 +449,7 @@ func _process(_delta: float) -> bool:
 		go("wait_research")
 		return false
 	if phase == "wait_research":
-		_try_scoop_cycle()
+		_poll_auto_harvest()
 		var button := _must("Research_sleepy_russet")
 		if not button.disabled:
 			wallet_at_research = _amounts(wallet_text())
@@ -491,7 +493,7 @@ func _process(_delta: float) -> bool:
 			die("crew key is missing from controls")
 		return false
 	if phase == "wait_buy":
-		_try_scoop_cycle()
+		_poll_auto_harvest()
 		var offer := _affordable_buy()
 		var grown_ok := _grown_count() >= RAID_UNLOCK_GROWN
 		if offer != null and grown_ok:
@@ -558,7 +560,7 @@ func _process(_delta: float) -> bool:
 			return false
 		if shown("LaterNotice"):
 			die("raid is still a later notice. " + _notice_text())
-		_try_scoop_cycle()
+		_poll_auto_harvest()
 		var now_ms := Time.get_ticks_msec()
 		if now_ms >= next_raid_ms and _grown_count() >= RAID_UNLOCK_GROWN:
 			click(_must("RaidButton"), "raid")
@@ -654,11 +656,12 @@ func _prove_art() -> void:
 		die("TitleLogo is missing")
 	if not str(logo.texture.resource_path).ends_with("logo_title.png"):
 		die("TitleLogo is not the kit logo")
-	var pause_logo := main.find_child("PauseTitle", true, false) as TextureRect
-	if pause_logo == null or pause_logo.texture == null:
+	var pause_logo := main.find_child("PauseTitle", true, false) as Label
+	if pause_logo == null or pause_logo.text != "PAUSED":
 		die("PauseTitle is missing")
-	if not str(pause_logo.texture.resource_path).ends_with("pause_title.png"):
-		die("PauseTitle is not the kit pause title")
+	var pause_font := pause_logo.get_theme_font("font")
+	if pause_font == null or not str(pause_font.resource_path).ends_with("LilitaOne-Regular.ttf"):
+		die("PauseTitle is not the kit display face")
 	if main.theme == null:
 		die("shell has no Theme")
 	var variation := main.theme.default_font as FontVariation
@@ -689,14 +692,6 @@ func _prove_art() -> void:
 		die("plot ready animation is not plot_ready")
 	if not potato.sprite_frames.has_animation("grow") or potato.sprite_frames.get_frame_count("grow") != 6:
 		die("plot grow sheet frame count is wrong")
-	var hero := main.find_child("HeroRig", true, false) as Node2D
-	if hero == null:
-		die("HeroRig is missing on the farm")
-	var body := hero.get_node_or_null("idle/body") as Sprite2D
-	if body == null or body.texture == null:
-		die("hero idle body is missing")
-	if not str(body.texture.resource_path).ends_with("idle_front/body.png"):
-		die("hero idle body is not data-driven from idle_front/body.png")
 	var card := main.find_child("SettingsCard", true, false) as Panel
 	var panel_box := card.get_theme_stylebox("panel") if card != null else null
 	var panel_tex: Texture2D = (panel_box as StyleBoxTexture).texture if panel_box is StyleBoxTexture else null
@@ -722,8 +717,8 @@ func _write_doctor() -> void:
 	lines.append("root=" + str(window.size))
 	if xdg == "" or not data.begins_with(xdg):
 		die("user data dir is " + data + " outside " + xdg)
-	if _must("ScoopButton") == null:
-		die("scoop button missing")
+	if _must("CollectionButton") == null:
+		die("collection button missing")
 	_write_text("doctor.txt", "\n".join(lines) + "\n")
 
 
@@ -756,27 +751,11 @@ func _grown_count() -> int:
 	return maxi(0, int(parsed.get("grown", 0)))
 
 
-func _try_scoop_cycle() -> void:
+func _poll_auto_harvest() -> void:
 	var now_ms := Time.get_ticks_msec()
-	if now_ms < next_scoop_ms:
+	if now_ms < next_harvest_poll_ms:
 		return
-	var plot := _ripe_plot()
-	if plot != null:
-		click(plot, "ripe plot")
-	else:
-		click(_must("ScoopButton"), "scoop")
-	next_scoop_ms = now_ms + 500
-
-
-func _ripe_plot() -> Button:
-	var field := main.find_child("IsoField", true, false)
-	if field == null:
-		return null
-	for child in field.get_children():
-		var sprite := child.find_child("PotatoSprite", true, false) as AnimatedSprite2D
-		if sprite != null and sprite.animation == "ready":
-			return child as Button
-	return null
+	next_harvest_poll_ms = now_ms + 500
 
 
 func _affordable_buy() -> Button:

@@ -16,9 +16,9 @@ static func job_icon(job_id: String) -> String:
 static func job_help(job_id: String) -> String:
 	match job_id:
 		"harvest":
-			return "Scoop duty: each assigned spud scoops at most one ripe plot per farm tick (same wave as plot growth). Each hire removes one spud from the pile."
+			return "Harvest duty (balance sim only): each worker picks at most one ripe plot per farm tick."
 		"replant":
-			return "Seed duty: after you scoop, replant plots with your best unlocked crop (by pay per second). Does not change payout math."
+			return "Replant duty (balance sim only): sets plots to your best unlocked crop after harvest."
 		"haul":
 			return "Wheelbarrow: each hired spud adds %d pile slots (stock cap). Spuds leave the pile when hired." % Workers.HAUL_BONUS
 		"guard":
@@ -28,7 +28,7 @@ static func job_help(job_id: String) -> String:
 
 
 static func collection_rarity_blurb() -> String:
-	return "Rarity tints the plot stripe and lab cards only—no grow-time or scoop-pay bonus."
+	return "Rarity is a label on collection finds and lab mutations only—no grow-time or harvest-pay bonus."
 
 
 static func crop_rarity_line(catalog: Catalog, crop_id: String) -> String:
@@ -40,7 +40,7 @@ static func crop_rarity_line(catalog: Catalog, crop_id: String) -> String:
 	var combat := ""
 	for z in catalog.zombie_types:
 		if typeof(z) == TYPE_DICTIONARY and str(z.get("id", "")) == crop_id and bool(z.get("playable", false)):
-			combat = " Can march in raids when unlocked."
+			combat = ""
 			break
 	return "%s — %s%s" % [rarity, cosmetic, combat]
 
@@ -66,17 +66,15 @@ static func collection_rows(catalog: Catalog, state: FarmState) -> Array:
 		return rows
 	for crop_id in catalog.crop_order:
 		var id := str(crop_id)
-		if not bool(state.unlocked.get(id, false)) and not _owns_any(state, id):
-			continue
 		var crop: Dictionary = catalog.crops[id]
-		var t := tally(state, id)
-		if t.total <= 0 and not bool(state.unlocked.get(id, false)):
+		var unlocked := bool(state.unlocked.get(id, false))
+		if not unlocked:
 			continue
 		rows.append({
 			"id": id,
-			"name": str(crop.name),
+			"name": catalog.roster_name(id),
 			"rarity": str(crop.get("rarity", "common")),
-			"tally": t,
+			"unlocked": unlocked,
 			"help": crop_rarity_line(catalog, id),
 		})
 	return rows

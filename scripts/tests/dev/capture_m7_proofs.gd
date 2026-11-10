@@ -17,13 +17,10 @@ var _job_i := 0
 
 var _jobs: Array[Dictionary] = [
 	{"method": "pose_gated_nav", "tag": "nav-gated", "after": 12},
-	{"method": "pose_scoop_chip", "tag": "scoop-chip", "after": 12},
 	{"method": "pose_tutorial", "arg": "grow", "tag": "tutorial-grow", "after": 35},
-	{"method": "pose_tutorial", "arg": "scoop_all", "tag": "tutorial-scoop_all", "after": 35},
+	{"method": "pose_tutorial", "arg": "wallet_gain", "tag": "tutorial-wallet_gain", "after": 35},
 	{"method": "pose_tutorial", "arg": "buy_upgrade", "tag": "tutorial-buy_upgrade", "after": 35},
-	{"method": "pose_tutorial", "arg": "crew_assign", "tag": "tutorial-crew_assign", "after": 35},
-	{"method": "pose_tutorial", "arg": "raid_quick", "tag": "tutorial-raid_quick", "after": 35},
-	{"method": "pose_tutorial", "arg": "results", "tag": "tutorial-results", "after": 22},
+	{"method": "pose_tutorial", "arg": "collection_open", "tag": "tutorial-collection_open", "after": 35},
 	{"method": "pose_tutorial", "arg": "rebirth_preview", "tag": "tutorial-rebirth_preview", "after": 35},
 	{"method": "pose_offline_welcome", "tag": "tutorial-away", "after": 15},
 ]
@@ -92,8 +89,6 @@ func _process(_delta: float) -> bool:
 				ok = CaptureM7Assert.tutorial_grow(_main)
 			"nav-gated":
 				ok = CaptureM7Assert.nav_gated(_main)
-			"scoop-chip":
-				ok = CaptureM7Assert.scoop_chip(_main)
 			_:
 				ok = true
 		if not ok:
@@ -118,7 +113,7 @@ func _process(_delta: float) -> bool:
 func _hide_overlays() -> void:
 	if _main == null:
 		return
-	for prop in ["away", "confirm", "notice", "menu", "picker", "crew_card", "lab_card", "rebirth_card", "battle"]:
-		var node: Variant = _main.get(prop)
-		if node is CanvasItem:
-			(node as CanvasItem).visible = false
+	for card in ["CrewCard", "LabCard", "RebirthCard", "RaidPicker", "ResultsCard"]:
+		var node := _main.find_child(card, true, false) as CanvasItem
+		if node != null:
+			node.visible = false

@@ -36,13 +36,25 @@ static func diamond_offset() -> Vector2:
 	return Vector2(0.0, FRAME * 0.5 - tex_y)
 
 
+static func mound_box() -> Vector2:
+	return Vector2(TILE, 0.0)
+
+
 static func plot_size(box: Vector2) -> Vector2:
 	return Vector2(TILE, box.y + GAP + diamond_size().y)
+
+
+static func mound_size() -> Vector2:
+	return plot_size(mound_box())
 
 
 static func plot_anchor(box: Vector2) -> Vector2:
 	var top := box.y + GAP
 	return Vector2(TILE * 0.5, top + diamond_size().y * 0.5)
+
+
+static func mound_anchor() -> Vector2:
+	return plot_anchor(mound_box())
 
 
 static func diamond_contains(point: Vector2, center: Vector2, half: Vector2) -> bool:
@@ -112,6 +124,32 @@ static func center_on(card: Control, width: float) -> void:
 	card.offset_bottom = h * 0.5
 	card.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	card.grow_vertical = Control.GROW_DIRECTION_BOTH
+
+
+static func snapped_row_span(heights: PackedFloat32Array, gap: float, avail: float) -> float:
+	var cursor := 0.0
+	var used := 0.0
+	var n := 0
+	for h in heights:
+		if h < 1.0:
+			continue
+		var gap_n := gap if n > 0 else 0.0
+		if n > 0 and cursor + gap_n + h > avail + 0.5:
+			break
+		cursor += gap_n + h
+		used = cursor
+		n += 1
+	if n == 0:
+		return minf(avail, 0.0)
+	return used
+
+
+static func row_is_whole(top: float, height: float, view_h: float) -> bool:
+	if height < 1.0:
+		return false
+	if top >= view_h - 0.5:
+		return true
+	return top + height <= view_h + 0.5
 
 
 static func big_card(font_px: int) -> Vector2:

@@ -66,11 +66,13 @@ func _build() -> void:
 	column.add_child(title)
 	_gain = Label.new()
 	_gain.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_gain.add_theme_color_override("font_color", Color("f0e2c8"))
+	_gain.clip_text = false
+	ShellTheme.style_body(_gain, ShellTheme.BODY_SM, false, Color("f0e2c8"))
 	column.add_child(_gain)
 	_note = Label.new()
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_note.add_theme_color_override("font_color", Color("b3a18c"))
+	_note.clip_text = false
+	ShellTheme.style_body(_note, ShellTheme.BODY_SM, false, Color("b3a18c"))
 	column.add_child(_note)
 	_list_host = Control.new()
 	_list_host.name = "RebirthList"
@@ -163,13 +165,15 @@ func _fill() -> void:
 		block.add_child(text)
 		var header := Label.new()
 		header.text = offer.title
-		header.add_theme_color_override("font_color", Color("f0e2c8"))
+		header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		header.clip_text = false
+		ShellTheme.style_body(header, ShellTheme.BODY_LG, true, Color("f0e2c8"))
 		text.add_child(header)
 		var blurb := Label.new()
 		blurb.text = offer.body
 		blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		blurb.clip_text = false
-		blurb.add_theme_color_override("font_color", Color("b3a18c"))
+		ShellTheme.style_body(blurb, ShellTheme.BODY_SM, false, Color("b3a18c"))
 		text.add_child(blurb)
 		var action := HBoxContainer.new()
 		action.alignment = BoxContainer.ALIGNMENT_END

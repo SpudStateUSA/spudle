@@ -1,7 +1,7 @@
 extends RefCounted
 class_name UpgradeInfo
 
-const EXAMPLE_CROP := "shambler_russet"
+const EXAMPLE_CROP := "plain_potato"
 
 
 static func shop(catalog: Catalog, state: FarmState, upgrade: Dictionary) -> String:
@@ -16,17 +16,12 @@ static func lab(catalog: Catalog, recipe_id: String) -> String:
 	if not catalog.mutations.has(recipe_id) or not catalog.crops.has(recipe_id):
 		return ""
 	var recipe: Dictionary = catalog.mutations[recipe_id]
-	var crop: Dictionary = catalog.crops[recipe_id]
 	var parents: Array = recipe.get("parents", [])
 	var names: PackedStringArray = []
 	for parent_id in parents:
-		var parent := str(parent_id)
-		if catalog.crops.has(parent):
-			names.append(str(catalog.crops[parent].get("name", parent)))
-		else:
-			names.append(parent)
+		names.append(catalog.roster_name(str(parent_id)))
 	return "%s\n%s\nCosts %s brains and %s coins.\nParents: %s.\nLost on rebirth." % [
-		str(crop.get("name", recipe_id)),
+		catalog.roster_name(recipe_id),
 		str(recipe.get("blurb", "")),
 		_num(float(recipe.get("brains", 0))),
 		_num(float(recipe.get("coins", 0))),
@@ -154,10 +149,19 @@ static func _row_amount(effect: String, per: float, level: int) -> String:
 
 
 static func _example(catalog: Catalog) -> Dictionary:
+	var pattern: Array = []
+	if typeof(catalog.rules) == TYPE_DICTIONARY and catalog.rules.has("plot_crop_pattern"):
+		pattern = catalog.rules.plot_crop_pattern
+	for raw_id in pattern:
+		var crop_id := str(raw_id)
+		if catalog.crops.has(crop_id):
+			var crop: Dictionary = catalog.crops[crop_id].duplicate(true)
+			crop["id"] = crop_id
+			return crop
 	if catalog.crops.has(EXAMPLE_CROP):
-		var crop: Dictionary = catalog.crops[EXAMPLE_CROP].duplicate(true)
-		crop["id"] = EXAMPLE_CROP
-		return crop
+		var fallback: Dictionary = catalog.crops[EXAMPLE_CROP].duplicate(true)
+		fallback["id"] = EXAMPLE_CROP
+		return fallback
 	if catalog.crop_order.is_empty():
 		return {}
 	var id := str(catalog.crop_order[0])

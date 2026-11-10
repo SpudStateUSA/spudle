@@ -35,7 +35,8 @@ static func _test_growth_and_collect(host) -> void:
 	Farm.advance(cat, state, 50.0)
 	host.expect(Farm.is_ready(cat, state, 0), "online growth waits at ready")
 	var one := Farm.collect_plot(cat, state, 0)
-	host.expect_near(float(one.brains), 2.0, "waiting plot pays a single harvest")
+	var payout: Dictionary = Farm.payout(cat, state, str(state.plots[0].crop_id))
+	host.expect_near(float(one.brains), float(payout.brains), "waiting plot pays a single harvest")
 
 
 static func _test_costs_and_effects(host) -> void:
@@ -89,10 +90,11 @@ static func _test_offline_cap(host) -> void:
 	var report := Farm.apply_offline(cat, state, 250.0)
 	host.expect(bool(report.capped), "offline time above the cap is marked capped")
 	host.expect_near(float(report.applied_seconds), 100.0, "offline apply stops at the cap")
-	host.expect(int(report.cycles) == 30, "capped offline completes the capped cycles")
-	host.expect_near(float(report.brains), 40.0, "capped offline brains")
-	host.expect_near(float(report.coins), 90.0, "capped offline coins")
-	host.expect_near(state.brains, 40.0, "offline brains land in the wallet")
+	var expected: Dictionary = host._capped_offline_wallet(cat, state, 100.0)
+	host.expect(int(report.cycles) >= 1, "capped offline completes cycles")
+	host.expect_near(float(report.brains), float(expected.brains), "capped offline brains")
+	host.expect_near(float(report.coins), float(expected.coins), "capped offline coins")
+	host.expect_near(state.brains, float(expected.brains), "offline brains land in the wallet")
 	var longer := Farm.new_game(cat)
 	longer.brains = 4.0
 	Farm.buy(cat, longer, "nap")

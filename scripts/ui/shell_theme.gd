@@ -4,6 +4,12 @@ class_name ShellTheme
 const LOCK := Color("ffe14d")
 const INK := Color("f8efda")
 const OUTLINE := Color("150801")
+const NAV_FILL := Color("865a29")
+const NAV_FILL_HOVER := Color("8a6240")
+const NAV_FILL_PRESSED := Color("805e3f")
+const NAV_LOCKED := Color("7e562c")
+const BODY_SM := 18
+const BODY_LG := 24
 const SCENE_BG := Color("1c1814")
 const LANE := Color("8a7560")
 const SCRIM := Color("0d080599")
@@ -58,7 +64,8 @@ static func build(font_px: int) -> Theme:
 	theme.set_color("font_outline_color", "PanelHeader", OUTLINE)
 	theme.set_constant("outline_size", "PanelHeader", 4)
 	theme.set_type_variation("ShopMuted", "Label")
-	theme.set_font_size("font_size", "ShopMuted", 16)
+	theme.set_font("font", "ShopMuted", body_font(400))
+	theme.set_font_size("font_size", "ShopMuted", BODY_SM)
 	theme.set_color("font_color", "ShopMuted", Color("b3a18c"))
 	theme.set_color("font_outline_color", "ShopMuted", OUTLINE)
 	theme.set_constant("outline_size", "ShopMuted", 4)
@@ -69,13 +76,13 @@ static func build(font_px: int) -> Theme:
 	theme.set_color("font_outline_color", "ShopTitleLine", OUTLINE)
 	theme.set_constant("outline_size", "ShopTitleLine", 4)
 	theme.set_type_variation("ShopLevel", "Label")
-	theme.set_font("font", "ShopLevel", ThemeDB.fallback_font)
-	theme.set_font_size("font_size", "ShopLevel", 14)
+	theme.set_font("font", "ShopLevel", body_font(400))
+	theme.set_font_size("font_size", "ShopLevel", BODY_SM)
 	theme.set_color("font_color", "ShopLevel", Color("b3a18c"))
 	theme.set_constant("outline_size", "ShopLevel", 0)
 	theme.set_type_variation("ShopEffect", "Label")
-	theme.set_font("font", "ShopEffect", ThemeDB.fallback_font)
-	theme.set_font_size("font_size", "ShopEffect", 16)
+	theme.set_font("font", "ShopEffect", body_font(400))
+	theme.set_font_size("font_size", "ShopEffect", BODY_SM)
 	theme.set_color("font_color", "ShopEffect", Color("b3a18c"))
 	theme.set_constant("outline_size", "ShopEffect", 0)
 	return theme
@@ -300,8 +307,8 @@ static func _tier_spec(tier: String) -> Dictionary:
 			}
 		"nav":
 			return {
-				"h": 40, "pad": 16, "min_w": 96, "px": 18, "radius": 8, "lilita": false,
-				"fill": Color("6b4424"), "hover": Color("7d5130"), "pressed": Color("5a3a1e"),
+				"h": 48, "pad": 16, "min_w": 128, "px": BODY_SM, "radius": 8, "lilita": false,
+				"fill": NAV_FILL, "hover": NAV_FILL_HOVER, "pressed": NAV_FILL_PRESSED,
 				"color": INK, "circle": false, "ghost": false, "indicator": "",
 			}
 		"nav_on":
@@ -367,7 +374,7 @@ static func _tier_box(spec: Dictionary, state_name: String, tier: String, locked
 		fill = spec.pressed
 	box.bg_color = fill
 	box.draw_center = not bool(spec.ghost) or fill.a > 0.01
-	var seamless := tier in ["nav", "nav_on", "tab", "tab_on"]
+	var seamless := tier in ["tab", "tab_on"]
 	var radius := int(spec.radius)
 	box.set_corner_radius_all(radius)
 	var pad := float(spec.pad)
@@ -565,13 +572,21 @@ static func _panels(theme: Theme) -> void:
 static func _slider(theme: Theme) -> void:
 	var track := _tex("%s/bars/bar_track.png" % UI, 24, 24, 24, 24)
 	theme.set_stylebox("slider", "HSlider", track)
-	var fill := _tex("%s/bars/bar_fill_growth.png" % UI, 16, 16, 16, 16)
+	var fill := _tinted_bar("%s/bars/bar_fill_growth.png" % UI, 16, 16, 16, 16)
 	theme.set_stylebox("grabber_area", "HSlider", fill)
 	theme.set_stylebox("grabber_area_highlight", "HSlider", fill)
-	var knob := load("%s/controls/slider_knob.png" % UI) as Texture2D
+	var knob := _kit_toggle("%s/controls/slider_knob.png" % UI)
 	if knob != null:
 		theme.set_icon("grabber", "HSlider", knob)
 		theme.set_icon("grabber_highlight", "HSlider", knob)
+
+
+static func _tinted_bar(path: String, ml: int, mt: int, mr: int, mb: int) -> StyleBoxTexture:
+	var box := _tex(path, ml, mt, mr, mb)
+	var tinted := _kit_toggle(path)
+	if tinted != null:
+		box.texture = tinted
+	return box
 
 
 static func _toggle(theme: Theme) -> void:
@@ -584,14 +599,36 @@ static func _toggle(theme: Theme) -> void:
 	theme.set_color("font_disabled_color", "CheckButton", INK)
 	theme.set_color("font_outline_color", "CheckButton", OUTLINE)
 	theme.set_constant("outline_size", "CheckButton", 6)
-	var on := load("%s/controls/toggle_on.png" % UI) as Texture2D
-	var off := load("%s/controls/toggle_off.png" % UI) as Texture2D
+	theme.set_color("button_checked_color", "CheckButton", Color.WHITE)
+	theme.set_color("button_unchecked_color", "CheckButton", Color.WHITE)
+	var on := toggle_icon(true)
+	var off := toggle_icon(false)
 	if on != null:
 		theme.set_icon("checked", "CheckButton", on)
 		theme.set_icon("checked_disabled", "CheckButton", on)
 	if off != null:
 		theme.set_icon("unchecked", "CheckButton", off)
 		theme.set_icon("unchecked_disabled", "CheckButton", off)
+
+
+static func apply_toggle(check: CheckButton) -> void:
+	if check == null:
+		return
+	var on := toggle_icon(true)
+	var off := toggle_icon(false)
+	if on != null:
+		check.add_theme_icon_override("checked", on)
+		check.add_theme_icon_override("checked_disabled", on)
+	if off != null:
+		check.add_theme_icon_override("unchecked", off)
+		check.add_theme_icon_override("unchecked_disabled", off)
+	check.add_theme_color_override("button_checked_color", Color.WHITE)
+	check.add_theme_color_override("button_unchecked_color", Color.WHITE)
+
+
+static func toggle_icon(on: bool) -> Texture2D:
+	var file := "toggle_on.png" if on else "toggle_off.png"
+	return _kit_toggle("%s/controls/%s" % [UI, file])
 
 
 static func _flat_primary(theme: Theme) -> void:
@@ -623,6 +660,48 @@ static func _shop_price(theme: Theme) -> void:
 	for icon_color in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color"]:
 		theme.set_color(icon_color, "ShopPriceButton", icon_full)
 	theme.set_color("icon_disabled_color", "ShopPriceButton", Color(1, 1, 1, 0.6))
+
+
+static func contrast_ratio(a: Color, b: Color) -> float:
+	var l1 := _relative_luma(a)
+	var l2 := _relative_luma(b)
+	var hi := maxf(l1, l2)
+	var lo := minf(l1, l2)
+	return (hi + 0.05) / (lo + 0.05)
+
+
+static func _relative_luma(color: Color) -> float:
+	var lin := color.srgb_to_linear()
+	return 0.2126 * lin.r + 0.7152 * lin.g + 0.0722 * lin.b
+
+
+static func _kit_toggle(path: String) -> Texture2D:
+	var source := load(path) as Texture2D
+	if source == null:
+		return null
+	var image := source.get_image()
+	if image == null:
+		image = Image.new()
+		if image.load(path) != OK:
+			return source
+	var copy := Image.create(image.get_width(), image.get_height(), false, Image.FORMAT_RGBA8)
+	var dark := Color("3a2a1c")
+	var light := Color("f8efda")
+	for y in image.get_height():
+		for x in image.get_width():
+			var px := image.get_pixel(x, y)
+			if px.a < 0.05:
+				copy.set_pixel(x, y, Color(0, 0, 0, 0))
+				continue
+			if px.g <= px.r + 0.08 and px.g <= px.b + 0.08:
+				copy.set_pixel(x, y, px)
+				continue
+			var lum := 0.2126 * px.r + 0.7152 * px.g + 0.0722 * px.b
+			var t := clampf((lum - 0.12) / 0.62, 0.0, 1.0)
+			var next := dark.lerp(light, t)
+			next.a = px.a
+			copy.set_pixel(x, y, next)
+	return ImageTexture.create_from_image(copy)
 
 
 static func _option_arrow(theme: Theme) -> void:

@@ -1,25 +1,24 @@
 extends RefCounted
 class_name Tutorial
 
-const VERSION := 3
+const VERSION := 4
 
-## Seven beats: grow → scoop → upgrade → crew → one-tap raid → results → rebirth preview.
-## Lab mini unlocks after first rebirth (see `consider_mini`).
+## Collection loop (milestone B): grow → wallet → upgrade → collection → rebirth preview.
 const STEPS: Array[Dictionary] = [
 	{
 		"id": "grow",
 		"title": "Plots grow",
-		"body": "Each plot fills a bar on its own.\nThis first one is sped up. Watch it finish.",
+		"body": "Each plot ripens on its own.\nThis first one is sped up. Watch it finish.",
 		"target": "Plot0",
 		"event": "plot_ripe",
 		"setup": "speed_crop",
 	},
 	{
-		"id": "scoop_all",
-		"title": "Scoop the row",
-		"body": "Ripe means ready.\nPress Scoop to harvest every ripe plot at once.",
-		"target": "ScoopButton",
-		"event": "scooped_all",
+		"id": "wallet_gain",
+		"title": "Harvest pays out",
+		"body": "Ripe plots pay brains and coins straight to your wallet.\nNo scoop button needed.",
+		"target": "ResourcePill",
+		"event": "wallet_updated",
 		"setup": "speed_all",
 	},
 	{
@@ -31,26 +30,11 @@ const STEPS: Array[Dictionary] = [
 		"setup": "grant_upgrade",
 	},
 	{
-		"id": "crew_assign",
-		"title": "Scoop duty",
-		"body": "Hire help here.\nOpen Crew and put one spud on Scoop duty — Scoop becomes automatic.",
-		"target": "JobPlus_harvest_shambler_russet",
-		"event": "crew_assigned",
-	},
-	{
-		"id": "raid_quick",
-		"title": "A quick raid",
-		"body": "Raids spend the pile and pay you back.\nTap Raid — we march the next squad for you.",
-		"target": "RaidButton",
-		"event": "marched",
-		"setup": "arm_raid",
-	},
-	{
-		"id": "results",
-		"title": "The receipt",
-		"body": "A win pays brains and coins, then the town waits.\nRead it, then head back.",
-		"target": "ResultsDismiss",
-		"event": "results_seen",
+		"id": "collection_open",
+		"title": "Your collection",
+		"body": "Every spud you unlock lives here.\nOpen Collection to see what you own.",
+		"target": "CollectionButton",
+		"event": "collection_opened",
 	},
 	{
 		"id": "rebirth_preview",
@@ -90,20 +74,19 @@ const REBIRTH_STEPS: Array[Dictionary] = [
 	{
 		"id": "rebirth_stay",
 		"title": "What stays",
-		"body": "These bonuses survive a rebirth.\nThe field, the crew, and the lab do not.",
+		"body": "These bonuses survive a rebirth.\nThe field and the lab do not.",
 		"target": "RebirthIcon_old_soil",
 		"event": "acknowledge",
 	},
 ]
 
 const TIPS := {
-	"crew": "Crew: hire spuds for jobs. Scoop duty harvests for you.",
-	"raid": "Raid: spend the pile on a town fight for brains and coins.",
+	"collection": "Collection: every potato type you have unlocked.",
 	"lab": "Lab: breed new crops (after your first rebirth).",
 	"rebirth": "Rebirth: bank eyes; a few upgrades carry over.",
 }
 
-const SYSTEMS: PackedStringArray = ["crew", "raid", "lab", "rebirth"]
+const SYSTEMS: PackedStringArray = ["collection", "lab", "rebirth"]
 
 
 static func prepare_new(state: FarmState) -> void:
@@ -208,7 +191,17 @@ static func on_event(state: FarmState, event_name: String) -> bool:
 static func sync_sim_hold(state: FarmState) -> void:
 	if state == null:
 		return
+	var id := str(current(state).get("id", ""))
+	if id == "wallet_gain":
+		state.tutorial_sim_hold = false
+		return
 	state.tutorial_sim_hold = active(state) and not state.tutorial_offer
+
+
+static func wallet_lesson(state: FarmState) -> bool:
+	if state == null or state.tutorial_done:
+		return false
+	return str(current(state).get("id", "")) == "wallet_gain"
 
 
 static func pulse_key(state: FarmState) -> String:
@@ -236,8 +229,9 @@ static func pulse_step_sim(catalog: Catalog, state: FarmState) -> void:
 		if Farm.is_ready(catalog, state, 0):
 			state.ripened_plots.clear()
 			on_event(state, "plot_ripe")
-	elif id == "scoop_all" and event == "scooped_all":
+	elif id == "wallet_gain" and event == "wallet_updated":
 		_pulse_plots_to_ripe(catalog, state, Farm.plot_count(catalog, state))
+		Farm.advance(catalog, state, 0.25, true)
 
 
 static func _pulse_plots_to_ripe(catalog: Catalog, state: FarmState, count: int) -> void:
@@ -285,7 +279,11 @@ static func back(state: FarmState) -> void:
 
 
 static func skip_allowed(state: FarmState) -> bool:
-	return state != null and state.tutorial_replay and active(state)
+	if state == null or not active(state):
+		return false
+	if state.tutorial_mini != "":
+		return state.tutorial_replay
+	return true
 
 
 static func skip(state: FarmState) -> bool:
@@ -333,10 +331,11 @@ static func decline_offer(state: FarmState) -> void:
 
 
 static func crew_acts(state: FarmState) -> bool:
-	# The scoop lesson has to see a ripe plot. Minis start after that lesson.
-	if state == null or state.tutorial_done:
+	if state == null:
+		return false
+	if state.tutorial_done:
 		return true
-	return state.tutorial_step > _index_of("crew_assign")
+	return state.tutorial_step > _index_of("wallet_gain")
 
 
 static func replay(state: FarmState) -> void:
@@ -385,12 +384,8 @@ static func target_for(state: FarmState, ctx: Dictionary) -> String:
 	if step.is_empty():
 		return ""
 	var event_name := str(step.get("event", ""))
-	if event_name == "crew_assigned":
-		if not bool(ctx.get("crew_open", false)):
-			return "CrewButton"
-		return str(step.get("target", "JobPlus_harvest_shambler_russet"))
-	if event_name == "marched":
-		return "RaidButton"
+	if event_name == "collection_opened" and not bool(ctx.get("collection_open", false)):
+		return "CollectionButton"
 	if event_name == "results_seen" and bool(ctx.get("results_open", false)):
 		return "ResultsDismiss"
 	if event_name == "researched" and not bool(ctx.get("lab_open", false)):
@@ -507,10 +502,8 @@ static func _mini_step(rows: Array[Dictionary], index: int, focus: String) -> Di
 
 static func _nav_index(system: String) -> int:
 	match system:
-		"crew":
-			return _index_of("crew_assign")
-		"raid":
-			return _index_of("raid_quick")
+		"collection":
+			return _index_of("collection_open")
 		"lab":
 			return STEPS.size()
 		"rebirth":
@@ -603,12 +596,10 @@ static func nav_lock_reason(_catalog: Catalog, state: FarmState, system: String)
 	if state == null:
 		return ""
 	match system:
-		"crew":
-			return "Unlocks when you've scooped and bought gray matter."
-		"raid":
-			return "Unlocks after you put a spud on Scoop duty."
+		"collection":
+			return "Unlocks after you buy your first upgrade."
 		"rebirth":
-			return "Unlocks after your first raid receipt."
+			return "Unlocks after you've seen your collection."
 		"lab":
 			return "Unlocks after your first rebirth."
 		_:

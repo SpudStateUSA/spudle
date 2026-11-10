@@ -44,12 +44,14 @@ var offer_card: Panel
 var _offer_open := false
 var _harvest_step := ""
 var _harvest_baseline := 0
+var _wallet_baseline := -1.0
 var _tutorial_pulse_key := ""
 
 
 func _ready() -> void:
 	capture = OS.get_environment("SPUD_CAPTURE") == "1"
 	get_window().title = GameTitle.NAME
+	AppIcon.apply_window_icon(get_window())
 	DisplayServer.window_set_min_size(Vector2i(1280, 720))
 	catalog = Catalog.load_dir("res://data")
 	if catalog.error != "":
@@ -106,7 +108,6 @@ func _ready() -> void:
 	view.setup(catalog, state, settings)
 	view.collect_plot.connect(_on_collect)
 	view.buy_upgrade.connect(_on_buy)
-	view.scoop_requested.connect(_on_scoop)
 	view.raid_requested.connect(_on_raid_button)
 	view.crew_requested.connect(_open_crew)
 	view.rebirth_requested.connect(_open_rebirth)
@@ -185,7 +186,7 @@ func _ready() -> void:
 	guide = TutorialOverlay.new()
 	guide.name = "TutorialOverlay"
 	guide.visible = false
-	guide.z_index = 40
+	guide.z_index = 35
 	guide.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(guide)
 	guide.went_back.connect(_on_tutorial_back)
@@ -195,6 +196,8 @@ func _ready() -> void:
 	_build_offer(overlay)
 	# CanvasLayer sits between this Control and the cards, so the theme stops there.
 	_apply_theme()
+	if view != null:
+		view.refresh()
 	_autosave_timer = Timer.new()
 	_autosave_timer.name = "AutosaveTimer"
 	_autosave_timer.timeout.connect(_stamp_and_save)
@@ -273,15 +276,20 @@ func open_settings_tab(tab_name: String) -> void:
 
 
 func apply_window_size(size: Vector2i) -> void:
+	if settings == null:
+		settings = GameSettings.load_from()
 	settings.resolution = size
 	settings.window_mode = "windowed"
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_size(size)
-	SettingsApply.apply_display(settings, get_window())
+	var win := get_window()
+	if win != null:
+		SettingsApply.apply_display(settings, win)
 	_apply_theme()
 
 
 func _enter_farm() -> void:
+	_wallet_baseline = -1.0 if state == null else state.brains
 	if _screen == "farm":
 		if view != null:
 			view.refresh()
@@ -322,6 +330,7 @@ func _process(delta: float) -> void:
 	# (avoids ripening the grow step or shifting tutorial state).
 	if not capture and not paused and not Farm.sim_hold(state):
 		Farm.advance(catalog, state, delta * sim_scale)
+		_note_wallet_gain()
 	if battle != null and battle.visible:
 		battle.paused = paused or Farm.sim_hold(state)
 	if view != null:
@@ -384,16 +393,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("settings_back"):
 		_handle_settings_back()
 		return
-	if event.is_action_pressed("collect_all"):
-		if _tutorial_allows("scooped_all"):
-			_on_scoop()
-	elif event.is_action_pressed("open_upgrades"):
+	if event.is_action_pressed("open_upgrades"):
 		view.set_status("The shop is the row of questionable improvements.")
 	elif event.is_action_pressed("open_mutation_lab"):
 		if Tutorial.lab_unlocked(state) and _tutorial_allows("lab_opened"):
 			_open_lab()
 	elif event.is_action_pressed("open_workers"):
-		if _tutorial_allows("crew_assigned"):
+		if _tutorial_allows("collection_opened"):
 			_open_crew()
 	elif event.is_action_pressed("open_buildings"):
 		_show_notice("The outbuildings are boarded up.")
@@ -632,16 +638,8 @@ func pose_tutorial(step_id: String) -> void:
 	state.tutorial_setup = ""
 	if step_id.begins_with("raid") or step_id == "results" or step_id == "raid_quick":
 		_arm_raid()
-	if step_id == "crew_assign" or step_id == "scoop_chip":
-		state.army["shambler_russet"] = maxi(int(state.army.get("shambler_russet", 0)), 4)
 	_apply_tutorial_setup()
-	if (step_id == "scoop_all" or step_id == "scoop_one") and not state.plots.is_empty():
-		var ripe: Dictionary = state.plots[0]
-		ripe["elapsed"] = Farm.grow_duration(catalog, state, str(ripe.get("crop_id", "")))
-		state.plots[0] = ripe
-	if step_id == "crew_assign" and not capture:
-		_open_crew()
-	elif step_id == "raid_quick":
+	if step_id == "raid_quick":
 		pass
 	elif step_id == "raid_town" or step_id == "raid_fighter" or step_id == "raid_march":
 		_on_raid_button()
@@ -669,6 +667,23 @@ func pose_info_panel() -> void:
 		menu.visible = false
 	view.refresh()
 	view.show_upgrade_info("faster_rot")
+
+
+func pose_settings() -> void:
+	if menu == null:
+		return
+	_hide_cards()
+	if view != null:
+		view.dismiss_upgrade_info()
+	Tutorial.finish(state)
+	menu.visible = true
+	menu.show_tab("gameplay")
+	_raise_pause()
+	var help := menu.get_node_or_null("HowToCard")
+	if help != null:
+		help.visible = false
+	if guide != null:
+		guide.hide_mark()
 
 
 func pose_how_to() -> void:
@@ -758,28 +773,6 @@ func pose_offline_welcome() -> void:
 		"coins": 8.0,
 		"cycles": 3,
 	})
-
-
-func pose_scoop_chip() -> void:
-	if state == null or catalog == null or view == null:
-		return
-	_hide_cards()
-	view.dismiss_upgrade_info()
-	Tutorial.reset_shot(state)
-	Tutorial.finish(state)
-	for system in Tutorial.SYSTEMS:
-		Tutorial.ack_badge(state, system)
-	if menu != null:
-		menu.visible = false
-	var need := Farm.plot_count(catalog, state)
-	state.army["shambler_russet"] = maxi(int(state.army.get("shambler_russet", 0)), need * 2)
-	while Workers.count(state, "harvest") < need:
-		var res: Dictionary = Workers.assign(catalog, state, "harvest", "shambler_russet", 1)
-		if not bool(res.get("ok", false)):
-			push_error("pose_scoop_chip assign failed: %s" % str(res.get("reason", "")))
-			break
-	view.refresh()
-	_sync_tutorial_after_pose()
 
 
 func _hide_cards() -> void:
@@ -1054,7 +1047,7 @@ func _sync_tutorial_impl(run_tutorial_automation: bool) -> void:
 	if guide == null or state == null or catalog == null:
 		return
 	_sync_offer()
-	if _screen != "farm" or (menu != null and menu.visible):
+	if _screen != "farm" or _farm_modal_open():
 		guide.hide_mark()
 		return
 	if state.tutorial_offer:
@@ -1111,6 +1104,7 @@ func _tutorial_pulse_step_sim() -> void:
 		return
 	_tutorial_pulse_key = key
 	Tutorial.pulse_step_sim(catalog, state)
+	_note_wallet_gain()
 	var step := Tutorial.current(state)
 	if step.is_empty():
 		return
@@ -1187,6 +1181,17 @@ func _grant_research() -> void:
 	var recipe: Dictionary = catalog.mutations[recipe_id]
 	state.brains = maxf(state.brains, float(recipe.get("brains", 0)))
 	state.coins = maxf(state.coins, float(recipe.get("coins", 0)))
+
+
+func _note_wallet_gain() -> void:
+	if state == null:
+		return
+	if _wallet_baseline < 0.0:
+		_wallet_baseline = state.brains
+		return
+	if state.brains > _wallet_baseline + 0.0001:
+		_note_tutorial("wallet_updated")
+	_wallet_baseline = maxf(_wallet_baseline, state.brains)
 
 
 func _tutorial_allows(event_name: String) -> bool:
@@ -1281,9 +1286,10 @@ func _open_crew() -> void:
 	if battle != null and battle.showing_results():
 		battle.visible = false
 	crew_card.open(catalog, state, settings)
-	_set_nav("crew")
+	_set_nav("collection")
 	_cue(SoundTable.PANEL)
-	Tutorial.ack_badge(state, "crew")
+	Tutorial.ack_badge(state, "collection")
+	_note_tutorial("collection_opened")
 
 
 func _open_rebirth() -> void:
@@ -1346,21 +1352,8 @@ func _on_collect(index: int) -> void:
 		"crop_id": str(result.crop_id),
 	}], settings)
 	_cue(SoundTable.HARVEST)
-	view.set_status("Scooped a %s." % str(catalog.crops[str(result.crop_id)].name))
+	view.set_status("Harvested a %s." % str(catalog.crops[str(result.crop_id)].name))
 	_stamp_and_save()
-	_note_tutorial("scooped_one")
-
-
-func _on_scoop() -> void:
-	var result := Farm.collect_ready(catalog, state)
-	if not bool(result.ok):
-		view.set_status("Nothing is ripe.")
-		return
-	view.show_scoop(result.plots, settings)
-	_cue(SoundTable.HARVEST)
-	view.set_status("Scooped %d. The eyes were decorative. Probably." % int(result.count))
-	_stamp_and_save()
-	_note_tutorial("scooped_all")
 
 
 func _on_buy(id: String, quantity: int = 1, max_buy: bool = false) -> void:
@@ -1454,19 +1447,37 @@ func _apply_theme() -> void:
 			node.theme = next
 
 
-func _show_away(report: Dictionary) -> void:
-	var minutes := int(float(report.applied_seconds) / 60.0)
+static func away_time_label(applied_seconds: float) -> String:
+	if applied_seconds < 1.0:
+		return "No away time counted."
+	var minutes := int(floor(applied_seconds / 60.0))
+	if minutes < 1:
+		return "Counted under 1 min."
+	return "Counted %d min." % minutes
+
+
+static func away_body_text(report: Dictionary, number_format: String) -> String:
 	var cap_note := ""
-	if bool(report.capped):
+	if bool(report.get("capped", false)):
 		cap_note = " The nap hit its cap."
-	away_body.text = "Counted %d min.%s\nBrains +%s\nCoins +%s\nHarvests %s" % [
-		minutes,
+	return "%s%s\nBrains +%s\nCoins +%s\nHarvests %s" % [
+		away_time_label(float(report.get("applied_seconds", 0.0))),
 		cap_note,
-		BigNumber.format(float(report.brains), settings.number_format),
-		BigNumber.format(float(report.coins), settings.number_format),
-		str(report.cycles),
+		BigNumber.format(float(report.get("brains", 0.0)), number_format),
+		BigNumber.format(float(report.get("coins", 0.0)), number_format),
+		str(report.get("cycles", 0)),
 	]
+
+
+func _show_away(report: Dictionary) -> void:
+	if capture or OS.get_environment("SPUD_PROOF") == "1":
+		return
+	var format_name := "short" if settings == null else settings.number_format
+	away_body.text = away_body_text(report, format_name)
+	if guide != null:
+		guide.hide_mark()
 	away.visible = true
+	away.z_index = 85
 	_present_dialog(away_card)
 
 
@@ -1491,8 +1502,14 @@ func _build_away(overlay: CanvasLayer) -> void:
 	var dismiss := Button.new()
 	dismiss.name = "AwayDismiss"
 	ShellTheme.paint(dismiss, "primary", "Back to farm")
-	dismiss.pressed.connect(func() -> void: away.visible = false)
+	dismiss.pressed.connect(_on_away_dismiss)
 	box.add_child(dismiss)
+
+
+func _on_away_dismiss() -> void:
+	if away != null:
+		away.visible = false
+	_sync_tutorial()
 
 
 func _build_confirm(overlay: CanvasLayer) -> void:
@@ -1587,10 +1604,24 @@ func _build_offer(overlay: CanvasLayer) -> void:
 	row.add_child(take)
 
 
+func _farm_modal_open() -> bool:
+	if menu != null and menu.visible:
+		return true
+	if away != null and away.visible:
+		return true
+	if confirm != null and confirm.visible:
+		return true
+	if notice != null and notice.visible:
+		return true
+	if offer != null and offer.visible:
+		return true
+	return false
+
+
 func _sync_offer() -> void:
 	if offer == null or state == null:
 		return
-	var show := state.tutorial_offer and _screen == "farm" and (menu == null or not menu.visible)
+	var show := state.tutorial_offer and _screen == "farm" and not _farm_modal_open()
 	if show == offer.visible and (not show or _offer_open):
 		return
 	offer.visible = show

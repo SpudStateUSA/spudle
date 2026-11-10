@@ -22,6 +22,8 @@ var _next: Button
 var _column: VBoxContainer
 var _event := ""
 var _step_id := ""
+var _index := 1
+var _total := 1
 var _missing := false
 var _logged_missing := {}
 
@@ -71,7 +73,7 @@ func _ready() -> void:
 	_card.add_child(_column)
 	_title = Label.new()
 	_title.name = "TutorialTitle"
-	ShellTheme.style_sized(_title, 22, Color("f8efda"), true)
+	ShellTheme.style_sized(_title, ShellTheme.BODY_LG, Color("f8efda"), true)
 	_column.add_child(_title)
 	_line = Label.new()
 	_line.name = "CoachLine"
@@ -86,7 +88,7 @@ func _ready() -> void:
 	_progress = Label.new()
 	_progress.name = "TutorialProgress"
 	_progress.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ShellTheme.style_body(_progress, 16, false, Color("b3a18c"))
+	ShellTheme.style_body(_progress, ShellTheme.BODY_SM, false, Color("b3a18c"))
 	row.add_child(_progress)
 	_back = Button.new()
 	_back.name = "TutorialBack"
@@ -114,6 +116,8 @@ func follow(step: Dictionary, index: int, total: int, allow_skip: bool, target: 
 	visible = true
 	_step_id = str(step.get("id", ""))
 	_event = str(step.get("event", ""))
+	_index = index
+	_total = total
 	_title.text = str(step.get("title", ""))
 	_line.text = str(step.get("body", ""))
 	_progress.text = "Step %d of %d" % [index, total]
@@ -123,7 +127,7 @@ func follow(step: Dictionary, index: int, total: int, allow_skip: bool, target: 
 
 
 func _on_next() -> void:
-	if _missing:
+	if _missing or _event != "acknowledge":
 		fallback_next.emit()
 		return
 	acknowledged.emit()
@@ -235,7 +239,9 @@ func _place(target: Control) -> void:
 func _show_next() -> void:
 	if _next == null:
 		return
-	_next.visible = _event == "acknowledge" or _missing
+	_next.visible = true
+	var label := "Done" if _index >= _total and _total > 0 else "Next"
+	ShellTheme.paint(_next, "primary", label)
 
 
 func _size_card() -> void:

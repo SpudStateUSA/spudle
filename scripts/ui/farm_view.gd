@@ -3,7 +3,6 @@ class_name FarmView
 
 signal collect_plot(index: int)
 signal buy_upgrade(id: String, quantity: int, max_buy: bool)
-signal scoop_requested
 signal raid_requested
 signal crew_requested
 signal rebirth_requested
@@ -32,7 +31,6 @@ const SHOP_PRICE_H := 40.0
 static var _coin_glyph: Texture2D
 const SHOP_BADGE := 48.0
 const SHOP_GAP := 8.0
-const SCOOP_W := 320.0
 const TAB_W := 220.0
 const NAV_GAP := 16.0
 const NAV_BOTTOM := 48.0
@@ -74,7 +72,6 @@ var resource_pill: PanelContainer
 var info_panel: InfoPanel
 var _pinned_upgrade := ""
 var _rebuilding_shop := false
-var _scoop_chip: Button
 var _nav_tip: Label
 var status_label: Label
 var shop_box: VBoxContainer
@@ -85,6 +82,7 @@ var field: Control
 var _farm_bg: TextureRect
 var shake_inner: Control
 var _bar: HBoxContainer
+var _nav_plate: Panel
 var _nav_selected := ""
 var brain_icon: TextureRect
 var coin_icon: TextureRect
@@ -94,7 +92,6 @@ var _flights := 0
 const COLS := 4
 var _shop_sig := ""
 var _nav_sig := ""
-var _scoop_button: Button
 var _plot_sig := -1
 var _hold_id := ""
 var _hold: Timer
@@ -269,7 +266,7 @@ func _build() -> void:
 	var flavor := Label.new()
 	flavor.name = "Flavor"
 	flavor.text = "The soil kept the potatoes. It did not keep them still."
-	ShellTheme.style_body(flavor, 16, false, Color("b3a18c"))
+	ShellTheme.style_body(flavor, ShellTheme.BODY_SM, false, Color("b3a18c"))
 	titles.add_child(flavor)
 	resource_pill = PanelContainer.new()
 	resource_pill.name = "ResourcePill"
@@ -323,7 +320,7 @@ func _build() -> void:
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.text = FarmHint.line(state)
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	ShellTheme.style_body(status_label, 16, false, Color("b3a18c"))
+	ShellTheme.style_body(status_label, ShellTheme.BODY_SM, false, Color("b3a18c"))
 	column.add_child(status_label)
 
 	var shake_host := Control.new()
@@ -389,7 +386,7 @@ func _build() -> void:
 	shop_col.add_child(batch_row)
 	var batch_label := Label.new()
 	batch_label.text = "Buy amount"
-	ShellTheme.style_body(batch_label, 16, false, Color("b3a18c"))
+	ShellTheme.style_body(batch_label, ShellTheme.BODY_SM, false, Color("b3a18c"))
 	batch_row.add_child(batch_label)
 	_shop_batch_option = OptionButton.new()
 	_shop_batch_option.name = "ShopBatchOption"
@@ -434,6 +431,15 @@ func _build() -> void:
 	_shop_scroll.add_child(shop_box)
 	_place_shop_fade()
 
+	_nav_plate = Panel.new()
+	_nav_plate.name = "NavPlate"
+	_nav_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_nav_plate.z_index = 5
+	var plate_box := StyleBoxFlat.new()
+	plate_box.bg_color = ShellTheme.OUTLINE
+	plate_box.set_corner_radius_all(12)
+	_nav_plate.add_theme_stylebox_override("panel", plate_box)
+	add_child(_nav_plate)
 	_bar = HBoxContainer.new()
 	_bar.name = "BottomBar"
 	_bar.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -441,26 +447,11 @@ func _build() -> void:
 	_bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	_bar.add_theme_constant_override("separation", 12)
 	add_child(_bar)
-	var scoop := Button.new()
-	scoop.name = "ScoopButton"
-	scoop.text = "Scoop the ripe ones"
-	scoop.pressed.connect(func() -> void: scoop_requested.emit())
-	_bar.add_child(scoop)
-	var raid := RaidNavButton.new()
-	raid.name = "RaidButton"
-	raid.text = "Raid"
-	raid.icon = _trimmed_icon(FIST_TEX)
-	raid.expand_icon = true
-	raid.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	raid.add_theme_constant_override("icon_max_width", 20)
-	raid.add_theme_constant_override("h_separation", 8)
-	raid.pressed.connect(func() -> void: raid_requested.emit())
-	_bar.add_child(raid)
-	var crew := Button.new()
-	crew.name = "CrewButton"
-	crew.text = "Crew"
-	crew.pressed.connect(func() -> void: crew_requested.emit())
-	_bar.add_child(crew)
+	var collection := Button.new()
+	collection.name = "CollectionButton"
+	collection.text = "Collection"
+	collection.pressed.connect(func() -> void: crew_requested.emit())
+	_bar.add_child(collection)
 	var lab := Button.new()
 	lab.name = "LabButton"
 	lab.text = "Lab"
@@ -471,18 +462,11 @@ func _build() -> void:
 	rebirth.text = "Rebirth"
 	rebirth.pressed.connect(func() -> void: rebirth_requested.emit())
 	_bar.add_child(rebirth)
-	_scoop_chip = Button.new()
-	_scoop_chip.name = "ScoopChip"
-	_scoop_chip.visible = false
-	_scoop_chip.disabled = true
-	_scoop_chip.mouse_filter = Control.MOUSE_FILTER_STOP
-	ShellTheme.paint(_scoop_chip, "small", "Crew is scooping", true)
-	_bar.add_child(_scoop_chip)
 	_nav_tip = Label.new()
 	_nav_tip.name = "NavTip"
 	_nav_tip.visible = false
 	_nav_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ShellTheme.style_body(_nav_tip, 16, false, Color("ffe14d"))
+	ShellTheme.style_body(_nav_tip, ShellTheme.BODY_SM, false, Color("ffe14d"))
 	add_child(_nav_tip)
 	_style_nav()
 	var settings_button := Button.new()
@@ -515,10 +499,10 @@ func _layout_iso() -> void:
 	if field.size.x < 1.0 or field.size.y < 1.0:
 		return
 	_place_farm_plate()
-	var box := ShellLayout.name_box(_font_px(), _longest_name())
+	var box := ShellLayout.mound_box()
 	var step := ShellLayout.pitch(box)
-	var plot_size := ShellLayout.plot_size(box)
-	var foot := ShellLayout.plot_anchor(box)
+	var plot_size := ShellLayout.mound_size()
+	var foot := ShellLayout.mound_anchor()
 	var min_p := Vector2(INF, INF)
 	var max_p := Vector2(-INF, -INF)
 	var spots: Array[Vector2] = []
@@ -566,12 +550,6 @@ func _layout_iso() -> void:
 	if not settled:
 		_iso_layout_scale = scale
 	_sync_plot_visuals(_iso_layout_scale)
-	var hero := field.get_node_or_null("HeroRig") as Node2D
-	if hero != null:
-		hero.scale = Vector2(0.42, 0.42)
-		var canvas := get_viewport().get_visible_rect().size
-		hero.position = ShellLayout.hero(canvas, field.size)
-		hero.z_index = 40
 
 
 func _apply_iso_positions(scale: float, origin_y: float, spots: Array, min_p: Vector2, foot: Vector2, plot_size: Vector2, span: Vector2) -> void:
@@ -590,7 +568,7 @@ func _apply_iso_positions(scale: float, origin_y: float, spots: Array, min_p: Ve
 func _plot_world_bounds(node: PlotView) -> Rect2:
 	var r := Rect2()
 	var first := true
-	for node_name in ["CropName", "SoilPatch"]:
+	for node_name in ["SoilPatch"]:
 		var piece := node.find_child(node_name, true, false) as Control
 		if piece == null or not piece.visible:
 			continue
@@ -630,20 +608,6 @@ func _iso_clear_of_nav_and_labels() -> bool:
 		for nr in nav_rects:
 			if b.intersects(nr.grow(pad)):
 				return false
-	var n := plot_nodes.size()
-	for i in n:
-		var li := plot_nodes[i].find_child("CropName", true, false) as Control
-		if li == null or not li.visible:
-			continue
-		var ri := li.get_global_rect()
-		for j in range(i + 1, n):
-			var lj := plot_nodes[j].find_child("CropName", true, false) as Control
-			if lj == null or not lj.visible:
-				continue
-			var rj := lj.get_global_rect()
-			var overlap := ri.grow(1.0).intersection(rj.grow(1.0))
-			if overlap.size.x > 0.5 and overlap.size.y > 0.5 and overlap.get_area() > 12.0:
-				return false
 	return true
 
 
@@ -671,32 +635,13 @@ func assert_max_plot_field_clearance() -> String:
 	_layout_iso()
 	var pad := 4.0
 	var nav_rects := _nav_button_rects()
-	var scoop := _bar.find_child("ScoopButton", true, false) as Control
-	var scoop_r := scoop.get_global_rect() if scoop != null else Rect2()
 	for idx in plot_nodes.size():
 		var plot := plot_nodes[idx] as PlotView
 		var b := _plot_world_bounds(plot)
 		for ni in nav_rects.size():
 			var nr: Rect2 = nav_rects[ni]
 			if b.intersects(nr.grow(pad)):
-				var which := "nav[%d]" % ni
-				if scoop != null and nr.intersects(scoop_r.grow(1.0)):
-					which = "ScoopButton"
-				return "PT6_2_FAIL plot%d bounds %s intersects %s %s" % [idx, str(b), which, str(nr)]
-	var n := plot_nodes.size()
-	for i in n:
-		var li := plot_nodes[i].find_child("CropName", true, false) as Control
-		if li == null or not li.visible:
-			continue
-		var ri := li.get_global_rect()
-		for j in range(i + 1, n):
-			var lj := plot_nodes[j].find_child("CropName", true, false) as Control
-			if lj == null or not lj.visible:
-				continue
-			var rj := lj.get_global_rect()
-			var overlap := ri.grow(1.0).intersection(rj.grow(1.0))
-			if overlap.size.x > 0.5 and overlap.size.y > 0.5 and overlap.get_area() > 12.0:
-				return "PT6_2_FAIL label overlap plot%d vs plot%d area=%.1f" % [i, j, overlap.get_area()]
+				return "PT6_2_FAIL plot%d bounds %s intersects nav[%d] %s" % [idx, str(b), ni, str(nr)]
 	return ""
 
 
@@ -717,14 +662,8 @@ func _rebuild_plots() -> void:
 		node.pressed_plot.connect(_on_plot.bind(i))
 		field.add_child(node)
 		plot_nodes.append(node)
-	var hero := CutoutRig.new()
-	hero.name = "HeroRig"
-	field.add_child(hero)
 	if _farm_bg != null and is_instance_valid(_farm_bg):
 		field.move_child(_farm_bg, 0)
-	var built := hero.build()
-	if built == "":
-		hero.play_idle()
 
 
 func _place_farm_plate() -> void:
@@ -742,18 +681,16 @@ func _sync_plot_visuals(scale: float) -> void:
 	if catalog == null or state == null or settings == null:
 		return
 	var motion := not settings.reduced_flashing
+	var field_crop := Farm.field_crop_id(catalog, state)
+	var grow := Farm.grow_duration(catalog, state, field_crop)
 	for i in plot_nodes.size():
 		var plot: Dictionary = state.plots[i]
-		var crop: Dictionary = catalog.crops[str(plot.crop_id)]
-		var grow := Farm.grow_duration(catalog, state, str(plot.crop_id))
 		var node := plot_nodes[i] as PlotView
-		node.apply_font(_font_px(), _longest_name(), scale)
-		node.show_plot(
-			str(crop.name),
+		node.apply_layout(scale)
+		node.show_mound(
 			float(plot.elapsed),
 			grow,
 			Farm.is_ready(catalog, state, i),
-			RarityColors.color_for(str(crop.get("rarity", "common")), settings.colorblind),
 			motion,
 		)
 
@@ -767,17 +704,6 @@ func _font_px() -> int:
 	if px < 1:
 		return 28
 	return px
-
-
-func _longest_name() -> String:
-	var best := ""
-	if catalog == null:
-		return best
-	for crop_id in catalog.crop_order:
-		var crop_name := str(catalog.crops[crop_id].name)
-		if crop_name.length() > best.length():
-			best = crop_name
-	return best
 
 
 func _to_local(point: Vector2) -> Vector2:
@@ -825,16 +751,6 @@ func _harvest_popup_position(plot: Control, bounds: Vector2) -> Vector2:
 	var tile := soil.get_global_rect() if soil != null else plot.get_global_rect()
 	var top_left := tile.position + Vector2(tile.size.x * 0.5 - bounds.x * 0.5, -48.0)
 	var bottom := top_left.y + bounds.y
-	for node in find_children("CropName", "Label", true, false):
-		var label := node as Control
-		if label == null or not label.is_visible_in_tree():
-			continue
-		var name_rect := label.get_global_rect()
-		if top_left.x + bounds.x <= name_rect.position.x or top_left.x >= name_rect.end.x:
-			continue
-		var cap := name_rect.position.y - 4.0
-		if bottom > cap:
-			bottom = cap
 	top_left.y = bottom - bounds.y
 	return _to_local(top_left)
 
@@ -1112,36 +1028,15 @@ func set_nav_selected(which: String) -> void:
 
 
 func _style_nav() -> void:
-	var ready := _any_ready()
-	var sig := _nav_signature(ready)
+	var sig := _nav_signature(false)
 	if sig == _nav_sig and _nav_sig != "":
-		if ready:
-			var cached := _scoop_button_cached()
-			if cached != null:
-				_pulse_scoop(cached)
-				return
-		else:
-			return
+		return
 	_nav_sig = sig
-	var scoop := find_child("ScoopButton", true, false) as Button
-	_scoop_button = scoop
-	var raid := find_child("RaidButton", true, false) as Button
-	var crew := find_child("CrewButton", true, false) as Button
+	var collection := find_child("CollectionButton", true, false) as Button
 	var lab := find_child("LabButton", true, false) as Button
 	var rebirth := find_child("RebirthButton", true, false) as Button
-	var covered := _crew_covers_plots()
-	var teaching_scoop := false
-	if state != null and not state.tutorial_done:
-		var step: Dictionary = Tutorial.current(state)
-		teaching_scoop = str(step.get("id", "")) == "scoop_all"
-	if scoop != null:
-		scoop.visible = not covered or teaching_scoop
-	if _scoop_chip != null:
-		_scoop_chip.visible = covered and not teaching_scoop
-	_paint_scoop(scoop, ready)
-	var rebirth_locked := catalog == null or state == null or not Rebirth.preview(catalog, state) >= 1
-	_style_nav_button(raid, "raid", "Spend the pile on a town.")
-	_style_nav_button(crew, "crew", "Put spuds to work.")
+	var rebirth_locked := catalog == null or state == null or Rebirth.nav_soft_lock(catalog, state)
+	_style_nav_button(collection, "collection", "Spuds you have unlocked.")
 	_style_nav_button(lab, "lab", "Breed a new crop.")
 	var rebirth_tip := "Start over and keep a few bonuses."
 	if rebirth_locked:
@@ -1150,7 +1045,6 @@ func _style_nav() -> void:
 			minimum = int(catalog.rules.rebirth.get("min_brains", minimum))
 		rebirth_tip = "Need %d brains this life." % minimum
 	_style_nav_button(rebirth, "rebirth", rebirth_tip)
-	_tip(scoop, "Scoop every ripe plot.")
 	if _nav_tip != null:
 		var fresh := "" if state == null else Tutorial.fresh_tip(state)
 		_nav_tip.text = fresh
@@ -1167,15 +1061,8 @@ func _any_ready() -> bool:
 	return false
 
 
-func _nav_signature(ready: bool) -> String:
+func _nav_signature(_ready: bool) -> String:
 	var parts := PackedStringArray()
-	parts.append("1" if ready else "0")
-	parts.append("1" if _crew_covers_plots() else "0")
-	var teaching := false
-	if state != null and not state.tutorial_done:
-		var step: Dictionary = Tutorial.current(state)
-		teaching = str(step.get("id", "")) == "scoop_all"
-	parts.append("1" if teaching else "0")
 	parts.append("1" if settings != null and settings.tooltips else "0")
 	parts.append(str(_font_px()))
 	if field != null:
@@ -1185,42 +1072,12 @@ func _nav_signature(ready: bool) -> String:
 	parts.append("%.0f" % size.y)
 	if catalog == null or state == null:
 		return "|".join(parts)
-	for system in ["raid", "crew", "lab", "rebirth"]:
+	for system in ["collection", "lab", "rebirth"]:
 		parts.append("1" if Tutorial.nav_unlocked(state, system) else "0")
 		parts.append("1" if Tutorial.badge_due(state, system) else "0")
-	var rebirth_open := Rebirth.preview(catalog, state) >= 1
-	parts.append("1" if rebirth_open else "0")
-	parts.append("1" if state.raid_wait > 0.0 else "0")
+	parts.append("1" if not Rebirth.nav_soft_lock(catalog, state) else "0")
 	parts.append(Tutorial.fresh_tip(state))
 	return "|".join(parts)
-
-
-func _scoop_button_cached() -> Button:
-	if _scoop_button != null and is_instance_valid(_scoop_button):
-		return _scoop_button
-	_scoop_button = find_child("ScoopButton", true, false) as Button
-	return _scoop_button
-
-
-func _paint_scoop(button: Button, ready: bool) -> void:
-	if button == null:
-		return
-	ShellTheme.paint(button, "primary", "Scoop the ripe ones")
-	if ready:
-		_pulse_scoop(button)
-
-
-func _pulse_scoop(button: Button) -> void:
-	if button == null:
-		return
-	var wave := sin(float(Time.get_ticks_msec()) / 1000.0 * TAU) * 0.5 + 0.5
-	var glow := Color("ffe14d", 0.55 + 0.45 * wave)
-	for state_name in ["normal", "hover", "pressed"]:
-		var box := button.get_theme_stylebox(state_name) as StyleBoxFlat
-		if box == null:
-			continue
-		box.border_color = glow
-		box.set_border_width_all(2)
 
 
 func _raid_wait_seconds() -> float:
@@ -1245,8 +1102,9 @@ func _paint_tab(button: Button, _which: String, muted: bool, icon: Texture2D, ic
 
 func _mute_nav(button: Button) -> void:
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color("3a2a1c")
-	box.set_border_width_all(0)
+	box.bg_color = ShellTheme.NAV_LOCKED
+	box.border_color = ShellTheme.OUTLINE
+	box.set_border_width_all(2)
 	box.set_corner_radius_all(8)
 	box.content_margin_left = 16
 	box.content_margin_right = 16
@@ -1269,6 +1127,10 @@ func _layout_nav() -> void:
 	var bar_h := 48.0
 	_bar.position = Vector2(local.x + maxf(0.0, (field_rect.size.x - width) * 0.5), size.y - NAV_BOTTOM - bar_h)
 	_bar.size = Vector2(width, bar_h)
+	if _nav_plate != null:
+		var pad := 8.0
+		_nav_plate.position = _bar.position - Vector2(pad, pad)
+		_nav_plate.size = Vector2(width + pad * 2.0, bar_h + pad * 2.0)
 	if _nav_tip != null and _nav_tip.visible:
 		_nav_tip.position = Vector2(_bar.position.x, _bar.position.y - 24.0)
 		_nav_tip.size = Vector2(width, 20.0)
@@ -1307,10 +1169,7 @@ func _present_upgrade_info(id: String) -> void:
 
 
 func _crew_covers_plots() -> bool:
-	if catalog == null or state == null:
-		return false
-	var plots := Farm.plot_count(catalog, state)
-	return plots > 0 and Workers.count(state, "harvest") >= plots
+	return false
 
 
 func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> void:
@@ -1318,51 +1177,26 @@ func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> 
 		return
 	button.icon = null
 	button.expand_icon = false
-	button.custom_minimum_size = Vector2(96, 40)
-	if system == "raid":
-		button.custom_minimum_size.x += 32.0
+	button.custom_minimum_size = Vector2(128, 48)
 	var nav_ok := Tutorial.nav_unlocked(state, system)
 	var soft_lock := false
 	if system == "rebirth":
-		soft_lock = Rebirth.preview(catalog, state) < 1
+		soft_lock = Rebirth.nav_soft_lock(catalog, state)
 	# M7: keep nav slots on-screen; lock with muted fill + tooltip until the tutorial unlocks.
 	button.visible = true
 	if not nav_ok:
 		button.disabled = true
 		ShellTheme.paint(button, "nav", button.text, false)
-		if system == "raid":
-			button.icon = _trimmed_icon(FIST_TEX)
-			button.expand_icon = true
-			button.add_theme_constant_override("icon_max_width", 20)
-			ShellTheme.keep_icon_colors(button, 1.0)
 		_mute_nav(button)
 		_tip(button, Tutorial.nav_lock_reason(catalog, state, system))
 		_mark_new(button, false)
 		return
-	if system == "raid" and state.raid_wait > 0.0:
-		var raid_btn := button as RaidNavButton
-		if raid_btn != null:
-			raid_btn.walk_home_locked = true
-			raid_btn.wait_seconds = Callable(self, "_raid_wait_seconds")
-			raid_btn.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
-		_paint_tab(button, "raid", true, _trimmed_icon(FIST_TEX), 20, false)
-		_tip(button, "")
-		_mark_new(button, false)
-		return
-	# Visible: paint normal nav; optional affordance lock (rebirth needs brains)
-	if system == "raid":
-		var unlocked_raid := button as RaidNavButton
-		if unlocked_raid != null:
-			unlocked_raid.walk_home_locked = false
-			unlocked_raid.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	if soft_lock:
 		_paint_tab(button, system, true, null, 0)
 	else:
 		match system:
-			"raid":
-				_paint_tab(button, "raid", false, _trimmed_icon(FIST_TEX), 20)
-			"crew":
-				_paint_tab(button, "crew", false, null, 0)
+			"collection":
+				_paint_tab(button, "collection", false, null, 0)
 			"lab":
 				_paint_tab(button, "lab", false, null, 0)
 			"rebirth":
@@ -1383,10 +1217,11 @@ func _mark_new(button: Button, show: bool) -> void:
 		mark.text = "New"
 		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mark.z_index = 2
-		ShellTheme.style_body(mark, 14, true, Color("ffe14d"))
+		ShellTheme.style_body(mark, ShellTheme.BODY_SM, true, Color("ffe14d"))
 		button.add_child(mark)
 	mark.visible = true
-	mark.position = Vector2(maxf(0.0, button.custom_minimum_size.x - 36.0), -8.0)
+	mark.custom_minimum_size = Vector2(44, 22)
+	mark.position = Vector2(maxf(8.0, button.custom_minimum_size.x - 52.0), 6.0)
 
 
 func _tip(control: Control, text: String) -> void:

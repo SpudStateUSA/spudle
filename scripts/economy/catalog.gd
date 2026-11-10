@@ -125,7 +125,32 @@ static func from_parts(
 		if err != "":
 			cat.error = err
 			return cat
+	_sync_roster_names(cat)
 	return cat
+
+
+static func _sync_roster_names(cat: Catalog) -> void:
+	for row in cat.zombie_types:
+		if typeof(row) != TYPE_DICTIONARY:
+			continue
+		var id := str(row.get("id", ""))
+		if id == "" or not cat.crops.has(id):
+			continue
+		var roster_name := str(row.get("name", ""))
+		if roster_name != "":
+			cat.crops[id]["name"] = roster_name
+
+
+func roster_name(crop_id: String) -> String:
+	var id := str(crop_id)
+	for row in zombie_types:
+		if typeof(row) == TYPE_DICTIONARY and str(row.get("id", "")) == id:
+			var nm := str(row.get("name", ""))
+			if nm != "":
+				return nm
+	if crops.has(id):
+		return str(crops[id].get("name", id))
+	return id
 
 
 static func _validate_rules(rules_in: Dictionary) -> String:
@@ -160,6 +185,7 @@ static func _take_crops(cat: Catalog, rows: Array) -> String:
 		var rarity := str(row.get("rarity", "common"))
 		if not RARITIES.has(rarity):
 			return "crop " + id + " has a bad rarity"
+		var portrait := str(row.get("portrait", ""))
 		cat.crops[id] = {
 			"id": id,
 			"name": str(row.get("name", id)),
@@ -167,6 +193,7 @@ static func _take_crops(cat: Catalog, rows: Array) -> String:
 			"brains": float(row.get("brains", 0)),
 			"coins": float(row.get("coins", 0)),
 			"rarity": rarity,
+			"portrait": portrait,
 		}
 		cat.crop_order.append(id)
 	return ""

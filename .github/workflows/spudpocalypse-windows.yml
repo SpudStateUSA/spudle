@@ -32,16 +32,33 @@ jobs:
         run: |
           GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64
           mkdir -p build
-          $GODOT --headless --path . --export-release "Windows Desktop" build/Spudpocalypse.exe
+          $GODOT --headless --path . --export-release "Windows Desktop" build/Spudle.exe
+
+      - name: PT9-9 verify Windows exe icon
+        run: |
+          python3 -m pip install -q pillow pefile
+          REF=$(python3 scripts/tools/extract_exe_icon_hash.py assets/branding/spudle-icon.ico)
+          EXE=$(python3 scripts/tools/extract_exe_icon_hash.py build/Spudle.exe)
+          if [ "$REF" != "$EXE" ]; then
+            wget -q -O /tmp/rcedit.exe "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe"
+            sudo dpkg --add-architecture i386 2>/dev/null || true
+            sudo apt-get update -qq
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wine64 wine32
+            wine64 /tmp/rcedit.exe build/Spudle.exe --set-icon "$(pwd)/assets/branding/spudle-icon.ico"
+            EXE=$(python3 scripts/tools/extract_exe_icon_hash.py build/Spudle.exe)
+          fi
+          test "$REF" = "$EXE"
+          python3 scripts/tools/extract_exe_icon_hash.py assets/branding/spudle-icon.ico --raw | tee /tmp/ico-raw.sha
+          test "$(cat assets/branding/spudle-icon.ico.sha256)" = "$(cat /tmp/ico-raw.sha)"
 
       - name: Export Linux and fail on ERROR
         run: |
           GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64
           mkdir -p build
-          $GODOT --headless --path . --export-release "Linux" build/Spudpocalypse.x86_64
-          chmod +x build/Spudpocalypse.x86_64
+          $GODOT --headless --path . --export-release "Linux" build/Spudle.x86_64
+          chmod +x build/Spudle.x86_64
           set +e
-          SPUD_EXPORT_CHECK=1 timeout 12 ./build/Spudpocalypse.x86_64 --headless --audio-driver Dummy > build/export-smoke.log 2>&1
+          SPUD_EXPORT_CHECK=1 timeout 12 ./build/Spudle.x86_64 --headless --audio-driver Dummy > build/export-smoke.log 2>&1
           status=$?
           set -e
           echo "export smoke exit $status"
@@ -66,8 +83,8 @@ jobs:
       - name: Upload unsigned exe
         uses: actions/upload-artifact@v4
         with:
-          name: Spudpocalypse-unsigned-windows
-          path: build/Spudpocalypse.exe
+          name: Spudle-unsigned-windows
+          path: build/Spudle.exe
 
   tutorial-slow:
     runs-on: ubuntu-latest

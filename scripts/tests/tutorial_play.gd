@@ -102,11 +102,13 @@ func _drop_shell() -> void:
 func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 	var id := str(step.get("id", ""))
 	var event_name := str(step.get("event", ""))
-	if id == "scoop_all" and not seen.has("grow"):
+	if id == "wallet_gain" and not seen.has("grow"):
 		seen["grow"] = true
 		if phase == "fresh" and grow_ms < 0:
 			grow_ms = 0
 	if id != step_id:
+		if step_id != "":
+			seen[step_id] = true
 		step_id = id
 		step_age = 0.0
 		seen[id] = true
@@ -130,7 +132,19 @@ func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 		return
 	if event_name == "plot_ripe":
 		return
-	if event_name == "scooped_all" and not _any_ready(state):
+	if event_name == "wallet_updated":
+		if str(Tutorial.current(state).get("event", "")) != "wallet_updated":
+			return
+		var cat: Catalog = shell.get("catalog")
+		if cat != null and state.brains < 0.001:
+			Tutorial.pulse_step_sim(cat, state)
+		shell.call("_note_wallet_gain")
+		return
+	if event_name == "collection_opened":
+		var node := shell.find_child("CollectionButton", true, false) as Control
+		if node != null:
+			node.emit_signal("pressed")
+			shell.call("_open_crew")
 		return
 	var target := _click_target(state, event_name)
 	if target == null or not target.is_visible_in_tree():

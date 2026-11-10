@@ -1,7 +1,7 @@
 extends RefCounted
 class_name Farm
 
-const SAVE_VERSION := 8
+const SAVE_VERSION := 9
 
 
 static func sim_hold(state: FarmState) -> bool:
@@ -96,9 +96,8 @@ static func is_ready(catalog: Catalog, state: FarmState, index: int) -> bool:
 static func advance(catalog: Catalog, state: FarmState, seconds: float, ignore_sim_hold: bool = false) -> void:
 	if not ignore_sim_hold and sim_hold(state):
 		return
-	var crew_works := Tutorial.crew_acts(state)
-	if crew_works:
-		Workers.retarget(catalog, state)
+	if not sim_hold(state) and Tutorial.crew_acts(state):
+		Workers.retarget_all_plots(catalog, state)
 	state.ripened_plots.clear()
 	if seconds <= 0.0:
 		return
@@ -112,8 +111,10 @@ static func advance(catalog: Catalog, state: FarmState, seconds: float, ignore_s
 		plot.elapsed = min(before + seconds, grow)
 		if before + 0.0001 < grow and float(plot.elapsed) + 0.0001 >= grow:
 			state.ripened_plots.append(i)
-	if crew_works:
-		Workers.live_scoop(catalog, state)
+	if Tutorial.wallet_lesson(state):
+		_auto_harvest_ripe(catalog, state)
+	elif not sim_hold(state) and Tutorial.crew_acts(state):
+		_auto_harvest_ripe(catalog, state)
 
 
 static func collect_plot(catalog: Catalog, state: FarmState, index: int) -> Dictionary:
@@ -128,6 +129,7 @@ static func collect_plot(catalog: Catalog, state: FarmState, index: int) -> Dict
 	Rebirth.note(state, float(pay.brains))
 	plot.elapsed = 0.0
 	Raid.note_harvest(catalog, state, crop_id, 1)
+	_replant_to_best(catalog, state, index)
 	return {"ok": true, "brains": pay.brains, "coins": pay.coins, "crop_id": crop_id}
 
 
@@ -259,7 +261,7 @@ static func apply_offline(catalog: Catalog, state: FarmState, seconds: float) ->
 	var coins_before := state.coins
 	var cycles := 0
 	_ensure_plots(catalog, state)
-	Workers.retarget(catalog, state)
+	Workers.retarget_all_plots(catalog, state)
 	var n := plot_count(catalog, state)
 	for i in n:
 		var plot: Dictionary = state.plots[i]
@@ -388,8 +390,46 @@ static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 				"crop_id": crop_id,
 				"elapsed": max(0.0, float(row.get("elapsed", 0))),
 			})
+	_migrate_collection_loop(catalog, state, version)
 	_ensure_plots(catalog, state)
+	if _plots_need_normalize(catalog, state):
+		normalize_field_plots(catalog, state)
 	return state
+
+
+static func _migrate_collection_loop(catalog: Catalog, state: FarmState, from_version: int) -> void:
+	state.army.clear()
+	state.crew.clear()
+	state.active_raid = null
+	state.raid_wait = 0.0
+	if from_version < SAVE_VERSION and catalog.crops.has("plain_potato"):
+		state.unlocked["plain_potato"] = true
+		for i in state.plots.size():
+			var plot: Dictionary = state.plots[i]
+			if typeof(plot) != TYPE_DICTIONARY:
+				continue
+			if str(plot.get("crop_id", "")) == "shambler_russet" and not bool(state.unlocked.get("shambler_russet", false)):
+				plot.crop_id = "plain_potato"
+		normalize_field_plots(catalog, state)
+
+
+static func _auto_harvest_ripe(catalog: Catalog, state: FarmState) -> void:
+	var n := plot_count(catalog, state)
+	for i in n:
+		if not is_ready(catalog, state, i):
+			continue
+		collect_plot(catalog, state, i)
+
+
+static func _replant_to_best(catalog: Catalog, state: FarmState, index: int) -> void:
+	if index < 0 or index >= state.plots.size():
+		return
+	var best := Workers.best_unlocked(catalog, state)
+	if best == "":
+		return
+	var plot: Dictionary = state.plots[index]
+	plot.crop_id = best
+	plot.elapsed = 0.0
 
 
 static func _count_map(raw) -> Dictionary:
@@ -444,13 +484,38 @@ static func _read_unlocks(catalog: Catalog, raw) -> Dictionary:
 	return unlocked
 
 
+static func field_crop_id(catalog: Catalog, state: FarmState) -> String:
+	var best := Workers.best_unlocked(catalog, state)
+	if best != "":
+		return best
+	return _unlocked_pattern(catalog, state, 0)
+
+
+static func normalize_field_plots(catalog: Catalog, state: FarmState) -> void:
+	if catalog == null or state == null:
+		return
+	Workers.retarget_all_plots(catalog, state)
+
+
+static func _plots_need_normalize(catalog: Catalog, state: FarmState) -> bool:
+	var target := field_crop_id(catalog, state)
+	if target == "":
+		return false
+	for plot in state.plots:
+		if typeof(plot) != TYPE_DICTIONARY:
+			continue
+		if str(plot.get("crop_id", "")) != target:
+			return true
+	return false
+
+
 static func _ensure_plots(catalog: Catalog, state: FarmState) -> void:
 	var pattern: Array = catalog.rules.plot_crop_pattern
 	if pattern.is_empty():
 		return
 	var n := plot_count(catalog, state)
+	var crop_id := field_crop_id(catalog, state)
 	while state.plots.size() < n:
-		var crop_id := _unlocked_pattern(catalog, state, state.plots.size())
 		state.plots.append({"crop_id": crop_id, "elapsed": 0.0})
 
 

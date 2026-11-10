@@ -1,5 +1,75 @@
 [
   {
+    "id": "plain_potato",
+    "name": "Potato",
+    "family": "russet",
+    "playable": true,
+    "parents": [],
+    "animations": {
+      "frame_size": 256,
+      "pivot": [
+        128,
+        256
+      ],
+      "states": {
+        "idle": {
+          "strip": "res://assets/placeholders/anim/shambler_russet_idle.png",
+          "frames": 6,
+          "fps": 6,
+          "loop": true
+        },
+        "grow": {
+          "strip": "res://assets/placeholders/anim/shambler_russet_grow.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": false
+        },
+        "ready": {
+          "strip": "res://assets/placeholders/anim/shambler_russet_ready.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": true
+        },
+        "harvest": {
+          "strip": "res://assets/placeholders/anim/shambler_russet_harvest.png",
+          "frames": 6,
+          "fps": 12,
+          "loop": false
+        },
+        "walk": {
+          "strip": "res://assets/placeholders/anim/shambler_russet_walk.png",
+          "frames": 6,
+          "fps": 8,
+          "loop": true
+        },
+        "attack": {
+          "strip": "res://assets/placeholders/anim/shambler_russet_attack.png",
+          "frames": 6,
+          "fps": 10,
+          "loop": false
+        },
+        "hit": {
+          "strip": "res://assets/placeholders/anim/shambler_russet_hit.png",
+          "frames": 6,
+          "fps": 10,
+          "loop": false
+        },
+        "death": {
+          "strip": "res://assets/placeholders/anim/shambler_russet_death.png",
+          "frames": 6,
+          "fps": 6,
+          "loop": false
+        }
+      }
+    },
+    "combat": {
+      "hp": 48,
+      "atk": 7,
+      "interval": 1.4,
+      "speed": 70
+    }
+  },
+  {
     "id": "shambler_russet",
     "name": "Shambler Russet",
     "family": "russet",
@@ -425,7 +495,7 @@
     "family": "russet",
     "playable": true,
     "parents": [
-      "shambler_russet"
+      "plain_potato"
     ],
     "combat": {
       "hp": 70,
@@ -497,7 +567,7 @@
     "family": "red",
     "playable": true,
     "parents": [
-      "red_rot"
+      "shambler_russet"
     ],
     "combat": {
       "hp": 28,
@@ -570,7 +640,7 @@
     "playable": true,
     "parents": [
       "shambler_russet",
-      "sweet_ghoul"
+      "sleepy_russet"
     ],
     "combat": {
       "hp": 64,
@@ -642,7 +712,7 @@
     "family": "sweet",
     "playable": true,
     "parents": [
-      "sweet_ghoul"
+      "sleepy_russet"
     ],
     "combat": {
       "hp": 44,

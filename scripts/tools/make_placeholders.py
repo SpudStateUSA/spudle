@@ -372,6 +372,10 @@ def main() -> None:
     write_png(ICONS / "coin.png", coin())
     drawn = {}
     sheet = None
+    write_png(
+        ICONS / "potato_roster_silhouette.png",
+        downscale(potato((108, 96, 86), (80, 70, 62), (72, 72, 72), scale=1.0), 2),
+    )
     for spec in TYPES:
         icon = frame_for("idle", 0, spec)
         write_png(ICONS / f"potato_{spec['id']}.png", icon)

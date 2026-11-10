@@ -22,6 +22,14 @@ static func preview(catalog: Catalog, state: FarmState) -> int:
 	return int(floor(sqrt(state.run_brains / per)))
 
 
+static func nav_soft_lock(catalog: Catalog, state: FarmState) -> bool:
+	if state == null:
+		return true
+	if state.rebirths >= 1 or state.eyes > 0:
+		return false
+	return preview(catalog, state) < 1
+
+
 static func note(state: FarmState, brains: float) -> void:
 	if brains <= 0.0:
 		return

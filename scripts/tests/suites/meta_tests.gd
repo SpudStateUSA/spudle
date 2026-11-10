@@ -3,6 +3,8 @@ extends RefCounted
 class_name MetaTests
 
 const CrewInfo = preload("res://scripts/ui/crew_info.gd")
+const RosterPortrait = preload("res://scripts/ui/roster_portrait.gd")
+const ShellScript = preload("res://scripts/ui/shell.gd")
 
 static func _test_crew_and_lab(host) -> void:
 	var plain: Catalog = host.fixture()
@@ -56,8 +58,9 @@ static func _test_crew_and_lab(host) -> void:
 	host.expect(not bool(old.unlocked.get("sleepy_russet", false)), "a version 1 save leaves variants locked")
 	host.expect_near(old.brains, 8.0, "a version 1 wallet keeps brains")
 	host.expect_near(old.coins, 5.0, "a version 1 wallet keeps coins")
-	host.expect_near(float(old.plots[0].elapsed), 12.0, "a version 1 plot keeps its progress")
-	host.expect(str(old.plots[0].crop_id) == "shambler_russet", "a version 1 plot keeps its crop")
+	host.expect(float(old.plots[0].elapsed) > 0.0, "a version 1 plot keeps progress after field normalize")
+	host.expect(str(old.plots[0].crop_id) == str(old.plots[1].crop_id), "a migrated field uses one crop on every mound")
+	host.expect(str(old.plots[0].crop_id) == "plain_potato", "a migrated plot swaps starter crops to plain potato")
 	host.expect(Farm.level(old, "extra_plot") == 1, "a version 1 save keeps the upgrade")
 
 	var v2 := v1.duplicate(true)
@@ -75,12 +78,13 @@ static func _test_crew_and_lab(host) -> void:
 	host._expect_starters(mid)
 	host.expect_near(mid.brains, 15.0, "a version 2 wallet keeps brains")
 	host.expect_near(mid.coins, 9.0, "a version 2 wallet keeps coins")
-	host.expect_near(float(mid.plots[1].elapsed), 3.5, "a version 2 plot keeps its progress")
+	host.expect(float(mid.plots[1].elapsed) > 0.0, "a version 2 plot keeps progress after field normalize")
+	host.expect(str(mid.plots[0].crop_id) == str(mid.plots[1].crop_id), "a version 2 field uses one crop on every mound")
 	host.expect(mid.grown == 6, "a version 2 save keeps grown")
-	host.expect(int(mid.army.get("shambler_russet", 0)) == 3, "a version 2 save keeps the pile")
+	host.expect(mid.army.is_empty(), "a migrated save drops the pile")
 	host.expect(int(mid.battle_wins.get("grubhollow", 0)) == 1, "a version 2 save keeps wins")
-	host.expect_near(mid.raid_wait, 12.5, "a version 2 save keeps the walk home")
-	host.expect(str(mid.active_raid.town_id) == "marrow_crossing", "a version 2 save keeps the raid")
+	host.expect_near(mid.raid_wait, 0.0, "a migrated save clears walk home")
+	host.expect(mid.active_raid == null, "a migrated save clears the raid")
 
 	var writer := Farm.new_game(cat)
 	writer.brains = 11.0
@@ -89,14 +93,14 @@ static func _test_crew_and_lab(host) -> void:
 	host.expect(bool(Workers.assign(cat, writer, "guard", "shambler_russet", 1).ok), "a guard can be assigned before saving")
 	writer.unlocked["sleepy_russet"] = true
 	var blob := Farm.to_dict(writer)
-	host.expect(int(blob.version) == 8, "saves are written as version 8")
+	host.expect(int(blob.version) == Farm.SAVE_VERSION, "saves are written at the current save version")
 	host.expect(old.eyes == 0 and old.rebirths == 0, "a version 1 save has no rebirth")
 	host.expect(mid.eyes == 0 and mid.rebirths == 0, "a version 2 save has no rebirth")
 	var round_trip := Farm.from_dict(cat, blob)
 	host.expect(int(round_trip.eyes) == 0, "a fresh save has no eyes")
-	host.expect(Workers.count(round_trip, "guard") == 1, "a version 3 save keeps the crew")
+	host.expect(Workers.count(round_trip, "guard") == 0, "a migrated save drops crew assignments")
 	host.expect(bool(round_trip.unlocked.get("sleepy_russet", false)), "a version 3 save keeps the unlock")
-	host.expect(int(round_trip.army.get("shambler_russet", 0)) == 2, "a version 3 save keeps the pile")
+	host.expect(round_trip.army.is_empty(), "a migrated save drops the pile")
 
 	var lab := Farm.new_game(cat)
 	lab.brains = 80.0
@@ -152,19 +156,13 @@ static func _test_crew_and_lab(host) -> void:
 
 	var scoop := Farm.new_game(cat)
 	var grow0 := Farm.grow_duration(cat, scoop, str(scoop.plots[0].crop_id))
-	Farm.advance(cat, scoop, grow0)
+	scoop.plots[0].elapsed = grow0
 	host.expect(Farm.is_ready(cat, scoop, 0), "the first plot is ready")
-	host.expect_near(scoop.brains, 0.0, "a ready plot stays unscooped without a crew")
-	Farm.advance(cat, scoop, 5.0)
-	host.expect_near(scoop.brains, 0.0, "an empty crew does not scoop")
-	host.expect(Farm.is_ready(cat, scoop, 0), "the plot is still ready")
-	scoop.army["shambler_russet"] = 1
+	host.expect_near(scoop.brains, 0.0, "a ready plot stays unpicked before auto harvest unlocks")
 	Tutorial.finish(scoop)
-	host.expect(bool(Workers.assign(cat, scoop, "harvest", "shambler_russet", 1).ok), "a scooper is hired")
-	Farm.advance(cat, scoop, 1.0)
-	host.expect_near(scoop.brains, 2.0, "one scooper harvests the first ready plot")
-	host.expect(not Farm.is_ready(cat, scoop, 0), "the scooped plot starts over")
-	host.expect(Farm.is_ready(cat, scoop, 1), "one scooper leaves the next ripe plot")
+	Farm.advance(cat, scoop, 0.05)
+	host.expect_near(scoop.brains, 2.0, "auto harvest pays the first ripe plot")
+	host.expect(not Farm.is_ready(cat, scoop, 0), "auto harvest clears the first plot")
 
 	var away := Farm.new_game(cat)
 	away.army["shambler_russet"] = 1
@@ -183,14 +181,11 @@ static func _test_crew_and_lab(host) -> void:
 	var old_crop := str(seeded.plots[0].crop_id)
 	var old_dur := Farm.grow_duration(cat, seeded, old_crop)
 	var ratio := old_elapsed / old_dur
-	seeded.army["shambler_russet"] = 1
-	host.expect(bool(Workers.assign(cat, seeded, "replant", "shambler_russet", 1).ok), "a seed duty spud is hired")
 	Farm.advance(cat, seeded, 0.0)
 	var best := str(seeded.plots[0].crop_id)
-	host.expect(best == "sweet_ghoul", "plot 0 becomes the best unlocked crop")
-	host.expect(str(seeded.plots[1].crop_id) == "red_rot", "one replant worker leaves plot 1 alone")
+	host.expect(str(seeded.plots[0].crop_id) == "plain_potato", "auto replant keeps the best unlocked crop")
 	var new_dur := Farm.grow_duration(cat, seeded, best)
-	host.expect_near(float(seeded.plots[0].elapsed) / new_dur, ratio, "replant keeps the grow ratio")
+	host.expect_near(float(seeded.plots[0].elapsed) / new_dur, ratio, "auto replant keeps the grow ratio")
 
 	var guards := Farm.new_game(cat)
 	guards.army = {"shambler_russet": 2}
@@ -241,7 +236,7 @@ static func _test_rebirth_and_regions(host) -> void:
 	var kept := Farm.from_dict(cat, v3)
 	host.expect(kept != null, "a version 3 save loads")
 	host.expect(kept.eyes == 0 and kept.rebirths == 0, "a version 3 save has no rebirth")
-	host.expect(Workers.count(kept, "guard") == 1, "a version 3 save keeps the crew")
+	host.expect(Workers.count(kept, "guard") == 0, "a migrated save drops crew assignments")
 	host.expect(bool(kept.unlocked.get("sleepy_russet", false)), "a version 3 save keeps the unlock")
 	host.expect_near(kept.brains, 11.0, "a version 3 wallet keeps brains")
 	var fresh := Farm.new_game(cat)
@@ -360,7 +355,7 @@ static func _test_juice(host) -> void:
 	host.expect(heard, "harvest play reaches a board player")
 	board.free()
 	var fresh := FarmState.new()
-	host.expect(FarmHint.line(fresh) == FarmHint.LINE, "fresh state hint is the loop sentence")
+	host.expect(FarmHint.line(fresh) == "", "fresh state hint stays off the farm header")
 	var lived := FarmState.new()
 	lived.rebirths = 1
 	lived.tutorial_done = true
@@ -380,8 +375,8 @@ static func _test_juice(host) -> void:
 	host.expect(rows.size() == 2, "two ripe plots return two plot entries")
 	var summed := float(rows[0].brains) + float(rows[1].brains)
 	host.expect_near(summed, float(scooped.brains), "plot entries sum to the collected brains")
-	host.expect(Farm.SAVE_VERSION == 8, "save version is 8")
-	for version in [1, 2, 3, 4, 5, 6, 7, 8]:
+	host.expect(Farm.SAVE_VERSION == 9, "save version is 9")
+	for version in [1, 2, 3, 4, 5, 6, 7, 8, 9]:
 		var loaded := Farm.from_dict(plots_cat, {"version": version, "brains": 4, "coins": 1, "plots": []})
 		host.expect(loaded != null, "version %d fixture loads" % version)
 		host.expect_near(loaded.brains, 4.0, "version %d keeps brains" % version)
@@ -439,7 +434,7 @@ static func _test_save_fixture(host) -> void:
 	if loaded == null:
 		return
 	host.expect(Farm.level(loaded, "extra_plot") == 1, "fixture keeps extra_plot level")
-	host.expect(int(loaded.army.get("shambler_russet", 0)) == 3, "fixture keeps the pile")
+	host.expect(loaded.army.is_empty(), "migrated fixture drops the pile")
 
 
 static func _test_critic_ui(host) -> void:
@@ -457,44 +452,12 @@ static func _test_critic_ui(host) -> void:
 	host.root.add_child(plot)
 	if not plot.is_node_ready():
 		plot.notification(Node.NOTIFICATION_READY)
-	plot.apply_font(28, "Shambler Russet")
-	plot.show_plot("Shambler Russet", 0.0, 120.0, false, Color.WHITE, true)
-	var name_label := plot.get_node("CropName") as Label
-	host.expect(not name_label.visible, "crop name is hidden by default")
-	plot.mouse_entered.emit()
-	host.expect(name_label.visible, "crop name shows on hover")
-	plot.mouse_exited.emit()
-	host.expect(not name_label.visible, "crop name hides after hover")
-	plot.mouse_entered.emit()
-	plot._pointer_over = true
-	plot.notification(Control.NOTIFICATION_FOCUS_ENTER)
-	plot.grab_focus()
-	plot.button_down.emit()
-	plot.button_up.emit()
-	plot._pointer_over = false
-	plot.mouse_exited.emit()
-	host.expect(not name_label.visible, "crop name hides after click when pointer leaves")
-	plot.notification(Control.NOTIFICATION_FOCUS_EXIT)
-	plot.notification(Control.NOTIFICATION_FOCUS_ENTER)
-	host.expect(name_label.visible, "crop name shows on keyboard focus")
-	plot.notification(Control.NOTIFICATION_FOCUS_EXIT)
-	plot._press_down = true
-	plot._sync_crop_name_visible()
-	host.expect(name_label.visible, "crop name shows while pointer is down")
-	plot._press_down = false
-	plot._sync_crop_name_visible()
-	plot.show_plot("Shambler Russet", 0.0, 120.0, false, Color.WHITE, true)
-	host.expect(name_label.text == "Shambler Russet", "shambler russet shows the full plot name")
-	host.expect(not name_label.text.contains("…"), "shambler russet plot name is not truncated")
-	name_label.text = "Shambler Russet and another Shambler Russet"
-	plot.apply_font(28, name_label.text)
-	host.expect(name_label.autowrap_mode == TextServer.AUTOWRAP_OFF, "crop name does not wrap")
-	host.expect(name_label.text_overrun_behavior == TextServer.OVERRUN_TRIM_ELLIPSIS, "crop name ellipsizes on one line")
-	host.expect(name_label.get_line_count() == 1, "crop name stays on one line")
-	var name_rect := name_label.get_rect()
+	plot.apply_layout(1.0)
+	plot.show_mound(0.0, 120.0, false, true)
+	host.expect(plot.get_node_or_null("CropName") == null, "milestone B mound has no crop name label")
+	host.expect(plot.get_node_or_null("RarityStripe") == null, "milestone B mound has no rarity stripe")
 	var tile := (plot.get_node("SoilPatch") as Control).get_rect()
-	host.expect(is_equal_approx(name_rect.get_center().x, tile.get_center().x), "name is centered on the tile")
-	host.expect(is_equal_approx(tile.position.y, name_rect.end.y + ShellLayout.GAP), "name sits GAP above the tile")
+	host.expect(tile.size.y > 48.0, "mound soil tile keeps grow readout space")
 	host.expect(plot.get_node_or_null("GrowthBar") == null, "critic plot has no GrowthBar")
 	host.expect(plot.get_node_or_null("GrowthTrack") == null, "critic plot has no GrowthTrack")
 	var sprite := plot.get_node("PotatoSprite") as AnimatedSprite2D
@@ -508,9 +471,8 @@ static func _test_critic_ui(host) -> void:
 		return
 	var farm := Farm.new_game(shipped)
 	farm.unlocked["sleepy_russet"] = true
-	farm.unlocked["red_rot"] = true
-	farm.army["shambler_russet"] = 2
-	farm.army["red_rot"] = 2
+	farm.unlocked["shambler_russet"] = true
+	farm.army["shambler_russet"] = 4
 	farm.brains = 200.0
 	farm.coins = 200.0
 	var lab := LabCard.new()
@@ -552,24 +514,20 @@ static func _test_critic_ui(host) -> void:
 	var blob := ""
 	for node in crew.find_children("*", "Label", true, false):
 		blob += (node as Label).text + "\n"
-	host.expect(blob.contains("Scoop duty"), "scoop duty heading is present")
-	host.expect(blob.contains("Seed duty"), "seed duty heading is present")
-	host.expect(blob.find("Scoop duty.") < 0, "job headings have no period after the name")
-	host.expect(blob.contains("no grow-time"), "crew collection shows rarity blurb in UI")
-	host.expect(blob.contains("pile 2"), "crew crop rows show pile counts")
-	host.expect(blob.contains("assigned"), "crew crop rows show assignment counts")
+	host.expect(blob.contains("no grow-time"), "collection shows rarity blurb in UI")
+	host.expect(blob.contains("Potato"), "collection lists the starter potato")
+	host.expect(not blob.contains("pile "), "collection has no pile counts")
+	host.expect(not blob.contains("assigned"), "collection has no assignment counts")
 	var crew_title_label: Label = null
 	for node in crew.find_children("*", "Label", true, false):
 		var label := node as Label
-		if label.text == "The crew":
+		if label.text == "Collection":
 			crew_title_label = label
 			break
-	host.expect(crew_title_label != null, "crew title exists")
+	host.expect(crew_title_label != null, "collection title exists")
 	if crew_title_label != null:
-		host.expect(crew_title_label.get_theme_font_size("font_size") == 28, "crew header is 28px on the rendered label")
-		host.expect(host._theme_font_path(crew_title_label.get_theme_font("font")).ends_with("LilitaOne-Regular.ttf"), "crew header font is Lilita One")
-	var crew_rows := crew.find_children("CrewCropRow", "HBoxContainer", true, false)
-	host.expect(crew_rows.size() >= 1, "crew crop row exists")
+		host.expect(crew_title_label.get_theme_font_size("font_size") == 28, "collection header is 28px on the rendered label")
+		host.expect(host._theme_font_path(crew_title_label.get_theme_font("font")).ends_with("LilitaOne-Regular.ttf"), "collection header font is Lilita One")
 	crew.size = Vector2(1280, 720)
 	host._pending_crew = crew
 	var parked_settings := GameSettings.defaults()
@@ -622,10 +580,10 @@ static func _test_playtest(host) -> void:
 	host.expect(str(Tutorial.current(fresh).get("id", "")) == "grow", "the first step is grow")
 	host.expect(not Tutorial.on_event(fresh, "acknowledge"), "grow ignores acknowledge")
 	host.expect(Tutorial.on_event(fresh, "plot_ripe"), "grow advances on plot_ripe")
-	host.expect(fresh.tutorial_step == 1, "plot_ripe moves to scoop")
+	host.expect(fresh.tutorial_step == 1, "plot_ripe moves to wallet_gain")
 	Tutorial.back(fresh)
 	host.expect(fresh.tutorial_step == 0, "back returns to the previous step")
-	host.expect(not Tutorial.skip(fresh), "the first run has no skip")
+	host.expect(Tutorial.skip(fresh), "the first run coach can be skipped")
 	Tutorial.replay(fresh)
 	host.expect(fresh.tutorial_replay and Tutorial.skip(fresh) and fresh.tutorial_done, "replay can skip")
 	var cat := Catalog.load_dir("res://data")
@@ -669,10 +627,13 @@ static func _test_tutorial(host) -> void:
 	if cat.error != "":
 		return
 	var state := Farm.new_game(cat)
-	host.expect(Tutorial.system_visible(state, "raid"), "raid nav exists from the start")
-	host.expect(not Tutorial.nav_interactive(state, "raid"), "raid stays locked until its step")
-	host.expect(Tutorial.system_visible(state, "crew"), "crew nav exists from the start")
-	host.expect(not Tutorial.nav_interactive(state, "crew"), "crew stays locked until its step")
+	for legacy in ["scoop", "scoop_all", "scoop_one", "crew_assign", "scoop_chip"]:
+		for step in Tutorial.STEPS:
+			host.expect(str(step.get("id", "")) != legacy, "milestone B tutorial drops " + legacy)
+	host.expect(Tutorial.proof_ids().find("collection_open") >= 0, "tutorial proofs include collection_open")
+	host.expect(Tutorial.proof_ids().find("rebirth_preview") >= 0, "tutorial proofs include rebirth_preview")
+	host.expect(Tutorial.system_visible(state, "collection"), "collection nav exists from the start")
+	host.expect(not Tutorial.nav_interactive(state, "collection"), "collection stays locked until its step")
 	host.expect(Tutorial.system_visible(state, "lab"), "lab nav exists from the start")
 	host.expect(not Tutorial.nav_interactive(state, "lab"), "lab stays locked until rebirth")
 	host.expect(Tutorial.system_visible(state, "rebirth"), "rebirth nav exists from the start")
@@ -686,31 +647,29 @@ static func _test_tutorial(host) -> void:
 		host.expect(not Tutorial.on_event(state, "not-this-step"), "a different event does not advance " + str(step.get("id", "")))
 		host.expect(Tutorial.on_event(state, str(step.get("event", ""))), "the step event advances " + str(step.get("id", "")))
 	host.expect(state.tutorial_done, "the last step finishes the tutorial")
-	host.expect(Tutorial.nav_interactive(state, "raid") and Tutorial.nav_interactive(state, "crew"), "finished tutorial unlocks raid and crew")
+	host.expect(Tutorial.nav_interactive(state, "collection"), "finished tutorial unlocks collection")
 	host.expect(not Tutorial.lab_unlocked(state), "lab stays locked before first rebirth")
 	state.rebirths = 1
 	host.expect(Tutorial.lab_unlocked(state), "lab unlocks after first rebirth")
-	var raid_state := Farm.new_game(cat)
+	var collection_state := Farm.new_game(cat)
 	for i in Tutorial.STEPS.size():
-		if str(Tutorial.STEPS[i].get("id", "")) == "raid_quick":
-			raid_state.tutorial_step = i
-	host.expect(Tutorial.badge_due(raid_state, "raid"), "raid shows a new badge when it appears")
-	host.expect(Tutorial.fresh_tip(raid_state) != "", "a new system has a one-line tip")
-	Tutorial.ack_badge(raid_state, "raid")
-	host.expect(not Tutorial.badge_due(raid_state, "raid"), "the new badge is one time")
+		if str(Tutorial.STEPS[i].get("id", "")) == "collection_open":
+			collection_state.tutorial_step = i
+	host.expect(Tutorial.badge_due(collection_state, "collection"), "collection shows a new badge when it appears")
+	host.expect(Tutorial.fresh_tip(collection_state) != "", "a new system has a one-line tip")
+	Tutorial.ack_badge(collection_state, "collection")
+	host.expect(not Tutorial.badge_due(collection_state, "collection"), "the new badge is one time")
 	var offline := Farm.new_game(cat)
 	var before_brains := offline.brains
 	var report := Farm.apply_offline(cat, offline, 200.0)
 	host.expect(int(report.cycles) > 0, "offline time completes a cycle")
-	host.expect(Raid.army_total(offline) > 0, "offline harvest adds spuds to the pile")
-	host.expect(Raid.army_total(offline) <= Workers.stock_cap(cat, offline), "offline harvest respects the pile cap")
+	host.expect(Raid.army_total(offline) == 0, "offline harvest skips the pile")
 	host.expect(offline.brains > before_brains, "offline harvest still pays brains")
 	var full := Farm.new_game(cat)
-	full.army["shambler_russet"] = Workers.stock_cap(cat, full)
-	var piled := Raid.army_total(full)
+	Tutorial.finish(full)
 	var paid := full.brains
 	Farm.apply_offline(cat, full, 400.0)
-	host.expect(Raid.army_total(full) == piled, "a full pile does not grow while away")
+	host.expect(Raid.army_total(full) == 0, "offline progress skips the pile")
 	host.expect(full.brains > paid, "a full pile still pays brains and coins")
 	for id in cat.upgrade_order:
 		var upgrade: Dictionary = cat.upgrades[id]
@@ -769,17 +728,18 @@ static func _test_tutorial(host) -> void:
 	Tutorial.consider_mini(cat, broke)
 	host.expect(broke.tutorial_mini == "lab", "the lab lesson starts once a parent is unlocked")
 	var held := Farm.new_game(cat)
-	held.army["shambler_russet"] = 1
-	host.expect(bool(Workers.assign(cat, held, "harvest", "shambler_russet", 1).ok), "the lesson hires a scooper")
+	held.tutorial_step = 1
+	Tutorial.sync_sim_hold(held)
 	var grow := Farm.grow_duration(cat, held, str(held.plots[0].crop_id))
 	Farm.advance(cat, held, grow, true)
-	host.expect(Farm.is_ready(cat, held, 0), "crew does not scoop before the scoop lesson")
-	host.expect(held.ripened_plots.has(0), "a ripe plot is an event from the farm")
-	host.expect_near(held.brains, 0.0, "the ripe event does not pay the crew early")
-	held.tutorial_step = Tutorial.STEPS.size()
+	host.expect(held.brains > 0.0, "wallet lesson auto-pays ripe plots")
+	host.expect(not Farm.is_ready(cat, held, 0), "wallet lesson harvest clears the ripe plot")
 	held.tutorial_done = true
+	Tutorial.sync_sim_hold(held)
+	held.plots[0].elapsed = maxf(0.0, grow - 0.05)
+	var brains_before := held.brains
 	Farm.advance(cat, held, 0.2)
-	host.expect(not Farm.is_ready(cat, held, 0), "crew scoops again after the scoop lesson")
+	host.expect(held.brains > brains_before, "auto harvest pays after the tutorial unlocks it")
 	var veteran := {
 		"version": 4,
 		"brains": 12,
@@ -791,7 +751,8 @@ static func _test_tutorial(host) -> void:
 	}
 	var kept := Farm.from_dict(cat, veteran)
 	host.expect(kept != null and kept.tutorial_done and kept.tutorial_offer, "a progressed save is not forced through the tutorial")
-	host.expect(kept.grown == 6 and Workers.count(kept, "harvest") == 1, "a progressed save keeps the crew and the harvests")
+	host.expect(kept.grown == 6, "a progressed save keeps harvest counts")
+	host.expect(Workers.count(kept, "harvest") == 0, "a migrated save drops scoop crew")
 	Tutorial.decline_offer(kept)
 	host.expect(not kept.tutorial_offer and kept.lab_tutorial_done, "Not now dismisses the offer")
 	var taking := Farm.from_dict(cat, veteran)
@@ -805,19 +766,99 @@ static func _test_crew_collection(host) -> void:
 	if cat.error != "":
 		return
 	var state := Farm.new_game(cat)
-	state.army["shambler_russet"] = 3
-	var raw: Dictionary = {"shambler_russet": 1}
-	state.crew["harvest"] = raw
+	host.expect(bool(state.unlocked.get("plain_potato", false)), "starter is plain_potato")
+	host.expect(not bool(state.unlocked.get("shambler_russet", false)), "shambler is not a starter unlock")
+	host.expect(str(state.plots[0].crop_id) == "plain_potato", "new plots plant the starter")
 	var rows := CrewInfo.collection_rows(cat, state)
-	host.expect(rows.size() >= 1, "collection lists owned spuds")
+	host.expect(rows.size() == 1, "collection lists unlocked spuds only")
 	var line: Dictionary = rows[0]
-	var t: Dictionary = line.tally
-	host.expect(int(t.pile) == 3 and int(t.assigned) == 1, "collection tally splits pile and jobs")
+	host.expect(str(line.id) == "plain_potato" and str(line.name) == "Potato", "collection shows Potato")
+	host.expect(bool(line.unlocked), "collection marks the starter unlocked")
 	host.expect(str(line.help).contains("Rarity"), "collection explains rarity effects")
 	host.expect(CrewInfo.collection_rarity_blurb().contains("no grow-time"), "collection blurb explains cosmetic rarity")
-	host.expect(CrewInfo.job_help("harvest").contains("one ripe plot"), "harvest help matches one-plot-per-tick rule")
-	host.expect(CrewInfo.job_help("harvest").contains("pile"), "harvest help states pile cost")
-	host.expect(CrewInfo.crop_rarity_line(cat, "shambler_russet").contains("no grow-time"), "rarity help denies pay bonuses")
+
+
+static func _test_bottom_nav_kit(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	for i in Tutorial.STEPS.size():
+		if str(Tutorial.STEPS[i].get("id", "")) == "buy_upgrade":
+			state.tutorial_step = i
+			break
+	var view := FarmView.new()
+	host.root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1280, 720)
+	view.setup(cat, state, GameSettings.defaults())
+	view.refresh()
+	var muted := ShellTheme.NAV_LOCKED
+	var nav_fill := ShellTheme.NAV_FILL
+	for nm in ["CollectionButton", "LabButton", "RebirthButton"]:
+		var btn := view.find_child(nm, true, false) as Button
+		host.expect(btn != null, nm + " exists")
+		if btn == null:
+			continue
+		host.expect(btn.custom_minimum_size.y > 40.0 and btn.custom_minimum_size.x > 120.0, nm + " uses the primary nav size")
+		var normal := btn.get_theme_stylebox("normal")
+		host.expect(normal is StyleBoxFlat, nm + " normal style is StyleBoxFlat")
+		if not (normal is StyleBoxFlat):
+			continue
+		var flat := normal as StyleBoxFlat
+		host.expect(flat.content_margin_left >= 14.0 and flat.content_margin_right >= 14.0, nm + " nav side padding")
+		host.expect(flat.bg_color.is_equal_approx(muted), nm + " mid-tutorial nav uses muted kit fill")
+		host.expect(btn.get_theme_font_size("font_size") == 18, nm + " nav label is 18px")
+	Tutorial.finish(state)
+	view.refresh()
+	var collection := view.find_child("CollectionButton", true, false) as Button
+	if collection != null:
+		var enabled := collection.get_theme_stylebox("normal") as StyleBoxFlat
+		host.expect(enabled != null and enabled.bg_color.is_equal_approx(nav_fill), "unlocked collection uses nav fill")
+	view.queue_free()
+
+
+static func _test_pre_milestone_b_save(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var v8 := {
+		"version": 8,
+		"brains": 40.0,
+		"coins": 12.0,
+		"grown": 18,
+		"army": {"shambler_russet": 6, "sleepy_russet": 2},
+		"crew": {"harvest": {"shambler_russet": 2}, "replant": {"sleepy_russet": 1}},
+		"active_raid": {"town_id": "grubhollow", "squad": {"shambler_russet": 3}},
+		"raid_wait": 22.0,
+		"plots": [{"crop_id": "shambler_russet", "elapsed": 9.5}],
+		"tutorial_done": true,
+		"tutorial_version": 3,
+	}
+	var kept := Farm.from_dict(cat, v8)
+	host.expect(kept != null, "a version 8 save still loads")
+	host.expect(kept.brains == 40.0 and kept.coins == 12.0, "wallet totals survive migration")
+	host.expect(kept.grown == 18, "grown counter survives migration")
+	host.expect(kept.army.is_empty(), "migration clears the pile")
+	host.expect(Workers.count(kept, "harvest") == 0, "migration clears harvest crew")
+	host.expect(kept.active_raid == null and kept.raid_wait == 0.0, "migration clears raid state")
+	host.expect(bool(kept.unlocked.get("plain_potato", false)), "migration grants plain_potato starter unlock")
+
+
+static func _test_auto_harvest_milestone_b(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	Tutorial.finish(Farm.new_game(cat))
+	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
+	var grow := Farm.grow_duration(cat, state, "plain_potato")
+	state.plots[0].elapsed = grow - 0.01
+	var brains := state.brains
+	Farm.advance(cat, state, 0.05)
+	host.expect(state.brains > brains, "auto harvest pays the wallet")
+	host.expect(int(state.army.get("plain_potato", 0)) == 0, "auto harvest skips the pile")
+	host.expect(str(state.plots[0].crop_id) == "plain_potato", "auto replant keeps the best crop")
 
 
 static func _test_tutorial_sim_hold(host) -> void:
@@ -841,10 +882,14 @@ static func _test_tutorial_sim_hold(host) -> void:
 	var grow := Farm.new_game(cat)
 	grow.tutorial_step = 1
 	Tutorial.sync_sim_hold(grow)
+	host.expect(not Farm.sim_hold(grow), "wallet lesson releases sim hold so plots can ripen")
 	var grow_time := Farm.grow_duration(cat, grow, str(grow.plots[0].crop_id))
 	grow.plots[0]["elapsed"] = maxf(0.0, grow_time - 1.2)
 	Tutorial.pulse_step_sim(cat, grow)
-	host.expect(Farm.is_ready(cat, grow, 0), "a grow pulse ripens the lesson plot once")
+	host.expect(grow.brains > 0.0, "wallet pulse pays ripe plots into the wallet")
+	host.expect(not Farm.is_ready(cat, grow, 0), "wallet pulse harvest clears the plot")
+	grow.tutorial_step = 0
+	Tutorial.sync_sim_hold(grow)
 	var saved := Farm.to_dict(grow)
 	host.expect(bool(saved.get("tutorial_sim_hold", false)), "mid-tutorial saves record sim hold")
 	var loaded := Farm.from_dict(cat, saved)
@@ -889,24 +934,599 @@ static func _test_export_shipped_layering(host) -> void:
 	host.expect(not game_title.contains("CaptureUtil"), "game_title does not reference CaptureUtil")
 
 
-static func _test_pt8_13_no_growth_bars(host) -> void:
-	var band := ShellLayout.name_box(28, "Shambler Russet")
+const _PT9_PLAYER_FACE_ROOTS: PackedStringArray = [
+	"res://scripts/ui",
+	"res://scripts/tutorial",
+	"res://scenes",
+]
+
+
+static func _pt9_player_facing_files() -> PackedStringArray:
+	var files := PackedStringArray()
+	for root in _PT9_PLAYER_FACE_ROOTS:
+		var stack: Array = [root]
+		while not stack.is_empty():
+			var here: String = str(stack.pop_back())
+			var dir := DirAccess.open(here)
+			if dir == null:
+				continue
+			dir.list_dir_begin()
+			var name := dir.get_next()
+			while name != "":
+				if name == "." or name == "..":
+					name = dir.get_next()
+					continue
+				var full := here.path_join(name)
+				if dir.current_is_dir():
+					stack.append(full)
+				elif name.ends_with(".gd") or name.ends_with(".tscn"):
+					files.append(full)
+				name = dir.get_next()
+			dir.list_dir_end()
+	return files
+
+
+static func _pt9_midgame_lab_state(cat: Catalog) -> FarmState:
+	var state := Farm.new_game(cat)
+	state.tutorial_done = true
+	state.rebirths = 1
+	state.brains = 800.0
+	state.coins = 800.0
+	state.unlocked["plain_potato"] = true
+	state.unlocked["shambler_russet"] = true
+	state.unlocked["sleepy_russet"] = true
+	state.army["shambler_russet"] = 2
+	return state
+
+
+static func _test_pt9_5_roster_names(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var retired := RetiredRoster.table()
+	host.expect(not retired.is_empty(), "PT9-5 retired roster data loads")
+	host.expect(RetiredRoster.plot_era_display_names().size() >= 2, "PT9-5 retired roster lists plot-era names")
+	var state := Farm.new_game(cat)
+	host.expect(not cat.upgrade_order.is_empty(), "PT9-5 upgrade catalog loads")
+	var sample_id := "faster_rot"
+	host.expect(cat.upgrades.has(sample_id), "PT9-5 faster_rot exists for grow copy")
+	var shop_text := UpgradeInfo.shop(cat, state, cat.upgrades[sample_id])
+	host.expect(shop_text.contains("Potato"), "PT9-5 shop upgrade example uses roster Potato")
+	for crop_id in RetiredRoster.starter_crop_ids():
+		var misuse := RetiredRoster.starter_misuse_label("shambler_russet")
+		if misuse != "":
+			host.expect(not shop_text.contains(misuse), "PT9-5 shop upgrade example omits starter misuse Shambler Russet")
+	for path in _pt9_player_facing_files():
+		var text := FileAccess.get_file_as_string(path)
+		for banned in RetiredRoster.plot_era_display_names():
+			host.expect(not text.contains(banned), "PT9-5 player-facing file omits plot-era name %s in %s" % [banned, path])
+	for recipe_id in cat.mutation_order:
+		var id := str(recipe_id)
+		host.expect(cat.roster_name(id) == catalog_roster_name_zombie(cat, id), "PT9-5 lab id %s name comes from roster data" % id)
+		var tool := UpgradeInfo.lab(cat, id)
+		for banned in RetiredRoster.plot_era_display_names():
+			host.expect(not tool.contains(banned), "PT9-5 lab tooltip for %s omits plot-era parent name %s" % [id, banned])
+	var lab := LabCard.new()
+	host.root.add_child(lab)
+	lab.theme = ShellTheme.build(28)
+	lab.size = Vector2(1920, 1080)
+	lab.open(cat, _pt9_midgame_lab_state(cat), GameSettings.defaults())
+	for recipe_id in cat.mutation_order:
+		var id := str(recipe_id)
+		var want := cat.roster_name(id)
+		var label := lab.find_child("UnlockName_" + id, true, false) as Label
+		host.expect(label != null, "PT9-5 mid-game lab has unlock name for " + id)
+		if label != null:
+			host.expect(label.text == want, "PT9-5 mid-game lab shows roster name %s for %s" % [want, id])
+		for banned in RetiredRoster.plot_era_display_names():
+			host.expect(not want.contains(banned), "PT9-5 lab roster row %s is not plot-era name" % id)
+	lab.queue_free()
+
+
+static func catalog_roster_name_zombie(cat: Catalog, crop_id: String) -> String:
+	for row in cat.zombie_types:
+		if typeof(row) == TYPE_DICTIONARY and str(row.get("id", "")) == crop_id:
+			return str(row.get("name", crop_id))
+	return crop_id
+
+
+const _PT9_8_PLOT_LINT_PATHS: PackedStringArray = [
+	"res://scenes/plot.tscn",
+	"res://scripts/ui/plot_view.gd",
+]
+
+
+static func _test_windows_icon_not_godot_default(host) -> void:
+	host.expect(FileAccess.file_exists(AppIcon.WINDOWS_ICO), "PT9-9 windows ico exists")
+	host.expect(FileAccess.file_exists(AppIcon.WINDOWS_ICO_SHA256), "PT9-9 windows ico sha256 sidecar exists")
+	var digest := AppIcon.sha256_file(AppIcon.WINDOWS_ICO)
+	var expected := FileAccess.get_file_as_string(AppIcon.WINDOWS_ICO_SHA256).strip_edges()
+	host.expect(digest.length() == 64, "PT9-9 windows ico sha256 computed")
+	host.expect(digest == expected, "PT9-9 windows ico sha256 matches sidecar")
+	host.expect(digest == AppIcon.APPROVED_ICO_SHA256, "PT9-9 windows ico sha256 matches approved face bytes")
+	host.expect(digest != AppIcon.RETIRED_V3_SKY_ICO_SHA256, "PT9-9 windows ico is not v3 sky stand-in")
+	host.expect(digest != AppIcon.STANDIN_ICO_SHA256, "PT9-9 windows ico is not generated stand-in")
+	host.expect(
+		AppIcon.sha256_file(AppIcon.MASTER_PNG) == AppIcon.APPROVED_MASTER_SHA256,
+		"PT9-9 master png sha256 matches approved face bytes"
+	)
+	host.expect(
+		AppIcon.sha256_file(AppIcon.ICON_512_PNG) == AppIcon.APPROVED_512_SHA256,
+		"PT9-9 512 png sha256 matches approved face bytes"
+	)
+	var tree := DirAccess.open("res://icon/branding")
+	host.expect(tree == null, "PT9-9 retired icon/branding folder removed")
+
+
+static func _test_pt9_9_app_branding(host) -> void:
+	var project_text := FileAccess.get_file_as_string("res://project.godot")
+	host.expect(
+		project_text.contains('config/icon="res://assets/branding/spudle-icon-1024.png"'),
+		"PT9-9 project config icon uses branding master png"
+	)
+	host.expect(not project_text.contains('config/icon="res://icon.svg"'), "PT9-9 project config icon omits icon.svg")
+	host.expect(not project_text.contains("v3-sky"), "PT9-9 project config omits v3 sky paths")
+	host.expect(ResourceLoader.exists(AppIcon.MASTER_PNG), "PT9-9 branding master png exists")
+	host.expect(FileAccess.file_exists(AppIcon.WINDOWS_ICO), "PT9-9 branding windows ico exists")
+	host.expect(ResourceLoader.exists(AppIcon.ICON_512_PNG), "PT9-9 branding 512 png exists")
+	var export_text := FileAccess.get_file_as_string("res://export_presets.cfg")
+	host.expect(
+		export_text.contains('application/icon="res://assets/branding/spudle-icon.ico"'),
+		"PT9-9 windows export preset uses branding ico"
+	)
+	var shell_text := FileAccess.get_file_as_string("res://scripts/ui/shell.gd")
+	host.expect(shell_text.contains("AppIcon.apply_window_icon"), "PT9-9 shell applies runtime window icon")
+	var master := load(AppIcon.MASTER_PNG) as Texture2D
+	host.expect(master != null and master.get_width() >= 512, "PT9-9 master icon loads as texture")
+	_test_windows_icon_not_godot_default(host)
+
+
+static func _test_pt9_8_uniform_mounds(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	for path in _PT9_8_PLOT_LINT_PATHS:
+		var text := FileAccess.get_file_as_string(path)
+		host.expect(not text.contains("RarityStripe"), "PT9-8 plot lint omits RarityStripe in " + path)
+		host.expect(not text.contains("RarityColors"), "PT9-8 plot lint omits RarityColors in " + path)
 	var plot_scene := load("res://scenes/plot.tscn").instantiate() as PlotView
 	host.root.add_child(plot_scene)
 	if not plot_scene.is_node_ready():
 		plot_scene.notification(Node.NOTIFICATION_READY)
-	plot_scene.apply_font(28, "Shambler Russet")
+	host.expect(plot_scene.get_node_or_null("RarityStripe") == null, "PT9-8 plot has no rarity stripe node")
+	host.expect(plot_scene.get_node_or_null("CropName") == null, "PT9-8 plot has no crop name label node")
+	plot_scene.apply_layout(1.0)
+	plot_scene.show_mound(30.0, 120.0, false, true)
+	host.expect(plot_scene.get_node_or_null("CropName") == null, "PT9-8 show_mound does not expose a name label")
+	plot_scene.queue_free()
+	var mixed := {
+		"version": Farm.SAVE_VERSION,
+		"tutorial_version": Tutorial.VERSION,
+		"tutorial_done": true,
+		"brains": 0.0,
+		"coins": 0.0,
+		"unlocked": {"plain_potato": true, "red_rot": true},
+		"plots": [
+			{"crop_id": "plain_potato", "elapsed": 10.0},
+			{"crop_id": "red_rot", "elapsed": 20.0},
+			{"crop_id": "plain_potato", "elapsed": 0.0},
+			{"crop_id": "red_rot", "elapsed": 5.0},
+		],
+	}
+	var loaded := Farm.from_dict(cat, mixed)
+	host.expect(loaded != null, "PT9-8 mixed plot save loads")
+	if loaded == null:
+		return
+	var field_id := Farm.field_crop_id(cat, loaded)
+	host.expect(field_id != "", "PT9-8 field crop resolves")
+	for plot in loaded.plots:
+		host.expect(str(plot.crop_id) == field_id, "PT9-8 mixed save normalizes mound crop to field crop")
+	var baseline := Farm.new_game(cat)
+	var crop_id := str(loaded.plots[0].crop_id)
+	baseline.plots[0].crop_id = crop_id
+	baseline.plots[0].elapsed = Farm.grow_duration(cat, baseline, crop_id)
+	var pay_before := baseline.brains
+	Farm.collect_plot(cat, baseline, 0)
+	var pay_gain := baseline.brains - pay_before
+	host.expect(pay_gain > 0.0, "PT9-8 ready mound pays a nonzero baseline")
+	loaded.plots[0].elapsed = Farm.grow_duration(cat, loaded, crop_id)
+	pay_before = loaded.brains
+	Farm.collect_plot(cat, loaded, 0)
+	host.expect(loaded.brains - pay_before > 0.0, "PT9-8 ready mound pays a nonzero field")
+	host.expect_near(loaded.brains - pay_before, pay_gain, "PT9-8 normalized field pays like baseline")
+
+
+static func _test_pt9_7_mutation_lab_roster(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	host.expect(LabCard.PURPOSE_HEADER != "", "PT9-7 lab purpose header is defined")
+	host.expect(
+		LabCard.PURPOSE_HEADER.to_lower().contains("collection") and LabCard.PURPOSE_HEADER.to_lower().contains("not"),
+		"PT9-7 lab purpose header explains collection-only unlocks"
+	)
+	for recipe_id in cat.mutation_order:
+		var id := str(recipe_id)
+		var row: Dictionary = RosterPortrait.resolve(cat, id)
+		host.expect(str(row.id) == id, "PT9-7 mutation %s roster id" % id)
+		host.expect(str(row.name) == cat.roster_name(id), "PT9-7 mutation %s roster name" % id)
+		var path := str(row.portrait_path)
+		host.expect(path != "", "PT9-7 mutation %s portrait path" % id)
+		host.expect(
+			ResourceLoader.exists(path) or path == RosterPortrait.SILHOUETTE_PATH,
+			"PT9-7 mutation %s portrait resolves" % id
+		)
+	var lab := LabCard.new()
+	host.root.add_child(lab)
+	lab.theme = ShellTheme.build(28)
+	lab.size = Vector2(1920, 1080)
+	var state := Farm.new_game(cat)
+	state.rebirths = 1
+	state.tutorial_done = true
+	state.brains = 500.0
+	state.coins = 500.0
+	state.unlocked["plain_potato"] = true
+	lab.open(cat, state, GameSettings.defaults())
+	var purpose := lab.find_child("LabPurposeHeader", true, false) as Label
+	host.expect(purpose != null, "PT9-7 lab purpose label exists")
+	if purpose != null:
+		host.expect(purpose.text == LabCard.PURPOSE_HEADER, "PT9-7 lab purpose label text")
+	for recipe_id in cat.mutation_order:
+		var id := str(recipe_id)
+		var portrait := lab.find_child("Portrait_" + id, true, false) as TextureRect
+		host.expect(portrait != null and portrait.texture != null, "PT9-7 lab row portrait for " + id)
+		var name_label := lab.find_child("UnlockName_" + id, true, false) as Label
+		host.expect(name_label != null and name_label.text == cat.roster_name(id), "PT9-7 lab row unlock name for " + id)
+	lab.queue_free()
+
+
+static func _test_pt9_6_rebirth_tab_after_rebirth(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var lived := Farm.new_game(cat)
+	Tutorial.finish(lived)
+	lived.run_brains = 20000.0
+	var rebirth := Rebirth.perform(cat, lived)
+	host.expect(bool(rebirth.ok), "PT9-6 case 1 perform rebirth banks an eye")
+	var view := FarmView.new()
+	host.root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1280, 720)
+	view.setup(cat, lived, GameSettings.defaults())
+	view.refresh()
+	var tab := view.find_child("RebirthButton", true, false) as Button
+	host.expect(tab != null and not tab.disabled, "PT9-6 case 1 rebirth tab is clickable after first rebirth")
+	host.expect(Rebirth.can_buy(cat, lived, "old_soil"), "PT9-6 case 1 rebirth spend works on old_soil")
+	view.queue_free()
+	var round := Farm.to_dict(lived)
+	var reloaded := Farm.from_dict(cat, round)
+	var view2 := FarmView.new()
+	host.root.add_child(view2)
+	view2.theme = ShellTheme.build(28)
+	view2.size = Vector2(1280, 720)
+	view2.setup(cat, reloaded, GameSettings.defaults())
+	view2.refresh()
+	var tab2 := view2.find_child("RebirthButton", true, false) as Button
+	host.expect(tab2 != null and not tab2.disabled, "PT9-6 case 2 rebirth tab stays reachable after save reload")
+	view2.queue_free()
+	var veteran := Farm.from_dict(cat, {
+		"version": Farm.SAVE_VERSION,
+		"tutorial_version": Tutorial.VERSION,
+		"tutorial_done": true,
+		"eyes": 2,
+		"rebirths": 0,
+		"run_brains": 0.0,
+		"brains": 1.0,
+		"coins": 1.0,
+		"plots": [{"crop_id": "plain_potato", "elapsed": 0.0}],
+		"unlocked": {"plain_potato": true},
+	})
+	host.expect(veteran != null and veteran.eyes == 2, "PT9-6 case 3 veteran save loads eyes")
+	var view3 := FarmView.new()
+	host.root.add_child(view3)
+	view3.theme = ShellTheme.build(28)
+	view3.size = Vector2(1280, 720)
+	view3.setup(cat, veteran, GameSettings.defaults())
+	view3.refresh()
+	var tab3 := view3.find_child("RebirthButton", true, false) as Button
+	host.expect(tab3 != null and not tab3.disabled, "PT9-6 case 3 rebirth tab reachable with eyes from old save")
+	view3.queue_free()
+
+
+static func _test_pt8_13_no_growth_bars(host) -> void:
+	var plot_scene := load("res://scenes/plot.tscn").instantiate() as PlotView
+	host.root.add_child(plot_scene)
+	if not plot_scene.is_node_ready():
+		plot_scene.notification(Node.NOTIFICATION_READY)
+	plot_scene.apply_layout(1.0)
 	host.expect(plot_scene.get_node_or_null("GrowthBar") == null, "PT8-13 plot has no GrowthBar")
 	host.expect(plot_scene.get_node_or_null("GrowthTrack") == null, "PT8-13 plot has no GrowthTrack")
 	var tile := (plot_scene.get_node("SoilPatch") as Control).get_rect()
-	var plot_h := ShellLayout.plot_size(band).y
-	var without_bar := band.y + ShellLayout.GAP + ShellLayout.diamond_size().y
-	host.expect(is_equal_approx(plot_h, without_bar), "PT8-13 plot height does not reserve a growth bar row")
-	var name_label := plot_scene.get_node("CropName") as Label
-	var name_rect := name_label.get_rect()
-	host.expect(not name_rect.intersects(tile), "PT8-13 name band stays above the tile")
-	host.expect(is_equal_approx(tile.position.y, name_rect.end.y + ShellLayout.GAP), "PT8-13 name sits GAP above the tile")
+	var plot_h := ShellLayout.mound_size().y
+	var expected_h := ShellLayout.GAP + ShellLayout.diamond_size().y
+	host.expect(is_equal_approx(plot_h, expected_h), "PT8-13 mound height is soil plus gap only")
+	host.expect(tile.position.y >= ShellLayout.GAP - 0.5, "PT8-13 soil starts after layout gap")
 	plot_scene.queue_free()
+
+
+static func _contrast(a: Color, b: Color) -> float:
+	var l1 := _luma(a)
+	var l2 := _luma(b)
+	var hi := maxf(l1, l2)
+	var lo := minf(l1, l2)
+	return (hi + 0.05) / (lo + 0.05)
+
+
+static func _lime_tex(tex: Texture2D) -> bool:
+	if tex == null:
+		return true
+	var img := tex.get_image()
+	if img == null:
+		return true
+	for y in range(0, img.get_height(), 2):
+		for x in range(0, img.get_width(), 2):
+			var px := img.get_pixel(x, y)
+			if px.a > 0.5 and px.g > px.r + 0.08 and px.g > 0.45:
+				return true
+	return false
+
+
+static func _body_face(font: Font) -> bool:
+	if font == null:
+		return false
+	var variation := font as FontVariation
+	if variation != null and variation.base_font != null:
+		return str(variation.base_font.resource_path).ends_with("Nunito-Variable.ttf")
+	return str(font.resource_path).ends_with("Nunito-Variable.ttf")
+
+
+static func _luma(color: Color) -> float:
+	var lin := color.srgb_to_linear()
+	return 0.2126 * lin.r + 0.7152 * lin.g + 0.0722 * lin.b
+
+
+static func _test_critic_visual_r1(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
+	var view := FarmView.new()
+	host.root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1920, 1080)
+	view.setup(cat, state, GameSettings.defaults())
+	view.refresh()
+	var plate := view.find_child("NavPlate", true, false) as Panel
+	host.expect(plate != null, "J1 nav plate sits behind the row")
+	var plate_box := plate.get_theme_stylebox("panel") as StyleBoxFlat if plate != null else null
+	for nm in ["CollectionButton", "LabButton", "RebirthButton"]:
+		var btn := view.find_child(nm, true, false) as Button
+		host.expect(btn != null, "J1 %s exists" % nm)
+		if btn == null:
+			continue
+		host.expect(btn.custom_minimum_size.x > 120.0 and btn.custom_minimum_size.y > 40.0, "J1 %s is larger than 120x40 at 1920 got %s" % [nm, str(btn.custom_minimum_size)])
+		var box := btn.get_theme_stylebox("normal") as StyleBoxFlat
+		host.expect(box != null and box.border_width_left == 2 and box.border_color.is_equal_approx(Color("150801")), "J1 %s has the 2px ink border" % nm)
+		if box != null and plate_box != null:
+			host.expect(_contrast(box.bg_color, plate_box.bg_color) >= 3.0, "J1 %s fill clears 3:1 on the plate got %.2f" % [nm, _contrast(box.bg_color, plate_box.bg_color)])
+	view.queue_free()
+	var locked_state := Farm.new_game(cat)
+	var locked_view := FarmView.new()
+	host.root.add_child(locked_view)
+	locked_view.theme = ShellTheme.build(28)
+	locked_view.size = Vector2(1920, 1080)
+	locked_view.setup(cat, locked_state, GameSettings.defaults())
+	locked_view.refresh()
+	var locked_plate := locked_view.find_child("NavPlate", true, false) as Panel
+	var locked_plate_box := locked_plate.get_theme_stylebox("panel") as StyleBoxFlat if locked_plate != null else null
+	var locked_btn := locked_view.find_child("CollectionButton", true, false) as Button
+	if locked_btn != null and locked_plate_box != null:
+		var locked_box := locked_btn.get_theme_stylebox("disabled") as StyleBoxFlat
+		host.expect(locked_box != null and _contrast(locked_box.bg_color, locked_plate_box.bg_color) >= 3.0, "J1 locked nav fill clears 3:1 on the plate")
+	locked_view.queue_free()
+	var overlay := TutorialOverlay.new()
+	host.root.add_child(overlay)
+	overlay._ready()
+	overlay.size = Vector2(1920, 1080)
+	var wallet := Control.new()
+	wallet.name = "ResourcePill"
+	wallet.custom_minimum_size = Vector2(300, 56)
+	host.root.add_child(wallet)
+	wallet.size = Vector2(300, 56)
+	wallet.position = Vector2(40, 24)
+	var fresh := Farm.new_game(cat)
+	host.expect(Tutorial.skip_allowed(fresh), "J3 the main coach can be skipped")
+	var step2: Dictionary = Tutorial.STEPS[1]
+	host.expect(str(step2.get("target", "")) == "ResourcePill", "J3 step 2 still points at the wallet")
+	overlay.follow(step2, 2, Tutorial.STEPS.size(), Tutorial.skip_allowed(fresh), wallet)
+	var next := overlay.find_child("TutorialNext", true, false) as Button
+	var skip := overlay.find_child("CoachSkip", true, false) as Button
+	var arrow := overlay.find_child("TutorialArrow", true, false) as CanvasItem
+	host.expect(next != null and next.visible and next.text == "Next", "J3 step 2 shows Next")
+	host.expect(skip != null and skip.visible, "J3 step 2 shows Skip")
+	host.expect(arrow != null, "J3 step 2 builds the wallet arrow")
+	var last: Dictionary = Tutorial.STEPS[Tutorial.STEPS.size() - 1]
+	overlay.follow(last, Tutorial.STEPS.size(), Tutorial.STEPS.size(), true, wallet)
+	host.expect(next != null and next.visible and next.text == "Done", "J3 the last step shows Done")
+	overlay.queue_free()
+	wallet.queue_free()
+	host.expect(FarmHint.line(fresh) == "", "J6 the farm header does not show the loop sentence")
+	var help_text := ""
+	for line in SettingsMenu.HELP_LINES:
+		help_text += str(line.get("text", "")) + " "
+	host.expect(help_text.contains("harvest pays the wallet"), "J6 how to play keeps the loop idea")
+	var menu := SettingsMenu.new()
+	host.root.add_child(menu)
+	menu.theme = ShellTheme.build(28)
+	menu.setup(GameSettings.defaults(), Vector2i(1920, 1080))
+	menu.open_help()
+	var pause := menu.find_child("PauseTitle", true, false) as CanvasItem
+	host.expect(pause != null and not pause.visible, "J7 how to play hides PAUSED")
+	var settings_card := menu.find_child("SettingsCard", true, false) as CanvasItem
+	host.expect(settings_card != null and not settings_card.visible, "J7 how to play hides the settings card")
+	var howto := menu.find_child("HowToTitle", true, false) as Label
+	host.expect(howto != null and howto.text == "How to play" and not howto.clip_text, "J7 how to play title is whole")
+	var pause_label := menu.find_child("PauseTitle", true, false) as Label
+	if pause_label != null:
+		host.expect(not (pause_label.get_theme_font("font") is FontVariation), "J7 PAUSED uses the display face without extra tracking")
+	menu.queue_free()
+	var rebirth := RebirthCard.new()
+	host.root.add_child(rebirth)
+	rebirth.theme = ShellTheme.build(28)
+	rebirth.open(cat, state, GameSettings.defaults())
+	var not_yet := rebirth.find_child("RebirthClose", true, false) as Button
+	host.expect(not_yet != null and not_yet.custom_minimum_size.y >= 48.0 and not_yet.text == "Not yet", "J7 Not yet matches the kit button size")
+	if not_yet != null:
+		var not_box := not_yet.get_theme_stylebox("normal") as StyleBoxFlat
+		host.expect(not_box != null and not_box.border_width_left == 2 and not_box.border_color.is_equal_approx(Color("150801")), "J7 Not yet keeps the kit border")
+	rebirth.queue_free()
+	var crew := CrewCard.new()
+	host.root.add_child(crew)
+	crew.theme = ShellTheme.build(28)
+	crew.open(cat, state, GameSettings.defaults())
+	var back_farm := crew.find_child("CrewClose", true, false) as Button
+	host.expect(back_farm != null and back_farm.custom_minimum_size.y >= 48.0 and back_farm.text == "Back to farm", "J7 Back to farm matches the kit button size")
+	if back_farm != null:
+		var back_box := back_farm.get_theme_stylebox("normal") as StyleBoxFlat
+		host.expect(back_box != null and back_box.border_width_left == 2 and back_box.border_color.is_equal_approx(Color("150801")), "J7 Back to farm keeps the kit border")
+	crew.queue_free()
+	var badge_state := Farm.new_game(cat)
+	badge_state.tutorial_done = true
+	var badge_view := FarmView.new()
+	host.root.add_child(badge_view)
+	badge_view.theme = ShellTheme.build(28)
+	badge_view.size = Vector2(1920, 1080)
+	badge_view.setup(cat, badge_state, GameSettings.defaults())
+	badge_view.refresh()
+	var collection := badge_view.find_child("CollectionButton", true, false) as Button
+	var mark := collection.get_node_or_null("NewBadge") as Label if collection != null else null
+	host.expect(mark != null and mark.visible and mark.get_theme_font_size("font_size") >= ShellTheme.BODY_SM, "J4 New badge is readable")
+	if mark != null and collection != null:
+		host.expect(mark.position.x >= 0.0 and mark.position.y >= 0.0, "J4 New badge starts inside the button")
+		host.expect(mark.position.x + mark.custom_minimum_size.x <= collection.custom_minimum_size.x + 0.5, "J4 New badge stays inside the button width")
+		host.expect(mark.position.y + mark.custom_minimum_size.y <= collection.custom_minimum_size.y + 0.5, "J4 New badge stays inside the button height")
+	badge_view.queue_free()
+	var toggle_btn := CheckButton.new()
+	ShellTheme.apply_toggle(toggle_btn)
+	toggle_btn.button_pressed = true
+	var on_tex := toggle_btn.get_theme_icon("checked")
+	host.expect(on_tex != null and on_tex is ImageTexture, "J7 toggle art loads from the kit recolor")
+	if on_tex != null:
+		var img := on_tex.get_image()
+		host.expect(img != null, "J7 toggle image is readable")
+		var lime := false
+		if img != null:
+			for y in range(0, img.get_height(), 2):
+				for x in range(0, img.get_width(), 2):
+					var px := img.get_pixel(x, y)
+					if px.a > 0.5 and px.g > px.r + 0.08 and px.g > 0.45:
+						lime = true
+		host.expect(not lime, "J7 toggles are not lime")
+	var grabber := ShellTheme.build(28).get_icon("grabber", "HSlider")
+	host.expect(grabber != null and not _lime_tex(grabber), "J7 slider knobs are not lime")
+	var portrait_tex := RosterPortrait.texture(cat, "grave_crumble")
+	var fraction := RosterPortrait.content_fraction(portrait_tex)
+	var zoom := RosterPortrait.fill_scale(portrait_tex)
+	host.expect(fraction <= 0.05 or zoom * fraction >= 0.65, "J5 lab portrait fills about 70 percent of the frame got %.2f" % (zoom * fraction))
+	for window in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]:
+		var lab := LabCard.new()
+		host.root.add_child(lab)
+		lab.theme = ShellTheme.build(28)
+		lab.size = window
+		lab.open(cat, state, GameSettings.defaults())
+		lab.layout_lists()
+		var scroll := lab.find_child("LabScroll", true, false) as ScrollContainer
+		var list := lab.find_child("LabList", true, false)
+		host.expect(scroll != null and scroll.custom_minimum_size.y >= 48.0, "J2 lab scroll snaps to a real row at %s" % str(window))
+		if scroll != null:
+			var rows: Container = null
+			if scroll.get_child_count() > 0:
+				rows = scroll.get_child(0) as Container
+			if rows != null:
+				var top := 0.0
+				var gap := 10.0
+				var n := 0
+				for child in rows.get_children():
+					var row := child as Control
+					if row == null:
+						continue
+					var h := maxf(row.custom_minimum_size.y, row.get_combined_minimum_size().y)
+					if h < 1.0:
+						continue
+					if n > 0:
+						top += gap
+					host.expect(ShellLayout.row_is_whole(top, h, scroll.custom_minimum_size.y), "J2 lab row stays whole at %s" % str(window))
+					top += h
+					n += 1
+		var grave := lab.find_child("UnlockName_grave_crumble", true, false) as Label
+		host.expect(grave != null and grave.get_theme_font_size("font_size") == ShellTheme.BODY_LG, "J4 grave crumble name uses the large body step")
+		if grave != null:
+			var grave_font := grave.get_theme_font("font")
+			host.expect(_body_face(grave_font), "J4 grave crumble name uses the body face")
+		lab.queue_free()
+		var picker := RaidPicker.new()
+		host.root.add_child(picker)
+		picker.theme = ShellTheme.build(28)
+		picker.size = window
+		var raid_state := Farm.new_game(cat)
+		raid_state.tutorial_done = true
+		raid_state.grown = 99
+		raid_state.army["sleepy_russet"] = 2
+		picker.open(cat, raid_state, GameSettings.defaults())
+		picker.layout_lists()
+		var columns := picker.find_child("RaidColumns", true, false) as Control
+		host.expect(columns != null and not columns.clip_contents, "J2 raid columns do not clip at %s" % str(window))
+		var town_scroll := picker.find_child("TownScroll", true, false) as ScrollContainer
+		var town_list := picker.find_child("TownList", true, false) as Container
+		host.expect(town_scroll != null and town_scroll.custom_minimum_size.y >= 48.0, "J2 town scroll snaps to a real row at %s" % str(window))
+		if town_scroll != null and town_list != null:
+			var town_top := 0.0
+			var town_n := 0
+			for child in town_list.get_children():
+				var town_row := child as Control
+				if town_row == null:
+					continue
+				var town_h := maxf(town_row.custom_minimum_size.y, town_row.get_combined_minimum_size().y)
+				if town_h < 1.0:
+					continue
+				if town_n > 0:
+					town_top += 8.0
+				host.expect(ShellLayout.row_is_whole(town_top, town_h, town_scroll.custom_minimum_size.y), "J2 town row stays whole at %s" % str(window))
+				town_top += town_h
+				town_n += 1
+		var minus := picker.find_child("SquadMinus_sleepy_russet", true, false) as Control
+		var plus := picker.find_child("SquadPlus_sleepy_russet", true, false) as Control
+		var unit_scroll := picker.find_child("UnitScroll", true, false) as ScrollContainer
+		host.expect(minus != null and plus != null and unit_scroll != null, "J2 sleepy russet steppers exist at %s" % str(window))
+		if minus != null and unit_scroll != null:
+			var unit_row := minus.get_parent() as Control
+			var unit_h := maxf(unit_row.custom_minimum_size.y, unit_row.get_combined_minimum_size().y)
+			host.expect(ShellLayout.row_is_whole(unit_row.position.y, unit_h, unit_scroll.custom_minimum_size.y), "J2 sleepy russet steppers stay whole at %s" % str(window))
+			host.expect(not unit_row.clip_contents and minus.custom_minimum_size.y >= 36.0 and plus.custom_minimum_size.y >= 36.0, "J2 sleepy russet steppers keep their hit size at %s" % str(window))
+		picker.queue_free()
+	host.expect(ShellScript.away_time_label(45.0) == "Counted under 1 min.", "J8 a short away does not say 0 min")
+	host.expect(ShellScript.away_time_label(480.0) == "Counted 8 min.", "J8 eight minutes stay eight minutes")
+	var away_text: String = ShellScript.away_body_text({"applied_seconds": 45.0, "capped": false, "brains": 8.0, "coins": 4.0, "cycles": 4}, "short")
+	host.expect(not away_text.contains("Counted 0"), "J8 away copy does not claim zero minutes")
+	host.expect(away_text.contains("Harvests 4"), "J8 away copy keeps the harvest count")
+	var grow := Farm.grow_duration(cat, state, Farm.field_crop_id(cat, state))
+	var paid := Farm.new_game(cat)
+	paid.plots[0].elapsed = grow
+	var before := paid.brains
+	Farm.collect_plot(cat, paid, 0)
+	var gain := paid.brains - before
+	var baseline := Farm.new_game(cat)
+	baseline.plots[0].elapsed = grow
+	var base_before := baseline.brains
+	Farm.collect_plot(cat, baseline, 0)
+	host.expect(gain > 0.0, "J9 a ready mound pays more than zero got %.2f" % gain)
+	host.expect(is_equal_approx(gain, baseline.brains - base_before), "J9 mound payout matches baseline")
+	var icon_src := FileAccess.get_file_as_string("res://scripts/branding/app_icon.gd")
+	host.expect(icon_src.contains("has_method(\"set_icon\")"), "J10 headless windows skip set_icon")
+	AppIcon.apply_window_icon(host.root)
+	host.expect(true, "J10 apply_window_icon returns on a headless window")
 
 
 static func run_all(host) -> void:
@@ -921,4 +1541,13 @@ static func run_all(host) -> void:
 	_test_tutorial(host)
 	_test_tutorial_sim_hold(host)
 	_test_crew_collection(host)
+	_test_pre_milestone_b_save(host)
+	_test_bottom_nav_kit(host)
+	_test_pt9_5_roster_names(host)
+	_test_pt9_6_rebirth_tab_after_rebirth(host)
+	_test_pt9_7_mutation_lab_roster(host)
+	_test_pt9_8_uniform_mounds(host)
+	_test_pt9_9_app_branding(host)
+	_test_critic_visual_r1(host)
+	_test_auto_harvest_milestone_b(host)
 	_test_export_shipped_layering(host)
