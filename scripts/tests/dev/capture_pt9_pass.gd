@@ -11,6 +11,8 @@ var _shot := 0
 
 
 func _init() -> void:
+	OS.set_environment("SPUD_CAPTURE", "1")
+	OS.set_environment("SPUD_PROOF", "1")
 	DirAccess.make_dir_recursive_absolute(OUT)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--size="):
@@ -66,7 +68,7 @@ func _process(_delta: float) -> bool:
 
 
 func _shot_count() -> int:
-	return 9
+	return 10
 
 
 func _shot_name(index: int) -> String:
@@ -87,6 +89,8 @@ func _shot_name(index: int) -> String:
 			return "pt9-raid"
 		7:
 			return "pt9-settings"
+		8:
+			return "pt9-how-to"
 		_:
 			return "pt9-tutorial-coach"
 
@@ -144,6 +148,8 @@ func _pose(index: int) -> void:
 		6:
 			_main.call("pose_raid_picker", true)
 		7:
+			_main.call("pose_settings")
+		8:
 			_main.call("pose_how_to")
 		_:
 			_main.call("pose_tutorial", "wallet_gain")

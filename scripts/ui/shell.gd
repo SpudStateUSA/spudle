@@ -669,6 +669,23 @@ func pose_info_panel() -> void:
 	view.show_upgrade_info("faster_rot")
 
 
+func pose_settings() -> void:
+	if menu == null:
+		return
+	_hide_cards()
+	if view != null:
+		view.dismiss_upgrade_info()
+	Tutorial.finish(state)
+	menu.visible = true
+	menu.show_tab("gameplay")
+	_raise_pause()
+	var help := menu.get_node_or_null("HowToCard")
+	if help != null:
+		help.visible = false
+	if guide != null:
+		guide.hide_mark()
+
+
 func pose_how_to() -> void:
 	if menu == null:
 		return
@@ -1430,18 +1447,33 @@ func _apply_theme() -> void:
 			node.theme = next
 
 
-func _show_away(report: Dictionary) -> void:
-	var minutes := int(float(report.applied_seconds) / 60.0)
+static func away_time_label(applied_seconds: float) -> String:
+	if applied_seconds < 1.0:
+		return "No away time counted."
+	var minutes := int(floor(applied_seconds / 60.0))
+	if minutes < 1:
+		return "Counted under 1 min."
+	return "Counted %d min." % minutes
+
+
+static func away_body_text(report: Dictionary, number_format: String) -> String:
 	var cap_note := ""
-	if bool(report.capped):
+	if bool(report.get("capped", false)):
 		cap_note = " The nap hit its cap."
-	away_body.text = "Counted %d min.%s\nBrains +%s\nCoins +%s\nHarvests %s" % [
-		minutes,
+	return "%s%s\nBrains +%s\nCoins +%s\nHarvests %s" % [
+		away_time_label(float(report.get("applied_seconds", 0.0))),
 		cap_note,
-		BigNumber.format(float(report.brains), settings.number_format),
-		BigNumber.format(float(report.coins), settings.number_format),
-		str(report.cycles),
+		BigNumber.format(float(report.get("brains", 0.0)), number_format),
+		BigNumber.format(float(report.get("coins", 0.0)), number_format),
+		str(report.get("cycles", 0)),
 	]
+
+
+func _show_away(report: Dictionary) -> void:
+	if capture or OS.get_environment("SPUD_PROOF") == "1":
+		return
+	var format_name := "short" if settings == null else settings.number_format
+	away_body.text = away_body_text(report, format_name)
 	if guide != null:
 		guide.hide_mark()
 	away.visible = true
