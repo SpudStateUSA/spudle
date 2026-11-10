@@ -9,6 +9,8 @@ static func run_all(host) -> void:
 	_test_bust_placement(host)
 	_test_old_save(host)
 	_test_stage_finds(host)
+	_test_every_find_is_reachable(host)
+	_test_find_notice(host)
 	_test_lab_keeps_grave(host)
 	_test_collection_top(host)
 	_test_field_stays_shared(host)
@@ -380,6 +382,110 @@ static func _pupil_y(image: Image) -> float:
 		return -1.0
 	hits.sort()
 	return hits[hits.size() / 2]
+
+
+static func _test_every_find_is_reachable(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	host.expect(cat.error == "", "reachable catalog loads " + cat.error)
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	_harvest_until(cat, state, 30, 0.0)
+	host.expect(bool(Farm.buy(cat, state, "extra_plot").ok), "the walk can buy the first extra plot")
+	_harvest_until(cat, state, 30, 0.0)
+	while not Lab.can_research(cat, state, "sleepy_russet") and state.grown < 400:
+		_harvest_until(cat, state, state.grown + 1, 0.0)
+	host.expect(bool(Lab.research(cat, state, "sleepy_russet").ok), "the walk can research Sleepy Russet")
+	while not Lab.can_research(cat, state, "night_yam") and state.grown < 800:
+		_harvest_until(cat, state, state.grown + 1, 0.0)
+	host.expect(bool(Lab.research(cat, state, "night_yam").ok), "the walk can research Night Yam")
+	while state.brains + 0.001 < 90.0 or state.coins + 0.001 < 50.0:
+		_harvest_until(cat, state, state.grown + 1, 0.0)
+	var tart := Lab.research(cat, state, "tart_rot")
+	host.expect(not bool(tart.ok), "Tart Rot stays locked because Shambler Russet is never unlocked")
+	host.expect(not bool(state.unlocked.get("shambler_russet", false)), "the walk never unlocks Shambler Russet")
+	host.expect(not bool(state.unlocked.get("spudnik", false)), "Spudnik is not found by the Tart Rot recipe")
+	for town_id in ["grubhollow", "marrow_crossing", "bilge_orchard", "brine_dock", "wick_post"]:
+		var won := _win_town(cat, state, town_id)
+		host.expect(bool(won.get("ok", false)), "the walk wins %s (%s)" % [town_id, str(won.get("reason", ""))])
+	_harvest_until(cat, state, state.grown, 15000.0)
+	host.expect(bool(Rebirth.perform(cat, state).ok), "the walk can rebirth once")
+	host.expect(bool(state.unlocked.get("doc", false)), "the first rebirth finds Doc")
+	host.expect(not bool(state.unlocked.get("spudnik", false)), "Spudnik stays a later find than Doc")
+	_harvest_until(cat, state, 30, 0.0)
+	for town_id in ["kiln_row", "ash_gate"]:
+		var later := _win_town(cat, state, town_id)
+		host.expect(bool(later.get("ok", false)), "the walk wins %s (%s)" % [town_id, str(later.get("reason", ""))])
+	_harvest_until(cat, state, state.grown, 15000.0)
+	host.expect(bool(Rebirth.perform(cat, state).ok), "the walk can rebirth again")
+	for role_id in RoleRoster.ids():
+		host.expect(bool(state.unlocked.get(role_id, false)), "a full walk finds " + role_id)
+
+
+static func _harvest_until(cat: Catalog, state: FarmState, grown_at: int, brains_at: float) -> void:
+	var guard := 0
+	while guard < 20000 and (state.grown < grown_at or state.run_brains + 0.001 < brains_at):
+		guard += 1
+		if state.plots.is_empty():
+			return
+		var plot: Dictionary = state.plots[0]
+		plot.elapsed = Farm.grow_duration(cat, state, str(plot.crop_id))
+		if not bool(Farm.collect_plot(cat, state, 0).ok):
+			return
+
+
+static func _win_town(cat: Catalog, state: FarmState, town_id: String) -> Dictionary:
+	# Harvest pays the wallet and the harvest count. It does not stock the pile.
+	state.army["plain_potato"] = 1
+	Raid.tick_wait(state, 10000.0)
+	var begun := Raid.begin_raid(cat, state, town_id, {"plain_potato": 1})
+	if not bool(begun.ok):
+		return begun
+	return Raid.settle_raid(cat, state, {"outcome": "win", "units": []})
+
+
+static func _test_find_notice(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	host.expect(cat.error == "", "find notice catalog loads " + cat.error)
+	if cat.error != "":
+		return
+	var shell: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
+	shell.set("catalog", cat)
+	shell.set("state", state)
+	shell.set("settings", GameSettings.defaults())
+	shell.theme = ShellTheme.build(28)
+	var layer := CanvasLayer.new()
+	shell.call("_build_notice", layer)
+	host.root.add_child(layer)
+	state.pending_finds = PackedStringArray(["specs"])
+	shell.call("_present_finds")
+	var notice := layer.find_child("LaterNotice", true, false) as Control
+	var title := layer.find_child("FindTitle", true, false) as Label
+	var frame := layer.find_child("PortraitFrame_specs", true, false) as Control
+	var card := shell.get("notice_card") as Control
+	host.expect(notice != null and notice.visible, "finding Specs opens the notice")
+	host.expect(title != null and title.visible and title.text == "You found Specs.", "the find notice names Specs")
+	host.expect(frame != null and frame.visible and absf(frame.size.x - 72.0) <= 1.0 and absf(frame.size.y - 72.0) <= 1.0, "the find notice shows a 72px bust")
+	var art := layer.find_child("FindArt", true, false) as Control
+	if art != null and title != null:
+		host.expect(art.position.x + art.size.x <= title.position.x + 4.0, "the bust sits to the left of the title")
+	var box_h := 0.0
+	if card != null:
+		box_h = card.custom_minimum_size.y
+		if box_h < 1.0:
+			box_h = card.offset_bottom - card.offset_top
+	host.expect(box_h > 72.0 and box_h <= 200.0, "the find notice hugs its content got %.0f" % box_h)
+	shell.call("_show_notice", "Nothing is attacking. Yet.")
+	var body := shell.get("notice_body") as Label
+	var find_row := layer.find_child("FindRow", true, false) as Control
+	host.expect(body != null and body.visible and body.text == "Nothing is attacking. Yet.", "other notices keep their own copy")
+	host.expect(find_row == null or not find_row.visible, "other notices do not show the find bust")
+	if card != null:
+		host.expect(card.custom_minimum_size.y >= 270.0, "other notices keep the generic box")
+	layer.queue_free()
+	shell.free()
 
 
 static func _frame(path: String, index: int) -> Image:
