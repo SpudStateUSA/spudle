@@ -69,6 +69,7 @@ static func mount_frame(parent: Node, tex: Texture2D, node_id: String, px: int =
 	var frame := Panel.new()
 	frame.name = "PortraitFrame_" + node_id
 	frame.custom_minimum_size = Vector2(px, px)
+	frame.custom_maximum_size = Vector2(px, px)
 	frame.size = Vector2(px, px)
 	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER

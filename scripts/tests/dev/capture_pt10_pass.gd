@@ -175,11 +175,17 @@ func _pose(index: int) -> void:
 				rebirth_view.refresh()
 			_main.call("pose_rebirth")
 		4:
+			_fresh_save()
+			state = _main.get("state")
+			cat = _main.get("catalog")
 			if state != null and cat != null:
 				state.rebirths = 0
 				state.eyes = 0
 				state.run_brains = 20000.0
 				Rebirth.perform(cat, state)
+			var after_view := _main.find_child("FarmView", true, false) as FarmView
+			if after_view != null:
+				after_view.refresh()
 			_main.call("pose_rebirth")
 		5:
 			_fresh_save()

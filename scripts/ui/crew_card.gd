@@ -186,29 +186,41 @@ func _fill_collection() -> void:
 		elif ResourceLoader.exists(RosterPortrait.SILHOUETTE_PATH):
 			tex = load(RosterPortrait.SILHOUETTE_PATH) as Texture2D
 		RosterPortrait.mount_frame(card, tex, crop_id)
-		var name_row := HBoxContainer.new()
-		name_row.add_theme_constant_override("separation", 8)
-		name_row.alignment = BoxContainer.ALIGNMENT_CENTER
-		card.add_child(name_row)
+		var rarity_row := HBoxContainer.new()
+		rarity_row.add_theme_constant_override("separation", 8)
+		rarity_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		card.add_child(rarity_row)
 		var chip := ColorRect.new()
 		chip.name = "RarityChip_" + crop_id
 		chip.custom_minimum_size = Vector2(18, 18)
 		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		chip.color = RarityColors.color_for(str(entry.get("rarity", "common")), colorblind)
-		name_row.add_child(chip)
+		rarity_row.add_child(chip)
+		var word := Label.new()
+		word.name = "RarityWord_" + crop_id
+		word.text = str(entry.get("rarity", "common")).capitalize()
+		word.clip_text = false
+		ShellTheme.style_body(word, ShellTheme.BODY_SM, false, Color("f0e2c8"))
+		rarity_row.add_child(word)
 		var title := Label.new()
 		title.name = "CollectibleName_" + crop_id
 		title.text = str(entry.get("shown", "???"))
 		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		title.clip_text = false
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		ShellTheme.style_body(title, ShellTheme.BODY_LG, true, Color("f0e2c8"))
+		var name_font := title.get_theme_font("font")
+		var line_h := float(ShellTheme.BODY_LG)
+		if name_font != null:
+			line_h = name_font.get_height(ShellTheme.BODY_LG)
+		title.custom_minimum_size.y = line_h * 2.0
 		if settings != null and settings.tooltips and unlocked:
 			title.tooltip_text = str(entry.get("help", ""))
 			TooltipWrap.bind(title)
 		else:
 			title.tooltip_text = ""
-		name_row.add_child(title)
+		card.add_child(title)
 		_grid.add_child(card)
 	layout_collection()
