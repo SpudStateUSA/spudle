@@ -47,8 +47,10 @@ jobs:
           if ! python3 scripts/tools/extract_exe_icon_hash.py build/Spudle.exe --has-size 24; then
             need_rcedit=1
           fi
+          python3 scripts/tools/test_icon_groups.py
           if [ "$need_rcedit" = 1 ]; then
             wget -q -O /tmp/rcedit.exe "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe"
+            echo "3e7801db1a5edbec91b49a24a094aad776cb4515488ea5a4ca2289c400eade2a  /tmp/rcedit.exe" | sha256sum -c -
             sudo dpkg --add-architecture i386 2>/dev/null || true
             sudo apt-get update -qq
             sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wine xvfb
@@ -63,13 +65,15 @@ jobs:
             export WINEDEBUG=-all
             export WINEPREFIX="${RUNNER_TEMP:-/tmp}/wineprefix"
             xvfb-run -a "$WINE" /tmp/rcedit.exe build/Spudle.exe --set-icon "$(pwd)/assets/branding/spudle-icon.ico"
-            EXE=$(python3 scripts/tools/extract_exe_icon_hash.py build/Spudle.exe)
           fi
+          # rcedit adds a correct group and leaves Godot's empty-named group, whose size ids are stale.
+          python3 scripts/tools/extract_exe_icon_hash.py build/Spudle.exe --keep-one-group "$(pwd)/assets/branding/spudle-icon.ico"
+          EXE=$(python3 scripts/tools/extract_exe_icon_hash.py build/Spudle.exe)
           test "$REF" = "$EXE"
           python3 scripts/tools/extract_exe_icon_hash.py assets/branding/spudle-icon.ico --raw | tee /tmp/ico-raw.sha
           test "$(cat assets/branding/spudle-icon.ico.sha256)" = "$(cat /tmp/ico-raw.sha)"
           python3 scripts/tools/extract_exe_icon_hash.py assets/branding/spudle-icon.ico --has-size 24
-          python3 scripts/tools/extract_exe_icon_hash.py build/Spudle.exe --has-size 24
+          python3 scripts/tools/extract_exe_icon_hash.py build/Spudle.exe --check-groups "$(pwd)/assets/branding/spudle-icon.ico"
 
       - name: Export Linux and fail on ERROR
         run: |

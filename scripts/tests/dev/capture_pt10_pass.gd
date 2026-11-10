@@ -8,6 +8,7 @@ var _main: Node
 var _step := 0
 var _phase := "boot"
 var _shot := 0
+var _only: PackedStringArray = PackedStringArray()
 
 
 func _init() -> void:
@@ -20,6 +21,9 @@ func _init() -> void:
 			if parts.size() == 2:
 				_size = Vector2i(int(parts[0]), int(parts[1]))
 				_tag = "%dx%d" % [_size.x, _size.y]
+		elif arg.begins_with("--only="):
+			_only = PackedStringArray(arg.substr(7).split(","))
+	_advance_to_wanted()
 
 
 func _process(_delta: float) -> bool:
@@ -54,6 +58,7 @@ func _process(_delta: float) -> bool:
 			quit(1)
 			return true
 		_shot += 1
+		_advance_to_wanted()
 		if _shot >= _shot_count():
 			quit(0)
 			return true
@@ -97,6 +102,25 @@ func _shot_name(index: int) -> String:
 			return "pt10-away"
 
 
+func _advance_to_wanted() -> void:
+	while _shot < _shot_count() and not _only.is_empty() and not _only.has(_shot_name(_shot)):
+		_shot += 1
+
+
+func _fresh_save() -> void:
+	_main.call("pt7_farm_proof_prepare_starter")
+	var state: FarmState = _main.get("state")
+	if state != null:
+		for system in Tutorial.SYSTEMS:
+			Tutorial.ack_badge(state, system)
+	var away := _main.find_child("AwayPopup", true, false) as CanvasItem
+	if away != null:
+		away.visible = false
+	var view := _main.find_child("FarmView", true, false) as FarmView
+	if view != null:
+		view.refresh()
+
+
 func _ready_farm() -> void:
 	var state: FarmState = _main.get("state")
 	if state == null:
@@ -126,6 +150,8 @@ func _pose(index: int) -> void:
 		1:
 			_main.call("pose_shop_mixed_price_rows")
 		2:
+			_fresh_save()
+			state = _main.get("state")
 			if state != null:
 				state.rebirths = 1
 				state.brains = 900.0
@@ -133,12 +159,20 @@ func _pose(index: int) -> void:
 				state.unlocked["plain_potato"] = true
 				state.unlocked["shambler_russet"] = true
 				state.unlocked["sleepy_russet"] = true
+			var lab_view := _main.find_child("FarmView", true, false) as FarmView
+			if lab_view != null:
+				lab_view.refresh()
 			_main.call("pose_lab")
 		3:
+			_fresh_save()
+			state = _main.get("state")
 			if state != null:
 				state.rebirths = 0
 				state.eyes = 0
 				state.run_brains = 20000.0
+			var rebirth_view := _main.find_child("FarmView", true, false) as FarmView
+			if rebirth_view != null:
+				rebirth_view.refresh()
 			_main.call("pose_rebirth")
 		4:
 			if state != null and cat != null:
@@ -148,10 +182,15 @@ func _pose(index: int) -> void:
 				Rebirth.perform(cat, state)
 			_main.call("pose_rebirth")
 		5:
+			_fresh_save()
+			state = _main.get("state")
 			if state != null:
 				state.unlocked["plain_potato"] = true
 				state.unlocked["shambler_russet"] = true
 				state.unlocked["sleepy_russet"] = true
+			var crew_view := _main.find_child("FarmView", true, false) as FarmView
+			if crew_view != null:
+				crew_view.refresh()
 			_main.call("pose_crew")
 		6:
 			_main.call("pose_raid_picker", true)
