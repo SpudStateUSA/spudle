@@ -898,12 +898,33 @@ static func _test_export_shipped_layering(host) -> void:
 	host.expect(not game_title.contains("CaptureUtil"), "game_title does not reference CaptureUtil")
 
 
+static func _test_pt8_13_no_growth_bars(host) -> void:
+	var band := ShellLayout.name_box(28, "Shambler Russet")
+	var plot_scene := load("res://scenes/plot.tscn").instantiate() as PlotView
+	host.root.add_child(plot_scene)
+	if not plot_scene.is_node_ready():
+		plot_scene.notification(Node.NOTIFICATION_READY)
+	plot_scene.apply_font(28, "Shambler Russet")
+	host.expect(plot_scene.get_node_or_null("GrowthBar") == null, "PT8-13 plot has no GrowthBar")
+	host.expect(plot_scene.get_node_or_null("GrowthTrack") == null, "PT8-13 plot has no GrowthTrack")
+	var tile := (plot_scene.get_node("SoilPatch") as Control).get_rect()
+	var plot_h := ShellLayout.plot_size(band).y
+	var without_bar := band.y + ShellLayout.GAP + ShellLayout.diamond_size().y
+	host.expect(is_equal_approx(plot_h, without_bar), "PT8-13 plot height does not reserve a growth bar row")
+	var name_label := plot_scene.get_node("CropName") as Label
+	var name_rect := name_label.get_rect()
+	host.expect(not name_rect.intersects(tile), "PT8-13 name band stays above the tile")
+	host.expect(is_equal_approx(tile.position.y, name_rect.end.y + ShellLayout.GAP), "PT8-13 name sits GAP above the tile")
+	plot_scene.queue_free()
+
+
 static func run_all(host) -> void:
 	_test_crew_and_lab(host)
 	_test_rebirth_and_regions(host)
 	_test_juice(host)
 	_test_balance_pacing(host)
 	_test_save_fixture(host)
+	_test_pt8_13_no_growth_bars(host)
 	_test_critic_ui(host)
 	_test_playtest(host)
 	_test_tutorial(host)
