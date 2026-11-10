@@ -39,7 +39,15 @@ jobs:
           python3 -m pip install -q pillow pefile
           REF=$(python3 scripts/tools/extract_exe_icon_hash.py assets/branding/spudle-icon.ico)
           EXE=$(python3 scripts/tools/extract_exe_icon_hash.py build/Spudle.exe)
+          # Godot keeps 16/32/48/64/128/256 and drops 24. rcedit copies every frame.
+          need_rcedit=0
           if [ "$REF" != "$EXE" ]; then
+            need_rcedit=1
+          fi
+          if ! python3 scripts/tools/extract_exe_icon_hash.py build/Spudle.exe --has-size 24; then
+            need_rcedit=1
+          fi
+          if [ "$need_rcedit" = 1 ]; then
             wget -q -O /tmp/rcedit.exe "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe"
             sudo dpkg --add-architecture i386 2>/dev/null || true
             sudo apt-get update -qq
