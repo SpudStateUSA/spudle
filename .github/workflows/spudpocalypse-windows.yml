@@ -51,8 +51,18 @@ jobs:
             wget -q -O /tmp/rcedit.exe "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe"
             sudo dpkg --add-architecture i386 2>/dev/null || true
             sudo apt-get update -qq
-            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wine64 wine32
-            wine64 /tmp/rcedit.exe build/Spudle.exe --set-icon "$(pwd)/assets/branding/spudle-icon.ico"
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wine xvfb
+            if command -v wine >/dev/null 2>&1; then
+              WINE=wine
+            elif command -v wine64 >/dev/null 2>&1; then
+              WINE=wine64
+            else
+              echo "no wine binary" >&2
+              exit 127
+            fi
+            export WINEDEBUG=-all
+            export WINEPREFIX="${RUNNER_TEMP:-/tmp}/wineprefix"
+            xvfb-run -a "$WINE" /tmp/rcedit.exe build/Spudle.exe --set-icon "$(pwd)/assets/branding/spudle-icon.ico"
             EXE=$(python3 scripts/tools/extract_exe_icon_hash.py build/Spudle.exe)
           fi
           test "$REF" = "$EXE"
