@@ -28,7 +28,7 @@ static func job_help(job_id: String) -> String:
 
 
 static func collection_rarity_blurb() -> String:
-	return "Rarity tints the plot stripe and lab cards only—no grow-time or harvest-pay bonus."
+	return "Rarity is a label on collection finds and lab mutations only—no grow-time or harvest-pay bonus."
 
 
 static func crop_rarity_line(catalog: Catalog, crop_id: String) -> String:
