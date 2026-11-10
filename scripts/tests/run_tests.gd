@@ -98,7 +98,7 @@ func _process(delta: float) -> bool:
 		return false
 	_assert_pause_layer(_chrome)
 	_assert_kit_buttons()
-	_assert_plot_bar()
+	_assert_plot_no_growth_chrome()
 	_assert_lab_fade(_chrome)
 	var opened := _chrome.find_child("LabCard", true, false) as CanvasItem
 	if opened != null:
@@ -986,16 +986,15 @@ func _assert_kit_buttons() -> void:
 			expect(row.position.y >= view.position.y - 0.5 and row.end.y <= view.end.y + 0.5, "pocket eyes is fully inside the list, not hard-clipped")
 
 
-func _assert_plot_bar() -> void:
+func _assert_plot_no_growth_chrome() -> void:
 	if _pending_plot == null:
 		return
+	expect(_pending_plot.get_node_or_null("GrowthBar") == null, "laid out plot has no GrowthBar")
+	expect(_pending_plot.get_node_or_null("GrowthTrack") == null, "laid out plot has no GrowthTrack")
 	var tile := _pending_plot.get_node("SoilPatch") as Control
-	var track := _pending_plot.get_node("GrowthTrack") as Control
 	var tile_rect := tile.get_global_rect()
-	var track_rect := track.get_global_rect()
-	expect(absf(track_rect.size.x - 96.0) <= 1.0, "laid out growth track is 96px")
-	expect(absf(track_rect.get_center().x - tile_rect.get_center().x) <= 1.0, "laid out growth track is centered")
-	expect(absf(track_rect.position.y - tile_rect.end.y - 8.0) <= 1.0, "laid out growth track is 8px under the tile")
+	var plot_rect := _pending_plot.get_rect()
+	expect(absf(plot_rect.end.y - tile_rect.end.y) <= 1.0, "plot height ends at the soil tile without a bar row")
 
 
 func _contrast(a: Color, b: Color) -> float:
@@ -1143,8 +1142,9 @@ func _assert_pt8_iso_pitch() -> void:
 					absf(angle - ShellLayout.ISO_ROW_DEG) <= 1.0,
 					"pt8 iso row %s/%s %dx%d got %s" % [region_id, stage, window.x, window.y, str(angle)]
 				)
-				var bar := (view.plot_nodes[0] as PlotView).get_node("GrowthBar") as CanvasItem
-				expect(bar != null and bar.visible, "growth bar stays visible %s/%s %s" % [region_id, stage, str(window)])
+				var plot0 := view.plot_nodes[0] as PlotView
+				expect(plot0.get_node_or_null("GrowthBar") == null, "pt8 plot has no growth bar %s/%s %s" % [region_id, stage, str(window)])
+				expect(plot0.get_node_or_null("GrowthTrack") == null, "pt8 plot has no growth track %s/%s %s" % [region_id, stage, str(window)])
 				view.queue_free()
 
 

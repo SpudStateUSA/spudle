@@ -493,19 +493,10 @@ static func _test_critic_ui(host) -> void:
 	host.expect(name_label.get_line_count() == 1, "crop name stays on one line")
 	var name_rect := name_label.get_rect()
 	var tile := (plot.get_node("SoilPatch") as Control).get_rect()
-	var bar := plot.get_node("GrowthBar") as ColorRect
-	var bar_rect := bar.get_rect()
-	host.expect(not name_rect.intersects(bar_rect), "plot name and growth bar do not overlap")
 	host.expect(is_equal_approx(name_rect.get_center().x, tile.get_center().x), "name is centered on the tile")
-	host.expect(is_equal_approx(tile.position.y, name_rect.end.y + 8.0), "name sits 8px above the tile")
-	host.expect(is_equal_approx(bar.offset_top, tile.end.y + 8.0), "growth bar sits 8px below the tile")
-	var track := plot.get_node("GrowthTrack") as ColorRect
-	host.expect(track != null, "growth track exists")
-	if track != null:
-		var track_rect := track.get_rect()
-		host.expect(is_equal_approx(track_rect.size.x, 96.0), "growth track is 96px")
-		host.expect(is_equal_approx(track_rect.get_center().x, tile.get_center().x), "growth track is centered on the tile")
-		host.expect(is_equal_approx(track.offset_top, tile.end.y + 8.0), "growth track sits 8px below the tile")
+	host.expect(is_equal_approx(tile.position.y, name_rect.end.y + ShellLayout.GAP), "name sits GAP above the tile")
+	host.expect(plot.get_node_or_null("GrowthBar") == null, "critic plot has no GrowthBar")
+	host.expect(plot.get_node_or_null("GrowthTrack") == null, "critic plot has no GrowthTrack")
 	var sprite := plot.get_node("PotatoSprite") as AnimatedSprite2D
 	var drawn := 256.0 * sprite.scale.x
 	host.expect(drawn >= 176.0 and drawn <= 200.0, "potato tile is about 180px wide got " + str(drawn))

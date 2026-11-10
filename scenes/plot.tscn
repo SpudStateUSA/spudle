@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scripts/ui/plot_view.gd" id="1_plot"]
 
 [node name="Plot" type="Button"]
-custom_minimum_size = Vector2(192, 252)
+custom_minimum_size = Vector2(192, 244)
 flat = true
 script = ExtResource("1_plot")
 
@@ -29,15 +29,6 @@ offset_left = 72.0
 offset_top = 52.0
 offset_right = 120.0
 offset_bottom = 58.0
-mouse_filter = 2
-color = Color(0.55, 0.48, 0.28, 1)
-
-[node name="GrowthBar" type="ColorRect" parent="."]
-layout_mode = 0
-offset_left = 8.0
-offset_top = 244.0
-offset_right = 8.0
-offset_bottom = 252.0
 mouse_filter = 2
 color = Color(0.55, 0.48, 0.28, 1)
 

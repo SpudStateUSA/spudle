@@ -37,7 +37,7 @@ static func diamond_offset() -> Vector2:
 
 
 static func plot_size(box: Vector2) -> Vector2:
-	return Vector2(TILE, box.y + GAP + diamond_size().y + GAP + BAR)
+	return Vector2(TILE, box.y + GAP + diamond_size().y)
 
 
 static func plot_anchor(box: Vector2) -> Vector2:

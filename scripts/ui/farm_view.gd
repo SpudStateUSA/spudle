@@ -590,7 +590,7 @@ func _apply_iso_positions(scale: float, origin_y: float, spots: Array, min_p: Ve
 func _plot_world_bounds(node: PlotView) -> Rect2:
 	var r := Rect2()
 	var first := true
-	for node_name in ["CropName", "SoilPatch", "GrowthBar", "GrowthTrack"]:
+	for node_name in ["CropName", "SoilPatch"]:
 		var piece := node.find_child(node_name, true, false) as Control
 		if piece == null or not piece.visible:
 			continue

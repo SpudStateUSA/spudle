@@ -5,11 +5,9 @@ signal pressed_plot
 
 @onready var soil: TextureRect = $SoilPatch
 @onready var potato: AnimatedSprite2D = $PotatoSprite
-@onready var growth: ColorRect = $GrowthBar
 @onready var crop_name: Label = $CropName
 @onready var rarity: ColorRect = $RarityStripe
 
-var _grow_width := 180.0
 var _mode := ""
 var _harvesting := false
 var _phase := 0.0
@@ -142,24 +140,6 @@ func apply_font(font_px: int, sample: String, layout_scale: float = 1.0) -> void
 	rarity.offset_right = center.x + 24.0 * ls
 	rarity.offset_top = diamond_top + 8.0 * ls
 	rarity.offset_bottom = rarity.offset_top + 6.0 * ls
-	var track := get_node_or_null("GrowthTrack") as ColorRect
-	if track == null:
-		track = ColorRect.new()
-		track.name = "GrowthTrack"
-		track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		track.color = Color("3a3228")
-		add_child(track)
-		move_child(track, growth.get_index())
-	var bar_left := center.x - 48.0 * ls
-	var bar_w := 96.0 * ls
-	track.offset_left = bar_left
-	track.offset_right = bar_left + bar_w
-	track.offset_top = diamond_bottom + ShellLayout.GAP * ls
-	track.offset_bottom = track.offset_top + ShellLayout.BAR * ls
-	growth.offset_left = bar_left
-	growth.offset_top = track.offset_top
-	growth.offset_bottom = track.offset_bottom
-	_grow_width = bar_w
 	if _particles != null:
 		_particles.position = Vector2(center.x, diamond_bottom - 16.0 * ls)
 
@@ -187,12 +167,9 @@ func show_plot(
 	var ratio := 0.0
 	if grow > 0.0:
 		ratio = clampf(elapsed / grow, 0.0, 1.0)
-	growth.offset_right = growth.offset_left + _grow_width * ratio
 	if ready:
-		growth.color = Color("c6d36a")
 		crop_name.modulate = Color("f8efda")
 	else:
-		growth.color = Color("6d7a3e")
 		crop_name.modulate = Color("b3a18c")
 	_motion = motion
 	if _harvesting:
