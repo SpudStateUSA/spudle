@@ -6,9 +6,9 @@ var _main: Node
 var _wait := 0
 var _ready := false
 var _queue: Array[Dictionary] = [
-	{"tag": "tooltip-raid", "node": "RaidButton", "tip": "Spend the pile on a town."},
-	{"tag": "tooltip-scoop", "node": "ScoopButton", "tip": "Scoop every ready plot."},
-	{"tag": "tooltip-crew", "node": "CrewButton", "tip": "Assign spuds to scoop and seed duty."},
+	{"tag": "tooltip-collection", "node": "CollectionButton", "tip": "Spuds you have unlocked."},
+	{"tag": "tooltip-lab", "node": "LabButton", "tip": "Breed a new crop."},
+	{"tag": "tooltip-rebirth", "node": "RebirthButton", "tip": "Start over and keep a few bonuses."},
 ]
 var _job: Dictionary = {}
 

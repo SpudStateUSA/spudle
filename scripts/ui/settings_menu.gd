@@ -538,11 +538,10 @@ func _reset(label_text: String, on_reset: Callable, width: float = -1.0) -> void
 
 
 const HELP_LINES: Array[Dictionary] = [
-	{"icon": "res://assets/ui/icons/glyph_sprout.png", "text": "Plots ripen on their own. A full bar is ready."},
-	{"icon": "res://assets/ui/icons/glyph_seed.png", "text": "Scoop a ripe plot. The spud joins your pile."},
+	{"icon": "res://assets/ui/icons/glyph_sprout.png", "text": "Plots ripen on their own. Ripe plots pay brains and coins."},
+	{"icon": "res://assets/ui/icons/glyph_brain.png", "text": "Harvest fills your wallet automatically after the tutorial."},
 	{"icon": "res://assets/ui/icons/glyph_coin.png", "text": "Coins and brains buy upgrades and new plots."},
-	{"icon": "res://assets/ui/icons/glyph_crew.png", "text": "Crew on Scoop duty harvests while you are busy."},
-	{"icon": "res://assets/ui/icons/glyph_fist.png", "text": "Raids spend the pile. Wins pay, then the town waits."},
+	{"icon": "res://assets/ui/icons/glyph_crew.png", "text": "Collection lists every potato type you have unlocked."},
 	{"icon": "res://assets/ui/icons/glyph_flask.png", "text": "The lab breeds crops. Rebirth keeps a few bonuses."},
 ]
 

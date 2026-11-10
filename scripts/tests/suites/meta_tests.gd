@@ -656,6 +656,11 @@ static func _test_tutorial(host) -> void:
 	if cat.error != "":
 		return
 	var state := Farm.new_game(cat)
+	for legacy in ["scoop", "scoop_all", "scoop_one", "crew_assign", "scoop_chip"]:
+		for step in Tutorial.STEPS:
+			host.expect(str(step.get("id", "")) != legacy, "milestone B tutorial drops " + legacy)
+	host.expect(Tutorial.proof_ids().find("collection_open") >= 0, "tutorial proofs include collection_open")
+	host.expect(Tutorial.proof_ids().find("rebirth_preview") >= 0, "tutorial proofs include rebirth_preview")
 	host.expect(Tutorial.system_visible(state, "collection"), "collection nav exists from the start")
 	host.expect(not Tutorial.nav_interactive(state, "collection"), "collection stays locked until its step")
 	host.expect(Tutorial.system_visible(state, "lab"), "lab nav exists from the start")
@@ -802,6 +807,33 @@ static func _test_crew_collection(host) -> void:
 	host.expect(CrewInfo.collection_rarity_blurb().contains("no grow-time"), "collection blurb explains cosmetic rarity")
 
 
+static func _test_pre_milestone_b_save(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var v8 := {
+		"version": 8,
+		"brains": 40.0,
+		"coins": 12.0,
+		"grown": 18,
+		"army": {"shambler_russet": 6, "sleepy_russet": 2},
+		"crew": {"harvest": {"shambler_russet": 2}, "replant": {"sleepy_russet": 1}},
+		"active_raid": {"town_id": "grubhollow", "squad": {"shambler_russet": 3}},
+		"raid_wait": 22.0,
+		"plots": [{"crop_id": "shambler_russet", "elapsed": 9.5}],
+		"tutorial_done": true,
+		"tutorial_version": 3,
+	}
+	var kept := Farm.from_dict(cat, v8)
+	host.expect(kept != null, "a version 8 save still loads")
+	host.expect(kept.brains == 40.0 and kept.coins == 12.0, "wallet totals survive migration")
+	host.expect(kept.grown == 18, "grown counter survives migration")
+	host.expect(kept.army.is_empty(), "migration clears the pile")
+	host.expect(Workers.count(kept, "harvest") == 0, "migration clears harvest crew")
+	host.expect(kept.active_raid == null and kept.raid_wait == 0.0, "migration clears raid state")
+	host.expect(bool(kept.unlocked.get("plain_potato", false)), "migration grants plain_potato starter unlock")
+
+
 static func _test_auto_harvest_milestone_b(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "":
@@ -923,5 +955,6 @@ static func run_all(host) -> void:
 	_test_tutorial(host)
 	_test_tutorial_sim_hold(host)
 	_test_crew_collection(host)
+	_test_pre_milestone_b_save(host)
 	_test_auto_harvest_milestone_b(host)
 	_test_export_shipped_layering(host)

@@ -3,7 +3,6 @@ class_name FarmView
 
 signal collect_plot(index: int)
 signal buy_upgrade(id: String, quantity: int, max_buy: bool)
-signal scoop_requested
 signal raid_requested
 signal crew_requested
 signal rebirth_requested
@@ -32,7 +31,6 @@ const SHOP_PRICE_H := 40.0
 static var _coin_glyph: Texture2D
 const SHOP_BADGE := 48.0
 const SHOP_GAP := 8.0
-const SCOOP_W := 320.0
 const TAB_W := 220.0
 const NAV_GAP := 16.0
 const NAV_BOTTOM := 48.0
@@ -74,7 +72,6 @@ var resource_pill: PanelContainer
 var info_panel: InfoPanel
 var _pinned_upgrade := ""
 var _rebuilding_shop := false
-var _scoop_chip: Button
 var _nav_tip: Label
 var status_label: Label
 var shop_box: VBoxContainer
@@ -94,7 +91,6 @@ var _flights := 0
 const COLS := 4
 var _shop_sig := ""
 var _nav_sig := ""
-var _scoop_button: Button
 var _plot_sig := -1
 var _hold_id := ""
 var _hold: Timer
@@ -456,7 +452,6 @@ func _build() -> void:
 	rebirth.text = "Rebirth"
 	rebirth.pressed.connect(func() -> void: rebirth_requested.emit())
 	_bar.add_child(rebirth)
-	_scoop_chip = null
 	_nav_tip = Label.new()
 	_nav_tip.name = "NavTip"
 	_nav_tip.visible = false
@@ -644,18 +639,13 @@ func assert_max_plot_field_clearance() -> String:
 	_layout_iso()
 	var pad := 4.0
 	var nav_rects := _nav_button_rects()
-	var scoop := _bar.find_child("ScoopButton", true, false) as Control
-	var scoop_r := scoop.get_global_rect() if scoop != null else Rect2()
 	for idx in plot_nodes.size():
 		var plot := plot_nodes[idx] as PlotView
 		var b := _plot_world_bounds(plot)
 		for ni in nav_rects.size():
 			var nr: Rect2 = nav_rects[ni]
 			if b.intersects(nr.grow(pad)):
-				var which := "nav[%d]" % ni
-				if scoop != null and nr.intersects(scoop_r.grow(1.0)):
-					which = "ScoopButton"
-				return "PT6_2_FAIL plot%d bounds %s intersects %s %s" % [idx, str(b), which, str(nr)]
+				return "PT6_2_FAIL plot%d bounds %s intersects nav[%d] %s" % [idx, str(b), ni, str(nr)]
 	var n := plot_nodes.size()
 	for i in n:
 		var li := plot_nodes[i].find_child("CropName", true, false) as Control
@@ -1130,34 +1120,6 @@ func _nav_signature(_ready: bool) -> String:
 	parts.append("1" if rebirth_open else "0")
 	parts.append(Tutorial.fresh_tip(state))
 	return "|".join(parts)
-
-
-func _scoop_button_cached() -> Button:
-	if _scoop_button != null and is_instance_valid(_scoop_button):
-		return _scoop_button
-	_scoop_button = find_child("ScoopButton", true, false) as Button
-	return _scoop_button
-
-
-func _paint_scoop(button: Button, ready: bool) -> void:
-	if button == null:
-		return
-	ShellTheme.paint(button, "primary", "Scoop the ripe ones")
-	if ready:
-		_pulse_scoop(button)
-
-
-func _pulse_scoop(button: Button) -> void:
-	if button == null:
-		return
-	var wave := sin(float(Time.get_ticks_msec()) / 1000.0 * TAU) * 0.5 + 0.5
-	var glow := Color("ffe14d", 0.55 + 0.45 * wave)
-	for state_name in ["normal", "hover", "pressed"]:
-		var box := button.get_theme_stylebox(state_name) as StyleBoxFlat
-		if box == null:
-			continue
-		box.border_color = glow
-		box.set_border_width_all(2)
 
 
 func _raid_wait_seconds() -> float:

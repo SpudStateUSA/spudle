@@ -107,7 +107,6 @@ func _ready() -> void:
 	view.setup(catalog, state, settings)
 	view.collect_plot.connect(_on_collect)
 	view.buy_upgrade.connect(_on_buy)
-	view.scoop_requested.connect(_on_scoop)
 	view.raid_requested.connect(_on_raid_button)
 	view.crew_requested.connect(_open_crew)
 	view.rebirth_requested.connect(_open_rebirth)
@@ -391,10 +390,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("settings_back"):
 		_handle_settings_back()
 		return
-	if event.is_action_pressed("collect_all"):
-		if _tutorial_allows("scooped_all"):
-			_on_scoop()
-	elif event.is_action_pressed("open_upgrades"):
+	if event.is_action_pressed("open_upgrades"):
 		view.set_status("The shop is the row of questionable improvements.")
 	elif event.is_action_pressed("open_mutation_lab"):
 		if Tutorial.lab_unlocked(state) and _tutorial_allows("lab_opened"):
@@ -639,16 +635,8 @@ func pose_tutorial(step_id: String) -> void:
 	state.tutorial_setup = ""
 	if step_id.begins_with("raid") or step_id == "results" or step_id == "raid_quick":
 		_arm_raid()
-	if step_id == "crew_assign" or step_id == "scoop_chip":
-		state.army["shambler_russet"] = maxi(int(state.army.get("shambler_russet", 0)), 4)
 	_apply_tutorial_setup()
-	if (step_id == "scoop_all" or step_id == "scoop_one") and not state.plots.is_empty():
-		var ripe: Dictionary = state.plots[0]
-		ripe["elapsed"] = Farm.grow_duration(catalog, state, str(ripe.get("crop_id", "")))
-		state.plots[0] = ripe
-	if step_id == "crew_assign" and not capture:
-		_open_crew()
-	elif step_id == "raid_quick":
+	if step_id == "raid_quick":
 		pass
 	elif step_id == "raid_town" or step_id == "raid_fighter" or step_id == "raid_march":
 		_on_raid_button()
@@ -765,28 +753,6 @@ func pose_offline_welcome() -> void:
 		"coins": 8.0,
 		"cycles": 3,
 	})
-
-
-func pose_scoop_chip() -> void:
-	if state == null or catalog == null or view == null:
-		return
-	_hide_cards()
-	view.dismiss_upgrade_info()
-	Tutorial.reset_shot(state)
-	Tutorial.finish(state)
-	for system in Tutorial.SYSTEMS:
-		Tutorial.ack_badge(state, system)
-	if menu != null:
-		menu.visible = false
-	var need := Farm.plot_count(catalog, state)
-	state.army["shambler_russet"] = maxi(int(state.army.get("shambler_russet", 0)), need * 2)
-	while Workers.count(state, "harvest") < need:
-		var res: Dictionary = Workers.assign(catalog, state, "harvest", "shambler_russet", 1)
-		if not bool(res.get("ok", false)):
-			push_error("pose_scoop_chip assign failed: %s" % str(res.get("reason", "")))
-			break
-	view.refresh()
-	_sync_tutorial_after_pose()
 
 
 func _hide_cards() -> void:
@@ -1366,21 +1332,8 @@ func _on_collect(index: int) -> void:
 		"crop_id": str(result.crop_id),
 	}], settings)
 	_cue(SoundTable.HARVEST)
-	view.set_status("Scooped a %s." % str(catalog.crops[str(result.crop_id)].name))
+	view.set_status("Harvested a %s." % str(catalog.crops[str(result.crop_id)].name))
 	_stamp_and_save()
-	_note_tutorial("scooped_one")
-
-
-func _on_scoop() -> void:
-	var result := Farm.collect_ready(catalog, state)
-	if not bool(result.ok):
-		view.set_status("Nothing is ripe.")
-		return
-	view.show_scoop(result.plots, settings)
-	_cue(SoundTable.HARVEST)
-	view.set_status("Scooped %d. The eyes were decorative. Probably." % int(result.count))
-	_stamp_and_save()
-	_note_tutorial("scooped_all")
 
 
 func _on_buy(id: String, quantity: int = 1, max_buy: bool = false) -> void:

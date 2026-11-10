@@ -16,9 +16,9 @@ static func job_icon(job_id: String) -> String:
 static func job_help(job_id: String) -> String:
 	match job_id:
 		"harvest":
-			return "Scoop duty: each assigned spud scoops at most one ripe plot per farm tick (same wave as plot growth). Each hire removes one spud from the pile."
+			return "Harvest duty (balance sim only): each worker picks at most one ripe plot per farm tick."
 		"replant":
-			return "Seed duty: after you scoop, replant plots with your best unlocked crop (by pay per second). Does not change payout math."
+			return "Replant duty (balance sim only): sets plots to your best unlocked crop after harvest."
 		"haul":
 			return "Wheelbarrow: each hired spud adds %d pile slots (stock cap). Spuds leave the pile when hired." % Workers.HAUL_BONUS
 		"guard":
@@ -28,7 +28,7 @@ static func job_help(job_id: String) -> String:
 
 
 static func collection_rarity_blurb() -> String:
-	return "Rarity tints the plot stripe and lab cards only—no grow-time or scoop-pay bonus."
+	return "Rarity tints the plot stripe and lab cards only—no grow-time or harvest-pay bonus."
 
 
 static func crop_rarity_line(catalog: Catalog, crop_id: String) -> String:

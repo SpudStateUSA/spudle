@@ -539,10 +539,8 @@ func _assert_shell_chrome(main: Node) -> void:
 	var wallet := main.find_child("Wallet", true, false) as Label
 	expect(wallet != null and not wallet.visible, "wallet string is not shown")
 	expect(wallet == null or not wallet.is_visible_in_tree(), "wallet is not on the title")
-	var scoop := main.find_child("ScoopButton", true, false) as Button
-	if scoop != null:
-		var scoop_box := scoop.get_theme_stylebox("normal") as StyleBoxFlat
-		expect(scoop_box != null and scoop_box.bg_color.is_equal_approx(Color("426e20")), "scoop stays the #426e20 primary")
+	expect(main.find_child("ScoopButton", true, false) == null, "title boot has no scoop button")
+	expect(main.find_child("ScoopChip", true, false) == null, "title boot has no scoop chip")
 	var gear := main.find_child("SettingsButton", true, false) as Button
 	expect(gear != null and gear.text == "" and gear.custom_minimum_size == Vector2(48, 48), "farm settings is a 48px gear")
 	if gear != null and gear.icon != null:

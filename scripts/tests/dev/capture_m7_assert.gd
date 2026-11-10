@@ -15,14 +15,18 @@ static func nav_gated(host: Node) -> bool:
 		fail("nav_gated: tutorial overlay visible")
 		return false
 	var scoop := host.find_child("ScoopButton", true, false) as Button
-	var chip := host.find_child("ScoopChip", true, false) as Button
-	if scoop == null or not scoop.visible:
-		fail("nav_gated: ScoopButton missing or hidden")
+	if scoop != null and scoop.visible:
+		fail("nav_gated: ScoopButton should be gone")
 		return false
+	var chip := host.find_child("ScoopChip", true, false) as Button
 	if chip != null and chip.visible:
 		fail("nav_gated: ScoopChip should be hidden")
 		return false
-	for nm in ["RaidButton", "CrewButton", "LabButton", "RebirthButton"]:
+	var collection := host.find_child("CollectionButton", true, false) as Button
+	if collection == null or not collection.visible:
+		fail("nav_gated: CollectionButton missing or hidden")
+		return false
+	for nm in ["LabButton", "RebirthButton"]:
 		var tab := host.find_child(nm, true, false) as Button
 		if tab == null or not tab.visible:
 			fail("nav_gated: %s missing or hidden" % nm)
@@ -30,24 +34,6 @@ static func nav_gated(host: Node) -> bool:
 		if not tab.disabled:
 			fail("nav_gated: %s should be locked (disabled)" % nm)
 			return false
-	return true
-
-
-static func scoop_chip(host: Node) -> bool:
-	if host == null:
-		fail("scoop_chip: host null")
-		return false
-	var scoop := host.find_child("ScoopButton", true, false) as Button
-	var chip := host.find_child("ScoopChip", true, false) as Button
-	if chip == null or not chip.visible:
-		fail("scoop_chip: ScoopChip missing or hidden")
-		return false
-	if scoop != null and scoop.visible:
-		fail("scoop_chip: ScoopButton should be hidden when chip shows")
-		return false
-	if chip.text.findn("crew") < 0 and chip.text.findn("scoop") < 0:
-		fail("scoop_chip: unexpected chip text: %s" % chip.text)
-		return false
 	return true
 
 
@@ -89,7 +75,7 @@ static func tutorial_grow(host: Node) -> bool:
 	if title.text.findn("Plots grow") < 0:
 		fail("tutorial_grow: want Plots grow, got: %s" % title.text)
 		return false
-	if prog.text.findn("Step 1 of 7") < 0:
-		fail("tutorial_grow: want Step 1 of 7, got: %s" % prog.text)
+	if prog.text.findn("Step 1 of 5") < 0:
+		fail("tutorial_grow: want Step 1 of 5, got: %s" % prog.text)
 		return false
 	return true

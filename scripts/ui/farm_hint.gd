@@ -1,7 +1,7 @@
 extends RefCounted
 class_name FarmHint
 
-const LINE := "Loop: grow plots, Scoop the pile, upgrade, then Raid for brains."
+const LINE := "Loop: grow plots, harvest pays the wallet, upgrade, then open Collection."
 
 
 static func line(state: FarmState) -> String:

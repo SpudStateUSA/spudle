@@ -5,11 +5,9 @@ The farm shows the potato plots and the wallet. A ripe potato can be scooped. Th
 ## Sub-features
 
 - `farm-nav-gate` Bottom nav keeps **Crew**, **Raid**, **Lab**, and **Rebirth** on screen as **muted** slots with an **Unlocks when…** tooltip until each unlocks. Proof: `docs/proof/m7/nav-gated-<w>x<h>.png`.
-- `farm-scoop-crew` When a harvest worker covers every plot, the primary Scoop hides and a chip reads that **Scoop becomes automatic** (or crew is scooping). Proof: `docs/proof/m7/scoop-chip-<w>x<h>.png`.
-- `farm-hud-loop` The HUD can show the core loop line (grow → scoop → upgrade → raid) until the tutorial is done or late-game hints apply.
-- `farm-open` shows the field, the wallet, and the scoop button on a new game.
-- `farm-harvest-one` scoops one ripe plot from the plot itself.
-- `farm-scoop-rest` scoops every plot that is ripe when the scoop button is clicked.
+- `farm-hud-loop` The HUD can show the core loop line (grow → wallet harvest → upgrade → collection) until the tutorial is done.
+- `farm-open` shows the field, the wallet, and the collection nav on a new game.
+- `farm-auto-harvest` ripe plots pay brains and coins to the wallet on the farm tick after the wallet tutorial step.
 - `farm-save` writes the new wallet into the save file.
 - `farm-max-plots` With every shop upgrade maxed (including **Extra plot** at max level), the isometric field scales and fits above the bottom bar so plot labels, mounds, and growth bars do not intersect the Scoop button or the nav row at 1280×720, 1920×1080, or 2560×1440. Proof: `docs/proof/m7/max-upgrades-field-<w>x<h>.png`.
 - `spudle-user-data` — `UserDataCompat` copies `spudpocalypse_save.json` / `settings.cfg` from `app_userdata/Spudpocalypse` when missing under `Spudle` (never overwrites). `print_user_data_paths.gd`.
@@ -20,8 +18,7 @@ The farm shows the potato plots and the wallet. A ripe potato can be scooped. Th
 ## How to get to it (user POV)
 
 - Launch the game. The field is the first screen.
-- Click a potato that is bouncing on a finished plot.
-- Click `Scoop the ripe ones`.
+- Wait for plots to ripen. Payment lands in the wallet automatically.
 
 ## Driving it with drive.sh
 
@@ -32,8 +29,8 @@ Preconditions:
 - Double time is on after `T`. The status line says `Time is 2x.`
 
 - **Set the window.** Launch `drive.sh harvest 1280x720`. Click `Settings`, open `Video`, and choose `1280 x 720`. Close the card. The `Wallet` label reads `Brains 0    Coins 0    Eyes 0` before the first scoop.
-- **Wait for a ripe plot.** Leave the window running. A `PotatoSprite` under `IsoField` switches to the `ready` animation. The journey fails if none do within 90 seconds.
-- **Scoop one plot.** Click that plot button. The status line starts with `Scooped a`. The wallet shows more brains or more coins than zero.
+- **Skip the guided tutorial.** After video settings close, the journey calls `skip_tutorial` so sim hold does not block growth.
+- **Wait for auto-harvest.** At 2x speed the wallet shows more brains or more coins than before. The journey fails if that does not happen within 90 seconds.
 - **Proof.** Save `farm-1280x720.png`, `wallet-before.txt`, `wallet-after.txt`, and `save.json`. The png is 1280 by 720. The save's brains or coins match the wallet and are not both zero.
 
 ## Gotchas
