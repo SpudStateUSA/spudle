@@ -23,6 +23,9 @@ var confirm_detail: Label
 var confirm_cost: Label
 var notice: Panel
 var notice_body: Label
+var find_row: HBoxContainer
+var find_art: Control
+var find_title: Label
 var pending_buy := ""
 var pending_buy_qty := 1
 var _autosave_timer: Timer
@@ -1683,22 +1686,80 @@ func _build_notice(overlay: CanvasLayer) -> void:
 	notice = _dimmer("LaterNotice")
 	overlay.add_child(notice)
 	notice_card = _dialog_card()
+	notice_card.name = "NoticeCard"
 	notice.add_child(notice_card)
 	var box := _dialog_box(notice_card)
+	find_row = HBoxContainer.new()
+	find_row.name = "FindRow"
+	find_row.visible = false
+	find_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	find_row.add_theme_constant_override("separation", 12)
+	find_art = Control.new()
+	find_art.name = "FindArt"
+	find_art.custom_minimum_size = Vector2(72, 72)
+	find_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	find_row.add_child(find_art)
+	find_title = Label.new()
+	find_title.name = "FindTitle"
+	find_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	find_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	find_row.add_child(find_title)
+	box.add_child(find_row)
 	notice_body = Label.new()
+	notice_body.name = "NoticeBody"
 	notice_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notice_body.clip_text = false
 	box.add_child(notice_body)
 	var close := Button.new()
+	close.name = "Fine"
 	ShellTheme.paint(close, "primary", "Fine")
 	close.pressed.connect(func() -> void: notice.visible = false)
 	box.add_child(close)
 
 
 func _show_notice(text: String) -> void:
+	if find_row != null:
+		find_row.visible = false
+	notice_body.visible = true
 	notice_body.text = text
+	notice_card.custom_minimum_size = Vector2(520, 280)
 	notice.visible = true
 	_present_dialog(notice_card)
+
+
+func _show_find(text: String, role_id: String) -> void:
+	notice_body.visible = false
+	find_row.visible = true
+	find_title.text = text
+	for child in find_art.get_children():
+		find_art.remove_child(child)
+		child.free()
+	var tex := RosterPortrait.texture(catalog, role_id)
+	RosterPortrait.mount_frame(find_art, tex, role_id, 72, RoleRoster.uses_bust(role_id))
+	var font := find_title.get_theme_font("font")
+	if font == null:
+		font = ThemeDB.fallback_font
+	var px := find_title.get_theme_font_size("font_size")
+	if px < 1:
+		px = 28
+	var text_w := font.get_string_size(find_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	var row_w := 72.0 + 12.0 + text_w
+	var fine := notice_card.find_child("Fine", true, false) as Control
+	var button_h := 48.0
+	var button_w := 96.0
+	if fine != null and fine.custom_minimum_size.y > 1.0:
+		button_h = fine.custom_minimum_size.y
+		button_w = maxf(fine.custom_minimum_size.x, 1.0)
+	var width := maxf(row_w, button_w) + 56.0
+	var height := 56.0 + 72.0 + 8.0 + button_h
+	notice_card.custom_minimum_size = Vector2(width, height)
+	find_row.custom_minimum_size = Vector2(row_w, 72.0)
+	find_row.size = Vector2(row_w, 72.0)
+	find_row.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	notice.visible = true
+	ShellLayout.center_on(notice_card, width)
+	PanelMotion.reveal(notice_card, settings)
+	_cue(SoundTable.PANEL)
 
 
 func _present_finds() -> void:
@@ -1708,8 +1769,9 @@ func _present_finds() -> void:
 		return
 	if notice != null and notice.visible:
 		return
+	var found_ids := state.pending_finds.duplicate()
 	var names := PackedStringArray()
-	for id in state.pending_finds:
+	for id in found_ids:
 		var crop_id := str(id)
 		if catalog.crops.has(crop_id):
 			names.append(str(catalog.crops[crop_id].name))
@@ -1718,9 +1780,9 @@ func _present_finds() -> void:
 		return
 	var line := "You found %s." % ", ".join(names)
 	if Tutorial.current(state).is_empty():
-		if notice == null:
+		if notice == null or find_row == null:
 			return
-		_show_notice(line)
+		_show_find(line, str(found_ids[0]))
 	elif view != null:
 		view.set_status(line)
 

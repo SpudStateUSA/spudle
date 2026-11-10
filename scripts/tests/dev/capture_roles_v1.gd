@@ -23,8 +23,7 @@ func _init() -> void:
 		_plan.append({"size": size, "name": "lab-full-%s" % tag, "kind": "lab_full"})
 		_plan.append({"size": size, "name": "farm-fresh-%s" % tag, "kind": "farm_fresh"})
 		_plan.append({"size": size, "name": "farm-roles-%s" % tag, "kind": "farm_roles"})
-		if size.x == 1280:
-			_plan.append({"size": size, "name": "found-specs-%s" % tag, "kind": "found"})
+		_plan.append({"size": size, "name": "found-specs-%s" % tag, "kind": "found"})
 	_plan.append({"size": Vector2i.ZERO, "name": "lineup-ingame-scale", "kind": "lineup"})
 
 
