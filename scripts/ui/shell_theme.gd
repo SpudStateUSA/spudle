@@ -572,13 +572,21 @@ static func _panels(theme: Theme) -> void:
 static func _slider(theme: Theme) -> void:
 	var track := _tex("%s/bars/bar_track.png" % UI, 24, 24, 24, 24)
 	theme.set_stylebox("slider", "HSlider", track)
-	var fill := _tex("%s/bars/bar_fill_growth.png" % UI, 16, 16, 16, 16)
+	var fill := _tinted_bar("%s/bars/bar_fill_growth.png" % UI, 16, 16, 16, 16)
 	theme.set_stylebox("grabber_area", "HSlider", fill)
 	theme.set_stylebox("grabber_area_highlight", "HSlider", fill)
-	var knob := load("%s/controls/slider_knob.png" % UI) as Texture2D
+	var knob := _kit_toggle("%s/controls/slider_knob.png" % UI)
 	if knob != null:
 		theme.set_icon("grabber", "HSlider", knob)
 		theme.set_icon("grabber_highlight", "HSlider", knob)
+
+
+static func _tinted_bar(path: String, ml: int, mt: int, mr: int, mb: int) -> StyleBoxTexture:
+	var box := _tex(path, ml, mt, mr, mb)
+	var tinted := _kit_toggle(path)
+	if tinted != null:
+		box.texture = tinted
+	return box
 
 
 static func _toggle(theme: Theme) -> void:
@@ -591,14 +599,36 @@ static func _toggle(theme: Theme) -> void:
 	theme.set_color("font_disabled_color", "CheckButton", INK)
 	theme.set_color("font_outline_color", "CheckButton", OUTLINE)
 	theme.set_constant("outline_size", "CheckButton", 6)
-	var on := _kit_toggle("%s/controls/toggle_on.png" % UI)
-	var off := _kit_toggle("%s/controls/toggle_off.png" % UI)
+	theme.set_color("button_checked_color", "CheckButton", Color.WHITE)
+	theme.set_color("button_unchecked_color", "CheckButton", Color.WHITE)
+	var on := toggle_icon(true)
+	var off := toggle_icon(false)
 	if on != null:
 		theme.set_icon("checked", "CheckButton", on)
 		theme.set_icon("checked_disabled", "CheckButton", on)
 	if off != null:
 		theme.set_icon("unchecked", "CheckButton", off)
 		theme.set_icon("unchecked_disabled", "CheckButton", off)
+
+
+static func apply_toggle(check: CheckButton) -> void:
+	if check == null:
+		return
+	var on := toggle_icon(true)
+	var off := toggle_icon(false)
+	if on != null:
+		check.add_theme_icon_override("checked", on)
+		check.add_theme_icon_override("checked_disabled", on)
+	if off != null:
+		check.add_theme_icon_override("unchecked", off)
+		check.add_theme_icon_override("unchecked_disabled", off)
+	check.add_theme_color_override("button_checked_color", Color.WHITE)
+	check.add_theme_color_override("button_unchecked_color", Color.WHITE)
+
+
+static func toggle_icon(on: bool) -> Texture2D:
+	var file := "toggle_on.png" if on else "toggle_off.png"
+	return _kit_toggle("%s/controls/%s" % [UI, file])
 
 
 static func _flat_primary(theme: Theme) -> void:
@@ -654,22 +684,24 @@ static func _kit_toggle(path: String) -> Texture2D:
 		image = Image.new()
 		if image.load(path) != OK:
 			return source
-	image = image.duplicate()
-	var dark := Color("2f4d16")
-	var light := Color("8fb34a")
+	var copy := Image.create(image.get_width(), image.get_height(), false, Image.FORMAT_RGBA8)
+	var dark := Color("3a2a1c")
+	var light := Color("f8efda")
 	for y in image.get_height():
 		for x in image.get_width():
 			var px := image.get_pixel(x, y)
 			if px.a < 0.05:
+				copy.set_pixel(x, y, Color(0, 0, 0, 0))
 				continue
 			if px.g <= px.r + 0.08 and px.g <= px.b + 0.08:
+				copy.set_pixel(x, y, px)
 				continue
 			var lum := 0.2126 * px.r + 0.7152 * px.g + 0.0722 * px.b
 			var t := clampf((lum - 0.12) / 0.62, 0.0, 1.0)
 			var next := dark.lerp(light, t)
 			next.a = px.a
-			image.set_pixel(x, y, next)
-	return ImageTexture.create_from_image(image)
+			copy.set_pixel(x, y, next)
+	return ImageTexture.create_from_image(copy)
 
 
 static func _option_arrow(theme: Theme) -> void:

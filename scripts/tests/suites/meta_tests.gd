@@ -1258,6 +1258,20 @@ static func _contrast(a: Color, b: Color) -> float:
 	return (hi + 0.05) / (lo + 0.05)
 
 
+static func _lime_tex(tex: Texture2D) -> bool:
+	if tex == null:
+		return true
+	var img := tex.get_image()
+	if img == null:
+		return true
+	for y in range(0, img.get_height(), 2):
+		for x in range(0, img.get_width(), 2):
+			var px := img.get_pixel(x, y)
+			if px.a > 0.5 and px.g > px.r + 0.08 and px.g > 0.45:
+				return true
+	return false
+
+
 static func _body_face(font: Font) -> bool:
 	if font == null:
 		return false
@@ -1350,6 +1364,8 @@ static func _test_critic_visual_r1(host) -> void:
 	menu.open_help()
 	var pause := menu.find_child("PauseTitle", true, false) as CanvasItem
 	host.expect(pause != null and not pause.visible, "J7 how to play hides PAUSED")
+	var settings_card := menu.find_child("SettingsCard", true, false) as CanvasItem
+	host.expect(settings_card != null and not settings_card.visible, "J7 how to play hides the settings card")
 	var howto := menu.find_child("HowToTitle", true, false) as Label
 	host.expect(howto != null and howto.text == "How to play" and not howto.clip_text, "J7 how to play title is whole")
 	var pause_label := menu.find_child("PauseTitle", true, false) as Label
@@ -1392,8 +1408,11 @@ static func _test_critic_visual_r1(host) -> void:
 		host.expect(mark.position.x + mark.custom_minimum_size.x <= collection.custom_minimum_size.x + 0.5, "J4 New badge stays inside the button width")
 		host.expect(mark.position.y + mark.custom_minimum_size.y <= collection.custom_minimum_size.y + 0.5, "J4 New badge stays inside the button height")
 	badge_view.queue_free()
-	var on_tex := ShellTheme.build(28).get_icon("checked", "CheckButton")
-	host.expect(on_tex != null, "J7 toggle art loads")
+	var toggle_btn := CheckButton.new()
+	ShellTheme.apply_toggle(toggle_btn)
+	toggle_btn.button_pressed = true
+	var on_tex := toggle_btn.get_theme_icon("checked")
+	host.expect(on_tex != null and on_tex is ImageTexture, "J7 toggle art loads from the kit recolor")
 	if on_tex != null:
 		var img := on_tex.get_image()
 		host.expect(img != null, "J7 toggle image is readable")
@@ -1402,9 +1421,11 @@ static func _test_critic_visual_r1(host) -> void:
 			for y in range(0, img.get_height(), 2):
 				for x in range(0, img.get_width(), 2):
 					var px := img.get_pixel(x, y)
-					if px.a > 0.5 and px.g > px.r + 0.2 and px.g > 0.6:
+					if px.a > 0.5 and px.g > px.r + 0.08 and px.g > 0.45:
 						lime = true
 		host.expect(not lime, "J7 toggles are not lime")
+	var grabber := ShellTheme.build(28).get_icon("grabber", "HSlider")
+	host.expect(grabber != null and not _lime_tex(grabber), "J7 slider knobs are not lime")
 	var portrait_tex := RosterPortrait.texture(cat, "grave_crumble")
 	var fraction := RosterPortrait.content_fraction(portrait_tex)
 	var zoom := RosterPortrait.fill_scale(portrait_tex)

@@ -434,6 +434,7 @@ func _check(label_text: String, value: bool, on_change: Callable) -> void:
 	check.custom_minimum_size = Vector2(52, 40)
 	check.size_flags_horizontal = Control.SIZE_SHRINK_END
 	check.button_pressed = value
+	ShellTheme.apply_toggle(check)
 	check.toggled.connect(func(v: bool) -> void:
 		on_change.call(v)
 		changed.emit()
@@ -558,6 +559,8 @@ func _set_pause_title_visible(show_title: bool) -> void:
 
 func _open_help() -> void:
 	_set_pause_title_visible(false)
+	if _card != null:
+		_card.visible = false
 	var existing := get_node_or_null("HowToCard")
 	if existing != null:
 		existing.visible = true
@@ -622,6 +625,8 @@ func _open_help() -> void:
 	ShellTheme.paint(back, "primary", "Back")
 	back.pressed.connect(func() -> void:
 		card.visible = false
+		if _card != null:
+			_card.visible = true
 		_set_pause_title_visible(true)
 	)
 	column.add_child(back)
