@@ -82,6 +82,7 @@ var field: Control
 var _farm_bg: TextureRect
 var shake_inner: Control
 var _bar: HBoxContainer
+var _nav_plate: Panel
 var _nav_selected := ""
 var brain_icon: TextureRect
 var coin_icon: TextureRect
@@ -265,7 +266,7 @@ func _build() -> void:
 	var flavor := Label.new()
 	flavor.name = "Flavor"
 	flavor.text = "The soil kept the potatoes. It did not keep them still."
-	ShellTheme.style_body(flavor, 16, false, Color("b3a18c"))
+	ShellTheme.style_body(flavor, ShellTheme.BODY_SM, false, Color("b3a18c"))
 	titles.add_child(flavor)
 	resource_pill = PanelContainer.new()
 	resource_pill.name = "ResourcePill"
@@ -319,7 +320,7 @@ func _build() -> void:
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_label.text = FarmHint.line(state)
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	ShellTheme.style_body(status_label, 16, false, Color("b3a18c"))
+	ShellTheme.style_body(status_label, ShellTheme.BODY_SM, false, Color("b3a18c"))
 	column.add_child(status_label)
 
 	var shake_host := Control.new()
@@ -385,7 +386,7 @@ func _build() -> void:
 	shop_col.add_child(batch_row)
 	var batch_label := Label.new()
 	batch_label.text = "Buy amount"
-	ShellTheme.style_body(batch_label, 16, false, Color("b3a18c"))
+	ShellTheme.style_body(batch_label, ShellTheme.BODY_SM, false, Color("b3a18c"))
 	batch_row.add_child(batch_label)
 	_shop_batch_option = OptionButton.new()
 	_shop_batch_option.name = "ShopBatchOption"
@@ -430,6 +431,15 @@ func _build() -> void:
 	_shop_scroll.add_child(shop_box)
 	_place_shop_fade()
 
+	_nav_plate = Panel.new()
+	_nav_plate.name = "NavPlate"
+	_nav_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_nav_plate.z_index = 5
+	var plate_box := StyleBoxFlat.new()
+	plate_box.bg_color = ShellTheme.OUTLINE
+	plate_box.set_corner_radius_all(12)
+	_nav_plate.add_theme_stylebox_override("panel", plate_box)
+	add_child(_nav_plate)
 	_bar = HBoxContainer.new()
 	_bar.name = "BottomBar"
 	_bar.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -456,7 +466,7 @@ func _build() -> void:
 	_nav_tip.name = "NavTip"
 	_nav_tip.visible = false
 	_nav_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ShellTheme.style_body(_nav_tip, 16, false, Color("ffe14d"))
+	ShellTheme.style_body(_nav_tip, ShellTheme.BODY_SM, false, Color("ffe14d"))
 	add_child(_nav_tip)
 	_style_nav()
 	var settings_button := Button.new()
@@ -1092,8 +1102,9 @@ func _paint_tab(button: Button, _which: String, muted: bool, icon: Texture2D, ic
 
 func _mute_nav(button: Button) -> void:
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color("3a2a1c")
-	box.set_border_width_all(0)
+	box.bg_color = ShellTheme.NAV_LOCKED
+	box.border_color = ShellTheme.OUTLINE
+	box.set_border_width_all(2)
 	box.set_corner_radius_all(8)
 	box.content_margin_left = 16
 	box.content_margin_right = 16
@@ -1116,6 +1127,10 @@ func _layout_nav() -> void:
 	var bar_h := 48.0
 	_bar.position = Vector2(local.x + maxf(0.0, (field_rect.size.x - width) * 0.5), size.y - NAV_BOTTOM - bar_h)
 	_bar.size = Vector2(width, bar_h)
+	if _nav_plate != null:
+		var pad := 8.0
+		_nav_plate.position = _bar.position - Vector2(pad, pad)
+		_nav_plate.size = Vector2(width + pad * 2.0, bar_h + pad * 2.0)
 	if _nav_tip != null and _nav_tip.visible:
 		_nav_tip.position = Vector2(_bar.position.x, _bar.position.y - 24.0)
 		_nav_tip.size = Vector2(width, 20.0)
@@ -1162,7 +1177,7 @@ func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> 
 		return
 	button.icon = null
 	button.expand_icon = false
-	button.custom_minimum_size = Vector2(96, 40)
+	button.custom_minimum_size = Vector2(128, 48)
 	var nav_ok := Tutorial.nav_unlocked(state, system)
 	var soft_lock := false
 	if system == "rebirth":
@@ -1202,10 +1217,11 @@ func _mark_new(button: Button, show: bool) -> void:
 		mark.text = "New"
 		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mark.z_index = 2
-		ShellTheme.style_body(mark, 14, true, Color("ffe14d"))
+		ShellTheme.style_body(mark, ShellTheme.BODY_SM, true, Color("ffe14d"))
 		button.add_child(mark)
 	mark.visible = true
-	mark.position = Vector2(maxf(0.0, button.custom_minimum_size.x - 36.0), -8.0)
+	mark.custom_minimum_size = Vector2(44, 22)
+	mark.position = Vector2(maxf(8.0, button.custom_minimum_size.x - 52.0), 6.0)
 
 
 func _tip(control: Control, text: String) -> void:
