@@ -14,6 +14,7 @@ static func research(catalog: Catalog, state: FarmState, recipe_id: String) -> D
 	state.brains -= float(recipe.brains)
 	state.coins -= float(recipe.coins)
 	state.unlocked[recipe_id] = true
+	RoleRoster.claim(catalog, state)
 	return {"ok": true, "reason": ""}
 
 

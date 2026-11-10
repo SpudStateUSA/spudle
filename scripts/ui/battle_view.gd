@@ -372,6 +372,8 @@ func _sync(from_tick: bool) -> void:
 		var frame_size := float(row.get("animations", {}).get("frame_size", 256))
 		var pivot: Array = row.get("animations", {}).get("pivot", [frame_size * 0.5, frame_size])
 		var s := layout / frame_size
+		if RoleRoster.is_role(str(unit.type_id)):
+			s *= RoleRoster.body_scale()
 		var facing := 1.0 if str(unit.side) == "farm" else -1.0
 		var feet := Vector2(width * (0.12 + 0.76 * (float(unit.x) / lane)), height * 0.70)
 		sprite.scale = Vector2(facing * s, s)

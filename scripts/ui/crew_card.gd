@@ -17,6 +17,9 @@ var _collection: VBoxContainer
 var _grid: GridContainer
 var _title: Label
 var _info_panel: InfoPanel
+var _scroll_host: Control
+var _scroll: ScrollContainer
+var _top_fade: TextureRect
 
 
 func open(next_catalog: Catalog, next_state: FarmState, next_settings: GameSettings) -> void:
@@ -74,16 +77,29 @@ func _build() -> void:
 	header_gap.custom_minimum_size.y = 16
 	header_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(header_gap)
-	var scroll := ScrollContainer.new()
-	scroll.name = "CrewScroll"
-	scroll.size_flags_vertical = SIZE_EXPAND_FILL
-	scroll.size_flags_horizontal = SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	column.add_child(scroll)
+	_scroll_host = Control.new()
+	_scroll_host.name = "CrewList"
+	_scroll_host.size_flags_vertical = SIZE_EXPAND_FILL
+	_scroll_host.size_flags_horizontal = SIZE_EXPAND_FILL
+	_scroll_host.resized.connect(_place_top_fade)
+	column.add_child(_scroll_host)
+	_scroll = ScrollContainer.new()
+	_scroll.name = "CrewScroll"
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll_host.add_child(_scroll)
+	_top_fade = TextureRect.new()
+	_top_fade.name = "CrewTopFade"
+	_top_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top_fade.texture = _top_fade_tex()
+	_top_fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_top_fade.stretch_mode = TextureRect.STRETCH_SCALE
+	_top_fade.z_index = 2
+	_scroll_host.add_child(_top_fade)
+	_place_top_fade()
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 0)
-	scroll.add_child(_list)
+	_scroll.add_child(_list)
 	_collection = VBoxContainer.new()
 	_collection.name = "CrewCollection"
 	_collection.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -122,7 +138,32 @@ func _fit_card() -> void:
 	_card.offset_top = -box.y * 0.5
 	_card.offset_bottom = box.y * 0.5
 	_card.custom_minimum_size = box
+	_place_top_fade()
 	layout_collection()
+
+
+func _top_fade_tex() -> Texture2D:
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 1.0])
+	gradient.colors = PackedColorArray([Color("1a120b"), Color("1a120b", 0.0)])
+	var tex := GradientTexture2D.new()
+	tex.gradient = gradient
+	tex.width = 4
+	tex.height = 16
+	tex.fill_from = Vector2(0.5, 0.0)
+	tex.fill_to = Vector2(0.5, 1.0)
+	return tex
+
+
+func _place_top_fade() -> void:
+	if _scroll_host == null or _scroll == null or _top_fade == null:
+		return
+	var width := _scroll_host.size.x
+	var height := _scroll_host.size.y
+	_scroll.position = Vector2(0.0, 14.0)
+	_scroll.size = Vector2(width, maxf(0.0, height - 14.0))
+	_top_fade.position = Vector2(0.0, 14.0)
+	_top_fade.size = Vector2(width, 16.0)
 
 
 func layout_collection() -> void:
@@ -185,7 +226,7 @@ func _fill_collection() -> void:
 			tex = RosterPortrait.texture(catalog, crop_id)
 		elif ResourceLoader.exists(RosterPortrait.SILHOUETTE_PATH):
 			tex = load(RosterPortrait.SILHOUETTE_PATH) as Texture2D
-		RosterPortrait.mount_frame(card, tex, crop_id)
+		RosterPortrait.mount_frame(card, tex, crop_id, RosterPortrait.FRAME_PX, unlocked and RoleRoster.uses_bust(crop_id))
 		var rarity_row := HBoxContainer.new()
 		rarity_row.add_theme_constant_override("separation", 8)
 		rarity_row.alignment = BoxContainer.ALIGNMENT_CENTER

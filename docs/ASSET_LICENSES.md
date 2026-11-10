@@ -9,3 +9,7 @@
 - License: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 
 The game plays it on the Music bus at about −12 dB by default (`GameSettings.defaults().music`). Loop wrap checked on source WAV (head/tail diff + `silencedetect`); Godot import uses `loop=true`, `loop_offset=0`.
+
+## Role characters
+
+The 15 role collectibles (Anchor, Brick, Cannonball, Caped Russet, Deputy, Diggs, Doc, Ember, Patch, Riff, Soufflé, Specs, Spudnik, Tempo, and Wizzle) and their bust portraits are original art generated with Grok for this project.

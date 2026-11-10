@@ -1426,9 +1426,9 @@ static func _test_critic_visual_r1(host) -> void:
 	var mark := collection.get_node_or_null("NewBadge") as Label if collection != null else null
 	host.expect(mark != null and mark.visible and mark.get_theme_font_size("font_size") >= ShellTheme.BODY_SM, "J4 New badge is readable")
 	if mark != null and collection != null:
-		host.expect(mark.position.x >= 0.0 and mark.position.y >= 0.0, "J4 New badge starts inside the button")
-		host.expect(mark.position.x + mark.custom_minimum_size.x <= collection.custom_minimum_size.x + 0.5, "J4 New badge stays inside the button width")
-		host.expect(mark.position.y + mark.custom_minimum_size.y <= collection.custom_minimum_size.y + 0.5, "J4 New badge stays inside the button height")
+		host.expect(mark.position.y < 0.0, "J4 New badge sits above the button")
+		host.expect(mark.position.y + mark.custom_minimum_size.y <= 4.0, "J4 New badge clears the label")
+		host.expect(mark.position.x + mark.custom_minimum_size.x >= collection.custom_minimum_size.x - 8.0, "J4 New badge sits at the top-right corner")
 	badge_view.queue_free()
 	var toggle_btn := CheckButton.new()
 	ShellTheme.apply_toggle(toggle_btn)
@@ -1773,7 +1773,7 @@ static func _dark_silhouette(portrait: TextureRect) -> bool:
 	var image := portrait.texture.get_image()
 	if image == null:
 		return false
-	var dark := Color("3a2a1c")
+	var dark := Color("4a3828")
 	var opaque := 0
 	for y in image.get_height():
 		for x in image.get_width():
@@ -1781,7 +1781,7 @@ static func _dark_silhouette(portrait: TextureRect) -> bool:
 			if pixel.a < 0.5:
 				continue
 			opaque += 1
-			if pixel.r > 0.4 or absf(pixel.r - dark.r) > 0.08 or absf(pixel.g - dark.g) > 0.08 or absf(pixel.b - dark.b) > 0.08:
+			if absf(pixel.r - dark.r) > 0.03 or absf(pixel.g - dark.g) > 0.03 or absf(pixel.b - dark.b) > 0.03:
 				return false
 	return opaque > 80
 
@@ -1790,7 +1790,7 @@ static func _real_potato_sprite(portrait: TextureRect) -> bool:
 	if portrait == null or portrait.texture == null:
 		return false
 	var path := str(portrait.texture.resource_path)
-	if not path.ends_with("potato_plain_potato.png"):
+	if not path.ends_with("potato_plain_potato_bust.png"):
 		return false
 	var image := portrait.texture.get_image()
 	if image == null:
@@ -1840,9 +1840,12 @@ static func _assert_pt10_collection_portraits(host, crew: CrewCard) -> void:
 	host.expect(absf(frame.size.x - float(RosterPortrait.FRAME_PX)) <= 1.0, "PT10 collection portrait frame stays the lab size at %s got %s" % [str(window), str(frame.size)])
 	var center := (card.size.x - frame.size.x) * 0.5
 	host.expect(absf(frame.position.x - center) <= 1.5, "PT10 collection portrait frame is centered in the card at %s got %.1f want %.1f" % [str(window), frame.position.x, center])
-	var fraction := RosterPortrait.content_fraction(portrait.texture)
-	var fill := portrait.size.x / frame.size.x * fraction
-	host.expect(fill >= 0.65 and fill <= 0.8, "PT10 collection portrait fills about 70 percent of the frame at %s got %.2f" % [str(window), fill])
+	var image := portrait.texture.get_image()
+	var eye := RoleRoster.eye_y("plain_potato")
+	var scale := portrait.size.x / float(image.get_width()) if image != null and image.get_width() > 0 else 0.0
+	var eye_on_frame := portrait.position.y + eye * scale
+	host.expect(str(portrait.texture.resource_path).ends_with("potato_plain_potato_bust.png"), "PT10 Potato collection card uses the bust at %s" % str(window))
+	host.expect(absf(eye_on_frame - frame.size.y * 0.45) <= 1.0, "PT10 Potato bust eyes sit near 45 percent of the frame at %s got %.1f" % [str(window), eye_on_frame])
 	var name_h := -1.0
 	for node in crew.find_children("CollectibleName_*", "Label", true, false):
 		var title := node as Label

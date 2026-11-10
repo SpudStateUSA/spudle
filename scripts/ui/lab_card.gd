@@ -32,6 +32,9 @@ func open(next_catalog: Catalog, next_state: FarmState, next_settings: GameSetti
 	_note.visible = false
 	_fill()
 	_fit_card()
+	layout_lists()
+	if _scroll != null:
+		_scroll.scroll_vertical = 0
 	PanelMotion.reveal(_card, settings)
 
 
@@ -123,8 +126,12 @@ func _build() -> void:
 
 
 func _fill() -> void:
+	var stale: Array[Node] = []
 	for child in _list.get_children():
-		child.queue_free()
+		stale.append(child)
+	for child in stale:
+		_list.remove_child(child)
+		child.free()
 	if catalog.mutation_order.is_empty():
 		var empty := Label.new()
 		empty.theme_type_variation = "LockLine"
@@ -154,6 +161,12 @@ func _fill() -> void:
 		heading.clip_text = false
 		ShellTheme.style_body(heading, ShellTheme.BODY_LG, true, Color("f0e2c8"))
 		title_row.add_child(heading)
+		var reason := Lab.block(catalog, state, str(recipe_id))
+		var button := Button.new()
+		button.name = "Research_" + str(recipe_id)
+		button.disabled = reason != ""
+		button.pressed.connect(_research.bind(str(recipe_id)))
+		ShellTheme.paint(button, "small_primary" if reason == "" else "small", "Research", reason != "")
 		var recipe_key := row_id
 		if _info == null:
 			_info = InfoPanel.new()
@@ -164,6 +177,7 @@ func _fill() -> void:
 			return UpgradeInfo.lab(catalog, recipe_key)
 		)
 		title_row.add_child(badge)
+		title_row.add_child(button)
 		var blurb := Label.new()
 		blurb.text = str(recipe.blurb)
 		blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -181,7 +195,6 @@ func _fill() -> void:
 		cost.clip_text = false
 		ShellTheme.style_body(cost, ShellTheme.BODY_SM, false, Color("f0e2c8"))
 		text.add_child(cost)
-		var reason := Lab.block(catalog, state, str(recipe_id))
 		var lock := Label.new()
 		lock.name = "Block_" + str(recipe_id)
 		lock.text = reason
@@ -190,15 +203,6 @@ func _fill() -> void:
 		lock.clip_text = false
 		ShellTheme.style_body(lock, ShellTheme.BODY_SM, false, ShellTheme.LOCK)
 		text.add_child(lock)
-		var action := HBoxContainer.new()
-		action.alignment = BoxContainer.ALIGNMENT_END
-		text.add_child(action)
-		var button := Button.new()
-		button.name = "Research_" + str(recipe_id)
-		button.disabled = reason != ""
-		button.pressed.connect(_research.bind(str(recipe_id)))
-		ShellTheme.paint(button, "small_primary" if reason == "" else "small", "Research", reason != "")
-		action.add_child(button)
 		_list.add_child(block)
 	layout_lists()
 
@@ -209,9 +213,11 @@ func layout_lists() -> void:
 	var heights := PackedFloat32Array()
 	for child in _list.get_children():
 		var row := child as Control
-		if row == null:
+		if row == null or row.is_queued_for_deletion():
 			continue
 		var h := maxf(row.custom_minimum_size.y, row.get_combined_minimum_size().y)
+		if h < 1.0:
+			continue
 		heights.append(h)
 	var font_px := get_theme_default_font_size()
 	if font_px < 1:
@@ -224,7 +230,7 @@ func layout_lists() -> void:
 	var allocated := host_h > 80.0 and host_h <= box.y + 1.0
 	var avail := maxf(float(PORTRAIT_PX), box.y - 220.0 - LIST_FADE)
 	if allocated:
-		avail = maxf(float(PORTRAIT_PX), host_h - LIST_FADE)
+		avail = maxf(avail, host_h - LIST_FADE)
 	var span := ShellLayout.snapped_row_span(heights, 10.0, avail)
 	if allocated:
 		span = minf(span, maxf(float(PORTRAIT_PX), host_h - LIST_FADE))

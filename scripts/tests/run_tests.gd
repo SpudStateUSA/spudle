@@ -5,6 +5,7 @@ const SettingsTests = preload("res://scripts/tests/suites/settings_tests.gd")
 const AnimationTests = preload("res://scripts/tests/suites/animation_tests.gd")
 const CombatTests = preload("res://scripts/tests/suites/combat_tests.gd")
 const MetaTests = preload("res://scripts/tests/suites/meta_tests.gd")
+const RoleTests = preload("res://scripts/tests/suites/role_tests.gd")
 const UserDataTests = preload("res://scripts/tests/suites/user_data_tests.gd")
 const SaveGameTests = preload("res://scripts/tests/suites/save_game_tests.gd")
 const TooltipWrap = preload("res://scripts/ui/tooltip_wrap.gd")
@@ -300,9 +301,13 @@ func _clear_battle_results_for_test() -> void:
 		var c: Variant = _esc_shell.get(prop)
 		if c is CanvasItem:
 			(c as CanvasItem).visible = false
+	var later := _esc_shell.find_child("LaterNotice", true, false) as CanvasItem
+	if later != null:
+		later.visible = false
 	# Esc regression targets the calm farm; tutorial overlay / offer steal the first Esc otherwise.
 	var st: FarmState = _esc_shell.get("state") as FarmState
 	if st != null:
+		st.pending_finds.clear()
 		st.tutorial_done = true
 		st.tutorial_mini = ""
 		st.tutorial_mini_step = 0
@@ -398,6 +403,7 @@ func _run() -> void:
 	AnimationTests.run_all(self)
 	CombatTests.run_all(self)
 	MetaTests.run_all(self)
+	RoleTests.run_all(self)
 	_assert_crew_tooltip_wrap()
 
 func expect(cond: bool, name: String) -> void:
