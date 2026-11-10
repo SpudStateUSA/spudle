@@ -828,8 +828,8 @@ func _assert_crew_layout(crew: CrewCard) -> void:
 			var live_w := header_font.get_string_size("Collection", HORIZONTAL_ALIGNMENT_LEFT, -1, header_px).x
 			var face_w := lilita.get_string_size("Collection", HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
 			expect(absf(live_w - face_w) <= 1.0, "collection header shapes as Lilita 28 got %s want %s" % [str(live_w), str(face_w)])
-	var row := crew.find_child("CrewCollectionRow", true, false) as Label
-	expect(row != null, "collection row label exists")
+	var row := crew.find_child("CrewCollectible_plain_potato", true, false) as Control
+	expect(row != null, "collection card exists")
 	expect(crew.find_child("CrewDuty", true, false) == null, "milestone B removes crew duty rows")
 	expect(crew.find_child("CrewCount", true, false) == null, "milestone B removes crew steppers")
 
