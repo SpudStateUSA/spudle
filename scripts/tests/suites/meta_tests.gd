@@ -990,25 +990,40 @@ const _PT9_8_PLOT_LINT_PATHS: PackedStringArray = [
 ]
 
 
+static func _test_windows_icon_not_godot_default(host) -> void:
+	host.expect(FileAccess.file_exists(AppIcon.WINDOWS_ICO), "PT9-9 windows ico exists")
+	host.expect(FileAccess.file_exists(AppIcon.WINDOWS_ICO_SHA256), "PT9-9 windows ico sha256 sidecar exists")
+	var digest := AppIcon.sha256_file(AppIcon.WINDOWS_ICO)
+	var expected := FileAccess.get_file_as_string(AppIcon.WINDOWS_ICO_SHA256).strip_edges()
+	host.expect(digest.length() == 64, "PT9-9 windows ico sha256 computed")
+	host.expect(digest == expected, "PT9-9 windows ico sha256 matches sidecar")
+	host.expect(digest != AppIcon.RETIRED_V3_SKY_ICO_SHA256, "PT9-9 windows ico is not v3 sky stand-in")
+	host.expect(not digest.is_empty(), "PT9-9 windows ico sha256 is not empty")
+	var tree := DirAccess.open("res://icon/branding")
+	host.expect(tree == null, "PT9-9 retired icon/branding folder removed")
+
+
 static func _test_pt9_9_app_branding(host) -> void:
 	var project_text := FileAccess.get_file_as_string("res://project.godot")
 	host.expect(
-		project_text.contains('config/icon="res://icon/branding/spudle-icon-1024.png"'),
+		project_text.contains('config/icon="res://assets/branding/spudle-icon-1024.png"'),
 		"PT9-9 project config icon uses branding master png"
 	)
 	host.expect(not project_text.contains('config/icon="res://icon.svg"'), "PT9-9 project config icon omits icon.svg")
+	host.expect(not project_text.contains("v3-sky"), "PT9-9 project config omits v3 sky paths")
 	host.expect(ResourceLoader.exists(AppIcon.MASTER_PNG), "PT9-9 branding master png exists")
 	host.expect(FileAccess.file_exists(AppIcon.WINDOWS_ICO), "PT9-9 branding windows ico exists")
 	host.expect(ResourceLoader.exists(AppIcon.ICON_512_PNG), "PT9-9 branding 512 png exists")
 	var export_text := FileAccess.get_file_as_string("res://export_presets.cfg")
 	host.expect(
-		export_text.contains('application/icon="res://icon/branding/spudle-icon-windows.ico"'),
+		export_text.contains('application/icon="res://assets/branding/spudle-icon.ico"'),
 		"PT9-9 windows export preset uses branding ico"
 	)
 	var shell_text := FileAccess.get_file_as_string("res://scripts/ui/shell.gd")
 	host.expect(shell_text.contains("AppIcon.apply_window_icon"), "PT9-9 shell applies runtime window icon")
 	var master := load(AppIcon.MASTER_PNG) as Texture2D
 	host.expect(master != null and master.get_width() >= 512, "PT9-9 master icon loads as texture")
+	_test_windows_icon_not_godot_default(host)
 
 
 static func _test_pt9_8_uniform_mounds(host) -> void:

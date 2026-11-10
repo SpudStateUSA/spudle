@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d2eak3ojfbvdt"
-path="res://.godot/imported/spudle-icon-1024.png-460dc97bc5602c87d4cc9e5828bded72.ctex"
+uid="uid://bsmb0uuk3fo3i"
+path="res://.godot/imported/spudle-icon-1024.png-c5623a0b91738ca8244edada74800247.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://icon/branding/spudle-icon-1024.png"
-dest_files=["res://.godot/imported/spudle-icon-1024.png-460dc97bc5602c87d4cc9e5828bded72.ctex"]
+source_file="res://assets/branding/spudle-icon-1024.png"
+dest_files=["res://.godot/imported/spudle-icon-1024.png-c5623a0b91738ca8244edada74800247.ctex"]
 
 [params]
 
