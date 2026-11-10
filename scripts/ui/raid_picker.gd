@@ -115,7 +115,7 @@ func _build() -> void:
 	var left_scroll := ScrollContainer.new()
 	left_scroll.name = "TownScroll"
 	left_scroll.custom_minimum_size = Vector2(280, 0)
-	left_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	left_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	columns.add_child(left_scroll)
 	_towns = VBoxContainer.new()
@@ -202,7 +202,7 @@ func _fit_card() -> void:
 		columns.position = Vector2(PAD, body_top)
 		columns.custom_minimum_size = Vector2(0, 0)
 		columns.size = Vector2(card_size.x - PAD * 2.0, maxf(80.0, body_h))
-		columns.clip_contents = true
+		columns.clip_contents = false
 	var footer := _card.find_child("RaidFooter", true, false) as Control
 	if footer != null:
 		footer.position = Vector2(PAD, card_size.y - PAD - FOOTER_H)
@@ -285,7 +285,7 @@ func _fill() -> void:
 	var unit_scroll := ScrollContainer.new()
 	unit_scroll.name = "UnitScroll"
 	unit_scroll.custom_minimum_size = Vector2(0, 48 * 5)
-	unit_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	unit_scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	unit_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_squad_box.add_child(unit_scroll)
 	var units := VBoxContainer.new()
@@ -302,6 +302,39 @@ func _fill() -> void:
 	var open_town := Raid.town_unlocked(catalog, state, town)
 	_march.disabled = _squad_total() < 1 or not open_town
 	_hint.visible = _squad_total() < 1
+	layout_lists()
+
+
+func layout_lists() -> void:
+	var town_scroll := find_child("TownScroll", true, false) as ScrollContainer
+	_snap_scroll(_towns, town_scroll, 8.0)
+	var unit_scroll := find_child("UnitScroll", true, false) as ScrollContainer
+	var units: Container = null
+	if unit_scroll != null and unit_scroll.get_child_count() > 0:
+		units = unit_scroll.get_child(0) as Container
+	_snap_scroll(units, unit_scroll, 0.0)
+
+
+func _snap_scroll(box: Container, scroll: ScrollContainer, gap: float) -> void:
+	if box == null or scroll == null:
+		return
+	var heights := PackedFloat32Array()
+	for child in box.get_children():
+		var row := child as Control
+		if row == null:
+			continue
+		heights.append(maxf(row.custom_minimum_size.y, row.get_combined_minimum_size().y))
+	var avail := scroll.size.y
+	if avail < 48.0:
+		avail = scroll.custom_minimum_size.y
+	if avail < 48.0:
+		avail = 240.0
+	var span := ShellLayout.snapped_row_span(heights, gap, avail)
+	if span < 1.0:
+		return
+	scroll.custom_minimum_size.y = span
+	scroll.size.y = span
+	scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 
 
 func _add_town(town: Dictionary) -> void:
@@ -325,8 +358,8 @@ func _add_town(town: Dictionary) -> void:
 	var lock := Label.new()
 	lock.name = "Lock_" + id
 	lock.text = Regions.lock_text(catalog, state, town)
-	lock.autowrap_mode = TextServer.AUTOWRAP_OFF
-	lock.clip_text = true
+	lock.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lock.clip_text = false
 	ShellTheme.style_body(lock, 18, true, Color("b3a18c"))
 	_towns.add_child(lock)
 
@@ -334,13 +367,17 @@ func _add_town(town: Dictionary) -> void:
 func _unit_row(row: Dictionary, id: String, have: int, cap: int) -> HBoxContainer:
 	var line := HBoxContainer.new()
 	line.custom_minimum_size = Vector2(0, 48)
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.clip_contents = false
 	line.add_theme_constant_override("separation", 8)
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	var name_label := Label.new()
 	name_label.text = str(row.get("name", id))
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	ShellTheme.style_body(name_label, 22, true, Color("f8efda"))
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_label.clip_text = false
+	ShellTheme.style_body(name_label, ShellTheme.BODY_LG, true, Color("f8efda"))
 	line.add_child(name_label)
 	var minus := Button.new()
 	minus.name = "SquadMinus_" + id

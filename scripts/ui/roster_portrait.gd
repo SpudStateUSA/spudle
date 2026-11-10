@@ -30,6 +30,40 @@ static func resolve(catalog: Catalog, crop_id: String) -> Dictionary:
 	}
 
 
+const FILL_OF_FRAME := 0.70
+
+
+static func content_fraction(tex: Texture2D) -> float:
+	if tex == null:
+		return 0.0
+	var image := tex.get_image()
+	if image == null:
+		return 0.0
+	var min_x := image.get_width()
+	var min_y := image.get_height()
+	var max_x := -1
+	var max_y := -1
+	for y in image.get_height():
+		for x in image.get_width():
+			if image.get_pixel(x, y).a < 0.15:
+				continue
+			min_x = mini(min_x, x)
+			min_y = mini(min_y, y)
+			max_x = maxi(max_x, x)
+			max_y = maxi(max_y, y)
+	if max_x < min_x or max_y < min_y:
+		return 0.0
+	var span := float(maxi(max_x - min_x + 1, max_y - min_y + 1))
+	return span / float(maxi(image.get_width(), image.get_height()))
+
+
+static func fill_scale(tex: Texture2D) -> float:
+	var fraction := content_fraction(tex)
+	if fraction <= 0.05:
+		return 1.0
+	return clampf(FILL_OF_FRAME / fraction, 1.0, 2.4)
+
+
 static func texture(catalog: Catalog, crop_id: String) -> Texture2D:
 	var row := resolve(catalog, crop_id)
 	var path := str(row.portrait_path)

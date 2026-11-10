@@ -126,6 +126,32 @@ static func center_on(card: Control, width: float) -> void:
 	card.grow_vertical = Control.GROW_DIRECTION_BOTH
 
 
+static func snapped_row_span(heights: PackedFloat32Array, gap: float, avail: float) -> float:
+	var cursor := 0.0
+	var used := 0.0
+	var n := 0
+	for h in heights:
+		if h < 1.0:
+			continue
+		var gap_n := gap if n > 0 else 0.0
+		if n > 0 and cursor + gap_n + h > avail + 0.5:
+			break
+		cursor += gap_n + h
+		used = cursor
+		n += 1
+	if n == 0:
+		return minf(avail, 0.0)
+	return used
+
+
+static func row_is_whole(top: float, height: float, view_h: float) -> bool:
+	if height < 1.0:
+		return false
+	if top >= view_h - 0.5:
+		return true
+	return top + height <= view_h + 0.5
+
+
 static func big_card(font_px: int) -> Vector2:
 	var x := clampf(float(font_px) * 26.0, 920.0, 1280.0)
 	var y := clampf(float(font_px) * 18.0, 640.0, 900.0)
