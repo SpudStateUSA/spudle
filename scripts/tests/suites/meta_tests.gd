@@ -465,6 +465,16 @@ static func _test_critic_ui(host) -> void:
 	host.expect(name_label.visible, "crop name shows on hover")
 	plot.mouse_exited.emit()
 	host.expect(not name_label.visible, "crop name hides after hover")
+	plot.mouse_entered.emit()
+	plot._pointer_over = true
+	plot.notification(Control.NOTIFICATION_FOCUS_ENTER)
+	plot.grab_focus()
+	plot.button_down.emit()
+	plot.button_up.emit()
+	plot._pointer_over = false
+	plot.mouse_exited.emit()
+	host.expect(not name_label.visible, "crop name hides after click when pointer leaves")
+	plot.notification(Control.NOTIFICATION_FOCUS_EXIT)
 	plot.notification(Control.NOTIFICATION_FOCUS_ENTER)
 	host.expect(name_label.visible, "crop name shows on keyboard focus")
 	plot.notification(Control.NOTIFICATION_FOCUS_EXIT)
