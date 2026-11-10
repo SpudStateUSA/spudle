@@ -918,7 +918,7 @@ func _assert_kit_buttons() -> void:
 		if label == null:
 			continue
 		var line_font: Font = label.get_theme_font("font")
-		expect(label.get_theme_font_size("font_size") == 16, label.name + " is Nunito 16")
+		expect(label.get_theme_font_size("font_size") == ShellTheme.BODY_SM, label.name + " is Nunito 18")
 		expect(label.get_theme_color("font_color").is_equal_approx(Color("b3a18c")), label.name + " is #b3a18c")
 		expect(_theme_font_path(line_font).ends_with("Nunito-Variable.ttf"), label.name + " theme font is Nunito")
 		expect(_nunito_weight(line_font) == 400, label.name + " is Nunito regular")
@@ -999,7 +999,7 @@ func _assert_lab_fade(main: Node) -> void:
 	expect(is_equal_approx(fade.size.y, 24.0), "lab list fades across the bottom 24px")
 	expect(is_equal_approx(fade.position.y, host.size.y - 24.0), "lab fade sits on the bottom of the list")
 	expect(is_equal_approx(fade.size.x, host.size.x), "lab fade spans the list width")
-	expect(is_equal_approx(scroll.size.x, host.size.x) and is_equal_approx(scroll.size.y, host.size.y), "lab scroll fills the list")
+	expect(is_equal_approx(scroll.size.x, host.size.x) and scroll.size.y <= host.size.y + 0.5 and scroll.size.y >= 48.0, "lab scroll snaps inside the list")
 
 
 func _assert_farm_plate_resource() -> void:
@@ -1152,9 +1152,13 @@ func _assert_pt8_hover_seams() -> void:
 			if box == null:
 				continue
 			expect(
-				box.border_width_top == 0 and box.border_width_bottom == 0 and box.border_width_left == 0 and box.border_width_right == 0,
-				"pt8 nav %s %s has no outline seam" % [name, state_name]
+				box.border_width_top == 2 and box.border_width_bottom == 2 and box.border_width_left == 2 and box.border_width_right == 2,
+				"pt8 nav %s %s keeps the 2px border" % [name, state_name]
 			)
+			var border_ok := box.border_color.is_equal_approx(Color("150801"))
+			if state_name == "focus":
+				border_ok = border_ok or box.border_color.is_equal_approx(Color("ffe14d"))
+			expect(border_ok, "pt8 nav %s %s uses the ink border" % [name, state_name])
 	var shop_btn := Button.new()
 	ShellTheme.paint(shop_btn, "secondary", "Test buy")
 	var shop_hover := shop_btn.get_theme_stylebox("hover") as StyleBoxFlat
@@ -1177,6 +1181,22 @@ func _assert_tutorial_scrim_seam() -> void:
 	target.position = Vector2(520, 820)
 	root.add_child(target)
 	var step := Tutorial.STEPS[3]
+	overlay.follow(step, 4, 7, false, target)
+	var wallet := Control.new()
+	wallet.name = "ResourcePill"
+	wallet.custom_minimum_size = Vector2(300, 56)
+	wallet.size = Vector2(300, 56)
+	wallet.position = Vector2(40, 24)
+	root.add_child(wallet)
+	var wallet_step: Dictionary = Tutorial.STEPS[1]
+	overlay.follow(wallet_step, 2, Tutorial.STEPS.size(), true, wallet)
+	var coach_next := overlay.find_child("TutorialNext", true, false) as Button
+	var coach_skip := overlay.find_child("CoachSkip", true, false) as Button
+	var coach_arrow := overlay.find_child("TutorialArrow", true, false) as CanvasItem
+	expect(coach_next != null and coach_next.visible and coach_next.text == "Next", "J3 step 2 shows Next on the live tree")
+	expect(coach_skip != null and coach_skip.visible, "J3 step 2 shows Skip on the live tree")
+	expect(wallet.is_visible_in_tree() and coach_arrow != null and coach_arrow.visible, "J3 step 2 keeps the arrow on the wallet")
+	wallet.queue_free()
 	overlay.follow(step, 4, 7, false, target)
 	var hole := target.get_global_rect().grow(8.0)
 	var local_hole := overlay.get_global_transform().affine_inverse() * hole.position
@@ -1557,8 +1577,8 @@ func _assert_tutorial_next() -> void:
 			expect(next != null and card != null, step_id + " has a Next button on the card")
 			if next == null or card == null:
 				continue
-			expect(next.text == "Next", step_id + " labels the button Next")
-			expect(next.visible == ack, step_id + " shows Next only on an acknowledge step")
+			expect(next.text == "Next" or next.text == "Done", step_id + " labels the button Next or Done")
+			expect(next.visible, step_id + " shows Next or Done")
 			expect(card.z_index > 0, step_id + " keeps the card above the dim")
 			if not ack:
 				continue
@@ -1805,11 +1825,11 @@ func _assert_round5(host: Node) -> void:
 		if view != null:
 			view.refresh()
 	for tab in [collection, lab, rebirth]:
-		expect(tab.custom_minimum_size.y <= 40.5 and tab.custom_minimum_size.x >= 96.0, tab.name + " is the nav tier")
+		expect(tab.custom_minimum_size.y > 40.0 and tab.custom_minimum_size.x > 120.0, tab.name + " is the nav tier")
 		expect(tab.get_theme_font_size("font_size") == 18, tab.name + " label is 18px")
 		var tab_box: StyleBox = tab.get_theme_stylebox("normal")
 		expect(tab_box.content_margin_left >= 16.0 and tab_box.content_margin_right >= 16.0, tab.name + " side padding is the nav pad")
-	var nav_fill := Color("6b4424")
+	var nav_fill := ShellTheme.NAV_FILL
 	for tab in [collection]:
 		var fill := (tab.get_theme_stylebox("normal") as StyleBoxFlat).bg_color
 		expect(fill.is_equal_approx(nav_fill), tab.name + " uses the enabled nav fill")
@@ -1821,7 +1841,7 @@ func _assert_round5(host: Node) -> void:
 		view.set_nav_selected("")
 	expect(rebirth.disabled, "rebirth is disabled until this life can bank an eye")
 	var muted := rebirth.get_theme_stylebox("disabled") as StyleBoxFlat
-	expect(muted != null and muted.bg_color.is_equal_approx(Color("3a2a1c")), "muted nav fill is the dark brown")
+	expect(muted != null and muted.bg_color.is_equal_approx(ShellTheme.NAV_LOCKED), "muted nav fill clears the plate")
 	expect(not muted.bg_color.is_equal_approx(nav_fill), "muted nav is quieter than the enabled fill")
 	expect(rebirth.tooltip_text.contains("brains"), "the muted rebirth tooltip is the lock reason")
 	var picker := RaidPicker.new()

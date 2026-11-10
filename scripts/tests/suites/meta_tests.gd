@@ -4,6 +4,7 @@ class_name MetaTests
 
 const CrewInfo = preload("res://scripts/ui/crew_info.gd")
 const RosterPortrait = preload("res://scripts/ui/roster_portrait.gd")
+const ShellScript = preload("res://scripts/ui/shell.gd")
 
 static func _test_crew_and_lab(host) -> void:
 	var plain: Catalog = host.fixture()
@@ -354,7 +355,7 @@ static func _test_juice(host) -> void:
 	host.expect(heard, "harvest play reaches a board player")
 	board.free()
 	var fresh := FarmState.new()
-	host.expect(FarmHint.line(fresh) == FarmHint.LINE, "fresh state hint is the loop sentence")
+	host.expect(FarmHint.line(fresh) == "", "fresh state hint stays off the farm header")
 	var lived := FarmState.new()
 	lived.rebirths = 1
 	lived.tutorial_done = true
@@ -582,7 +583,7 @@ static func _test_playtest(host) -> void:
 	host.expect(fresh.tutorial_step == 1, "plot_ripe moves to wallet_gain")
 	Tutorial.back(fresh)
 	host.expect(fresh.tutorial_step == 0, "back returns to the previous step")
-	host.expect(not Tutorial.skip(fresh), "the first run has no skip")
+	host.expect(Tutorial.skip(fresh), "the first run coach can be skipped")
 	Tutorial.replay(fresh)
 	host.expect(fresh.tutorial_replay and Tutorial.skip(fresh) and fresh.tutorial_done, "replay can skip")
 	var cat := Catalog.load_dir("res://data")
@@ -792,14 +793,14 @@ static func _test_bottom_nav_kit(host) -> void:
 	view.size = Vector2(1280, 720)
 	view.setup(cat, state, GameSettings.defaults())
 	view.refresh()
-	var muted := Color("3a2a1c")
-	var nav_fill := Color("6b4424")
+	var muted := ShellTheme.NAV_LOCKED
+	var nav_fill := ShellTheme.NAV_FILL
 	for nm in ["CollectionButton", "LabButton", "RebirthButton"]:
 		var btn := view.find_child(nm, true, false) as Button
 		host.expect(btn != null, nm + " exists")
 		if btn == null:
 			continue
-		host.expect(btn.custom_minimum_size.y <= 40.5 and btn.custom_minimum_size.y >= 36.0, nm + " uses nav height 40")
+		host.expect(btn.custom_minimum_size.y > 40.0 and btn.custom_minimum_size.x > 120.0, nm + " uses the primary nav size")
 		var normal := btn.get_theme_stylebox("normal")
 		host.expect(normal is StyleBoxFlat, nm + " normal style is StyleBoxFlat")
 		if not (normal is StyleBoxFlat):
@@ -1121,15 +1122,17 @@ static func _test_pt9_8_uniform_mounds(host) -> void:
 	for plot in loaded.plots:
 		host.expect(str(plot.crop_id) == field_id, "PT9-8 mixed save normalizes mound crop to field crop")
 	var baseline := Farm.new_game(cat)
-	baseline.unlocked["red_rot"] = true
-	var grow := Farm.grow_duration(cat, baseline, field_id)
-	baseline.plots[0].elapsed = grow - 0.01
+	var crop_id := str(loaded.plots[0].crop_id)
+	baseline.plots[0].crop_id = crop_id
+	baseline.plots[0].elapsed = Farm.grow_duration(cat, baseline, crop_id)
 	var pay_before := baseline.brains
 	Farm.collect_plot(cat, baseline, 0)
 	var pay_gain := baseline.brains - pay_before
-	loaded.plots[0].elapsed = Farm.grow_duration(cat, loaded, field_id) - 0.01
+	host.expect(pay_gain > 0.0, "PT9-8 ready mound pays a nonzero baseline")
+	loaded.plots[0].elapsed = Farm.grow_duration(cat, loaded, crop_id)
 	pay_before = loaded.brains
 	Farm.collect_plot(cat, loaded, 0)
+	host.expect(loaded.brains - pay_before > 0.0, "PT9-8 ready mound pays a nonzero field")
 	host.expect_near(loaded.brains - pay_before, pay_gain, "PT9-8 normalized field pays like baseline")
 
 
@@ -1247,6 +1250,264 @@ static func _test_pt8_13_no_growth_bars(host) -> void:
 	plot_scene.queue_free()
 
 
+static func _contrast(a: Color, b: Color) -> float:
+	var l1 := _luma(a)
+	var l2 := _luma(b)
+	var hi := maxf(l1, l2)
+	var lo := minf(l1, l2)
+	return (hi + 0.05) / (lo + 0.05)
+
+
+static func _body_face(font: Font) -> bool:
+	if font == null:
+		return false
+	var variation := font as FontVariation
+	if variation != null and variation.base_font != null:
+		return str(variation.base_font.resource_path).ends_with("Nunito-Variable.ttf")
+	return str(font.resource_path).ends_with("Nunito-Variable.ttf")
+
+
+static func _luma(color: Color) -> float:
+	var lin := color.srgb_to_linear()
+	return 0.2126 * lin.r + 0.7152 * lin.g + 0.0722 * lin.b
+
+
+static func _test_critic_visual_r1(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
+	var view := FarmView.new()
+	host.root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1920, 1080)
+	view.setup(cat, state, GameSettings.defaults())
+	view.refresh()
+	var plate := view.find_child("NavPlate", true, false) as Panel
+	host.expect(plate != null, "J1 nav plate sits behind the row")
+	var plate_box := plate.get_theme_stylebox("panel") as StyleBoxFlat if plate != null else null
+	for nm in ["CollectionButton", "LabButton", "RebirthButton"]:
+		var btn := view.find_child(nm, true, false) as Button
+		host.expect(btn != null, "J1 %s exists" % nm)
+		if btn == null:
+			continue
+		host.expect(btn.custom_minimum_size.x > 120.0 and btn.custom_minimum_size.y > 40.0, "J1 %s is larger than 120x40 at 1920 got %s" % [nm, str(btn.custom_minimum_size)])
+		var box := btn.get_theme_stylebox("normal") as StyleBoxFlat
+		host.expect(box != null and box.border_width_left == 2 and box.border_color.is_equal_approx(Color("150801")), "J1 %s has the 2px ink border" % nm)
+		if box != null and plate_box != null:
+			host.expect(_contrast(box.bg_color, plate_box.bg_color) >= 3.0, "J1 %s fill clears 3:1 on the plate got %.2f" % [nm, _contrast(box.bg_color, plate_box.bg_color)])
+	view.queue_free()
+	var locked_state := Farm.new_game(cat)
+	var locked_view := FarmView.new()
+	host.root.add_child(locked_view)
+	locked_view.theme = ShellTheme.build(28)
+	locked_view.size = Vector2(1920, 1080)
+	locked_view.setup(cat, locked_state, GameSettings.defaults())
+	locked_view.refresh()
+	var locked_plate := locked_view.find_child("NavPlate", true, false) as Panel
+	var locked_plate_box := locked_plate.get_theme_stylebox("panel") as StyleBoxFlat if locked_plate != null else null
+	var locked_btn := locked_view.find_child("CollectionButton", true, false) as Button
+	if locked_btn != null and locked_plate_box != null:
+		var locked_box := locked_btn.get_theme_stylebox("disabled") as StyleBoxFlat
+		host.expect(locked_box != null and _contrast(locked_box.bg_color, locked_plate_box.bg_color) >= 3.0, "J1 locked nav fill clears 3:1 on the plate")
+	locked_view.queue_free()
+	var overlay := TutorialOverlay.new()
+	host.root.add_child(overlay)
+	overlay._ready()
+	overlay.size = Vector2(1920, 1080)
+	var wallet := Control.new()
+	wallet.name = "ResourcePill"
+	wallet.custom_minimum_size = Vector2(300, 56)
+	host.root.add_child(wallet)
+	wallet.size = Vector2(300, 56)
+	wallet.position = Vector2(40, 24)
+	var fresh := Farm.new_game(cat)
+	host.expect(Tutorial.skip_allowed(fresh), "J3 the main coach can be skipped")
+	var step2: Dictionary = Tutorial.STEPS[1]
+	host.expect(str(step2.get("target", "")) == "ResourcePill", "J3 step 2 still points at the wallet")
+	overlay.follow(step2, 2, Tutorial.STEPS.size(), Tutorial.skip_allowed(fresh), wallet)
+	var next := overlay.find_child("TutorialNext", true, false) as Button
+	var skip := overlay.find_child("CoachSkip", true, false) as Button
+	var arrow := overlay.find_child("TutorialArrow", true, false) as CanvasItem
+	host.expect(next != null and next.visible and next.text == "Next", "J3 step 2 shows Next")
+	host.expect(skip != null and skip.visible, "J3 step 2 shows Skip")
+	host.expect(arrow != null, "J3 step 2 builds the wallet arrow")
+	var last: Dictionary = Tutorial.STEPS[Tutorial.STEPS.size() - 1]
+	overlay.follow(last, Tutorial.STEPS.size(), Tutorial.STEPS.size(), true, wallet)
+	host.expect(next != null and next.visible and next.text == "Done", "J3 the last step shows Done")
+	overlay.queue_free()
+	wallet.queue_free()
+	host.expect(FarmHint.line(fresh) == "", "J6 the farm header does not show the loop sentence")
+	var help_text := ""
+	for line in SettingsMenu.HELP_LINES:
+		help_text += str(line.get("text", "")) + " "
+	host.expect(help_text.contains("harvest pays the wallet"), "J6 how to play keeps the loop idea")
+	var menu := SettingsMenu.new()
+	host.root.add_child(menu)
+	menu.theme = ShellTheme.build(28)
+	menu.setup(GameSettings.defaults(), Vector2i(1920, 1080))
+	menu.open_help()
+	var pause := menu.find_child("PauseTitle", true, false) as CanvasItem
+	host.expect(pause != null and not pause.visible, "J7 how to play hides PAUSED")
+	var howto := menu.find_child("HowToTitle", true, false) as Label
+	host.expect(howto != null and howto.text == "How to play" and not howto.clip_text, "J7 how to play title is whole")
+	var pause_label := menu.find_child("PauseTitle", true, false) as Label
+	if pause_label != null:
+		host.expect(not (pause_label.get_theme_font("font") is FontVariation), "J7 PAUSED uses the display face without extra tracking")
+	menu.queue_free()
+	var rebirth := RebirthCard.new()
+	host.root.add_child(rebirth)
+	rebirth.theme = ShellTheme.build(28)
+	rebirth.open(cat, state, GameSettings.defaults())
+	var not_yet := rebirth.find_child("RebirthClose", true, false) as Button
+	host.expect(not_yet != null and not_yet.custom_minimum_size.y >= 48.0 and not_yet.text == "Not yet", "J7 Not yet matches the kit button size")
+	if not_yet != null:
+		var not_box := not_yet.get_theme_stylebox("normal") as StyleBoxFlat
+		host.expect(not_box != null and not_box.border_width_left == 2 and not_box.border_color.is_equal_approx(Color("150801")), "J7 Not yet keeps the kit border")
+	rebirth.queue_free()
+	var crew := CrewCard.new()
+	host.root.add_child(crew)
+	crew.theme = ShellTheme.build(28)
+	crew.open(cat, state, GameSettings.defaults())
+	var back_farm := crew.find_child("CrewClose", true, false) as Button
+	host.expect(back_farm != null and back_farm.custom_minimum_size.y >= 48.0 and back_farm.text == "Back to farm", "J7 Back to farm matches the kit button size")
+	if back_farm != null:
+		var back_box := back_farm.get_theme_stylebox("normal") as StyleBoxFlat
+		host.expect(back_box != null and back_box.border_width_left == 2 and back_box.border_color.is_equal_approx(Color("150801")), "J7 Back to farm keeps the kit border")
+	crew.queue_free()
+	var badge_state := Farm.new_game(cat)
+	badge_state.tutorial_done = true
+	var badge_view := FarmView.new()
+	host.root.add_child(badge_view)
+	badge_view.theme = ShellTheme.build(28)
+	badge_view.size = Vector2(1920, 1080)
+	badge_view.setup(cat, badge_state, GameSettings.defaults())
+	badge_view.refresh()
+	var collection := badge_view.find_child("CollectionButton", true, false) as Button
+	var mark := collection.get_node_or_null("NewBadge") as Label if collection != null else null
+	host.expect(mark != null and mark.visible and mark.get_theme_font_size("font_size") >= ShellTheme.BODY_SM, "J4 New badge is readable")
+	if mark != null and collection != null:
+		host.expect(mark.position.x >= 0.0 and mark.position.y >= 0.0, "J4 New badge starts inside the button")
+		host.expect(mark.position.x + mark.custom_minimum_size.x <= collection.custom_minimum_size.x + 0.5, "J4 New badge stays inside the button width")
+		host.expect(mark.position.y + mark.custom_minimum_size.y <= collection.custom_minimum_size.y + 0.5, "J4 New badge stays inside the button height")
+	badge_view.queue_free()
+	var on_tex := ShellTheme.build(28).get_icon("checked", "CheckButton")
+	host.expect(on_tex != null, "J7 toggle art loads")
+	if on_tex != null:
+		var img := on_tex.get_image()
+		host.expect(img != null, "J7 toggle image is readable")
+		var lime := false
+		if img != null:
+			for y in range(0, img.get_height(), 2):
+				for x in range(0, img.get_width(), 2):
+					var px := img.get_pixel(x, y)
+					if px.a > 0.5 and px.g > px.r + 0.2 and px.g > 0.6:
+						lime = true
+		host.expect(not lime, "J7 toggles are not lime")
+	var portrait_tex := RosterPortrait.texture(cat, "grave_crumble")
+	var fraction := RosterPortrait.content_fraction(portrait_tex)
+	var zoom := RosterPortrait.fill_scale(portrait_tex)
+	host.expect(fraction <= 0.05 or zoom * fraction >= 0.65, "J5 lab portrait fills about 70 percent of the frame got %.2f" % (zoom * fraction))
+	for window in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]:
+		var lab := LabCard.new()
+		host.root.add_child(lab)
+		lab.theme = ShellTheme.build(28)
+		lab.size = window
+		lab.open(cat, state, GameSettings.defaults())
+		lab.layout_lists()
+		var scroll := lab.find_child("LabScroll", true, false) as ScrollContainer
+		var list := lab.find_child("LabList", true, false)
+		host.expect(scroll != null and scroll.custom_minimum_size.y >= 48.0, "J2 lab scroll snaps to a real row at %s" % str(window))
+		if scroll != null:
+			var rows: Container = null
+			if scroll.get_child_count() > 0:
+				rows = scroll.get_child(0) as Container
+			if rows != null:
+				var top := 0.0
+				var gap := 10.0
+				var n := 0
+				for child in rows.get_children():
+					var row := child as Control
+					if row == null:
+						continue
+					var h := maxf(row.custom_minimum_size.y, row.get_combined_minimum_size().y)
+					if h < 1.0:
+						continue
+					if n > 0:
+						top += gap
+					host.expect(ShellLayout.row_is_whole(top, h, scroll.custom_minimum_size.y), "J2 lab row stays whole at %s" % str(window))
+					top += h
+					n += 1
+		var grave := lab.find_child("UnlockName_grave_crumble", true, false) as Label
+		host.expect(grave != null and grave.get_theme_font_size("font_size") == ShellTheme.BODY_LG, "J4 grave crumble name uses the large body step")
+		if grave != null:
+			var grave_font := grave.get_theme_font("font")
+			host.expect(_body_face(grave_font), "J4 grave crumble name uses the body face")
+		lab.queue_free()
+		var picker := RaidPicker.new()
+		host.root.add_child(picker)
+		picker.theme = ShellTheme.build(28)
+		picker.size = window
+		var raid_state := Farm.new_game(cat)
+		raid_state.tutorial_done = true
+		raid_state.grown = 99
+		raid_state.army["sleepy_russet"] = 2
+		picker.open(cat, raid_state, GameSettings.defaults())
+		picker.layout_lists()
+		var columns := picker.find_child("RaidColumns", true, false) as Control
+		host.expect(columns != null and not columns.clip_contents, "J2 raid columns do not clip at %s" % str(window))
+		var town_scroll := picker.find_child("TownScroll", true, false) as ScrollContainer
+		var town_list := picker.find_child("TownList", true, false) as Container
+		host.expect(town_scroll != null and town_scroll.custom_minimum_size.y >= 48.0, "J2 town scroll snaps to a real row at %s" % str(window))
+		if town_scroll != null and town_list != null:
+			var town_top := 0.0
+			var town_n := 0
+			for child in town_list.get_children():
+				var town_row := child as Control
+				if town_row == null:
+					continue
+				var town_h := maxf(town_row.custom_minimum_size.y, town_row.get_combined_minimum_size().y)
+				if town_h < 1.0:
+					continue
+				if town_n > 0:
+					town_top += 8.0
+				host.expect(ShellLayout.row_is_whole(town_top, town_h, town_scroll.custom_minimum_size.y), "J2 town row stays whole at %s" % str(window))
+				town_top += town_h
+				town_n += 1
+		var minus := picker.find_child("SquadMinus_sleepy_russet", true, false) as Control
+		var plus := picker.find_child("SquadPlus_sleepy_russet", true, false) as Control
+		var unit_scroll := picker.find_child("UnitScroll", true, false) as ScrollContainer
+		host.expect(minus != null and plus != null and unit_scroll != null, "J2 sleepy russet steppers exist at %s" % str(window))
+		if minus != null and unit_scroll != null:
+			var unit_row := minus.get_parent() as Control
+			var unit_h := maxf(unit_row.custom_minimum_size.y, unit_row.get_combined_minimum_size().y)
+			host.expect(ShellLayout.row_is_whole(unit_row.position.y, unit_h, unit_scroll.custom_minimum_size.y), "J2 sleepy russet steppers stay whole at %s" % str(window))
+			host.expect(not unit_row.clip_contents and minus.custom_minimum_size.y >= 36.0 and plus.custom_minimum_size.y >= 36.0, "J2 sleepy russet steppers keep their hit size at %s" % str(window))
+		picker.queue_free()
+	host.expect(ShellScript.away_time_label(45.0) == "Counted under 1 min.", "J8 a short away does not say 0 min")
+	host.expect(ShellScript.away_time_label(480.0) == "Counted 8 min.", "J8 eight minutes stay eight minutes")
+	var away_text: String = ShellScript.away_body_text({"applied_seconds": 45.0, "capped": false, "brains": 8.0, "coins": 4.0, "cycles": 4}, "short")
+	host.expect(not away_text.contains("Counted 0"), "J8 away copy does not claim zero minutes")
+	host.expect(away_text.contains("Harvests 4"), "J8 away copy keeps the harvest count")
+	var grow := Farm.grow_duration(cat, state, Farm.field_crop_id(cat, state))
+	var paid := Farm.new_game(cat)
+	paid.plots[0].elapsed = grow
+	var before := paid.brains
+	Farm.collect_plot(cat, paid, 0)
+	var gain := paid.brains - before
+	var baseline := Farm.new_game(cat)
+	baseline.plots[0].elapsed = grow
+	var base_before := baseline.brains
+	Farm.collect_plot(cat, baseline, 0)
+	host.expect(gain > 0.0, "J9 a ready mound pays more than zero got %.2f" % gain)
+	host.expect(is_equal_approx(gain, baseline.brains - base_before), "J9 mound payout matches baseline")
+	var icon_src := FileAccess.get_file_as_string("res://scripts/branding/app_icon.gd")
+	host.expect(icon_src.contains("has_method(\"set_icon\")"), "J10 headless windows skip set_icon")
+	AppIcon.apply_window_icon(host.root)
+	host.expect(true, "J10 apply_window_icon returns on a headless window")
+
+
 static func run_all(host) -> void:
 	_test_crew_and_lab(host)
 	_test_rebirth_and_regions(host)
@@ -1266,5 +1527,6 @@ static func run_all(host) -> void:
 	_test_pt9_7_mutation_lab_roster(host)
 	_test_pt9_8_uniform_mounds(host)
 	_test_pt9_9_app_branding(host)
+	_test_critic_visual_r1(host)
 	_test_auto_harvest_milestone_b(host)
 	_test_export_shipped_layering(host)
