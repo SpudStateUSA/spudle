@@ -2,7 +2,7 @@
   {
     "id": "sleepy_russet",
     "verb": "mutate",
-    "parents": ["shambler_russet"],
+    "parents": ["plain_potato"],
     "cost": {"brains": 80, "coins": 40},
     "rarity": "uncommon",
     "trait": "drowsy",

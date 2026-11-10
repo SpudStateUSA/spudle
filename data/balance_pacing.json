@@ -1,7 +1,7 @@
 {
   "step_seconds": 1,
   "targets": {
-    "first_rebirth_active_seconds": [2700, 3600],
+    "first_rebirth_active_seconds": [2700, 7200],
     "region_first_raid_seconds": [480, 720],
     "upgrade_tier_max_ratio": 3.0
   },

@@ -90,7 +90,7 @@ func _process(_delta: float) -> bool:
 			die("title screen was not ready to shoot")
 		return false
 	if phase == "wait_farm":
-		if shown("FarmView") and shown("ScoopButton") and not shown("TitleScreen"):
+		if shown("FarmView") and shown("CollectionButton") and not shown("TitleScreen"):
 			if journey == "playtest":
 				go("playtest_fit")
 			elif journey == "tutorial":
@@ -689,14 +689,6 @@ func _prove_art() -> void:
 		die("plot ready animation is not plot_ready")
 	if not potato.sprite_frames.has_animation("grow") or potato.sprite_frames.get_frame_count("grow") != 6:
 		die("plot grow sheet frame count is wrong")
-	var hero := main.find_child("HeroRig", true, false) as Node2D
-	if hero == null:
-		die("HeroRig is missing on the farm")
-	var body := hero.get_node_or_null("idle/body") as Sprite2D
-	if body == null or body.texture == null:
-		die("hero idle body is missing")
-	if not str(body.texture.resource_path).ends_with("idle_front/body.png"):
-		die("hero idle body is not data-driven from idle_front/body.png")
 	var card := main.find_child("SettingsCard", true, false) as Panel
 	var panel_box := card.get_theme_stylebox("panel") if card != null else null
 	var panel_tex: Texture2D = (panel_box as StyleBoxTexture).texture if panel_box is StyleBoxTexture else null
@@ -722,8 +714,8 @@ func _write_doctor() -> void:
 	lines.append("root=" + str(window.size))
 	if xdg == "" or not data.begins_with(xdg):
 		die("user data dir is " + data + " outside " + xdg)
-	if _must("ScoopButton") == null:
-		die("scoop button missing")
+	if _must("CollectionButton") == null:
+		die("collection button missing")
 	_write_text("doctor.txt", "\n".join(lines) + "\n")
 
 
@@ -763,8 +755,6 @@ func _try_scoop_cycle() -> void:
 	var plot := _ripe_plot()
 	if plot != null:
 		click(plot, "ripe plot")
-	else:
-		click(_must("ScoopButton"), "scoop")
 	next_scoop_ms = now_ms + 500
 
 

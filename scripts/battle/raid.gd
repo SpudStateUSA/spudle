@@ -6,11 +6,6 @@ static func note_harvest(catalog: Catalog, state: FarmState, crop_id: String, co
 	if not _has_battle(catalog) or count <= 0:
 		return
 	state.grown += count
-	var room := Workers.stock_cap(catalog, state) - army_total(state)
-	var add := mini(count, maxi(0, room))
-	if add <= 0:
-		return
-	state.army[crop_id] = int(state.army.get(crop_id, 0)) + add
 
 
 static func tick_wait(state: FarmState, seconds: float) -> void:

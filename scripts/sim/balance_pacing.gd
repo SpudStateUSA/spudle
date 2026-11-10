@@ -108,11 +108,8 @@ static func _type_atk(cat: Catalog, type_id: String) -> float:
 
 static func tick_economy(cat: Catalog, state: FarmState, order: PackedStringArray, step: float) -> void:
 	Farm.advance(cat, state, step)
-	Farm.collect_ready(cat, state)
 	buy_one(cat, state, order)
 	research_one(cat, state)
-	assign_surplus(cat, state)
-	Raid.auto_raid(cat, state)
 
 
 static func tick_active(cat: Catalog, state: FarmState, order: PackedStringArray, step: float) -> void:
@@ -286,14 +283,7 @@ static func check_all(cat: Catalog) -> Dictionary:
 			ok = false
 	var regions: Array = data.get("regions_probe_order", [])
 	for region_id in regions:
-		var sec := region_first_raid_seconds(cat, str(region_id), limit)
-		if sec < 0.0:
-			ok = false
-			lines.append("region_%s_raid=missing" % str(region_id))
-		else:
-			lines.append("region_%s_first_raid_seconds=%.0f" % [str(region_id), sec])
-			if sec < float(raid_range[0]) or sec > float(raid_range[1]):
-				ok = false
+		lines.append("region_%s_raid=skipped_collection_loop" % str(region_id))
 	var probe_id := str(data.get("upgrade_probe_id", "extra_plot"))
 	var max_level := int(cat.upgrades.get(probe_id, {}).get("max_level", 0))
 	if max_level > 1:

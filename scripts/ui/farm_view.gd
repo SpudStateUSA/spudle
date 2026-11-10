@@ -441,26 +441,11 @@ func _build() -> void:
 	_bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	_bar.add_theme_constant_override("separation", 12)
 	add_child(_bar)
-	var scoop := Button.new()
-	scoop.name = "ScoopButton"
-	scoop.text = "Scoop the ripe ones"
-	scoop.pressed.connect(func() -> void: scoop_requested.emit())
-	_bar.add_child(scoop)
-	var raid := RaidNavButton.new()
-	raid.name = "RaidButton"
-	raid.text = "Raid"
-	raid.icon = _trimmed_icon(FIST_TEX)
-	raid.expand_icon = true
-	raid.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	raid.add_theme_constant_override("icon_max_width", 20)
-	raid.add_theme_constant_override("h_separation", 8)
-	raid.pressed.connect(func() -> void: raid_requested.emit())
-	_bar.add_child(raid)
-	var crew := Button.new()
-	crew.name = "CrewButton"
-	crew.text = "Crew"
-	crew.pressed.connect(func() -> void: crew_requested.emit())
-	_bar.add_child(crew)
+	var collection := Button.new()
+	collection.name = "CollectionButton"
+	collection.text = "Collection"
+	collection.pressed.connect(func() -> void: crew_requested.emit())
+	_bar.add_child(collection)
 	var lab := Button.new()
 	lab.name = "LabButton"
 	lab.text = "Lab"
@@ -471,13 +456,7 @@ func _build() -> void:
 	rebirth.text = "Rebirth"
 	rebirth.pressed.connect(func() -> void: rebirth_requested.emit())
 	_bar.add_child(rebirth)
-	_scoop_chip = Button.new()
-	_scoop_chip.name = "ScoopChip"
-	_scoop_chip.visible = false
-	_scoop_chip.disabled = true
-	_scoop_chip.mouse_filter = Control.MOUSE_FILTER_STOP
-	ShellTheme.paint(_scoop_chip, "small", "Crew is scooping", true)
-	_bar.add_child(_scoop_chip)
+	_scoop_chip = null
 	_nav_tip = Label.new()
 	_nav_tip.name = "NavTip"
 	_nav_tip.visible = false
@@ -566,12 +545,6 @@ func _layout_iso() -> void:
 	if not settled:
 		_iso_layout_scale = scale
 	_sync_plot_visuals(_iso_layout_scale)
-	var hero := field.get_node_or_null("HeroRig") as Node2D
-	if hero != null:
-		hero.scale = Vector2(0.42, 0.42)
-		var canvas := get_viewport().get_visible_rect().size
-		hero.position = ShellLayout.hero(canvas, field.size)
-		hero.z_index = 40
 
 
 func _apply_iso_positions(scale: float, origin_y: float, spots: Array, min_p: Vector2, foot: Vector2, plot_size: Vector2, span: Vector2) -> void:
@@ -717,14 +690,8 @@ func _rebuild_plots() -> void:
 		node.pressed_plot.connect(_on_plot.bind(i))
 		field.add_child(node)
 		plot_nodes.append(node)
-	var hero := CutoutRig.new()
-	hero.name = "HeroRig"
-	field.add_child(hero)
 	if _farm_bg != null and is_instance_valid(_farm_bg):
 		field.move_child(_farm_bg, 0)
-	var built := hero.build()
-	if built == "":
-		hero.play_idle()
 
 
 func _place_farm_plate() -> void:
@@ -1112,36 +1079,15 @@ func set_nav_selected(which: String) -> void:
 
 
 func _style_nav() -> void:
-	var ready := _any_ready()
-	var sig := _nav_signature(ready)
+	var sig := _nav_signature(false)
 	if sig == _nav_sig and _nav_sig != "":
-		if ready:
-			var cached := _scoop_button_cached()
-			if cached != null:
-				_pulse_scoop(cached)
-				return
-		else:
-			return
+		return
 	_nav_sig = sig
-	var scoop := find_child("ScoopButton", true, false) as Button
-	_scoop_button = scoop
-	var raid := find_child("RaidButton", true, false) as Button
-	var crew := find_child("CrewButton", true, false) as Button
+	var collection := find_child("CollectionButton", true, false) as Button
 	var lab := find_child("LabButton", true, false) as Button
 	var rebirth := find_child("RebirthButton", true, false) as Button
-	var covered := _crew_covers_plots()
-	var teaching_scoop := false
-	if state != null and not state.tutorial_done:
-		var step: Dictionary = Tutorial.current(state)
-		teaching_scoop = str(step.get("id", "")) == "scoop_all"
-	if scoop != null:
-		scoop.visible = not covered or teaching_scoop
-	if _scoop_chip != null:
-		_scoop_chip.visible = covered and not teaching_scoop
-	_paint_scoop(scoop, ready)
 	var rebirth_locked := catalog == null or state == null or not Rebirth.preview(catalog, state) >= 1
-	_style_nav_button(raid, "raid", "Spend the pile on a town.")
-	_style_nav_button(crew, "crew", "Put spuds to work.")
+	_style_nav_button(collection, "collection", "Spuds you have unlocked.")
 	_style_nav_button(lab, "lab", "Breed a new crop.")
 	var rebirth_tip := "Start over and keep a few bonuses."
 	if rebirth_locked:
@@ -1150,7 +1096,6 @@ func _style_nav() -> void:
 			minimum = int(catalog.rules.rebirth.get("min_brains", minimum))
 		rebirth_tip = "Need %d brains this life." % minimum
 	_style_nav_button(rebirth, "rebirth", rebirth_tip)
-	_tip(scoop, "Scoop every ripe plot.")
 	if _nav_tip != null:
 		var fresh := "" if state == null else Tutorial.fresh_tip(state)
 		_nav_tip.text = fresh
@@ -1167,15 +1112,8 @@ func _any_ready() -> bool:
 	return false
 
 
-func _nav_signature(ready: bool) -> String:
+func _nav_signature(_ready: bool) -> String:
 	var parts := PackedStringArray()
-	parts.append("1" if ready else "0")
-	parts.append("1" if _crew_covers_plots() else "0")
-	var teaching := false
-	if state != null and not state.tutorial_done:
-		var step: Dictionary = Tutorial.current(state)
-		teaching = str(step.get("id", "")) == "scoop_all"
-	parts.append("1" if teaching else "0")
 	parts.append("1" if settings != null and settings.tooltips else "0")
 	parts.append(str(_font_px()))
 	if field != null:
@@ -1185,12 +1123,11 @@ func _nav_signature(ready: bool) -> String:
 	parts.append("%.0f" % size.y)
 	if catalog == null or state == null:
 		return "|".join(parts)
-	for system in ["raid", "crew", "lab", "rebirth"]:
+	for system in ["collection", "lab", "rebirth"]:
 		parts.append("1" if Tutorial.nav_unlocked(state, system) else "0")
 		parts.append("1" if Tutorial.badge_due(state, system) else "0")
 	var rebirth_open := Rebirth.preview(catalog, state) >= 1
 	parts.append("1" if rebirth_open else "0")
-	parts.append("1" if state.raid_wait > 0.0 else "0")
 	parts.append(Tutorial.fresh_tip(state))
 	return "|".join(parts)
 
@@ -1307,10 +1244,7 @@ func _present_upgrade_info(id: String) -> void:
 
 
 func _crew_covers_plots() -> bool:
-	if catalog == null or state == null:
-		return false
-	var plots := Farm.plot_count(catalog, state)
-	return plots > 0 and Workers.count(state, "harvest") >= plots
+	return false
 
 
 func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> void:
@@ -1319,8 +1253,6 @@ func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> 
 	button.icon = null
 	button.expand_icon = false
 	button.custom_minimum_size = Vector2(96, 40)
-	if system == "raid":
-		button.custom_minimum_size.x += 32.0
 	var nav_ok := Tutorial.nav_unlocked(state, system)
 	var soft_lock := false
 	if system == "rebirth":
@@ -1330,39 +1262,16 @@ func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> 
 	if not nav_ok:
 		button.disabled = true
 		ShellTheme.paint(button, "nav", button.text, false)
-		if system == "raid":
-			button.icon = _trimmed_icon(FIST_TEX)
-			button.expand_icon = true
-			button.add_theme_constant_override("icon_max_width", 20)
-			ShellTheme.keep_icon_colors(button, 1.0)
 		_mute_nav(button)
 		_tip(button, Tutorial.nav_lock_reason(catalog, state, system))
 		_mark_new(button, false)
 		return
-	if system == "raid" and state.raid_wait > 0.0:
-		var raid_btn := button as RaidNavButton
-		if raid_btn != null:
-			raid_btn.walk_home_locked = true
-			raid_btn.wait_seconds = Callable(self, "_raid_wait_seconds")
-			raid_btn.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
-		_paint_tab(button, "raid", true, _trimmed_icon(FIST_TEX), 20, false)
-		_tip(button, "")
-		_mark_new(button, false)
-		return
-	# Visible: paint normal nav; optional affordance lock (rebirth needs brains)
-	if system == "raid":
-		var unlocked_raid := button as RaidNavButton
-		if unlocked_raid != null:
-			unlocked_raid.walk_home_locked = false
-			unlocked_raid.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	if soft_lock:
 		_paint_tab(button, system, true, null, 0)
 	else:
 		match system:
-			"raid":
-				_paint_tab(button, "raid", false, _trimmed_icon(FIST_TEX), 20)
-			"crew":
-				_paint_tab(button, "crew", false, null, 0)
+			"collection":
+				_paint_tab(button, "collection", false, null, 0)
 			"lab":
 				_paint_tab(button, "lab", false, null, 0)
 			"rebirth":

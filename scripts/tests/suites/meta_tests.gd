@@ -57,7 +57,7 @@ static func _test_crew_and_lab(host) -> void:
 	host.expect_near(old.brains, 8.0, "a version 1 wallet keeps brains")
 	host.expect_near(old.coins, 5.0, "a version 1 wallet keeps coins")
 	host.expect_near(float(old.plots[0].elapsed), 12.0, "a version 1 plot keeps its progress")
-	host.expect(str(old.plots[0].crop_id) == "shambler_russet", "a version 1 plot keeps its crop")
+	host.expect(str(old.plots[0].crop_id) == "plain_potato", "a migrated plot swaps starter crops to plain potato")
 	host.expect(Farm.level(old, "extra_plot") == 1, "a version 1 save keeps the upgrade")
 
 	var v2 := v1.duplicate(true)
@@ -77,10 +77,10 @@ static func _test_crew_and_lab(host) -> void:
 	host.expect_near(mid.coins, 9.0, "a version 2 wallet keeps coins")
 	host.expect_near(float(mid.plots[1].elapsed), 3.5, "a version 2 plot keeps its progress")
 	host.expect(mid.grown == 6, "a version 2 save keeps grown")
-	host.expect(int(mid.army.get("shambler_russet", 0)) == 3, "a version 2 save keeps the pile")
+	host.expect(mid.army.is_empty(), "a migrated save drops the pile")
 	host.expect(int(mid.battle_wins.get("grubhollow", 0)) == 1, "a version 2 save keeps wins")
-	host.expect_near(mid.raid_wait, 12.5, "a version 2 save keeps the walk home")
-	host.expect(str(mid.active_raid.town_id) == "marrow_crossing", "a version 2 save keeps the raid")
+	host.expect_near(mid.raid_wait, 0.0, "a migrated save clears walk home")
+	host.expect(mid.active_raid == null, "a migrated save clears the raid")
 
 	var writer := Farm.new_game(cat)
 	writer.brains = 11.0
@@ -89,14 +89,14 @@ static func _test_crew_and_lab(host) -> void:
 	host.expect(bool(Workers.assign(cat, writer, "guard", "shambler_russet", 1).ok), "a guard can be assigned before saving")
 	writer.unlocked["sleepy_russet"] = true
 	var blob := Farm.to_dict(writer)
-	host.expect(int(blob.version) == 8, "saves are written as version 8")
+	host.expect(int(blob.version) == Farm.SAVE_VERSION, "saves are written at the current save version")
 	host.expect(old.eyes == 0 and old.rebirths == 0, "a version 1 save has no rebirth")
 	host.expect(mid.eyes == 0 and mid.rebirths == 0, "a version 2 save has no rebirth")
 	var round_trip := Farm.from_dict(cat, blob)
 	host.expect(int(round_trip.eyes) == 0, "a fresh save has no eyes")
-	host.expect(Workers.count(round_trip, "guard") == 1, "a version 3 save keeps the crew")
+	host.expect(Workers.count(round_trip, "guard") == 0, "a migrated save drops crew assignments")
 	host.expect(bool(round_trip.unlocked.get("sleepy_russet", false)), "a version 3 save keeps the unlock")
-	host.expect(int(round_trip.army.get("shambler_russet", 0)) == 2, "a version 3 save keeps the pile")
+	host.expect(round_trip.army.is_empty(), "a migrated save drops the pile")
 
 	var lab := Farm.new_game(cat)
 	lab.brains = 80.0
@@ -152,19 +152,13 @@ static func _test_crew_and_lab(host) -> void:
 
 	var scoop := Farm.new_game(cat)
 	var grow0 := Farm.grow_duration(cat, scoop, str(scoop.plots[0].crop_id))
-	Farm.advance(cat, scoop, grow0)
+	scoop.plots[0].elapsed = grow0
 	host.expect(Farm.is_ready(cat, scoop, 0), "the first plot is ready")
-	host.expect_near(scoop.brains, 0.0, "a ready plot stays unscooped without a crew")
-	Farm.advance(cat, scoop, 5.0)
-	host.expect_near(scoop.brains, 0.0, "an empty crew does not scoop")
-	host.expect(Farm.is_ready(cat, scoop, 0), "the plot is still ready")
-	scoop.army["shambler_russet"] = 1
+	host.expect_near(scoop.brains, 0.0, "a ready plot stays unpicked before auto harvest unlocks")
 	Tutorial.finish(scoop)
-	host.expect(bool(Workers.assign(cat, scoop, "harvest", "shambler_russet", 1).ok), "a scooper is hired")
-	Farm.advance(cat, scoop, 1.0)
-	host.expect_near(scoop.brains, 2.0, "one scooper harvests the first ready plot")
-	host.expect(not Farm.is_ready(cat, scoop, 0), "the scooped plot starts over")
-	host.expect(Farm.is_ready(cat, scoop, 1), "one scooper leaves the next ripe plot")
+	Farm.advance(cat, scoop, 0.05)
+	host.expect_near(scoop.brains, 2.0, "auto harvest pays the first ripe plot")
+	host.expect(not Farm.is_ready(cat, scoop, 0), "auto harvest clears the first plot")
 
 	var away := Farm.new_game(cat)
 	away.army["shambler_russet"] = 1
@@ -183,14 +177,11 @@ static func _test_crew_and_lab(host) -> void:
 	var old_crop := str(seeded.plots[0].crop_id)
 	var old_dur := Farm.grow_duration(cat, seeded, old_crop)
 	var ratio := old_elapsed / old_dur
-	seeded.army["shambler_russet"] = 1
-	host.expect(bool(Workers.assign(cat, seeded, "replant", "shambler_russet", 1).ok), "a seed duty spud is hired")
 	Farm.advance(cat, seeded, 0.0)
 	var best := str(seeded.plots[0].crop_id)
-	host.expect(best == "sweet_ghoul", "plot 0 becomes the best unlocked crop")
-	host.expect(str(seeded.plots[1].crop_id) == "red_rot", "one replant worker leaves plot 1 alone")
+	host.expect(str(seeded.plots[0].crop_id) == "plain_potato", "auto replant keeps the best unlocked crop")
 	var new_dur := Farm.grow_duration(cat, seeded, best)
-	host.expect_near(float(seeded.plots[0].elapsed) / new_dur, ratio, "replant keeps the grow ratio")
+	host.expect_near(float(seeded.plots[0].elapsed) / new_dur, ratio, "auto replant keeps the grow ratio")
 
 	var guards := Farm.new_game(cat)
 	guards.army = {"shambler_russet": 2}
@@ -241,7 +232,7 @@ static func _test_rebirth_and_regions(host) -> void:
 	var kept := Farm.from_dict(cat, v3)
 	host.expect(kept != null, "a version 3 save loads")
 	host.expect(kept.eyes == 0 and kept.rebirths == 0, "a version 3 save has no rebirth")
-	host.expect(Workers.count(kept, "guard") == 1, "a version 3 save keeps the crew")
+	host.expect(Workers.count(kept, "guard") == 0, "a migrated save drops crew assignments")
 	host.expect(bool(kept.unlocked.get("sleepy_russet", false)), "a version 3 save keeps the unlock")
 	host.expect_near(kept.brains, 11.0, "a version 3 wallet keeps brains")
 	var fresh := Farm.new_game(cat)
@@ -380,8 +371,8 @@ static func _test_juice(host) -> void:
 	host.expect(rows.size() == 2, "two ripe plots return two plot entries")
 	var summed := float(rows[0].brains) + float(rows[1].brains)
 	host.expect_near(summed, float(scooped.brains), "plot entries sum to the collected brains")
-	host.expect(Farm.SAVE_VERSION == 8, "save version is 8")
-	for version in [1, 2, 3, 4, 5, 6, 7, 8]:
+	host.expect(Farm.SAVE_VERSION == 9, "save version is 9")
+	for version in [1, 2, 3, 4, 5, 6, 7, 8, 9]:
 		var loaded := Farm.from_dict(plots_cat, {"version": version, "brains": 4, "coins": 1, "plots": []})
 		host.expect(loaded != null, "version %d fixture loads" % version)
 		host.expect_near(loaded.brains, 4.0, "version %d keeps brains" % version)
@@ -439,7 +430,7 @@ static func _test_save_fixture(host) -> void:
 	if loaded == null:
 		return
 	host.expect(Farm.level(loaded, "extra_plot") == 1, "fixture keeps extra_plot level")
-	host.expect(int(loaded.army.get("shambler_russet", 0)) == 3, "fixture keeps the pile")
+	host.expect(loaded.army.is_empty(), "migrated fixture drops the pile")
 
 
 static func _test_critic_ui(host) -> void:
@@ -552,24 +543,20 @@ static func _test_critic_ui(host) -> void:
 	var blob := ""
 	for node in crew.find_children("*", "Label", true, false):
 		blob += (node as Label).text + "\n"
-	host.expect(blob.contains("Scoop duty"), "scoop duty heading is present")
-	host.expect(blob.contains("Seed duty"), "seed duty heading is present")
-	host.expect(blob.find("Scoop duty.") < 0, "job headings have no period after the name")
-	host.expect(blob.contains("no grow-time"), "crew collection shows rarity blurb in UI")
-	host.expect(blob.contains("pile 2"), "crew crop rows show pile counts")
-	host.expect(blob.contains("assigned"), "crew crop rows show assignment counts")
+	host.expect(blob.contains("no grow-time"), "collection shows rarity blurb in UI")
+	host.expect(blob.contains("Potato"), "collection lists the starter potato")
+	host.expect(not blob.contains("pile "), "collection has no pile counts")
+	host.expect(not blob.contains("assigned"), "collection has no assignment counts")
 	var crew_title_label: Label = null
 	for node in crew.find_children("*", "Label", true, false):
 		var label := node as Label
-		if label.text == "The crew":
+		if label.text == "Collection":
 			crew_title_label = label
 			break
-	host.expect(crew_title_label != null, "crew title exists")
+	host.expect(crew_title_label != null, "collection title exists")
 	if crew_title_label != null:
-		host.expect(crew_title_label.get_theme_font_size("font_size") == 28, "crew header is 28px on the rendered label")
-		host.expect(host._theme_font_path(crew_title_label.get_theme_font("font")).ends_with("LilitaOne-Regular.ttf"), "crew header font is Lilita One")
-	var crew_rows := crew.find_children("CrewCropRow", "HBoxContainer", true, false)
-	host.expect(crew_rows.size() >= 1, "crew crop row exists")
+		host.expect(crew_title_label.get_theme_font_size("font_size") == 28, "collection header is 28px on the rendered label")
+		host.expect(host._theme_font_path(crew_title_label.get_theme_font("font")).ends_with("LilitaOne-Regular.ttf"), "collection header font is Lilita One")
 	crew.size = Vector2(1280, 720)
 	host._pending_crew = crew
 	var parked_settings := GameSettings.defaults()
@@ -622,7 +609,7 @@ static func _test_playtest(host) -> void:
 	host.expect(str(Tutorial.current(fresh).get("id", "")) == "grow", "the first step is grow")
 	host.expect(not Tutorial.on_event(fresh, "acknowledge"), "grow ignores acknowledge")
 	host.expect(Tutorial.on_event(fresh, "plot_ripe"), "grow advances on plot_ripe")
-	host.expect(fresh.tutorial_step == 1, "plot_ripe moves to scoop")
+	host.expect(fresh.tutorial_step == 1, "plot_ripe moves to wallet_gain")
 	Tutorial.back(fresh)
 	host.expect(fresh.tutorial_step == 0, "back returns to the previous step")
 	host.expect(not Tutorial.skip(fresh), "the first run has no skip")
@@ -669,10 +656,8 @@ static func _test_tutorial(host) -> void:
 	if cat.error != "":
 		return
 	var state := Farm.new_game(cat)
-	host.expect(Tutorial.system_visible(state, "raid"), "raid nav exists from the start")
-	host.expect(not Tutorial.nav_interactive(state, "raid"), "raid stays locked until its step")
-	host.expect(Tutorial.system_visible(state, "crew"), "crew nav exists from the start")
-	host.expect(not Tutorial.nav_interactive(state, "crew"), "crew stays locked until its step")
+	host.expect(Tutorial.system_visible(state, "collection"), "collection nav exists from the start")
+	host.expect(not Tutorial.nav_interactive(state, "collection"), "collection stays locked until its step")
 	host.expect(Tutorial.system_visible(state, "lab"), "lab nav exists from the start")
 	host.expect(not Tutorial.nav_interactive(state, "lab"), "lab stays locked until rebirth")
 	host.expect(Tutorial.system_visible(state, "rebirth"), "rebirth nav exists from the start")
@@ -686,31 +671,29 @@ static func _test_tutorial(host) -> void:
 		host.expect(not Tutorial.on_event(state, "not-this-step"), "a different event does not advance " + str(step.get("id", "")))
 		host.expect(Tutorial.on_event(state, str(step.get("event", ""))), "the step event advances " + str(step.get("id", "")))
 	host.expect(state.tutorial_done, "the last step finishes the tutorial")
-	host.expect(Tutorial.nav_interactive(state, "raid") and Tutorial.nav_interactive(state, "crew"), "finished tutorial unlocks raid and crew")
+	host.expect(Tutorial.nav_interactive(state, "collection"), "finished tutorial unlocks collection")
 	host.expect(not Tutorial.lab_unlocked(state), "lab stays locked before first rebirth")
 	state.rebirths = 1
 	host.expect(Tutorial.lab_unlocked(state), "lab unlocks after first rebirth")
-	var raid_state := Farm.new_game(cat)
+	var collection_state := Farm.new_game(cat)
 	for i in Tutorial.STEPS.size():
-		if str(Tutorial.STEPS[i].get("id", "")) == "raid_quick":
-			raid_state.tutorial_step = i
-	host.expect(Tutorial.badge_due(raid_state, "raid"), "raid shows a new badge when it appears")
-	host.expect(Tutorial.fresh_tip(raid_state) != "", "a new system has a one-line tip")
-	Tutorial.ack_badge(raid_state, "raid")
-	host.expect(not Tutorial.badge_due(raid_state, "raid"), "the new badge is one time")
+		if str(Tutorial.STEPS[i].get("id", "")) == "collection_open":
+			collection_state.tutorial_step = i
+	host.expect(Tutorial.badge_due(collection_state, "collection"), "collection shows a new badge when it appears")
+	host.expect(Tutorial.fresh_tip(collection_state) != "", "a new system has a one-line tip")
+	Tutorial.ack_badge(collection_state, "collection")
+	host.expect(not Tutorial.badge_due(collection_state, "collection"), "the new badge is one time")
 	var offline := Farm.new_game(cat)
 	var before_brains := offline.brains
 	var report := Farm.apply_offline(cat, offline, 200.0)
 	host.expect(int(report.cycles) > 0, "offline time completes a cycle")
-	host.expect(Raid.army_total(offline) > 0, "offline harvest adds spuds to the pile")
-	host.expect(Raid.army_total(offline) <= Workers.stock_cap(cat, offline), "offline harvest respects the pile cap")
+	host.expect(Raid.army_total(offline) == 0, "offline harvest skips the pile")
 	host.expect(offline.brains > before_brains, "offline harvest still pays brains")
 	var full := Farm.new_game(cat)
-	full.army["shambler_russet"] = Workers.stock_cap(cat, full)
-	var piled := Raid.army_total(full)
+	Tutorial.finish(full)
 	var paid := full.brains
 	Farm.apply_offline(cat, full, 400.0)
-	host.expect(Raid.army_total(full) == piled, "a full pile does not grow while away")
+	host.expect(Raid.army_total(full) == 0, "offline progress skips the pile")
 	host.expect(full.brains > paid, "a full pile still pays brains and coins")
 	for id in cat.upgrade_order:
 		var upgrade: Dictionary = cat.upgrades[id]
@@ -769,17 +752,16 @@ static func _test_tutorial(host) -> void:
 	Tutorial.consider_mini(cat, broke)
 	host.expect(broke.tutorial_mini == "lab", "the lab lesson starts once a parent is unlocked")
 	var held := Farm.new_game(cat)
-	held.army["shambler_russet"] = 1
-	host.expect(bool(Workers.assign(cat, held, "harvest", "shambler_russet", 1).ok), "the lesson hires a scooper")
+	held.tutorial_step = 1
 	var grow := Farm.grow_duration(cat, held, str(held.plots[0].crop_id))
 	Farm.advance(cat, held, grow, true)
-	host.expect(Farm.is_ready(cat, held, 0), "crew does not scoop before the scoop lesson")
-	host.expect(held.ripened_plots.has(0), "a ripe plot is an event from the farm")
-	host.expect_near(held.brains, 0.0, "the ripe event does not pay the crew early")
-	held.tutorial_step = Tutorial.STEPS.size()
+	host.expect(Farm.is_ready(cat, held, 0), "a ripe plot is an event from the farm during wallet lesson")
+	host.expect_near(held.brains, 0.0, "wallet lesson does not auto-pay before crew_acts")
 	held.tutorial_done = true
+	var brains_before := held.brains
 	Farm.advance(cat, held, 0.2)
-	host.expect(not Farm.is_ready(cat, held, 0), "crew scoops again after the scoop lesson")
+	host.expect(held.brains > brains_before, "auto harvest pays after the tutorial unlocks it")
+	host.expect(not Farm.is_ready(cat, held, 0), "auto harvest clears the ripe plot")
 	var veteran := {
 		"version": 4,
 		"brains": 12,
@@ -791,7 +773,8 @@ static func _test_tutorial(host) -> void:
 	}
 	var kept := Farm.from_dict(cat, veteran)
 	host.expect(kept != null and kept.tutorial_done and kept.tutorial_offer, "a progressed save is not forced through the tutorial")
-	host.expect(kept.grown == 6 and Workers.count(kept, "harvest") == 1, "a progressed save keeps the crew and the harvests")
+	host.expect(kept.grown == 6, "a progressed save keeps harvest counts")
+	host.expect(Workers.count(kept, "harvest") == 0, "a migrated save drops scoop crew")
 	Tutorial.decline_offer(kept)
 	host.expect(not kept.tutorial_offer and kept.lab_tutorial_done, "Not now dismisses the offer")
 	var taking := Farm.from_dict(cat, veteran)
@@ -805,19 +788,32 @@ static func _test_crew_collection(host) -> void:
 	if cat.error != "":
 		return
 	var state := Farm.new_game(cat)
-	state.army["shambler_russet"] = 3
-	var raw: Dictionary = {"shambler_russet": 1}
-	state.crew["harvest"] = raw
+	host.expect(bool(state.unlocked.get("plain_potato", false)), "starter is plain_potato")
+	host.expect(not bool(state.unlocked.get("shambler_russet", false)), "shambler is not a starter unlock")
+	host.expect(str(state.plots[0].crop_id) == "plain_potato", "new plots plant the starter")
 	var rows := CrewInfo.collection_rows(cat, state)
-	host.expect(rows.size() >= 1, "collection lists owned spuds")
+	host.expect(rows.size() == 1, "collection lists unlocked spuds only")
 	var line: Dictionary = rows[0]
-	var t: Dictionary = line.tally
-	host.expect(int(t.pile) == 3 and int(t.assigned) == 1, "collection tally splits pile and jobs")
+	host.expect(str(line.id) == "plain_potato" and str(line.name) == "Potato", "collection shows Potato")
+	host.expect(bool(line.unlocked), "collection marks the starter unlocked")
 	host.expect(str(line.help).contains("Rarity"), "collection explains rarity effects")
 	host.expect(CrewInfo.collection_rarity_blurb().contains("no grow-time"), "collection blurb explains cosmetic rarity")
-	host.expect(CrewInfo.job_help("harvest").contains("one ripe plot"), "harvest help matches one-plot-per-tick rule")
-	host.expect(CrewInfo.job_help("harvest").contains("pile"), "harvest help states pile cost")
-	host.expect(CrewInfo.crop_rarity_line(cat, "shambler_russet").contains("no grow-time"), "rarity help denies pay bonuses")
+
+
+static func _test_auto_harvest_milestone_b(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	Tutorial.finish(Farm.new_game(cat))
+	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
+	var grow := Farm.grow_duration(cat, state, "plain_potato")
+	state.plots[0].elapsed = grow - 0.01
+	var brains := state.brains
+	Farm.advance(cat, state, 0.05)
+	host.expect(state.brains > brains, "auto harvest pays the wallet")
+	host.expect(int(state.army.get("plain_potato", 0)) == 0, "auto harvest skips the pile")
+	host.expect(str(state.plots[0].crop_id) == "plain_potato", "auto replant keeps the best crop")
 
 
 static func _test_tutorial_sim_hold(host) -> void:
@@ -921,4 +917,5 @@ static func run_all(host) -> void:
 	_test_tutorial(host)
 	_test_tutorial_sim_hold(host)
 	_test_crew_collection(host)
+	_test_auto_harvest_milestone_b(host)
 	_test_export_shipped_layering(host)

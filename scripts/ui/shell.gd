@@ -44,6 +44,7 @@ var offer_card: Panel
 var _offer_open := false
 var _harvest_step := ""
 var _harvest_baseline := 0
+var _wallet_baseline := -1.0
 var _tutorial_pulse_key := ""
 
 
@@ -282,6 +283,7 @@ func apply_window_size(size: Vector2i) -> void:
 
 
 func _enter_farm() -> void:
+	_wallet_baseline = -1.0 if state == null else state.brains
 	if _screen == "farm":
 		if view != null:
 			view.refresh()
@@ -322,6 +324,7 @@ func _process(delta: float) -> void:
 	# (avoids ripening the grow step or shifting tutorial state).
 	if not capture and not paused and not Farm.sim_hold(state):
 		Farm.advance(catalog, state, delta * sim_scale)
+		_note_wallet_gain()
 	if battle != null and battle.visible:
 		battle.paused = paused or Farm.sim_hold(state)
 	if view != null:
@@ -393,7 +396,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if Tutorial.lab_unlocked(state) and _tutorial_allows("lab_opened"):
 			_open_lab()
 	elif event.is_action_pressed("open_workers"):
-		if _tutorial_allows("crew_assigned"):
+		if _tutorial_allows("collection_opened"):
 			_open_crew()
 	elif event.is_action_pressed("open_buildings"):
 		_show_notice("The outbuildings are boarded up.")
@@ -1189,6 +1192,17 @@ func _grant_research() -> void:
 	state.coins = maxf(state.coins, float(recipe.get("coins", 0)))
 
 
+func _note_wallet_gain() -> void:
+	if state == null:
+		return
+	if _wallet_baseline < 0.0:
+		_wallet_baseline = state.brains
+		return
+	if state.brains > _wallet_baseline + 0.0001:
+		_note_tutorial("wallet_updated")
+	_wallet_baseline = maxf(_wallet_baseline, state.brains)
+
+
 func _tutorial_allows(event_name: String) -> bool:
 	if state == null or not Tutorial.active(state):
 		return true
@@ -1281,9 +1295,10 @@ func _open_crew() -> void:
 	if battle != null and battle.showing_results():
 		battle.visible = false
 	crew_card.open(catalog, state, settings)
-	_set_nav("crew")
+	_set_nav("collection")
 	_cue(SoundTable.PANEL)
-	Tutorial.ack_badge(state, "crew")
+	Tutorial.ack_badge(state, "collection")
+	_note_tutorial("collection_opened")
 
 
 func _open_rebirth() -> void:

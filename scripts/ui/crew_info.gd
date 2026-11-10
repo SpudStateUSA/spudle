@@ -40,7 +40,7 @@ static func crop_rarity_line(catalog: Catalog, crop_id: String) -> String:
 	var combat := ""
 	for z in catalog.zombie_types:
 		if typeof(z) == TYPE_DICTIONARY and str(z.get("id", "")) == crop_id and bool(z.get("playable", false)):
-			combat = " Can march in raids when unlocked."
+			combat = ""
 			break
 	return "%s — %s%s" % [rarity, cosmetic, combat]
 
@@ -66,17 +66,15 @@ static func collection_rows(catalog: Catalog, state: FarmState) -> Array:
 		return rows
 	for crop_id in catalog.crop_order:
 		var id := str(crop_id)
-		if not bool(state.unlocked.get(id, false)) and not _owns_any(state, id):
-			continue
 		var crop: Dictionary = catalog.crops[id]
-		var t := tally(state, id)
-		if t.total <= 0 and not bool(state.unlocked.get(id, false)):
+		var unlocked := bool(state.unlocked.get(id, false))
+		if not unlocked:
 			continue
 		rows.append({
 			"id": id,
 			"name": str(crop.name),
 			"rarity": str(crop.get("rarity", "common")),
-			"tally": t,
+			"unlocked": unlocked,
 			"help": crop_rarity_line(catalog, id),
 		})
 	return rows

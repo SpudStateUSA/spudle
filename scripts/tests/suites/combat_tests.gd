@@ -34,17 +34,17 @@ static func _test_battles(host) -> void:
 	var paid := Farm.collect_plot(long, state, 0)
 	host.expect(bool(paid.ok), "battle fixture can harvest")
 	host.expect(state.grown == 1, "a scoop counts as grown")
-	host.expect(int(state.army.get("spud_a", 0)) == 1, "a scoop joins the pile")
+	host.expect(int(state.army.get("spud_a", 0)) == 0, "harvest does not fill the pile")
 	host.expect(not bool(Farm.collect_plot(long, state, 0).ok), "a second scoop without growth pays nothing")
 	host.expect(state.grown == 1, "a missed scoop does not grow the pile")
 	state.army["spud_a"] = 4
 	var brains := state.brains
 	Farm.advance(long, state, 10.0)
 	var capped := Farm.collect_plot(long, state, 0)
-	host.expect(bool(capped.ok), "a full pile still pays")
-	host.expect(state.brains > brains, "a full pile still receives brains")
-	host.expect(state.grown == 2, "a full pile still counts as grown")
-	host.expect(Raid.army_total(state) == 4, "a full pile does not grow past the cap")
+	host.expect(bool(capped.ok), "a ripe plot still pays when the pile is full")
+	host.expect(state.brains > brains, "a ripe plot still receives brains")
+	host.expect(state.grown == 2, "a ripe plot still counts as grown")
+	host.expect(Raid.army_total(state) == 4, "the pile is unchanged by harvest")
 
 	var early := Farm.new_game(long)
 	early.grown = 1
@@ -99,9 +99,9 @@ static func _test_battles(host) -> void:
 	host.expect(SaveGame.write(saved, path), "battle save writes")
 	var loaded := SaveGame.load_or_new(long, path)
 	host.expect(loaded.grown == 3, "save keeps grown")
-	host.expect(int(loaded.army.get("spud_b", 0)) == 2, "save keeps the pile")
+	host.expect(loaded.army.is_empty(), "migrated save drops the pile")
 	host.expect(int(loaded.battle_wins.get("alpha", 0)) == 1, "save keeps wins")
-	host.expect_near(loaded.raid_wait, 4.5, "save keeps the walk home")
+	host.expect_near(loaded.raid_wait, 0.0, "migrated save clears walk home")
 	host.expect(str(loaded.active_raid.town_id) == "beta", "save keeps the raid in progress")
 	host.expect(Raid.walk_home_chip_text(12.4) == "Returns in 13s", "walk-home text rounds seconds up")
 	host.expect(Raid.walk_home_chip_text(0.0) == "", "walk-home text clears when done")
@@ -161,8 +161,10 @@ static func _test_battles(host) -> void:
 			defended += 1
 	host.expect(defended == 7, "seven towns can be raided")
 	var farm := Farm.new_game(shipped)
+	Tutorial.finish(farm)
 	Farm.apply_offline(shipped, farm, 300.0)
 	farm.grown = maxi(farm.grown, int(shipped.rules.battle.unlock_grown))
+	farm.army["plain_potato"] = 6
 	var brains_before := farm.brains
 	var coins_before := farm.coins
 	var first := Raid.auto_raid(shipped, farm)

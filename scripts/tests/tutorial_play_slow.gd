@@ -61,7 +61,13 @@ func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 		return
 	if event_name == "plot_ripe":
 		return
-	if event_name == "scooped_all" and not _any_ready(state):
+	if event_name == "wallet_updated":
+		var cat: Catalog = shell.get("catalog")
+		if cat != null and state.brains < 0.001:
+			Tutorial.pulse_step_sim(cat, state)
+		if str(Tutorial.current(state).get("event", "")) == "wallet_updated":
+			Tutorial.on_event(state, "wallet_updated")
+			shell.set("state", state)
 		return
 	var target := _click_target(state, event_name)
 	if target == null or not target.is_visible_in_tree():

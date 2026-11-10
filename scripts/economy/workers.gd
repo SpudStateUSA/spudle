@@ -56,17 +56,24 @@ static func stock_cap(catalog: Catalog, state: FarmState) -> int:
 	return _base_cap(catalog) + HAUL_BONUS * count(state, "haul")
 
 
+static func best_unlocked(catalog: Catalog, state: FarmState) -> String:
+	return _best_unlocked(catalog, state)
+
+
 static func retarget(catalog: Catalog, state: FarmState) -> void:
-	var hands := count(state, "replant")
-	if hands <= 0:
-		return
+	retarget_all_plots(catalog, state)
+
+
+static func retarget_all_plots(catalog: Catalog, state: FarmState) -> void:
 	var best := _best_unlocked(catalog, state)
 	if best == "":
 		return
-	var n := mini(hands, state.plots.size())
-	for i in n:
-		var plot: Dictionary = state.plots[i]
+	for plot in state.plots:
+		if typeof(plot) != TYPE_DICTIONARY:
+			continue
 		var old_id := str(plot.crop_id)
+		if old_id == best:
+			continue
 		var old_dur := Farm.grow_duration(catalog, state, old_id)
 		var new_dur := Farm.grow_duration(catalog, state, best)
 		var ratio := 0.0

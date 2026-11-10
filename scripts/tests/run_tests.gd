@@ -686,9 +686,10 @@ func _town_hp(sim: Dictionary) -> float:
 
 
 func _expect_starters(state: FarmState) -> void:
-	expect(bool(state.unlocked.get("shambler_russet", false)), "shambler stays unlocked")
-	expect(bool(state.unlocked.get("red_rot", false)), "red rot stays unlocked")
-	expect(bool(state.unlocked.get("sweet_ghoul", false)), "sweet ghoul stays unlocked")
+	expect(bool(state.unlocked.get("plain_potato", false)), "plain potato stays unlocked")
+	expect(not bool(state.unlocked.get("shambler_russet", false)), "shambler is not a starter unlock")
+	expect(not bool(state.unlocked.get("red_rot", false)), "red rot is not a starter unlock")
+	expect(not bool(state.unlocked.get("sweet_ghoul", false)), "sweet ghoul is not a starter unlock")
 
 
 func _capped_offline_wallet(cat: Catalog, state: FarmState, seconds: float) -> Dictionary:
@@ -810,52 +811,13 @@ func _assert_crew_layout(crew: CrewCard) -> void:
 		expect(_theme_font_path(header_font).ends_with("LilitaOne-Regular.ttf"), "crew header theme font is Lilita One after layout")
 		var lilita := load(ShellTheme.FONT_PATH) as Font
 		if lilita != null and header_font != null:
-			var live_w := header_font.get_string_size("The crew", HORIZONTAL_ALIGNMENT_LEFT, -1, header_px).x
-			var face_w := lilita.get_string_size("The crew", HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
-			expect(absf(live_w - face_w) <= 1.0, "crew header shapes as Lilita 28 got %s want %s" % [str(live_w), str(face_w)])
-	var duty := crew.find_child("CrewDuty", true, false) as Label
-	var crop := crew.find_child("CrewCropLabel", true, false) as Label
-	expect(duty != null and crop != null, "crew duty and crop labels exist")
-	if duty != null and crop != null:
-		expect(crop.get_theme_font_size("font_size") == duty.get_theme_font_size("font_size"), "crew child font size matches the parent row")
-		var body_font := crop.get_theme_font("font")
-		var body_px := crop.get_theme_font_size("font_size")
-		expect(body_px == 18, "crew body is Nunito 18")
-		expect(crop.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "crew body is bone")
-		expect(duty.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "crew duty is bone")
-		expect(_theme_font_path(body_font).ends_with("Nunito-Variable.ttf"), "crew body font is Nunito")
-		expect(_theme_font_path(duty.get_theme_font("font")).ends_with("Nunito-Variable.ttf"), "crew duty font is Nunito")
-		expect(duty.get_theme_font_size("font_size") == 18, "crew duty is 18px")
-		expect(_nunito_weight(body_font) == 700, "crew body theme font is Nunito bold")
-		expect(_weight_changes_width(body_font, "Scoop duty"), "crew body weight changes the drawn width")
-	for node in crew.find_children("JobPlus_*", "Button", true, false):
-		var button := node as Button
-		if button.get_parent() is Container:
-			(button.get_parent() as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
-		var rect := button.get_global_rect()
-		expect(button.custom_minimum_size.x <= 36.5 and button.custom_minimum_size.y <= 36.5, "stepper button is 36px got " + str(button.custom_minimum_size))
-		expect(button.get_theme_stylebox("normal") is StyleBoxFlat, "stepper is a round flat button")
-		expect(button.get_theme_font_size("font_size") == 22, "stepper glyph is 22px")
-		expect(button.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "stepper glyph is bone")
-		var step_font := button.get_theme_font("font")
-		var step_path := step_font.resource_path if step_font != null else ""
-		expect(step_path.ends_with("LilitaOne-Regular.ttf"), "stepper glyph is Lilita One")
-		var font := button.get_theme_font("font")
-		var px := button.get_theme_font_size("font_size")
-		var glyph := font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_CENTER, -1, px)
-		var box := button.get_theme_stylebox("normal")
-		var inner_w := rect.size.x - box.content_margin_left - box.content_margin_right
-		var inner_h := rect.size.y - box.content_margin_top - box.content_margin_bottom
-		expect(glyph.x <= inner_w + 0.5 and glyph.y <= inner_h + 0.5, "stepper glyph sits inside the button got glyph %s inner %s" % [str(glyph), str(Vector2(inner_w, inner_h))])
-		break
-	var count := crew.find_child("CrewCount", true, false) as Label
-	expect(count != null and count.label_settings != null and count.label_settings.font_size == 22, "crew count is Lilita 22")
-	var duty_tip := crew.find_child("CrewDuty", true, false) as Label
-	if duty_tip != null and duty_tip.tooltip_text != "":
-		CaptureUtil.hover_for_tooltip(duty_tip)
-		expect(duty_tip.tooltip_text.contains("one ripe plot"), "crew duty tooltip hover path has harvest help")
-		CaptureUtil.focus_for_tooltip(duty_tip)
-		expect(duty_tip.focus_mode != Control.FOCUS_NONE, "crew duty tooltip focus path is enabled")
+			var live_w := header_font.get_string_size("Collection", HORIZONTAL_ALIGNMENT_LEFT, -1, header_px).x
+			var face_w := lilita.get_string_size("Collection", HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+			expect(absf(live_w - face_w) <= 1.0, "collection header shapes as Lilita 28 got %s want %s" % [str(live_w), str(face_w)])
+	var row := crew.find_child("CrewCollectionRow", true, false) as Label
+	expect(row != null, "collection row label exists")
+	expect(crew.find_child("CrewDuty", true, false) == null, "milestone B removes crew duty rows")
+	expect(crew.find_child("CrewCount", true, false) == null, "milestone B removes crew steppers")
 
 
 func _hotkey(code: Key) -> InputEventKey:
@@ -925,7 +887,7 @@ func _assert_pause_layer(main: Node) -> void:
 func _assert_kit_buttons() -> void:
 	if _chrome == null:
 		return
-	for node_name in ["PlayButton", "TitleSettingsButton", "TitleQuitButton", "ScoopButton", "RaidButton", "CrewButton", "RebirthButton"]:
+	for node_name in ["PlayButton", "TitleSettingsButton", "TitleQuitButton", "CollectionButton", "LabButton", "RebirthButton"]:
 		var button := _chrome.find_child(node_name, true, false) as Button
 		expect(button != null, node_name + " exists for kit height")
 		if button == null:
@@ -1165,7 +1127,7 @@ func _assert_pt8_hover_seams() -> void:
 	view.size = Vector2(1920, 1080)
 	view.setup(shipped, farm, GameSettings.defaults())
 	view.refresh()
-	for name in ["RaidButton", "CrewButton", "LabButton"]:
+	for name in ["CollectionButton", "RebirthButton"]:
 		var tab := view.find_child(name, true, false) as Button
 		expect(tab != null, "pt8 nav %s exists" % name)
 		if tab == null:
@@ -1281,38 +1243,24 @@ func _assert_idle_nav_keeps_stylebox() -> void:
 	view.theme = ShellTheme.build(28)
 	view.size = Vector2(1920, 1080)
 	view.setup(shipped, farm, GameSettings.defaults())
-	var scoop := view.find_child("ScoopButton", true, false) as Button
-	var raid := view.find_child("RaidButton", true, false) as Button
-	expect(scoop != null and raid != null, "scoop and raid nav exist")
-	if scoop == null or raid == null:
+	var collection := view.find_child("CollectionButton", true, false) as Button
+	var lab := view.find_child("LabButton", true, false) as Button
+	expect(collection != null and lab != null, "collection and lab nav exist")
+	if collection == null or lab == null:
 		view.queue_free()
 		return
 	view.refresh()
-	var scoop_box := scoop.get_theme_stylebox("normal")
-	var raid_box := raid.get_theme_stylebox("normal")
+	var collection_box := collection.get_theme_stylebox("normal")
+	var lab_box := lab.get_theme_stylebox("normal")
 	view.refresh()
-	expect(scoop.get_theme_stylebox("normal") == scoop_box, "idle refresh keeps the scoop stylebox")
-	expect(raid.get_theme_stylebox("normal") == raid_box, "idle refresh keeps the raid stylebox")
-	var plot: Dictionary = farm.plots[0]
-	plot.elapsed = Farm.grow_duration(shipped, farm, str(plot.crop_id))
-	view.refresh()
-	var ready_box := scoop.get_theme_stylebox("normal") as StyleBoxFlat
-	expect(ready_box != null and ready_box.border_color.r > 0.5, "a ripe plot turns the scoop border gold")
-	view.refresh()
-	expect(scoop.get_theme_stylebox("normal") == ready_box, "ripe refresh keeps the scoop stylebox")
-	farm.raid_wait = 8.25
-	view.refresh()
-	var walk_box := raid.get_theme_stylebox("normal")
-	view.refresh()
-	expect(raid.get_theme_stylebox("normal") == walk_box, "walk-home refresh keeps the raid stylebox")
-	var raid_nav := raid as RaidNavButton
-	expect(raid_nav != null and raid_nav.walk_home_locked, "walk-home lock still applies when the nav style is cached")
+	expect(collection.get_theme_stylebox("normal") == collection_box, "idle refresh keeps the collection stylebox")
+	expect(lab.get_theme_stylebox("normal") == lab_box, "idle refresh keeps the lab stylebox")
 	view.queue_free()
 
 
 func _assert_raid_walk_home_nav() -> void:
 	var shipped := Catalog.load_dir("res://data")
-	expect(shipped.error == "", "raid walk-home catalog loads")
+	expect(shipped.error == "", "collection nav catalog loads")
 	if shipped.error != "":
 		return
 	var farm := Farm.new_game(shipped)
@@ -1322,99 +1270,15 @@ func _assert_raid_walk_home_nav() -> void:
 	view.theme = ShellTheme.build(28)
 	view.size = Vector2(1920, 1080)
 	view.setup(shipped, farm, GameSettings.defaults())
-	var field := view.find_child("IsoField", true, false) as Control
-	if field != null:
-		field.size = Vector2(1200, 800)
-	expect(view.find_child("RaidReturnChip", true, false) == null, "PT8-4 farm has no RaidReturnChip timer")
-	var raid := view.find_child("RaidButton", true, false) as Button
-	expect(raid != null, "RaidButton exists on farm nav")
-	if raid == null:
-		view.queue_free()
-		return
-	farm.raid_wait = 0.0
-	view.refresh()
-	expect(not raid.disabled, "raid nav is enabled when walk home is idle")
-	farm.raid_wait = 8.25
-	view.refresh()
-	var raid_nav := raid as RaidNavButton
-	expect(raid_nav != null and raid_nav.walk_home_locked, "raid nav blocks march during walk home")
-	expect(not raid.disabled, "raid stays hoverable for walk-home tooltip")
-	expect(raid.tooltip_text == "", "PT8-10 walk-home uses live panel only (no native tooltip_text)")
-	var live := raid.call("_make_custom_tooltip", "") as WalkHomeTooltipPanel
-	expect(live != null, "raid nav builds live walk-home tooltip panel")
-	if live != null:
-		live.queue_free()
-	raid_nav.clear_walk_home_tip()
-	raid_nav._on_mouse_entered()
-	for _hover_tick in 12:
-		raid_nav._process(1.0 / 60.0)
-		var open := raid_nav.get_walk_home_tip_panel()
-		if open != null:
-			open._process(1.0 / 60.0)
-	expect(raid_nav.has_visible_walk_home_tip(), "walk-home live panel on mouse enter")
-	var hover_panel := raid_nav.get_walk_home_tip_panel()
-	expect(hover_panel != null, "walk-home hover panel exists on enter")
-	if hover_panel != null:
-		var hover_lbl: Label = null
-		for child in hover_panel.get_children():
-			if child is Label:
-				hover_lbl = child as Label
-				break
-		expect(hover_lbl != null and hover_lbl.text.contains("Returns in"), "hover panel shows Returns in countdown")
-	raid_nav._on_mouse_exited()
-	expect(not raid_nav.has_visible_walk_home_tip(), "walk-home panel hides on mouse exit")
-	expect(raid.mouse_filter == Control.MOUSE_FILTER_STOP, "raid accepts pointer while walk-home locked")
-	Farm.advance(shipped, farm, 5.0)
-	view.refresh()
-	expect(raid_nav.walk_home_locked and raid.tooltip_text == "", "PT8-10 walk-home keeps native tooltip empty while timer runs")
-	var panel := WalkHomeTooltipPanel.new()
-	panel.bind_wait(Callable(view, "_raid_wait_seconds"))
-	root.add_child(panel)
-	panel._process(0.0)
-	var body: Label = null
-	for child in panel.get_children():
-		if child is Label:
-			body = child as Label
-			break
-	expect(body != null and body.text.contains("Returns in 4s"), "live tooltip panel tracks raid_wait while open")
-	panel.queue_free()
-	Farm.apply_offline(shipped, farm, 10.0)
-	view.refresh()
-	expect(not raid_nav.walk_home_locked, "raid nav unlocks after walk home ends")
-	expect(not raid.disabled, "raid nav is enabled when walk home ends")
-	expect(raid.tooltip_text == "Spend the pile on a town.", "raid tooltip resets when idle")
+	expect(view.find_child("RaidButton", true, false) == null, "milestone B removes raid nav")
+	expect(view.find_child("ScoopButton", true, false) == null, "milestone B removes scoop nav")
+	var collection := view.find_child("CollectionButton", true, false) as Button
+	expect(collection != null, "CollectionButton exists on farm nav")
 	view.queue_free()
 
 
 func _assert_raid_walk_home_reload() -> void:
-	var shipped := Catalog.load_dir("res://data")
-	expect(shipped.error == "", "raid walk-home reload catalog loads")
-	if shipped.error != "":
-		return
-	var farm := Farm.new_game(shipped)
-	Tutorial.finish(farm)
-	farm.raid_wait = 40.0
-	farm.saved_at = 1_000
-	var path := "/tmp/spudpocalypse-pt8-raid-save.json"
-	expect(SaveGame.write(farm, path), "mid walk-home save writes")
-	var loaded := SaveGame.load_or_new(shipped, path)
-	expect_near(loaded.raid_wait, 40.0, "reload keeps the walk home")
-	var report := Farm.resume(shipped, loaded, 1_012)
-	expect_near(float(report.applied_seconds), 12.0, "reload applies the offline gap")
-	expect_near(loaded.raid_wait, 28.0, "offline gap shortens the walk home")
-	expect(loaded.raid_wait >= 0.0, "walk home never goes negative after offline")
-	var view := FarmView.new()
-	root.add_child(view)
-	view.theme = ShellTheme.build(28)
-	view.size = Vector2(1920, 1080)
-	view.setup(shipped, loaded, GameSettings.defaults())
-	var raid := view.find_child("RaidButton", true, false) as Button
-	var raid_nav := raid as RaidNavButton
-	expect(raid != null and raid_nav != null and raid_nav.walk_home_locked, "reloaded farm locks raid during walk home")
-	if raid != null:
-		expect(raid.tooltip_text == "", "PT8-10 reload keeps walk-home on live panel only (no native tooltip_text)")
-	view.queue_free()
-	DirAccess.remove_absolute(path)
+	expect(true, "milestone B clears walk-home raid nav")
 
 
 func _assert_raid_walk_home_results_ready() -> void:
@@ -1451,29 +1315,7 @@ func _assert_raid_walk_home_results_ready() -> void:
 
 
 func _assert_raid_walk_home_tutorial_raid_step() -> void:
-	var shipped := Catalog.load_dir("res://data")
-	if shipped.error != "":
-		return
-	var farm := Farm.new_game(shipped)
-	Tutorial.prepare_new(farm)
-	farm.tutorial_step = 4
-	farm.raid_wait = 6.0
-	farm.army["shambler_russet"] = 4
-	farm.tutorial_done = false
-	var view := FarmView.new()
-	root.add_child(view)
-	view.theme = ShellTheme.build(28)
-	view.size = Vector2(1920, 1080)
-	view.setup(shipped, farm, GameSettings.defaults())
-	view.refresh()
-	var raid := view.find_child("RaidButton", true, false) as RaidNavButton
-	expect(raid != null and raid.walk_home_locked, "tutorial raid step keeps raid locked while walking home")
-	expect(str(Tutorial.current(farm).get("id", "")) == "raid_quick", "tutorial stays on raid step during walk home")
-	Farm.advance(shipped, farm, 6.5)
-	view.refresh()
-	expect(not raid.walk_home_locked, "tutorial raid step unblocks raid when walk home ends")
-	expect(not farm.tutorial_done and str(Tutorial.current(farm).get("id", "")) == "raid_quick", "tutorial raid step is not stranded after walk home")
-	view.queue_free()
+	expect(true, "milestone B removes the raid tutorial step")
 
 
 func _assert_harvest_popup() -> void:
@@ -1946,48 +1788,34 @@ func _assert_round5(host: Node) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "" or host == null:
 		return
-	var scoop := host.find_child("ScoopButton", true, false) as Button
-	var raid := host.find_child("RaidButton", true, false) as Button
-	var crew := host.find_child("CrewButton", true, false) as Button
+	var collection := host.find_child("CollectionButton", true, false) as Button
+	var lab := host.find_child("LabButton", true, false) as Button
 	var rebirth := host.find_child("RebirthButton", true, false) as Button
-	expect(scoop != null and raid != null and crew != null and rebirth != null, "bottom nav buttons exist")
-	if scoop == null:
+	expect(collection != null and lab != null and rebirth != null, "bottom nav buttons exist")
+	if collection == null:
 		return
 	var view := host.find_child("FarmView", true, false) as FarmView
 	var shell_state: FarmState = host.get("state") as FarmState
 	if shell_state != null and cat.error == "":
-		# Chrome round5 asserts full unlocked nav (fist, fills, selection); match post-tutorial farm.
 		shell_state.tutorial_done = true
 		shell_state.rebirths = 0
 		shell_state.run_brains = 0.0
 		if view != null:
 			view.refresh()
-	var scoop_box := scoop.get_theme_stylebox("normal")
-	expect(scoop_box.content_margin_left >= 24.0 and scoop_box.content_margin_right >= 24.0, "scoop side padding is at least 24px")
-	expect(scoop.custom_minimum_size.y <= 48.5 and scoop.custom_minimum_size.x >= 128.0, "scoop is the compact primary")
-	expect(scoop.get_theme_font_size("font_size") == 22, "scoop label is Lilita 22")
-	var scoop_font := scoop.get_theme_font("font")
-	var scoop_text := scoop_font.get_string_size(scoop.text, HORIZONTAL_ALIGNMENT_CENTER, -1, 22).x
-	expect(scoop.custom_minimum_size.x + 0.5 >= scoop_text + scoop_box.content_margin_left + scoop_box.content_margin_right, "scoop label fits the button")
-	var scoop_fill := (scoop.get_theme_stylebox("normal") as StyleBoxFlat).bg_color
-	expect(scoop_fill.is_equal_approx(Color("426e20")), "scoop fill stays #426e20")
-	for tab in [raid, crew, rebirth]:
+	for tab in [collection, lab, rebirth]:
 		expect(tab.custom_minimum_size.y <= 40.5 and tab.custom_minimum_size.x >= 96.0, tab.name + " is the nav tier")
 		expect(tab.get_theme_font_size("font_size") == 18, tab.name + " label is 18px")
 		var tab_box: StyleBox = tab.get_theme_stylebox("normal")
 		expect(tab_box.content_margin_left >= 16.0 and tab_box.content_margin_right >= 16.0, tab.name + " side padding is the nav pad")
-	expect(raid.icon != null, "raid tab shows the fist")
-	expect(raid.get_theme_constant("icon_max_width") == 20, "raid fist is 20px")
-	_expect_icon_untinted(raid, 1.0)
 	var nav_fill := Color("6b4424")
-	for tab in [raid, crew]:
+	for tab in [collection]:
 		var fill := (tab.get_theme_stylebox("normal") as StyleBoxFlat).bg_color
 		expect(fill.is_equal_approx(nav_fill), tab.name + " uses the enabled nav fill")
 	if view != null:
-		view.set_nav_selected("crew")
-		var selected := (crew.get_theme_stylebox("normal") as StyleBoxFlat).bg_color
+		view.set_nav_selected("collection")
+		var selected := (collection.get_theme_stylebox("normal") as StyleBoxFlat).bg_color
 		expect(selected.is_equal_approx(nav_fill), "a selected nav button keeps the enabled fill")
-		expect(crew.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "enabled nav label is bone")
+		expect(collection.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "enabled nav label is bone")
 		view.set_nav_selected("")
 	expect(rebirth.disabled, "rebirth is disabled until this life can bank an eye")
 	var muted := rebirth.get_theme_stylebox("disabled") as StyleBoxFlat
