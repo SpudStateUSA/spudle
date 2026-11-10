@@ -1636,10 +1636,10 @@ static func _test_pt10_collection_grid(host) -> void:
 					host.expect(title.get_theme_font_size("font_size") == ShellTheme.BODY_LG, "PT10 name is 24px body at %s got %d" % [str(window), title.get_theme_font_size("font_size")])
 					host.expect(_body_face(title.get_theme_font("font")), "PT10 name uses the body face at %s" % str(window))
 				var frame := card.find_child("PortraitFrame_" + crop_id, true, false) as Panel
-				host.expect(frame != null and frame.custom_minimum_size.x > 48.0, "PT10 portrait is a framed card above 48px at %s" % str(window))
+				host.expect(frame != null, "PT10 portrait frame exists at %s" % str(window))
 			var inner := ShellLayout.big_card(28).x - 56.0
 			var width := float(grid.columns) * span + maxf(0.0, float(grid.columns - 1)) * gap
-			host.expect(grid.columns >= 2, "PT10 grid has two columns at %s got %d" % [str(window), grid.columns])
+			host.expect(grid.columns >= 2, "PT10 grid has at least two columns at %s got %d" % [str(window), grid.columns])
 			host.expect(width <= inner + 1.0, "PT10 grid fits the card at %s width %.0f inner %.0f" % [str(window), width, inner])
 			var box := ShellLayout.big_card(28)
 			host.expect(box.x <= window.x and box.y <= window.y, "PT10 collection card fits %s" % str(window))
@@ -1655,7 +1655,8 @@ static func _test_pt10_collection_grid(host) -> void:
 		host.expect(shown != null and shown.text == "Potato", "PT10 discovered card reads Potato at %s" % str(window))
 		var chip := crew.find_child("RarityChip_plain_potato", true, false) as ColorRect
 		host.expect(chip != null and chip.color.is_equal_approx(RarityColors.color_for("common", false)), "PT10 rarity chip matches the common color at %s" % str(window))
-		crew.queue_free()
+		crew.set_meta("pt10_window", window)
+		host._pending_collection.append(crew)
 
 
 static func _test_pt10_critic_r2(host) -> void:
@@ -1749,6 +1750,25 @@ static func _test_pt10_critic_r2(host) -> void:
 			banked = true
 	host.expect(banked, "PT10 a full life says it banks 1 more")
 	rebirth.queue_free()
+
+
+static func _assert_pt10_collection_portraits(host, crew: CrewCard) -> void:
+	var window: Variant = crew.get_meta("pt10_window", Vector2.ZERO)
+	var card := crew.find_child("CrewCollectible_plain_potato", true, false) as Control
+	var frame := crew.find_child("PortraitFrame_plain_potato", true, false) as Control
+	var portrait := crew.find_child("Portrait_plain_potato", true, false) as TextureRect
+	host.expect(card != null and frame != null and portrait != null, "PT10 collection portrait is on screen at %s" % str(window))
+	if card == null or frame == null or portrait == null or portrait.texture == null:
+		return
+	if card is Container:
+		(card as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
+	host.expect(absf(frame.size.x - frame.size.y) <= 1.0, "PT10 collection portrait frame is square at %s got %s" % [str(window), str(frame.size)])
+	host.expect(absf(frame.size.x - float(RosterPortrait.FRAME_PX)) <= 1.0, "PT10 collection portrait frame stays the lab size at %s got %s" % [str(window), str(frame.size)])
+	var center := (card.size.x - frame.size.x) * 0.5
+	host.expect(absf(frame.position.x - center) <= 1.5, "PT10 collection portrait frame is centered in the card at %s got %.1f want %.1f" % [str(window), frame.position.x, center])
+	var fraction := RosterPortrait.content_fraction(portrait.texture)
+	var fill := portrait.size.x / frame.size.x * fraction
+	host.expect(fill >= 0.65 and fill <= 0.8, "PT10 collection portrait fills about 70 percent of the frame at %s got %.2f" % [str(window), fill])
 
 
 static func run_all(host) -> void:

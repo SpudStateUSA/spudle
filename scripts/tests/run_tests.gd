@@ -22,6 +22,7 @@ var _play_started := false
 var _boot_modal = null
 var _pending_shop: FarmView = null
 var _pending_crew: CrewCard = null
+var _pending_collection: Array = []
 var _pending_battle: BattleView = null
 var _pending_rebirth: RebirthCard = null
 var _pending_plot: PlotView = null
@@ -136,6 +137,10 @@ func _process(delta: float) -> bool:
 		_assert_crew_layout(_pending_crew)
 		_pending_crew.queue_free()
 		_pending_crew = null
+	for crew in _pending_collection:
+		MetaTests._assert_pt10_collection_portraits(self, crew)
+		crew.queue_free()
+	_pending_collection.clear()
 	if _pending_battle != null:
 		_pending_battle.queue_free()
 		_pending_battle = null
