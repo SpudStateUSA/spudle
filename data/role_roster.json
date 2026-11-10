@@ -48,9 +48,9 @@
     {"slug": "riff", "id": "riff", "name": "Riff", "eye_y": 141, "bust_sha256": "9c84d38a5d5ee0501590cfe72de80747b6bb86673bf048419bc6748355e86fd3"},
     {"slug": "souffle", "id": "souffle", "name": "Soufflé", "eye_y": 122, "bust_sha256": "3576ed8198c9f0637acf7ce6e54ab588a901e577017fe120a121833075ed5bce"},
     {"slug": "specs", "id": "specs", "name": "Specs", "eye_y": 140, "bust_sha256": "5e90a5a82f60735aa135690b9b5ef15862e70cd382cb17d4577e490a2521c6b1"},
-    {"slug": "spudnik", "id": "spudnik", "name": "Spudnik", "eye_y": 142, "bust_sha256": "6dd3332e88c92838f98c1ab6b1d7d3f6b9817c5a6c70fd77ea80011cb9b287a9"},
+    {"slug": "spudnik", "id": "spudnik", "name": "Spudnik", "eye_y": 155, "bust_sha256": "6dd3332e88c92838f98c1ab6b1d7d3f6b9817c5a6c70fd77ea80011cb9b287a9"},
     {"slug": "tempo", "id": "tempo", "name": "Tempo", "eye_y": 151, "bust_sha256": "95a897edd6c6a28e84aefdbebe25cc96d21d9326741457c4333dd6c872f19580"},
-    {"slug": "wizzle", "id": "wizzle", "name": "Wizzle", "eye_y": 177, "bust_sha256": "79d087e53630eebc5477f732568b2f103cb890b8a0ae6b1e5d5a9939134620a8"}
+    {"slug": "wizzle", "id": "wizzle", "name": "Wizzle", "eye_y": 194, "bust_sha256": "79d087e53630eebc5477f732568b2f103cb890b8a0ae6b1e5d5a9939134620a8"}
   ],
   "finds": [
     {"id": "specs", "kind": "grown", "count": 1},

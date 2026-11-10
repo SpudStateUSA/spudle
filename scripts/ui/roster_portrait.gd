@@ -3,6 +3,9 @@ class_name RosterPortrait
 
 const SILHOUETTE_PATH := "res://assets/placeholders/potato_roster_silhouette.png"
 const CONVENTION := "res://assets/placeholders/potato_%s.png"
+const OUTLINE := Color("5a4430")
+
+static var _outline_cache: Dictionary = {}
 
 
 static func resolve(catalog: Catalog, crop_id: String) -> Dictionary:
@@ -94,6 +97,18 @@ static func mount_frame(parent: Node, tex: Texture2D, node_id: String, px: int =
 		var place: Dictionary = RoleRoster.portrait_place(float(image.get_width()), RoleRoster.eye_y(node_id), RoleRoster.opaque_center_x(image), float(px))
 		drawn = float(place.drawn)
 		origin = place.position
+		var outlined := _with_outline(tex, int(round(drawn)))
+		if outlined != null:
+			var ring := TextureRect.new()
+			ring.name = "PortraitOutline_" + node_id
+			ring.texture = outlined
+			ring.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ring.stretch_mode = TextureRect.STRETCH_SCALE
+			ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			ring.custom_minimum_size = Vector2(drawn + 2.0, drawn + 2.0)
+			ring.size = Vector2(drawn + 2.0, drawn + 2.0)
+			ring.position = origin - Vector2.ONE
+			frame.add_child(ring)
 	else:
 		var zoom := fill_scale(tex)
 		drawn = float(px) * zoom
@@ -104,6 +119,39 @@ static func mount_frame(parent: Node, tex: Texture2D, node_id: String, px: int =
 	frame.add_child(portrait)
 	parent.add_child(frame)
 	return frame
+
+
+static func _ink_if_empty(image: Image, px: int, py: int) -> void:
+	if image.get_pixel(px, py).a < 0.2:
+		image.set_pixel(px, py, OUTLINE)
+
+
+static func _with_outline(tex: Texture2D, drawn: int) -> Texture2D:
+	if tex == null or drawn < 2:
+		return null
+	var key := "%s:%d" % [tex.resource_path, drawn]
+	if _outline_cache.has(key):
+		return _outline_cache[key] as Texture2D
+	var src := tex.get_image()
+	if src == null:
+		return null
+	src = src.duplicate()
+	src.resize(drawn, drawn, Image.INTERPOLATE_LANCZOS)
+	var out := Image.create(drawn + 2, drawn + 2, false, Image.FORMAT_RGBA8)
+	out.fill(Color(0, 0, 0, 0))
+	for y in drawn:
+		for x in drawn:
+			var pixel := src.get_pixel(x, y)
+			if pixel.a < 0.2:
+				continue
+			out.set_pixel(x + 1, y + 1, pixel)
+			_ink_if_empty(out, x, y + 1)
+			_ink_if_empty(out, x + 2, y + 1)
+			_ink_if_empty(out, x + 1, y)
+			_ink_if_empty(out, x + 1, y + 2)
+	var made := ImageTexture.create_from_image(out)
+	_outline_cache[key] = made
+	return made
 
 
 static func texture(catalog: Catalog, crop_id: String) -> Texture2D:

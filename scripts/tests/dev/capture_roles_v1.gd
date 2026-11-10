@@ -57,6 +57,9 @@ func _process(_delta: float) -> bool:
 		return false
 	if _phase == "shot" and _step == 6:
 		var posed: Dictionary = _plan[_index]
+		_clear_proof_roles()
+		if str(posed.kind) == "farm_roles" or str(posed.kind) == "lab_full":
+			_stand_roles(str(posed.kind))
 		if str(posed.kind) == "collection_fresh" or str(posed.kind) == "collection_full":
 			var scroll := _main.find_child("CrewScroll", true, false) as ScrollContainer
 			if scroll != null:
@@ -117,6 +120,7 @@ func _apply_size(shot: Dictionary) -> void:
 
 
 func _pose(shot: Dictionary) -> void:
+	_clear_proof_roles()
 	_hide_away()
 	var later := _main.find_child("LaterNotice", true, false) as CanvasItem
 	if later != null:
@@ -178,6 +182,87 @@ func _several() -> void:
 		return
 	for role_id in ["riff", "tempo", "diggs", "ember", "doc", "anchor"]:
 		state.unlocked[role_id] = true
+
+
+func _clear_proof_roles() -> void:
+	if _main == null:
+		return
+	var old := _main.find_child("ProofRoles", true, false)
+	if old != null:
+		old.free()
+
+
+func _stand_roles(kind: String) -> void:
+	if kind == "lab_full":
+		_stand_lab_roles()
+		return
+	var view := _main.find_child("FarmView", true, false) as Control
+	if view == null or view.size.x < 100.0:
+		return
+	var ids: Array[String] = ["riff", "tempo", "diggs", "doc", "anchor", "ember"]
+	var shop := _main.find_child("ShopPanel", true, false) as Control
+	var right := view.size.x - 420.0
+	if shop != null and shop.position.x > 200.0:
+		right = shop.position.x - 24.0
+	_place_role_row(view, ids, 36.0, right, view.size.y - 148.0, 90)
+
+
+func _stand_lab_roles() -> void:
+	var lab := _main.find_child("LabCard", true, false) as Control
+	var header := _main.find_child("LabHeader", true, false) as Control
+	if lab == null or header == null or header.get_parent() == null:
+		return
+	var card := header.get_parent().get_parent() as Control
+	if card == null:
+		return
+	var margin := card.position.x
+	var ids: Array[String] = ["riff", "tempo", "diggs"]
+	var width := minf(168.0, margin - 24.0)
+	if width < 72.0:
+		return
+	var holder := Control.new()
+	holder.name = "ProofRoles"
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.z_index = 4
+	lab.add_child(holder)
+	var top := card.position.y + 24.0
+	for i in ids.size():
+		var sprite := _role_sprite(ids[i], width)
+		sprite.position = Vector2((margin - width) * 0.5, top + float(i) * (width + 8.0))
+		holder.add_child(sprite)
+
+
+func _place_role_row(parent: Control, ids: Array[String], left: float, right: float, feet: float, layer: int) -> void:
+	if right - left < 80.0:
+		right = left + 80.0
+	var holder := Control.new()
+	holder.name = "ProofRoles"
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.z_index = layer
+	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	parent.add_child(holder)
+	var slot := (right - left) / float(ids.size())
+	var body := minf(slot - 8.0, 150.0)
+	var width := body * RoleRoster.body_scale()
+	for i in ids.size():
+		var sprite := _role_sprite(ids[i], width)
+		var cx := left + slot * (float(i) + 0.5)
+		sprite.position = Vector2(cx - width * 0.5, feet - width)
+		holder.add_child(sprite)
+
+
+func _role_sprite(role_id: String, width: float) -> TextureRect:
+	var sprite := TextureRect.new()
+	sprite.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	sprite.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sprite.stretch_mode = TextureRect.STRETCH_SCALE
+	var atlas := AtlasTexture.new()
+	atlas.atlas = load(RoleRoster.strip_path(role_id, "idle")) as Texture2D
+	atlas.region = Rect2(0, 0, 256, 256)
+	sprite.texture = atlas
+	sprite.size = Vector2(width, width)
+	return sprite
 
 
 func _find_specs() -> void:

@@ -1217,11 +1217,22 @@ func _mark_new(button: Button, show: bool) -> void:
 		mark.text = "New"
 		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mark.z_index = 2
+		mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		ShellTheme.style_body(mark, ShellTheme.BODY_SM, true, Color("ffe14d"))
+		var chip := ColorRect.new()
+		chip.name = "NewChip"
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.color = Color("3a2a1c")
+		chip.z_index = -1
+		chip.position = Vector2(-4, -2)
+		chip.size = Vector2(48, 22)
+		mark.add_child(chip)
 		button.add_child(mark)
+	button.clip_contents = false
 	mark.visible = true
-	mark.custom_minimum_size = Vector2(44, 22)
-	mark.position = Vector2(maxf(8.0, button.custom_minimum_size.x - 52.0), 6.0)
+	mark.custom_minimum_size = Vector2(40, 18)
+	mark.position = Vector2(button.custom_minimum_size.x - 34.0, -16.0)
 
 
 func _tip(control: Control, text: String) -> void:

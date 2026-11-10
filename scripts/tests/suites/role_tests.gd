@@ -10,6 +10,7 @@ static func run_all(host) -> void:
 	_test_old_save(host)
 	_test_stage_finds(host)
 	_test_lab_keeps_grave(host)
+	_test_collection_top(host)
 	_test_field_stays_shared(host)
 
 
@@ -128,6 +129,35 @@ static func _test_bust_placement(host) -> void:
 	var box := frame.get_theme_stylebox("panel") as StyleBoxFlat
 	host.expect(box != null and box.bg_color.is_equal_approx(Color("3a2a1c")), "portrait well is #3a2a1c")
 	host.expect(box != null and box.border_width_left == 2 and box.border_color.is_equal_approx(Color("c4843a")), "portrait rim is a 2px warm line")
+	var riff_frame := RosterPortrait.mount_frame(host.root, riff, "riff", 96, true)
+	var riff_portrait := riff_frame.find_child("PortraitOutline_riff", true, false) as TextureRect
+	host.expect(riff_portrait != null and riff_portrait.texture != null, "Riff bust mounts")
+	if riff_portrait != null and riff_portrait.texture != null:
+		var outlined := riff_portrait.texture.get_image()
+		var ink := Color("5a4430")
+		var found := false
+		if outlined != null:
+			for y in outlined.get_height():
+				for x in outlined.get_width():
+					var pixel := outlined.get_pixel(x, y)
+					if pixel.a > 0.8 and absf(pixel.r - ink.r) < 0.03 and absf(pixel.g - ink.g) < 0.03 and absf(pixel.b - ink.b) < 0.03:
+						found = true
+						break
+				if found:
+					break
+		host.expect(found, "Riff bust keeps a 1px #5a4430 outline")
+	for role_id in ["spudnik", "wizzle"]:
+		var bust := load(RoleRoster.bust_path(role_id)) as Texture2D
+		host.expect(bust != null and bust.get_image() != null, role_id + " bust loads")
+		if bust == null or bust.get_image() == null:
+			continue
+		var art := bust.get_image()
+		var pupil := _pupil_y(art)
+		var role_place: Dictionary = RoleRoster.portrait_place(float(art.get_width()), RoleRoster.eye_y(role_id), RoleRoster.opaque_center_x(art), 96.0)
+		var role_pos: Vector2 = role_place.position
+		var role_scale := float(role_place.drawn) / float(art.get_width())
+		var on_frame := role_pos.y + pupil * role_scale
+		host.expect(pupil > 0.0 and absf(on_frame - 96.0 * 0.45) <= 2.0, role_id + " eyes sit at 45 percent of the tile got %.1f pupil %.1f" % [on_frame, pupil])
 	var locked := Image.load_from_file(ProjectSettings.globalize_path(RosterPortrait.SILHOUETTE_PATH))
 	host.expect(locked != null, "locked silhouette loads")
 	if locked != null:
@@ -303,6 +333,53 @@ static func _test_lab_keeps_grave(host) -> void:
 static func _test_field_stays_shared(host) -> void:
 	var ready := PlotSheets.build().get_frame_texture("ready", 0) as AtlasTexture
 	host.expect(ready != null and ready.atlas != null and str(ready.atlas.resource_path).ends_with("plot_ready.png"), "farm mounds stay on the shared plot sheet")
+
+
+static func _test_collection_top(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	host.expect(cat.error == "", "collection catalog loads " + cat.error)
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
+	var crew := CrewCard.new()
+	host.root.add_child(crew)
+	crew.theme = ShellTheme.build(28)
+	crew.size = Vector2(1280, 720)
+	crew.open(cat, state, GameSettings.defaults())
+	var scroll := crew.find_child("CrewScroll", true, false) as ScrollContainer
+	var fade := crew.find_child("CrewTopFade", true, false) as TextureRect
+	host.expect(scroll != null and absf(scroll.position.y - 14.0) <= 0.5, "collection scroll keeps 14px of top padding")
+	host.expect(fade != null and fade.mouse_filter == Control.MOUSE_FILTER_IGNORE and absf(fade.size.y - 16.0) <= 0.5, "collection scroll fades under the header")
+	crew.queue_free()
+
+
+static func _pupil_y(image: Image) -> float:
+	var hits: Array[float] = []
+	var width := image.get_width()
+	var height := image.get_height()
+	for y in range(90, mini(height - 1, 230)):
+		for x in range(50, mini(width - 1, 210)):
+			var pixel := image.get_pixel(x, y)
+			if pixel.a < 0.7 or pixel.r > 0.18 or pixel.g > 0.18 or pixel.b > 0.22:
+				continue
+			var near_white := false
+			for dy in range(-3, 4):
+				for dx in range(-3, 4):
+					if dx * dx + dy * dy > 10:
+						continue
+					var sample := image.get_pixel(x + dx, y + dy)
+					if sample.a > 0.8 and sample.r > 0.86 and sample.g > 0.86 and sample.b > 0.8:
+						near_white = true
+						break
+				if near_white:
+					break
+			if near_white:
+				hits.append(float(y))
+	if hits.is_empty():
+		return -1.0
+	hits.sort()
+	return hits[hits.size() / 2]
 
 
 static func _frame(path: String, index: int) -> Image:

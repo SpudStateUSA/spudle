@@ -1426,9 +1426,9 @@ static func _test_critic_visual_r1(host) -> void:
 	var mark := collection.get_node_or_null("NewBadge") as Label if collection != null else null
 	host.expect(mark != null and mark.visible and mark.get_theme_font_size("font_size") >= ShellTheme.BODY_SM, "J4 New badge is readable")
 	if mark != null and collection != null:
-		host.expect(mark.position.x >= 0.0 and mark.position.y >= 0.0, "J4 New badge starts inside the button")
-		host.expect(mark.position.x + mark.custom_minimum_size.x <= collection.custom_minimum_size.x + 0.5, "J4 New badge stays inside the button width")
-		host.expect(mark.position.y + mark.custom_minimum_size.y <= collection.custom_minimum_size.y + 0.5, "J4 New badge stays inside the button height")
+		host.expect(mark.position.y < 0.0, "J4 New badge sits above the button")
+		host.expect(mark.position.y + mark.custom_minimum_size.y <= 4.0, "J4 New badge clears the label")
+		host.expect(mark.position.x + mark.custom_minimum_size.x >= collection.custom_minimum_size.x - 8.0, "J4 New badge sits at the top-right corner")
 	badge_view.queue_free()
 	var toggle_btn := CheckButton.new()
 	ShellTheme.apply_toggle(toggle_btn)
