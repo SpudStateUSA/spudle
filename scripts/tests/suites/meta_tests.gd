@@ -990,6 +990,27 @@ const _PT9_8_PLOT_LINT_PATHS: PackedStringArray = [
 ]
 
 
+static func _test_pt9_9_app_branding(host) -> void:
+	var project_text := FileAccess.get_file_as_string("res://project.godot")
+	host.expect(
+		project_text.contains('config/icon="res://icon/branding/spudle-icon-1024.png"'),
+		"PT9-9 project config icon uses branding master png"
+	)
+	host.expect(not project_text.contains('config/icon="res://icon.svg"'), "PT9-9 project config icon omits icon.svg")
+	host.expect(ResourceLoader.exists(AppIcon.MASTER_PNG), "PT9-9 branding master png exists")
+	host.expect(FileAccess.file_exists(AppIcon.WINDOWS_ICO), "PT9-9 branding windows ico exists")
+	host.expect(ResourceLoader.exists(AppIcon.ICON_512_PNG), "PT9-9 branding 512 png exists")
+	var export_text := FileAccess.get_file_as_string("res://export_presets.cfg")
+	host.expect(
+		export_text.contains('application/icon="res://icon/branding/spudle-icon-windows.ico"'),
+		"PT9-9 windows export preset uses branding ico"
+	)
+	var shell_text := FileAccess.get_file_as_string("res://scripts/ui/shell.gd")
+	host.expect(shell_text.contains("AppIcon.apply_window_icon"), "PT9-9 shell applies runtime window icon")
+	var master := load(AppIcon.MASTER_PNG) as Texture2D
+	host.expect(master != null and master.get_width() >= 512, "PT9-9 master icon loads as texture")
+
+
 static func _test_pt9_8_uniform_mounds(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "":
@@ -1175,5 +1196,6 @@ static func run_all(host) -> void:
 	_test_pt9_6_rebirth_tab_after_rebirth(host)
 	_test_pt9_7_mutation_lab_roster(host)
 	_test_pt9_8_uniform_mounds(host)
+	_test_pt9_9_app_branding(host)
 	_test_auto_harvest_milestone_b(host)
 	_test_export_shipped_layering(host)

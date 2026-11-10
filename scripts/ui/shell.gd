@@ -51,6 +51,7 @@ var _tutorial_pulse_key := ""
 func _ready() -> void:
 	capture = OS.get_environment("SPUD_CAPTURE") == "1"
 	get_window().title = GameTitle.NAME
+	AppIcon.apply_window_icon(get_window())
 	DisplayServer.window_set_min_size(Vector2i(1280, 720))
 	catalog = Catalog.load_dir("res://data")
 	if catalog.error != "":
