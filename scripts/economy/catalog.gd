@@ -160,6 +160,7 @@ static func _take_crops(cat: Catalog, rows: Array) -> String:
 		var rarity := str(row.get("rarity", "common"))
 		if not RARITIES.has(rarity):
 			return "crop " + id + " has a bad rarity"
+		var portrait := str(row.get("portrait", ""))
 		cat.crops[id] = {
 			"id": id,
 			"name": str(row.get("name", id)),
@@ -167,6 +168,7 @@ static func _take_crops(cat: Catalog, rows: Array) -> String:
 			"brains": float(row.get("brains", 0)),
 			"coins": float(row.get("coins", 0)),
 			"rarity": rarity,
+			"portrait": portrait,
 		}
 		cat.crop_order.append(id)
 	return ""

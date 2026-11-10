@@ -1,10 +1,14 @@
 extends Control
 class_name LabCard
 
+const RosterPortrait = preload("res://scripts/ui/roster_portrait.gd")
+
 signal closed
 signal changed
 
 const LIST_FADE := 24.0
+const PORTRAIT_PX := 72
+const PURPOSE_HEADER := "Research here unlocks new potatoes for your collection—not stat upgrades from the farm shop or rebirth menu."
 
 var catalog: Catalog
 var state: FarmState
@@ -76,9 +80,19 @@ func _build() -> void:
 	ShellTheme.style_panel_header(title)
 	column.add_child(title)
 	var header_gap := Control.new()
-	header_gap.custom_minimum_size.y = 16
+	header_gap.custom_minimum_size.y = 8
 	header_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(header_gap)
+	var purpose := Label.new()
+	purpose.name = "LabPurposeHeader"
+	purpose.text = PURPOSE_HEADER
+	purpose.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ShellTheme.style_body(purpose, 15, false, Color("b3a18c"))
+	column.add_child(purpose)
+	var purpose_gap := Control.new()
+	purpose_gap.custom_minimum_size.y = 8
+	purpose_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(purpose_gap)
 	_note = Label.new()
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.add_theme_color_override("font_color", Color("b3a18c"))
@@ -133,25 +147,41 @@ func _fill() -> void:
 	for recipe_id in catalog.mutation_order:
 		var recipe: Dictionary = catalog.mutations[recipe_id]
 		var crop: Dictionary = catalog.crops[recipe_id]
+		var row_id := str(recipe_id)
 		var block := HBoxContainer.new()
 		block.add_theme_constant_override("separation", 12)
-		var badge := InfoPanel.badge(preload("res://assets/ui/icons/icon_flask.png"), "LabIcon_" + str(recipe_id))
-		var recipe_key := str(recipe_id)
+		var portrait_frame := PanelContainer.new()
+		portrait_frame.custom_minimum_size = Vector2(PORTRAIT_PX, PORTRAIT_PX)
+		var portrait := TextureRect.new()
+		portrait.name = "Portrait_" + row_id
+		portrait.texture = RosterPortrait.texture(catalog, row_id)
+		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		portrait.custom_minimum_size = Vector2(PORTRAIT_PX, PORTRAIT_PX)
+		portrait_frame.add_child(portrait)
+		block.add_child(portrait_frame)
+		var text := VBoxContainer.new()
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		block.add_child(text)
+		var title_row := HBoxContainer.new()
+		title_row.add_theme_constant_override("separation", 8)
+		text.add_child(title_row)
+		var heading := Label.new()
+		heading.name = "UnlockName_" + row_id
+		heading.text = str(crop.name)
+		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		heading.add_theme_color_override("font_color", Color("f0e2c8"))
+		title_row.add_child(heading)
+		var recipe_key := row_id
 		if _info == null:
 			_info = InfoPanel.new()
 			_info.name = "LabInfo"
 			add_child(_info)
+		var badge := InfoPanel.badge(preload("res://assets/ui/icons/icon_flask.png"), "LabIcon_" + row_id)
 		InfoPanel.bind(badge, self, _info, func() -> String:
 			return UpgradeInfo.lab(catalog, recipe_key)
 		)
-		block.add_child(badge)
-		var text := VBoxContainer.new()
-		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		block.add_child(text)
-		var heading := Label.new()
-		heading.text = str(crop.name)
-		heading.add_theme_color_override("font_color", Color("f0e2c8"))
-		text.add_child(heading)
+		title_row.add_child(badge)
 		var blurb := Label.new()
 		blurb.text = str(recipe.blurb)
 		blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

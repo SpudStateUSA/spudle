@@ -3,6 +3,7 @@ extends RefCounted
 class_name MetaTests
 
 const CrewInfo = preload("res://scripts/ui/crew_info.gd")
+const RosterPortrait = preload("res://scripts/ui/roster_portrait.gd")
 
 static func _test_crew_and_lab(host) -> void:
 	var plain: Catalog = host.fixture()
@@ -1013,6 +1014,50 @@ static func _test_pt9_5_roster_names(host) -> void:
 			host.expect(not text.contains(banned), "PT9-5 player-facing file omits retired name %s in %s" % [banned, path])
 
 
+static func _test_pt9_7_mutation_lab_roster(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	host.expect(LabCard.PURPOSE_HEADER != "", "PT9-7 lab purpose header is defined")
+	host.expect(
+		LabCard.PURPOSE_HEADER.to_lower().contains("collection") and LabCard.PURPOSE_HEADER.to_lower().contains("not"),
+		"PT9-7 lab purpose header explains collection-only unlocks"
+	)
+	for recipe_id in cat.mutation_order:
+		var id := str(recipe_id)
+		var row: Dictionary = RosterPortrait.resolve(cat, id)
+		host.expect(str(row.id) == id, "PT9-7 mutation %s roster id" % id)
+		host.expect(str(row.name) == str(cat.crops[id].name), "PT9-7 mutation %s roster name" % id)
+		var path := str(row.portrait_path)
+		host.expect(path != "", "PT9-7 mutation %s portrait path" % id)
+		host.expect(
+			ResourceLoader.exists(path) or path == RosterPortrait.SILHOUETTE_PATH,
+			"PT9-7 mutation %s portrait resolves" % id
+		)
+	var lab := LabCard.new()
+	host.root.add_child(lab)
+	lab.theme = ShellTheme.build(28)
+	lab.size = Vector2(1920, 1080)
+	var state := Farm.new_game(cat)
+	state.rebirths = 1
+	state.tutorial_done = true
+	state.brains = 500.0
+	state.coins = 500.0
+	state.unlocked["plain_potato"] = true
+	lab.open(cat, state, GameSettings.defaults())
+	var purpose := lab.find_child("LabPurposeHeader", true, false) as Label
+	host.expect(purpose != null, "PT9-7 lab purpose label exists")
+	if purpose != null:
+		host.expect(purpose.text == LabCard.PURPOSE_HEADER, "PT9-7 lab purpose label text")
+	for recipe_id in cat.mutation_order:
+		var id := str(recipe_id)
+		var portrait := lab.find_child("Portrait_" + id, true, false) as TextureRect
+		host.expect(portrait != null and portrait.texture != null, "PT9-7 lab row portrait for " + id)
+		var name_label := lab.find_child("UnlockName_" + id, true, false) as Label
+		host.expect(name_label != null and name_label.text == str(cat.crops[id].name), "PT9-7 lab row unlock name for " + id)
+	lab.queue_free()
+
+
 static func _test_pt9_6_rebirth_tab_after_rebirth(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "":
@@ -1103,5 +1148,6 @@ static func run_all(host) -> void:
 	_test_bottom_nav_kit(host)
 	_test_pt9_5_roster_names(host)
 	_test_pt9_6_rebirth_tab_after_rebirth(host)
+	_test_pt9_7_mutation_lab_roster(host)
 	_test_auto_harvest_milestone_b(host)
 	_test_export_shipped_layering(host)
