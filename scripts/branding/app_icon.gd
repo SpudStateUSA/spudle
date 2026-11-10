@@ -32,6 +32,8 @@ static func master_exists() -> bool:
 static func apply_window_icon(window: Window) -> void:
 	if window == null or not master_exists():
 		return
+	if not window.has_method("set_icon"):
+		return
 	var tex := load(MASTER_PNG) as Texture2D
 	if tex == null:
 		return
