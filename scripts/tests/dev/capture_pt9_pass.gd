@@ -124,7 +124,7 @@ func _pose(index: int) -> void:
 				state.coins = 900.0
 				state.unlocked["plain_potato"] = true
 				state.unlocked["shambler_russet"] = true
-				state.unlocked["sleepy_russet"] = true
+				state.unlocked["anchor"] = true
 			_main.call("pose_lab")
 		3:
 			if state != null:
@@ -143,7 +143,7 @@ func _pose(index: int) -> void:
 			if state != null:
 				state.unlocked["plain_potato"] = true
 				state.unlocked["shambler_russet"] = true
-				state.unlocked["sleepy_russet"] = true
+				state.unlocked["anchor"] = true
 			_main.call("pose_crew")
 		6:
 			_main.call("pose_raid_picker", true)

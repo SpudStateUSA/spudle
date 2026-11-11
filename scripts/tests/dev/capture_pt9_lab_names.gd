@@ -36,8 +36,7 @@ func _process(_delta: float) -> bool:
 			state.coins = 900.0
 			state.unlocked["plain_potato"] = true
 			state.unlocked["shambler_russet"] = true
-			state.unlocked["sleepy_russet"] = true
-			state.unlocked["tart_rot"] = false
+			state.unlocked["anchor"] = true
 			var view: FarmView = _main.find_child("FarmView", true, false) as FarmView
 			if view != null:
 				view.refresh()

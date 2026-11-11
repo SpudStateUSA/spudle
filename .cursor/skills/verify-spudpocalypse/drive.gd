@@ -450,19 +450,19 @@ func _process(_delta: float) -> bool:
 		return false
 	if phase == "wait_research":
 		_poll_auto_harvest()
-		var button := _must("Research_sleepy_russet")
+		var button := _must("Research_anchor")
 		if not button.disabled:
 			wallet_at_research = _amounts(wallet_text())
-			click(button, "research sleepy russet")
+			click(button, "research anchor")
 			go("wait_researched")
 			return false
 		if _age() > 540.0:
-			die("sleepy russet stayed too expensive. wallet=" + wallet_text())
+			die("anchor stayed too expensive. wallet=" + wallet_text())
 		return false
 	if phase == "wait_researched":
 		var saved := _save_dict()
 		var unlocked = saved.get("unlocked", {})
-		var known := typeof(unlocked) == TYPE_DICTIONARY and bool(unlocked.get("sleepy_russet", false))
+		var known := typeof(unlocked) == TYPE_DICTIONARY and bool(unlocked.get("anchor", false))
 		var after := _amounts(wallet_text())
 		var spent := after.x + after.y < wallet_at_research.x + wallet_at_research.y - 0.01
 		if known and spent:

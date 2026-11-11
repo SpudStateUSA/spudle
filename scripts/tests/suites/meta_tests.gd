@@ -28,24 +28,20 @@ static func _test_crew_and_lab(host) -> void:
 	if cat.error != "":
 		return
 	host.expect(str(cat.crops["shambler_russet"].rarity) == "common", "shambler keeps its rarity")
-	host.expect(str(cat.crops["red_rot"].rarity) == "uncommon", "red rot keeps its rarity")
-	host.expect(str(cat.crops["sweet_ghoul"].rarity) == "rare", "sweet ghoul keeps its rarity")
-	host.expect(str(cat.crops["sleepy_russet"].rarity) == "uncommon", "sleepy russet is uncommon")
-	host.expect(str(cat.crops["tart_rot"].rarity) == "uncommon", "tart rot keeps its rarity")
-	host.expect(str(cat.crops["grave_crumble"].rarity) == "rare", "grave crumble keeps its rarity")
-	host.expect(str(cat.crops["night_yam"].rarity) == "rare", "night yam keeps its rarity")
 	for recipe_id in cat.mutation_order:
-		var recipe: Dictionary = cat.mutations[recipe_id]
+		var id := str(recipe_id)
+		var recipe: Dictionary = cat.mutations[id]
 		var found := false
 		for row in cat.zombie_types:
-			if str(row.get("id", "")) != str(recipe_id):
+			if str(row.get("id", "")) != id:
 				continue
 			found = true
-			host.expect(bool(row.get("playable", false)), str(recipe_id) + " is playable")
-			host.expect(typeof(row.get("combat", null)) == TYPE_DICTIONARY, str(recipe_id) + " has combat")
-			var parents: Array = recipe.parents
-			host.expect(row.get("parents", []) == parents, str(recipe_id) + " parents match the recipe")
-		host.expect(found, str(recipe_id) + " has a zombie row")
+			host.expect(bool(row.get("playable", false)), id + " is playable")
+			host.expect(typeof(row.get("combat", null)) == TYPE_DICTIONARY, id + " has combat")
+			if not RoleRoster.is_role(id):
+				var parents: Array = recipe.parents
+				host.expect(row.get("parents", []) == parents, id + " parents match the recipe")
+		host.expect(found, id + " has a zombie row")
 
 	var v1 := {
 		"version": 1,
@@ -62,7 +58,7 @@ static func _test_crew_and_lab(host) -> void:
 	host.expect(old != null, "a version 1 save loads")
 	host.expect(old.crew.is_empty(), "a version 1 save has an empty crew")
 	host._expect_starters(old)
-	host.expect(not bool(old.unlocked.get("sleepy_russet", false)), "a version 1 save leaves variants locked")
+	host.expect(not bool(old.unlocked.get("anchor", false)), "a version 1 save leaves lab roles locked")
 	host.expect_near(old.brains, 8.0, "a version 1 wallet keeps brains")
 	host.expect_near(old.coins, 5.0, "a version 1 wallet keeps coins")
 	host.expect(float(old.plots[0].elapsed) > 0.0, "a version 1 plot keeps progress after field normalize")
@@ -98,7 +94,6 @@ static func _test_crew_and_lab(host) -> void:
 	writer.coins = 6.0
 	writer.army = {"shambler_russet": 3}
 	host.expect(bool(Workers.assign(cat, writer, "guard", "shambler_russet", 1).ok), "a guard can be assigned before saving")
-	writer.unlocked["sleepy_russet"] = true
 	var blob := Farm.to_dict(writer)
 	host.expect(int(blob.version) == Farm.SAVE_VERSION, "saves are written at the current save version")
 	host.expect(old.eyes == 0 and old.rebirths == 0, "a version 1 save has no rebirth")
@@ -106,40 +101,53 @@ static func _test_crew_and_lab(host) -> void:
 	var round_trip := Farm.from_dict(cat, blob)
 	host.expect(int(round_trip.eyes) == 0, "a fresh save has no eyes")
 	host.expect(Workers.count(round_trip, "guard") == 0, "a migrated save drops crew assignments")
-	host.expect(bool(round_trip.unlocked.get("sleepy_russet", false)), "a version 3 save keeps the unlock")
 	host.expect(round_trip.army.is_empty(), "a migrated save drops the pile")
+	var legacy_v9 := blob.duplicate(true)
+	legacy_v9["version"] = 9
+	var unlocks: Dictionary = legacy_v9.get("unlocked", {})
+	if typeof(unlocks) != TYPE_DICTIONARY:
+		unlocks = {}
+	unlocks["sleepy_russet"] = true
+	legacy_v9["unlocked"] = unlocks
+	var migrated := Farm.from_dict(cat, legacy_v9)
+	host.expect(migrated != null, "a version 9 save with retired unlocks loads")
+	if migrated != null:
+		host.expect(not bool(migrated.unlocked.get("sleepy_russet", false)), "version 9 strips retired unlocks on load")
+		host.expect(int(Farm.to_dict(migrated).get("version", 0)) == Farm.SAVE_VERSION, "migration writes the current save version")
 
 	var lab := Farm.new_game(cat)
+	lab.rebirths = 1
 	lab.brains = 80.0
 	lab.coins = 40.0
-	host.expect(Lab.can_research(cat, lab, "sleepy_russet"), "sleepy russet can be researched at cost")
-	var first := Lab.research(cat, lab, "sleepy_russet")
+	host.expect(Lab.can_research(cat, lab, "anchor"), "anchor can be researched at cost")
+	var first := Lab.research(cat, lab, "anchor")
 	host.expect(bool(first.ok), "research spends")
-	host.expect(bool(lab.unlocked.get("sleepy_russet", false)), "research unlocks the new id")
-	host.expect_near(lab.brains, 0.0, "research spends the brains once")
-	host.expect_near(lab.coins, 0.0, "research spends the coins once")
-	Lab.research(cat, lab, "sleepy_russet")
-	host.expect_near(lab.brains, 0.0, "a second research does not spend brains")
-	host.expect_near(lab.coins, 0.0, "a second research does not spend coins")
-	host.expect(bool(lab.unlocked.get("sleepy_russet", false)), "the unlock sticks")
-	host.expect(not Lab.can_research(cat, lab, "sleepy_russet"), "a researched recipe cannot be researched again")
+	host.expect(bool(lab.unlocked.get("anchor", false)), "research unlocks the role")
+	host.expect_near(lab.brains, 40.0, "research spends the brains once")
+	host.expect_near(lab.coins, 20.0, "research spends the coins once")
+	Lab.research(cat, lab, "anchor")
+	host.expect_near(lab.brains, 40.0, "a second research does not spend brains")
+	host.expect_near(lab.coins, 20.0, "a second research does not spend coins")
+	host.expect(bool(lab.unlocked.get("anchor", false)), "the unlock sticks")
+	host.expect(not Lab.can_research(cat, lab, "anchor"), "a researched recipe cannot be researched again")
 
 	var blocked := Farm.new_game(cat)
-	blocked.unlocked.erase("sweet_ghoul")
+	blocked.unlocked.erase("plain_potato")
+	blocked.rebirths = 1
 	blocked.brains = 1000.0
 	blocked.coins = 1000.0
-	var denied := Lab.research(cat, blocked, "night_yam")
+	var denied := Lab.research(cat, blocked, "anchor")
 	host.expect(not bool(denied.ok), "a locked parent blocks research")
 	host.expect_near(blocked.brains, 1000.0, "a blocked recipe does not spend")
-	host.expect(not bool(blocked.unlocked.get("night_yam", false)), "a blocked recipe stays locked")
+	host.expect(not bool(blocked.unlocked.get("anchor", false)), "a blocked recipe stays locked")
 
 	var march := Farm.new_game(cat)
 	march.grown = 4
-	march.army = {"sleepy_russet": 1}
-	var refused := Raid.begin_raid(cat, march, "grubhollow", {"sleepy_russet": 1})
+	march.army = {"anchor": 1}
+	var refused := Raid.begin_raid(cat, march, "grubhollow", {"anchor": 1})
 	host.expect(not bool(refused.ok), "a locked id is rejected by begin_raid")
 	host.expect(str(refused.reason) != "", "a locked id names a reason")
-	host.expect(int(march.army.get("sleepy_russet", 0)) == 1, "a rejected raid keeps the pile")
+	host.expect(int(march.army.get("anchor", 0)) == 1, "a rejected raid keeps the pile")
 
 	var crew := Farm.new_game(cat)
 	crew.army = {"shambler_russet": 5}
@@ -237,14 +245,14 @@ static func _test_rebirth_and_regions(host) -> void:
 		"army": {"shambler_russet": 2},
 		"battle_wins": {"grubhollow": 1},
 		"crew": {"guard": {"shambler_russet": 1}},
-		"unlocked": {"sleepy_russet": true},
+		"unlocked": {"plain_potato": true, "anchor": true},
 		"plots": [{"crop_id": "shambler_russet", "elapsed": 4.0}],
 	}
 	var kept := Farm.from_dict(cat, v3)
 	host.expect(kept != null, "a version 3 save loads")
 	host.expect(kept.eyes == 0 and kept.rebirths == 0, "a version 3 save has no rebirth")
 	host.expect(Workers.count(kept, "guard") == 0, "a migrated save drops crew assignments")
-	host.expect(bool(kept.unlocked.get("sleepy_russet", false)), "a version 3 save keeps the unlock")
+	host.expect(bool(kept.unlocked.get("anchor", false)), "a version 3 save keeps the role unlock")
 	host.expect_near(kept.brains, 11.0, "a version 3 wallet keeps brains")
 	var fresh := Farm.new_game(cat)
 	host.expect(not Rebirth.perform(cat, fresh).ok, "a new life cannot rebirth")
@@ -372,8 +380,8 @@ static func _test_juice(host) -> void:
 	host.expect(cat.error == "", "juice catalog loads")
 	if cat.error == "":
 		var blocked := Farm.new_game(cat)
-		blocked.unlocked.erase("sweet_ghoul")
-		host.expect(Lab.block(cat, blocked, "night_yam") == "The parent spuds are still locked.", "a locked parent is the parent sentence")
+		blocked.unlocked.erase("plain_potato")
+		host.expect(Lab.block(cat, blocked, "anchor") == "The parent spuds are still locked.", "a locked parent is the parent sentence")
 	var plots_cat: Catalog = host.fixture()
 	var ripe := Farm.new_game(plots_cat)
 	Farm.advance(plots_cat, ripe, 10.0)
@@ -382,8 +390,8 @@ static func _test_juice(host) -> void:
 	host.expect(rows.size() == 2, "two ripe plots return two plot entries")
 	var summed := float(rows[0].brains) + float(rows[1].brains)
 	host.expect_near(summed, float(scooped.brains), "plot entries sum to the collected brains")
-	host.expect(Farm.SAVE_VERSION == 9, "save version is 9")
-	for version in [1, 2, 3, 4, 5, 6, 7, 8, 9]:
+	host.expect(Farm.SAVE_VERSION == 10, "save version is 10")
+	for version in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]:
 		var loaded := Farm.from_dict(plots_cat, {"version": version, "brains": 4, "coins": 1, "plots": []})
 		host.expect(loaded != null, "version %d fixture loads" % version)
 		host.expect_near(loaded.brains, 4.0, "version %d keeps brains" % version)
@@ -477,7 +485,8 @@ static func _test_critic_ui(host) -> void:
 	if shipped.error != "":
 		return
 	var farm := Farm.new_game(shipped)
-	farm.unlocked["sleepy_russet"] = true
+	farm.rebirths = 1
+	farm.unlocked["anchor"] = true
 	farm.unlocked["shambler_russet"] = true
 	farm.army["shambler_russet"] = 4
 	farm.brains = 200.0
@@ -490,13 +499,13 @@ static func _test_critic_ui(host) -> void:
 	var saw_tail := false
 	for node in lab.find_children("*", "Label", true, false):
 		var label := node as Label
-		if label.text.find("Uncommon · Drowsy") >= 0:
+		if label.text.find("Uncommon · Steady") >= 0:
 			saw_stats = true
 		if label.text.find("Already in the dirt.") >= 0:
 			saw_tail = true
 	host.expect(saw_stats, "lab stats are title case with a middle dot")
 	host.expect(not saw_tail, "unlocked lab cost does not repeat already in the dirt")
-	var research := lab.find_child("Research_tart_rot", true, false) as Button
+	var research := lab.find_child("Research_anchor", true, false) as Button
 	host.expect(research != null and research.get_theme_stylebox("normal") is StyleBoxFlat, "research is a flat button")
 	host.expect(research != null and research.custom_minimum_size.y <= 36.5, "research is the small tier")
 	host.expect(research != null and research.size_flags_horizontal == Control.SIZE_SHRINK_CENTER, "research button does not stretch full width")
@@ -711,8 +720,8 @@ static func _test_tutorial(host) -> void:
 			"start_brains":
 				marker = "25"
 		host.expect(marker != "" and text.contains(marker), id + " info uses its effect numbers")
-	var lab_text := UpgradeInfo.lab(cat, "sleepy_russet")
-	host.expect(lab_text.contains("Sleepy Russet") and lab_text.contains("Lost on rebirth."), "lab info names the crop and the rebirth rule")
+	var lab_text := UpgradeInfo.lab(cat, "anchor")
+	host.expect(lab_text.contains("Anchor") and lab_text.contains("Lost on rebirth."), "lab info names the role and the rebirth rule")
 	var mini := Farm.new_game(cat)
 	mini.tutorial_done = true
 	mini.rebirths = 1
@@ -846,8 +855,8 @@ static func _test_pre_milestone_b_save(host) -> void:
 		"brains": 40.0,
 		"coins": 12.0,
 		"grown": 18,
-		"army": {"shambler_russet": 6, "sleepy_russet": 2},
-		"crew": {"harvest": {"shambler_russet": 2}, "replant": {"sleepy_russet": 1}},
+		"army": {"shambler_russet": 6, "plain_potato": 2},
+		"crew": {"harvest": {"shambler_russet": 2}, "replant": {"plain_potato": 1}},
 		"active_raid": {"town_id": "grubhollow", "squad": {"shambler_russet": 3}},
 		"raid_wait": 22.0,
 		"plots": [{"crop_id": "shambler_russet", "elapsed": 9.5}],
@@ -993,7 +1002,7 @@ static func _pt9_midgame_lab_state(cat: Catalog) -> FarmState:
 	state.coins = 800.0
 	state.unlocked["plain_potato"] = true
 	state.unlocked["shambler_russet"] = true
-	state.unlocked["sleepy_russet"] = true
+	state.unlocked["anchor"] = true
 	state.army["shambler_russet"] = 2
 	return state
 
@@ -1131,12 +1140,12 @@ static func _test_pt9_8_uniform_mounds(host) -> void:
 		"tutorial_done": true,
 		"brains": 0.0,
 		"coins": 0.0,
-		"unlocked": {"plain_potato": true, "red_rot": true},
+		"unlocked": {"plain_potato": true, "shambler_russet": true},
 		"plots": [
 			{"crop_id": "plain_potato", "elapsed": 10.0},
-			{"crop_id": "red_rot", "elapsed": 20.0},
+			{"crop_id": "shambler_russet", "elapsed": 20.0},
 			{"crop_id": "plain_potato", "elapsed": 0.0},
-			{"crop_id": "red_rot", "elapsed": 5.0},
+			{"crop_id": "shambler_russet", "elapsed": 5.0},
 		],
 	}
 	var loaded := Farm.from_dict(cat, mixed)
@@ -1448,7 +1457,7 @@ static func _test_critic_visual_r1(host) -> void:
 		host.expect(not lime, "J7 toggles are not lime")
 	var grabber := ShellTheme.build(28).get_icon("grabber", "HSlider")
 	host.expect(grabber != null and not _lime_tex(grabber), "J7 slider knobs are not lime")
-	var portrait_tex := RosterPortrait.texture(cat, "grave_crumble")
+	var portrait_tex := RosterPortrait.texture(cat, "wizzle")
 	var fraction := RosterPortrait.content_fraction(portrait_tex)
 	var zoom := RosterPortrait.fill_scale(portrait_tex)
 	host.expect(fraction <= 0.05 or zoom * fraction >= 0.65, "J5 lab portrait fills about 70 percent of the frame got %.2f" % (zoom * fraction))
@@ -1482,11 +1491,11 @@ static func _test_critic_visual_r1(host) -> void:
 					host.expect(ShellLayout.row_is_whole(top, h, scroll.custom_minimum_size.y), "J2 lab row stays whole at %s" % str(window))
 					top += h
 					n += 1
-		var grave := lab.find_child("UnlockName_grave_crumble", true, false) as Label
-		host.expect(grave != null and grave.get_theme_font_size("font_size") == ShellTheme.BODY_LG, "J4 grave crumble name uses the large body step")
-		if grave != null:
-			var grave_font := grave.get_theme_font("font")
-			host.expect(_body_face(grave_font), "J4 grave crumble name uses the body face")
+		var wizzle := lab.find_child("UnlockName_wizzle", true, false) as Label
+		host.expect(wizzle != null and wizzle.get_theme_font_size("font_size") == ShellTheme.BODY_LG, "J4 wizzle name uses the large body step")
+		if wizzle != null:
+			var wizzle_font := wizzle.get_theme_font("font")
+			host.expect(_body_face(wizzle_font), "J4 wizzle name uses the body face")
 		lab.queue_free()
 		var picker := RaidPicker.new()
 		host.root.add_child(picker)
@@ -1495,7 +1504,8 @@ static func _test_critic_visual_r1(host) -> void:
 		var raid_state := Farm.new_game(cat)
 		raid_state.tutorial_done = true
 		raid_state.grown = 99
-		raid_state.army["sleepy_russet"] = 2
+		raid_state.unlocked["anchor"] = true
+		raid_state.army["anchor"] = 2
 		picker.open(cat, raid_state, GameSettings.defaults())
 		picker.layout_lists()
 		var columns := picker.find_child("RaidColumns", true, false) as Control
@@ -1518,15 +1528,15 @@ static func _test_critic_visual_r1(host) -> void:
 				host.expect(ShellLayout.row_is_whole(town_top, town_h, town_scroll.custom_minimum_size.y), "J2 town row stays whole at %s" % str(window))
 				town_top += town_h
 				town_n += 1
-		var minus := picker.find_child("SquadMinus_sleepy_russet", true, false) as Control
-		var plus := picker.find_child("SquadPlus_sleepy_russet", true, false) as Control
+		var minus := picker.find_child("SquadMinus_anchor", true, false) as Control
+		var plus := picker.find_child("SquadPlus_anchor", true, false) as Control
 		var unit_scroll := picker.find_child("UnitScroll", true, false) as ScrollContainer
-		host.expect(minus != null and plus != null and unit_scroll != null, "J2 sleepy russet steppers exist at %s" % str(window))
+		host.expect(minus != null and plus != null and unit_scroll != null, "J2 anchor steppers exist at %s" % str(window))
 		if minus != null and unit_scroll != null:
 			var unit_row := minus.get_parent() as Control
 			var unit_h := maxf(unit_row.custom_minimum_size.y, unit_row.get_combined_minimum_size().y)
-			host.expect(ShellLayout.row_is_whole(unit_row.position.y, unit_h, unit_scroll.custom_minimum_size.y), "J2 sleepy russet steppers stay whole at %s" % str(window))
-			host.expect(not unit_row.clip_contents and minus.custom_minimum_size.y >= 36.0 and plus.custom_minimum_size.y >= 36.0, "J2 sleepy russet steppers keep their hit size at %s" % str(window))
+			host.expect(ShellLayout.row_is_whole(unit_row.position.y, unit_h, unit_scroll.custom_minimum_size.y), "J2 anchor steppers stay whole at %s" % str(window))
+			host.expect(not unit_row.clip_contents and minus.custom_minimum_size.y >= 36.0 and plus.custom_minimum_size.y >= 36.0, "J2 anchor steppers keep their hit size at %s" % str(window))
 		picker.queue_free()
 	host.expect(ShellScript.away_time_label(45.0) == "Counted under 1 min.", "J8 a short away does not say 0 min")
 	host.expect(ShellScript.away_time_label(480.0) == "Counted 8 min.", "J8 eight minutes stay eight minutes")
@@ -1656,9 +1666,9 @@ static func _test_pt10_collection_grid(host) -> void:
 		var chip := crew.find_child("RarityChip_plain_potato", true, false) as ColorRect
 		host.expect(chip != null and chip.color.is_equal_approx(RarityColors.color_for("common", false)), "PT10 rarity chip matches the common color at %s" % str(window))
 		host.expect(_rarity_word(crew, "plain_potato") == "Common", "PT10 rarity word is Common at %s" % str(window))
-		host.expect(_rarity_word(crew, "red_rot") == "Uncommon", "PT10 rarity word is Uncommon at %s" % str(window))
-		host.expect(_rarity_word(crew, "sweet_ghoul") == "Rare", "PT10 rarity word is Rare at %s" % str(window))
-		var locked_art := crew.find_child("Portrait_red_rot", true, false) as TextureRect
+		host.expect(_rarity_word(crew, "anchor") == "Uncommon", "PT10 rarity word is Uncommon at %s" % str(window))
+		host.expect(_rarity_word(crew, "souffle") == "Rare", "PT10 rarity word is Rare at %s" % str(window))
+		var locked_art := crew.find_child("Portrait_anchor", true, false) as TextureRect
 		host.expect(_dark_silhouette(locked_art), "PT10 locked card is a dark silhouette without a face at %s" % str(window))
 		var potato := crew.find_child("Portrait_plain_potato", true, false) as TextureRect
 		host.expect(_real_potato_sprite(potato), "PT10 unlocked Potato uses the real brown sprite at %s" % str(window))
@@ -1672,7 +1682,8 @@ static func _test_pt10_critic_r2(host) -> void:
 		return
 	var state := Farm.new_game(cat)
 	Tutorial.finish(state)
-	state.unlocked["sleepy_russet"] = true
+	state.rebirths = 1
+	state.unlocked["anchor"] = true
 	state.brains = 900.0
 	state.coins = 900.0
 	var lab := LabCard.new()
@@ -1692,19 +1703,19 @@ static func _test_pt10_critic_r2(host) -> void:
 		host.expect(settings != null and settings.outline_size == 0, "PT10 dirt line drops the display outline")
 		var font: Font = settings.font if settings != null else null
 		host.expect(_body_face(font), "PT10 dirt line uses the body face")
-	var frame := lab.find_child("PortraitFrame_sleepy_russet", true, false) as Panel
+	var frame := lab.find_child("PortraitFrame_anchor", true, false) as Panel
 	host.expect(frame != null, "PT10 lab portrait is a framed panel")
 	if frame != null:
 		var box := frame.get_theme_stylebox("panel") as StyleBoxFlat
 		host.expect(box != null and box.border_width_left >= 2, "PT10 lab portrait frame has a border")
 		host.expect(frame.custom_minimum_size.x > 48.0, "PT10 lab portrait frame is larger than a 48px circle")
-		var portrait := frame.find_child("Portrait_sleepy_russet", true, false) as TextureRect
+		var portrait := frame.find_child("Portrait_anchor", true, false) as TextureRect
 		if portrait != null and portrait.texture != null and frame.custom_minimum_size.x > 1.0:
 			var fraction := RosterPortrait.content_fraction(portrait.texture)
 			var zoom := portrait.custom_minimum_size.x / frame.custom_minimum_size.x
 			var fill := zoom * fraction
 			host.expect(fill >= 0.65 and fill <= 0.8, "PT10 lab portrait fills about 70 percent got %.2f" % fill)
-	var research := lab.find_child("Research_sleepy_russet", true, false) as Button
+	var research := lab.find_child("Research_wizzle", true, false) as Button
 	host.expect(research != null and research.icon != null, "PT10 locked research shows a lock glyph")
 	var fresh := Farm.new_game(cat)
 	var view := FarmView.new()
@@ -1857,6 +1868,48 @@ static func _assert_pt10_collection_portraits(host, crew: CrewCard) -> void:
 	host.expect(name_h >= float(ShellTheme.BODY_LG) * 2.0 - 1.0, "PT10 collection names reserve two lines at %s got %.0f" % [str(window), name_h])
 
 
+static func _test_retired_player_lint(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	for path in _pt9_player_facing_files():
+		var text := FileAccess.get_file_as_string(path)
+		for banned in RetiredRoster.plot_era_display_names():
+			host.expect(not text.contains(banned), "player-facing file omits plot-era name %s in %s" % [banned, path])
+
+
+static func _test_save_v9_retired_migration(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var retired := RetiredRoster.plot_era_crop_ids()
+	var unlocked := {"plain_potato": true}
+	for id in retired:
+		unlocked[str(id)] = true
+	var payload := {
+		"version": 9,
+		"brains": 5.0,
+		"coins": 3.0,
+		"unlocked": unlocked,
+		"army": {"sleepy_russet": 2, "red_rot": 1},
+		"crew": {"harvest": {"grave_crumble": 1}},
+		"plots": [
+			{"crop_id": "red_rot", "elapsed": 1.0},
+			{"crop_id": "night_yam", "elapsed": 2.0},
+		],
+		"active_raid": {"town_id": "grubhollow", "squad": {"tart_rot": 1}},
+	}
+	var loaded := Farm.from_dict(cat, payload)
+	host.expect(loaded != null, "version 9 save with retired ids loads")
+	if loaded == null:
+		return
+	for id in retired:
+		host.expect(not bool(loaded.unlocked.get(str(id), false)), "migration strips unlock " + str(id))
+	for plot in loaded.plots:
+		host.expect(str(plot.crop_id) == "plain_potato", "migration rewrites plots to plain_potato")
+	host.expect(int(loaded.army.get("plain_potato", 0)) >= 3, "migration folds the pile into plain_potato")
+
+
 static func run_all(host) -> void:
 	_test_crew_and_lab(host)
 	_test_rebirth_and_regions(host)
@@ -1881,3 +1934,5 @@ static func run_all(host) -> void:
 	_test_export_shipped_layering(host)
 	_test_pt10_collection_grid(host)
 	_test_pt10_critic_r2(host)
+	_test_retired_player_lint(host)
+	_test_save_v9_retired_migration(host)

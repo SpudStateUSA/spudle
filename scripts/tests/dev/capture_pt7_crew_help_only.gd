@@ -36,9 +36,9 @@ func _process(_delta: float) -> bool:
 				st.brains = 500000.0
 				st.coins = 500000.0
 				st.unlocked["shambler_russet"] = true
-				st.unlocked["red_rot"] = true
+				st.unlocked["anchor"] = true
 				st.army["shambler_russet"] = 8
-				st.army["red_rot"] = 3
+				st.army["anchor"] = 3
 				Workers.assign(catalog, st, "harvest", "shambler_russet", 2)
 			if settings != null:
 				settings.tooltips = true

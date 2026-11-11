@@ -11,7 +11,7 @@ static func run_all(host) -> void:
 	_test_stage_finds(host)
 	_test_every_find_is_reachable(host)
 	_test_find_notice(host)
-	_test_lab_keeps_grave(host)
+	_test_lab_keeps_wizzle(host)
 	_test_collection_top(host)
 	_test_field_stays_shared(host)
 
@@ -181,7 +181,7 @@ static func _test_bust_placement(host) -> void:
 
 
 static func _test_old_save(host) -> void:
-	host.expect(Farm.SAVE_VERSION == 9, "save version stays 9")
+	host.expect(Farm.SAVE_VERSION == 10, "save version stays 10")
 	var cat := Catalog.load_dir("res://data")
 	var old := Farm.from_dict(cat, {
 		"version": 1,
@@ -204,12 +204,12 @@ static func _test_stage_finds(host) -> void:
 	if cat.error != "":
 		return
 	var finds = RoleRoster.table().get("finds", [])
-	host.expect(typeof(finds) == TYPE_ARRAY and finds.size() == 15, "the finds table has one row per role")
+	host.expect(typeof(finds) == TYPE_ARRAY and finds.size() == 16, "the finds table has sixteen progression rows")
 	var seen := {}
 	if typeof(finds) == TYPE_ARRAY:
 		for row in finds:
 			var id := str(row.get("id", ""))
-			host.expect(RoleRoster.is_role(id) and not seen.has(id), "find row %s is one role" % id)
+			host.expect((RoleRoster.is_role(id) or id == "shambler_russet") and not seen.has(id), "find row %s is unique" % id)
 			seen[id] = true
 	var fresh := Farm.new_game(cat)
 	host.expect(not bool(fresh.unlocked.get("specs", false)), "a fresh save has not found Specs")
@@ -225,12 +225,17 @@ static func _test_stage_finds(host) -> void:
 	host.expect(bool(Farm.buy(cat, shop, "extra_plot").ok), "the first extra plot can be bought")
 	host.expect(bool(shop.unlocked.get("deputy", false)), "buying the first extra plot finds Deputy")
 	host.expect(not bool(shop.unlocked.get("specs", false)), "a shop purchase does not find Specs")
+	var ember_state := Farm.new_game(cat)
+	_harvest_until(cat, ember_state, 15, 0.0)
+	host.expect(bool(ember_state.unlocked.get("ember", false)), "fifteen harvests find Ember")
+	host.expect(not bool(ember_state.unlocked.get("wizzle", false)), "fifteen harvests do not find Wizzle")
 	var lab_state := Farm.new_game(cat)
-	lab_state.brains = 200.0
-	lab_state.coins = 200.0
-	host.expect(bool(Lab.research(cat, lab_state, "sleepy_russet").ok), "Sleepy Russet can be researched")
-	host.expect(bool(lab_state.unlocked.get("ember", false)), "researching Sleepy Russet finds Ember")
-	host.expect(not bool(lab_state.unlocked.get("wizzle", false)), "one recipe does not find Wizzle")
+	lab_state.rebirths = 1
+	lab_state.brains = 500.0
+	lab_state.coins = 500.0
+	host.expect(bool(Lab.research(cat, lab_state, "anchor").ok), "Anchor can be researched")
+	host.expect(bool(lab_state.unlocked.get("anchor", false)), "researching Anchor unlocks Anchor")
+	host.expect(not bool(lab_state.unlocked.get("wizzle", false)), "one recipe does not unlock Wizzle")
 	var life := Farm.new_game(cat)
 	life.plots[0].elapsed = Farm.grow_duration(cat, life, "plain_potato")
 	Farm.collect_plot(cat, life, 0)
@@ -269,7 +274,7 @@ static func _test_stage_finds(host) -> void:
 	host.expect(loaded.pending_finds.is_empty(), "loading does not replay the found moment")
 	var again := Farm.from_dict(cat, Farm.to_dict(loaded))
 	host.expect(again != null and again.brains == 11.0 and again.grown == 3, "a version 9 save round-trips the wallet and the harvest count")
-	host.expect(int(Farm.to_dict(loaded).get("version", 0)) == 9, "the round trip stays on version 9")
+	host.expect(int(Farm.to_dict(loaded).get("version", 0)) == 10, "the round trip upgrades to version 10")
 	if again != null:
 		host.expect(bool(again.unlocked.get("anchor", false)) and bool(again.unlocked.get("specs", false)), "a version 9 save round-trips the finds it earned")
 		host.expect(not bool(again.unlocked.get("wizzle", false)), "a version 9 save round-trips without the finds it has not earned")
@@ -283,9 +288,9 @@ static func _test_stage_finds(host) -> void:
 		host.expect(not bool(early.unlocked.get("specs", false)) and not bool(early.unlocked.get("doc", false)), "a version 9 save does not receive every role")
 
 
-static func _test_lab_keeps_grave(host) -> void:
+static func _test_lab_keeps_wizzle(host) -> void:
 	var cat := Catalog.load_dir("res://data")
-	host.expect(cat.error == "", "grave catalog loads " + cat.error)
+	host.expect(cat.error == "", "lab catalog loads " + cat.error)
 	if cat.error != "":
 		return
 	var state := Farm.new_game(cat)
@@ -304,13 +309,13 @@ static func _test_lab_keeps_grave(host) -> void:
 		host_box.size = Vector2(860, 520)
 	lab.layout_lists()
 	var scroll := lab.find_child("LabScroll", true, false) as ScrollContainer
-	var grave := lab.find_child("UnlockName_grave_crumble", true, false) as Label
-	host.expect(scroll != null and grave != null, "the lab still lists Grave Crumble")
-	if scroll != null and grave != null and scroll.get_child_count() > 0:
+	var wizzle := lab.find_child("UnlockName_wizzle", true, false) as Label
+	host.expect(scroll != null and wizzle != null, "the lab still lists Wizzle")
+	if scroll != null and wizzle != null and scroll.get_child_count() > 0:
 		var rows := scroll.get_child(0) as Container
 		var top := 0.0
-		var grave_top := -1.0
-		var grave_h := 0.0
+		var wizzle_top := -1.0
+		var wizzle_h := 0.0
 		var n := 0
 		if rows != null:
 			for child in rows.get_children():
@@ -322,13 +327,16 @@ static func _test_lab_keeps_grave(host) -> void:
 					continue
 				if n > 0:
 					top += 10.0
-				if row.find_child("UnlockName_grave_crumble", true, false) != null:
-					grave_top = top
-					grave_h = h
+				if row.find_child("UnlockName_wizzle", true, false) != null:
+					wizzle_top = top
+					wizzle_h = h
 				host.expect(ShellLayout.row_is_whole(top, h, scroll.custom_minimum_size.y), "a lab row stays whole at 1280")
 				top += h
 				n += 1
-		host.expect(grave_top >= 0.0 and grave_top + grave_h <= scroll.custom_minimum_size.y + 1.0, "Grave Crumble stays in the lab list at 1280 got top %.1f height %.1f view %.1f" % [grave_top, grave_h, scroll.custom_minimum_size.y])
+		host.expect(
+			wizzle_top >= 0.0 and wizzle_top + wizzle_h <= scroll.custom_minimum_size.y + 1.0,
+			"Wizzle stays in the lab list at 1280 got top %.1f height %.1f view %.1f" % [wizzle_top, wizzle_h, scroll.custom_minimum_size.y]
+		)
 	lab.queue_free()
 
 
@@ -390,21 +398,24 @@ static func _test_every_find_is_reachable(host) -> void:
 	if cat.error != "":
 		return
 	var state := Farm.new_game(cat)
-	_harvest_until(cat, state, 30, 0.0)
+	Tutorial.finish(state)
+	_harvest_until(cat, state, 1, 0.0)
+	host.expect(bool(state.unlocked.get("specs", false)), "the walk finds Specs")
+	_harvest_until(cat, state, 8, 0.0)
+	host.expect(bool(state.unlocked.get("cannonball", false)), "the walk finds Cannonball")
 	host.expect(bool(Farm.buy(cat, state, "extra_plot").ok), "the walk can buy the first extra plot")
+	host.expect(bool(state.unlocked.get("deputy", false)), "the walk finds Deputy")
+	_harvest_until(cat, state, 15, 0.0)
+	host.expect(bool(state.unlocked.get("ember", false)), "the walk finds Ember at fifteen harvests")
 	_harvest_until(cat, state, 30, 0.0)
-	while not Lab.can_research(cat, state, "sleepy_russet") and state.grown < 400:
+	host.expect(bool(state.unlocked.get("brick", false)), "the walk finds Brick")
+	_harvest_until(cat, state, 100, 0.0)
+	host.expect(bool(state.unlocked.get("shambler_russet", false)), "the walk finds Shambler Russet at one hundred harvests")
+	state.rebirths = 1
+	while not Lab.can_research(cat, state, "anchor") and state.grown < 400:
 		_harvest_until(cat, state, state.grown + 1, 0.0)
-	host.expect(bool(Lab.research(cat, state, "sleepy_russet").ok), "the walk can research Sleepy Russet")
-	while not Lab.can_research(cat, state, "night_yam") and state.grown < 800:
-		_harvest_until(cat, state, state.grown + 1, 0.0)
-	host.expect(bool(Lab.research(cat, state, "night_yam").ok), "the walk can research Night Yam")
-	while state.brains + 0.001 < 90.0 or state.coins + 0.001 < 50.0:
-		_harvest_until(cat, state, state.grown + 1, 0.0)
-	var tart := Lab.research(cat, state, "tart_rot")
-	host.expect(not bool(tart.ok), "Tart Rot stays locked because Shambler Russet is never unlocked")
-	host.expect(not bool(state.unlocked.get("shambler_russet", false)), "the walk never unlocks Shambler Russet")
-	host.expect(not bool(state.unlocked.get("spudnik", false)), "Spudnik is not found by the Tart Rot recipe")
+	host.expect(bool(Lab.research(cat, state, "anchor").ok), "the walk can research Anchor")
+	host.expect(not bool(state.unlocked.get("spudnik", false)), "Spudnik stays a later find than Anchor")
 	for town_id in ["grubhollow", "marrow_crossing", "bilge_orchard", "brine_dock", "wick_post"]:
 		var won := _win_town(cat, state, town_id)
 		host.expect(bool(won.get("ok", false)), "the walk wins %s (%s)" % [town_id, str(won.get("reason", ""))])
@@ -412,12 +423,15 @@ static func _test_every_find_is_reachable(host) -> void:
 	host.expect(bool(Rebirth.perform(cat, state).ok), "the walk can rebirth once")
 	host.expect(bool(state.unlocked.get("doc", false)), "the first rebirth finds Doc")
 	host.expect(not bool(state.unlocked.get("spudnik", false)), "Spudnik stays a later find than Doc")
-	_harvest_until(cat, state, 30, 0.0)
 	for town_id in ["kiln_row", "ash_gate"]:
 		var later := _win_town(cat, state, town_id)
 		host.expect(bool(later.get("ok", false)), "the walk wins %s (%s)" % [town_id, str(later.get("reason", ""))])
 	_harvest_until(cat, state, state.grown, 15000.0)
 	host.expect(bool(Rebirth.perform(cat, state).ok), "the walk can rebirth again")
+	host.expect(bool(state.unlocked.get("spudnik", false)), "the second rebirth finds Spudnik")
+	_harvest_until(cat, state, state.grown, 15000.0)
+	host.expect(bool(Rebirth.perform(cat, state).ok), "the walk can rebirth a third time")
+	host.expect(bool(state.unlocked.get("wizzle", false)), "the third rebirth finds Wizzle")
 	for role_id in RoleRoster.ids():
 		host.expect(bool(state.unlocked.get(role_id, false)), "a full walk finds " + role_id)
 

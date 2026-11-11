@@ -293,17 +293,21 @@ static func _test_rarity_no_economy_bonus(host) -> void:
 	if cat.error != "":
 		return
 	var state := Farm.new_game(cat)
-	if not cat.crops.has("shambler_russet") or not cat.crops.has("red_rot"):
+	if not cat.crops.has("shambler_russet") or not cat.crops.has("anchor"):
 		return
 	var common := Farm.grow_duration(cat, state, "shambler_russet")
-	var uncommon := Farm.grow_duration(cat, state, "red_rot")
+	var uncommon := Farm.grow_duration(cat, state, "anchor")
 	var pay_a: Dictionary = Farm.payout(cat, state, "shambler_russet")
-	var pay_b: Dictionary = Farm.payout(cat, state, "red_rot")
+	var pay_b: Dictionary = Farm.payout(cat, state, "anchor")
 	host.expect_near(common, float(cat.crops.shambler_russet.grow_seconds), "common grow ignores rarity")
-	host.expect_near(uncommon, float(cat.crops.red_rot.grow_seconds), "uncommon grow ignores rarity")
-	host.expect(float(cat.crops.shambler_russet.brains) != float(cat.crops.red_rot.brains) or str(cat.crops.shambler_russet.rarity) != str(cat.crops.red_rot.rarity), "fixture crops differ by design")
+	host.expect_near(uncommon, float(cat.crops.anchor.grow_seconds), "uncommon grow ignores rarity")
+	host.expect(
+		float(cat.crops.shambler_russet.brains) != float(cat.crops.anchor.brains)
+			or str(cat.crops.shambler_russet.rarity) != str(cat.crops.anchor.rarity),
+		"fixture crops differ by design"
+	)
 	host.expect_near(float(pay_a.brains), float(cat.crops.shambler_russet.brains), "common pay uses crop brains only")
-	host.expect_near(float(pay_b.brains), float(cat.crops.red_rot.brains), "uncommon pay uses crop brains only")
+	host.expect_near(float(pay_b.brains), float(cat.crops.anchor.brains), "uncommon pay uses crop brains only")
 
 
 static func _test_harvest_one_per_worker(host) -> void:
