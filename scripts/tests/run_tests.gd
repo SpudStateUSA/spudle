@@ -651,9 +651,10 @@ func _assert_shell_chrome(main: Node) -> void:
 	expect(title_quit != null and title_quit.text == "Quit game", "title quit says Quit game")
 	expect(main.find_child("TitleMark", true, false) == null, "title does not repeat the name under the logo")
 	var logo := main.find_child("TitleLogo", true, false) as TextureRect
-	expect(logo != null and not logo.visible, "legacy raster title art is hidden")
+	expect(logo != null and logo.visible, "title logo is visible on the title screen")
 	var wordmark := main.find_child("TitleWordmark", true, false) as Label
-	expect(wordmark != null and wordmark.text == GameTitle.NAME, "title shows the Spudle wordmark")
+	expect(wordmark != null and wordmark.text == GameTitle.NAME, "title keeps the Spudle wordmark fallback")
+	expect(not wordmark.visible, "title shows the logo instead of the fallback label")
 	var farm_view := main.find_child("FarmView", true, false) as FarmView
 	if farm_view != null:
 		var farm_title := farm_view.find_child("Title", true, false) as Label

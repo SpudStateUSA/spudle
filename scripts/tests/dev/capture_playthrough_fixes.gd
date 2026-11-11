@@ -15,10 +15,12 @@ func _init() -> void:
 	OS.set_environment("SPUD_SAVE", "user://capture_playthrough_fixes.json")
 	DirAccess.make_dir_recursive_absolute(OUT)
 	for size in SIZES:
-		_plan.append({"size": size, "tag": "first-run-frame", "pose": "grow", "warmup": 4})
+		_plan.append({"size": size, "tag": "title-screen", "pose": "title", "warmup": 4})
+		_plan.append({"size": size, "tag": "first-run-spotlight", "pose": "grow", "warmup": 4})
 		_plan.append({"size": size, "tag": "first-run-1s", "pose": "wallet_coach", "warmup": 4})
+		_plan.append({"size": size, "tag": "nav-collection-unlocked", "pose": "nav_collection", "warmup": 4})
+		_plan.append({"size": size, "tag": "raid-pile-fill", "pose": "harvest_pile", "warmup": 4})
 		_plan.append({"size": size, "tag": "raid-nav", "pose": "milestone_raid", "warmup": 4})
-		_plan.append({"size": size, "tag": "milestone-first-harvest", "pose": "harvest_pile", "warmup": 4})
 		_plan.append({"size": size, "tag": "collection-after-find", "pose": "collection_specs", "warmup": 4})
 		_plan.append({"size": size, "tag": "rebirth-after-plus-eyes", "pose": "rebirth_gain", "warmup": 4})
 		_plan.append({"size": size, "tag": "rebirth-find-over-card", "pose": "rebirth_find", "warmup": 4})
@@ -68,9 +70,21 @@ func _pose(kind: String) -> void:
 	var state: FarmState = _main.get("state")
 	if cat == null or state == null:
 		return
-	if _main.has_method("_hide_cards"):
-		_main.call("_hide_cards")
+	_main.call("_hide_cards")
+	if _main.get("guide") != null:
+		var guide: CanvasItem = _main.get("guide")
+		if str(kind) != "grow" and str(kind) != "wallet_coach" and str(kind) != "nav_collection":
+			guide.call("hide_mark")
 	match kind:
+		"title":
+			state = Farm.new_game(cat)
+			_main.set("state", state)
+			var title := _main.get("title") as CanvasItem
+			if title != null:
+				title.visible = true
+			var view := _main.get("view") as CanvasItem
+			if view != null:
+				view.visible = false
 		"grow":
 			state = Farm.new_game(cat)
 			Tutorial.sync_sim_hold(state)
@@ -89,6 +103,16 @@ func _pose(kind: String) -> void:
 			_main.set("state", state)
 			_main.call("_enter_farm")
 			_main.call("_sync_tutorial_capture_safe")
+		"nav_collection":
+			state = Farm.new_game(cat)
+			Tutorial.sync_sim_hold(state)
+			state.tutorial_step = 3
+			state.unlocked["specs"] = true
+			state.latest_unlock = "specs"
+			state.tutorial_setup = ""
+			_main.set("state", state)
+			_main.call("_enter_farm")
+			_main.call("_sync_tutorial_capture_safe")
 		"milestone_raid":
 			Tutorial.finish(state)
 			state.grown = 35
@@ -100,7 +124,7 @@ func _pose(kind: String) -> void:
 		"harvest_pile":
 			Tutorial.finish(state)
 			state.grown = 12
-			state.army["plain_potato"] = 4
+			state.army["plain_potato"] = 5
 			_main.set("state", state)
 			_main.call("_enter_farm")
 			_main.get("view").refresh()
@@ -110,12 +134,14 @@ func _pose(kind: String) -> void:
 			state.unlocked["specs"] = true
 			state.latest_unlock = "specs"
 			state.collection_focus = "specs"
+			state.pending_finds = PackedStringArray()
 			_main.set("state", state)
 			_main.call("_enter_farm")
 			_main.call("_open_crew")
 		"rebirth_gain":
 			Tutorial.finish(state)
 			state.run_brains = 15000.0
+			state.pending_finds = PackedStringArray()
 			_main.set("state", state)
 			_main.call("_enter_farm")
 			_main.call("_open_rebirth")

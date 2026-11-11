@@ -350,6 +350,8 @@ static func to_dict(state: FarmState) -> Dictionary:
 		"tutorial_offer": state.tutorial_offer,
 		"tutorial_sim_hold": state.tutorial_sim_hold,
 		"nav_force_locked": state.nav_force_locked,
+		"latest_unlock": state.latest_unlock,
+		"collection_focus": state.collection_focus,
 	}
 
 
@@ -358,6 +360,8 @@ static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 	if version < 1 or version > SAVE_VERSION:
 		return null
 	var state := FarmState.new()
+	state.latest_unlock = str(data.get("latest_unlock", ""))
+	state.collection_focus = str(data.get("collection_focus", ""))
 	state.brains = max(0.0, float(data.get("brains", 0)))
 	state.coins = max(0.0, float(data.get("coins", 0)))
 	state.saved_at = int(data.get("saved_at", 0))

@@ -195,6 +195,7 @@ func _ready() -> void:
 	battle.rallied.connect(func() -> void: _note_tutorial("huddled"))
 	guide = TutorialOverlay.new()
 	guide.name = "TutorialOverlay"
+	guide.theme = Theme.new()
 	guide.visible = false
 	guide.z_index = 35
 	guide.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -296,6 +297,8 @@ func apply_window_size(size: Vector2i) -> void:
 	if win != null:
 		SettingsApply.apply_display(settings, win)
 	_apply_theme()
+	if title != null and title.has_method("layout_for_viewport"):
+		title.call("layout_for_viewport", Vector2(size))
 
 
 func _enter_farm() -> void:
@@ -824,6 +827,12 @@ func _hide_cards() -> void:
 		battle.visible = false
 	if away != null:
 		away.visible = false
+	if notice != null:
+		notice.visible = false
+	if find_row != null:
+		find_row.visible = false
+	if state != null:
+		state.pending_finds = PackedStringArray()
 
 
 ## Spend-confirm modal for proof shots (icon + effect line; cost is in the effect string).

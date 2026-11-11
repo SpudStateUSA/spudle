@@ -1748,9 +1748,7 @@ static func _test_pt10_critic_r2(host) -> void:
 	if lab_btn != null and research != null and lab_btn.icon != null and research.icon != null:
 		host.expect(_same_tex(lab_btn.icon, research.icon), "PT10 lab lock matches the research lock")
 	var rebirth_btn := view2.find_child("RebirthButton", true, false) as Button
-	host.expect(rebirth_btn != null and rebirth_btn.disabled and rebirth_btn.icon != null, "PT10 rebirth soft lock shows the lock glyph")
-	if rebirth_btn != null and research != null and rebirth_btn.icon != null and research.icon != null:
-		host.expect(_same_tex(rebirth_btn.icon, research.icon), "PT10 rebirth lock matches the research lock")
+	host.expect(rebirth_btn != null and rebirth_btn.disabled and rebirth_btn.icon == null, "PT10 rebirth soft lock dims without a lock glyph")
 	view2.queue_free()
 	lab.set_meta("pt10_window", Vector2(1920, 1080))
 	host._pending_lab = lab
@@ -1770,7 +1768,7 @@ static func _test_pt10_critic_r2(host) -> void:
 	host.expect(not _rebirth_dev_copy(rebirth), "PT10 a banked life drops the counted-brains line")
 	var banked := false
 	for node in rebirth.find_children("*", "Label", true, false):
-		if (node as Label).text.find("+1 eye") >= 0 or (node as Label).text.find("banks 1") >= 0:
+		if (node as Label).text.find("total after rebirth") >= 0 or (node as Label).text.find("+1 eye") >= 0:
 			banked = true
 	host.expect(banked, "PT10 a full life says it banks 1 more")
 	rebirth.queue_free()

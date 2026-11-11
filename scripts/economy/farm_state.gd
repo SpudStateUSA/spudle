@@ -71,6 +71,8 @@ func clone() -> FarmState:
 	copy.tutorial_offer = tutorial_offer
 	copy.tutorial_sim_hold = tutorial_sim_hold
 	copy.nav_force_locked = nav_force_locked
+	copy.latest_unlock = latest_unlock
+	copy.collection_focus = collection_focus
 	copy.ripened_plots = ripened_plots.duplicate()
 	copy.rebirth_levels = rebirth_levels.duplicate(true)
 	if active_raid == null:

@@ -1105,6 +1105,42 @@ func _raid_wait_seconds() -> float:
 	return 0.0 if state == null else maxf(0.0, state.raid_wait)
 
 
+func _paint_nav_dimmed(button: Button, which: String, icon: Texture2D, icon_px: int, block_press: bool = true) -> void:
+	button.icon = null
+	button.expand_icon = false
+	ShellTheme.paint(button, "nav", button.text, false)
+	_mute_nav(button)
+	button.disabled = block_press
+	if which == "raid" and icon != null:
+		button.icon = icon
+		button.expand_icon = true
+		button.add_theme_constant_override("icon_max_width", icon_px)
+		ShellTheme.keep_icon_colors(button, 1.0)
+
+
+func _sync_raid_pile_badge() -> void:
+	var raid := find_child("RaidButton", true, false) as Button
+	if raid == null or state == null:
+		return
+	var total := Raid.army_total(state)
+	var badge := raid.get_node_or_null("RaidPileBadge") as Label
+	if total < 1:
+		if badge != null:
+			badge.visible = false
+		return
+	if badge == null:
+		badge = Label.new()
+		badge.name = "RaidPileBadge"
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.z_index = 3
+		ShellTheme.style_body(badge, ShellTheme.BODY_SM, true, Color("ffe14d"))
+		raid.add_child(badge)
+	badge.text = str(total)
+	badge.visible = true
+	var rect := raid.get_rect()
+	badge.position = Vector2(rect.size.x - 28.0, -6.0)
+
+
 func _paint_tab(button: Button, _which: String, muted: bool, icon: Texture2D, icon_px: int, block_press: bool = true) -> void:
 	if button == null:
 		return
@@ -1219,9 +1255,10 @@ func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> 
 			raid_btn.walk_home_locked = true
 			raid_btn.wait_seconds = Callable(self, "_raid_wait_seconds")
 			raid_btn.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
-		_paint_tab(button, "raid", true, _trimmed_icon(FIST_TEX), 20, false)
+		_paint_nav_dimmed(button, "raid", _trimmed_icon(FIST_TEX), 20, false)
 		_tip(button, "")
 		_mark_new(button, false)
+		_sync_raid_pile_badge()
 		return
 	if system == "raid":
 		var unlocked_raid := button as RaidNavButton
@@ -1230,8 +1267,7 @@ func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> 
 			unlocked_raid.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	if soft_lock:
 		button.disabled = true
-		ShellTheme.paint(button, "nav", button.text, true)
-		_mute_nav(button)
+		_paint_nav_dimmed(button, system, null, 0)
 	else:
 		match system:
 			"raid":
@@ -1244,6 +1280,8 @@ func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> 
 				_paint_tab(button, "rebirth", false, null, 0)
 	_tip(button, tip_unlocked)
 	_mark_new(button, Tutorial.badge_due(state, system))
+	if system == "raid":
+		_sync_raid_pile_badge()
 
 
 func _mark_new(button: Button, show: bool) -> void:

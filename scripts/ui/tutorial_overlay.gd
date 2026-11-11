@@ -10,6 +10,7 @@ var _dim_top: ColorRect
 var _dim_bottom: ColorRect
 var _dim_left: ColorRect
 var _dim_right: ColorRect
+var _ring: TutorialSpotRing
 var _hole: Button
 var _arrow: Label
 var _card: PanelContainer
@@ -37,11 +38,17 @@ func _ready() -> void:
 	_dim_bottom = _dim()
 	_dim_left = _dim()
 	_dim_right = _dim()
+	_ring = TutorialSpotRing.new()
+	_ring.name = "TutorialSpotRing"
+	_ring.visible = false
+	add_child(_ring)
 	_hole = Button.new()
 	_hole.name = "TutorialHole"
 	_hole.text = ""
 	_hole.flat = true
 	_hole.focus_mode = Control.FOCUS_NONE
+	_hole.mouse_filter = Control.MOUSE_FILTER_STOP
+	theme = Theme.new()
 	var empty := StyleBoxEmpty.new()
 	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
 		_hole.add_theme_stylebox_override(state_name, empty)
@@ -173,6 +180,7 @@ func _place(target: Control) -> void:
 		_dim_bottom.size = Vector2.ZERO
 		_dim_left.size = Vector2.ZERO
 		_dim_right.size = Vector2.ZERO
+		_ring.visible = false
 		_hole.visible = false
 		_arrow.visible = false
 		_note_missing()
@@ -203,6 +211,10 @@ func _place(target: Control) -> void:
 	_dim_right.size = Vector2(maxi(0, width - x1), y1 - y0)
 	hole = Rect2(x0, y0, x1 - x0, y1 - y0)
 	var eat := _event == "acknowledge"
+	_ring.visible = true
+	_ring.position = hole.position
+	_ring.size = hole.size
+	_ring.queue_redraw()
 	_hole.visible = eat
 	_hole.position = hole.position
 	_hole.size = hole.size
@@ -211,13 +223,8 @@ func _place(target: Control) -> void:
 	_show_next()
 	_size_card()
 	var card_size := _card.size
-	var card_pos := Vector2(48, 48)
-	if hole.get_center().x < bounds.size.x * 0.5:
-		card_pos.x = bounds.size.x - card_size.x - 48.0
-	if hole.get_center().y < bounds.size.y * 0.45:
-		card_pos.y = minf(bounds.size.y - card_size.y - 48.0, hole.end.y + 28.0)
-	else:
-		card_pos.y = maxf(48.0, hole.position.y - card_size.y - 28.0)
+	const CARD_PAD := 48.0
+	var card_pos := Vector2(bounds.size.x - card_size.x - CARD_PAD, bounds.size.y - card_size.y - CARD_PAD)
 	_card.position = card_pos
 	_card.size = card_size
 	if card_pos.y > hole.end.y and hole.size.y < 140.0:
@@ -269,8 +276,10 @@ func _raise_card() -> void:
 	for dim in [_dim_top, _dim_bottom, _dim_left, _dim_right]:
 		if dim != null:
 			dim.z_index = 0
+	if _ring != null:
+		_ring.z_index = 1
 	if _hole != null:
-		_hole.z_index = 1
+		_hole.z_index = 2
 	move_child(_card, get_child_count() - 1)
 
 

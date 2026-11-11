@@ -2,6 +2,7 @@ extends RefCounted
 class_name PlaythroughFixesTests
 
 const CrewInfo = preload("res://scripts/ui/crew_info.gd")
+const TutorialSpotRing = preload("res://scripts/ui/tutorial_spot_ring.gd")
 
 
 static func run_all(host) -> void:
@@ -11,12 +12,12 @@ static func run_all(host) -> void:
 	_test_tutorial_starts_on_grow(host)
 	_test_find_modal_gated_before_collection(host)
 	_test_tutorial_coach_dwell(host)
+	_test_tutorial_spotlight_ring_not_fill(host)
+	_test_nav_lock_glyph_only_when_locked(host)
+	_test_latest_unlock_save_roundtrip(host)
+	_test_raid_pile_badge_after_harvest(host)
 	_test_raid_button_exists_when_ready(host)
 	_test_empty_pile_copy(host)
-	if host.has_method("queue_ptfix_rebirth_find"):
-		host.call("queue_ptfix_rebirth_find")
-	if host.has_method("begin_ptfix_live_tutorial"):
-		host.call("begin_ptfix_live_tutorial")
 
 
 static func _test_harvest_fills_raid_pile(host) -> void:
@@ -86,6 +87,93 @@ static func _test_tutorial_coach_dwell(host) -> void:
 	host.expect(Tutorial.coach_dwell_ms(state) >= 900, "grow beat has human-visible dwell")
 
 
+static func _test_tutorial_spotlight_ring_not_fill(host) -> void:
+	var target := Button.new()
+	target.custom_minimum_size = Vector2(120, 80)
+	target.size = target.custom_minimum_size
+	target.position = Vector2(360, 260)
+	host.root.add_child(target)
+	var overlay := TutorialOverlay.new()
+	host.root.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.size = host.root.size
+	overlay._ready()
+	overlay.follow(Tutorial.STEPS[0], 1, 7, false, target)
+	var ring := overlay.find_child("TutorialSpotRing", true, false) as TutorialSpotRing
+	var hole := overlay.find_child("TutorialHole", true, false) as Button
+	var hole_box := hole.get_theme_stylebox("normal") if hole != null else null
+	host.expect(ring != null, "tutorial installs a hollow spotlight ring")
+	host.expect(hole_box is StyleBoxEmpty, "tutorial hole stays visually empty")
+	var grow_event := str(Tutorial.STEPS[0].get("event", ""))
+	host.expect(grow_event != "acknowledge", "grow step does not paint a filled hole")
+	host.expect(not hole.visible, "non-ack steps hide the click catcher")
+	target.free()
+	overlay.free()
+
+
+static func _test_nav_lock_glyph_only_when_locked(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	state.tutorial_step = 3
+	Tutorial.sync_sim_hold(state)
+	host.expect(Tutorial.nav_unlocked(state, "collection"), "collection nav unlocks on its beat")
+	host.expect(Tutorial.nav_unlocked(state, "raid"), "raid nav unlocks before collection")
+	host.expect(not Tutorial.nav_unlocked(state, "lab"), "lab stays locked before rebirth")
+	var view := FarmView.new()
+	host.root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1280, 720)
+	view.setup(cat, state, GameSettings.defaults())
+	view.refresh()
+	var collection := view.find_child("CollectionButton", true, false) as Button
+	var lab := view.find_child("LabButton", true, false) as Button
+	host.expect(collection != null and not collection.disabled, "unlocked collection is clickable")
+	host.expect(lab != null and lab.disabled, "locked lab stays disabled")
+	if collection != null:
+		host.expect(collection.icon == null or str(collection.icon.resource_path).find("lock") < 0, "unlocked collection has no lock glyph")
+	if lab != null:
+		host.expect(lab.icon != null, "locked lab shows a lock glyph")
+	view.free()
+
+
+static func _test_latest_unlock_save_roundtrip(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	state.unlocked["specs"] = true
+	state.latest_unlock = "specs"
+	var blob := Farm.to_dict(state)
+	var loaded := Farm.from_dict(cat, blob)
+	host.expect(loaded != null, "save with latest_unlock reloads")
+	host.expect(str(loaded.latest_unlock) == "specs", "latest_unlock survives save/load")
+	var rows: Array = CrewInfo.collection_rows(cat, loaded)
+	host.expect(rows.size() > 0 and str(rows[0].get("id", "")) == "specs", "reload keeps newest-find-first sort")
+
+
+static func _test_raid_pile_badge_after_harvest(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
+	var grow := Farm.grow_duration(cat, state, "plain_potato")
+	state.plots[0].elapsed = grow
+	Farm.collect_plot(cat, state, 0)
+	var view := FarmView.new()
+	host.root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1280, 720)
+	view.setup(cat, state, GameSettings.defaults())
+	view.refresh()
+	var badge := view.find_child("RaidPileBadge", true, false) as Label
+	host.expect(badge != null and badge.visible and badge.text == "1", "raid nav shows the pile count")
+	view.free()
+
+
 static func _test_raid_button_exists_when_ready(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "":
@@ -100,7 +188,7 @@ static func _test_raid_button_exists_when_ready(host) -> void:
 	view.refresh()
 	var raid := view.find_child("RaidButton", true, false)
 	host.expect(raid != null, "RaidButton is on the farm nav")
-	view.queue_free()
+	view.free()
 
 
 static func _test_empty_pile_copy(host) -> void:

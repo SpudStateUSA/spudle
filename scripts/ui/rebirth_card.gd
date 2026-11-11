@@ -140,7 +140,7 @@ func _life_line(eyes: int, gain: int, brains: float) -> String:
 	if gain < 1:
 		return "Eyes %d — no eye ready to bank yet." % eyes
 	var word := "eye" if gain == 1 else "eyes"
-	return "+%d %s this life (total %d)." % [gain, word, eyes + gain]
+	return "+%d %s (total after rebirth: %d)." % [gain, word, eyes + gain]
 
 
 func _fill() -> void:
