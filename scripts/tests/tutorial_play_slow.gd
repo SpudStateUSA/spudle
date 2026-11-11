@@ -47,6 +47,11 @@ func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 			idle_snapshot = _hold_snapshot(state)
 		elif not _hold_unchanged(state, idle_snapshot):
 			_fail("step %s changed sim state during a %.0fs idle wait" % [id, step_idle])
+		if phase == "fresh" and not seen.has("dwell_1s") and step_idle - idle_left >= 1.0:
+			seen["dwell_1s"] = true
+			var beat := str(Tutorial.current(state).get("id", ""))
+			if beat != "grow" and beat != "wallet_gain":
+				_fail("after 1s live play skipped early tutorial beats (got %s)" % beat)
 		idle_left -= delta
 		if idle_left > 0.0:
 			return

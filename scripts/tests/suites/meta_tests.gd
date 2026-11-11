@@ -1748,7 +1748,9 @@ static func _test_pt10_critic_r2(host) -> void:
 	if lab_btn != null and research != null and lab_btn.icon != null and research.icon != null:
 		host.expect(_same_tex(lab_btn.icon, research.icon), "PT10 lab lock matches the research lock")
 	var rebirth_btn := view2.find_child("RebirthButton", true, false) as Button
-	host.expect(rebirth_btn != null and rebirth_btn.disabled and rebirth_btn.icon == null, "PT10 rebirth soft lock dims without a lock glyph")
+	host.expect(rebirth_btn != null and rebirth_btn.disabled and rebirth_btn.icon != null, "PT10 rebirth soft lock shows a lock glyph")
+	var rebirth_new := rebirth_btn.find_child("NewBadge", true, false) as CanvasItem
+	host.expect(rebirth_new == null or not rebirth_new.visible, "PT10 rebirth soft lock hides the New badge")
 	view2.queue_free()
 	lab.set_meta("pt10_window", Vector2(1920, 1080))
 	host._pending_lab = lab

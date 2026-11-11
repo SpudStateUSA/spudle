@@ -33,7 +33,7 @@ func _ready() -> void:
 	_logo = TextureRect.new()
 	_logo.name = "TitleLogo"
 	_logo.texture = LOGO_TEX
-	_logo.visible = true
+	_logo.visible = false
 	_logo.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -43,7 +43,7 @@ func _ready() -> void:
 	_wordmark = Label.new()
 	_wordmark.name = "TitleWordmark"
 	_wordmark.text = GameTitle.NAME
-	_wordmark.visible = false
+	_wordmark.visible = true
 	_wordmark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ShellTheme.style_panel_header(_wordmark)
 	_wordmark.custom_minimum_size = Vector2(480, 120)
@@ -83,11 +83,14 @@ func layout_for_viewport(size: Vector2) -> void:
 
 
 func _layout_wordmark() -> void:
-	if _column == null or _logo == null:
+	if _column == null:
 		return
-	var play := _column.find_child("PlayButton", true, false) as Control
-	if play == null:
-		return
-	var cap := int(_logo.custom_minimum_size.y)
+	var vp := get_viewport_rect().size
+	var cap := clampi(int(round(vp.y * 56.0 / 720.0)), 48, 64)
+	if _wordmark != null:
+		_wordmark.custom_minimum_size = Vector2(clampf(float(cap) * 7.5, 360.0, 720.0), float(cap))
+		if _wordmark.label_settings != null:
+			_wordmark.label_settings.font_size = cap
+		_wordmark.add_theme_font_size_override("font_size", cap)
 	var gap := 28 if cap >= 56 else 22
 	_column.add_theme_constant_override("separation", gap)

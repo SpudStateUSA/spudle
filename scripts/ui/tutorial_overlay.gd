@@ -128,7 +128,11 @@ func follow(step: Dictionary, index: int, total: int, allow_skip: bool, target: 
 	_title.text = str(step.get("title", ""))
 	_line.text = str(step.get("body", ""))
 	_progress.text = "Step %d of %d" % [index, total]
-	_back.visible = index > 1
+	var show_back := index > 1
+	_back.visible = true
+	_back.disabled = not show_back
+	_back.modulate.a = 1.0 if show_back else 0.0
+	_back.mouse_filter = Control.MOUSE_FILTER_STOP if show_back else Control.MOUSE_FILTER_IGNORE
 	_skip.visible = allow_skip
 	_place(target)
 
@@ -163,9 +167,13 @@ func _place(target: Control) -> void:
 	if size.x < 2.0 or size.y < 2.0:
 		bounds = Rect2(Vector2.ZERO, get_viewport_rect().size)
 	var hole := Rect2()
-	var has_hole := target != null and target.is_visible_in_tree()
+	var has_hole := target != null
+	if target is Control and not target is PlotView:
+		has_hole = has_hole and target.is_visible_in_tree()
 	if has_hole:
 		var rect := target.get_global_rect()
+		if target is PlotView:
+			rect = (target as PlotView).spotlight_global_rect()
 		if str(target.name).contains("Icon"):
 			var center := rect.get_center()
 			rect = Rect2(center - Vector2(24, 24), Vector2(48, 48))

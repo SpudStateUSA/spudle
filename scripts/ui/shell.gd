@@ -1424,6 +1424,7 @@ func _on_collect(index: int) -> void:
 	}], settings)
 	_cue(SoundTable.HARVEST)
 	view.set_status("Harvested a %s." % str(catalog.crops[str(result.crop_id)].name))
+	view.refresh()
 	_stamp_and_save()
 
 

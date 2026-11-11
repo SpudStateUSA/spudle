@@ -218,6 +218,8 @@ func refresh() -> void:
 		_rebuild_plots()
 	_rebuild_shop()
 	_style_nav()
+	_sync_raid_pile_badge()
+	_layout_title_brand()
 	_layout_iso()
 	if _pinned_upgrade != "":
 		_present_upgrade_info(_pinned_upgrade)
@@ -1097,6 +1099,7 @@ func _nav_signature(_ready: bool) -> String:
 		parts.append("1" if Tutorial.badge_due(state, system) else "0")
 	parts.append("1" if not Rebirth.nav_soft_lock(catalog, state) else "0")
 	parts.append("1" if _raid_wait_seconds() > 0.0 else "0")
+	parts.append(str(Raid.army_total(state)))
 	parts.append(Tutorial.fresh_tip(state))
 	return "|".join(parts)
 
@@ -1132,13 +1135,24 @@ func _sync_raid_pile_badge() -> void:
 		badge = Label.new()
 		badge.name = "RaidPileBadge"
 		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		badge.z_index = 3
+		badge.z_index = 6
+		var chip := ColorRect.new()
+		chip.name = "PileChip"
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.color = Color("150801")
+		chip.z_index = -1
+		chip.size = Vector2(28, 20)
+		chip.position = Vector2(-2, -2)
+		badge.add_child(chip)
 		ShellTheme.style_body(badge, ShellTheme.BODY_SM, true, Color("ffe14d"))
 		raid.add_child(badge)
 	badge.text = str(total)
 	badge.visible = true
-	var rect := raid.get_rect()
-	badge.position = Vector2(rect.size.x - 28.0, -6.0)
+	var mark := raid.get_node_or_null("NewBadge") as Control
+	var left := 52.0
+	if mark != null and mark.visible:
+		left = 8.0
+	badge.position = Vector2(left, -10.0)
 
 
 func _paint_tab(button: Button, _which: String, muted: bool, icon: Texture2D, icon_px: int, block_press: bool = true) -> void:
@@ -1173,6 +1187,17 @@ func _mute_nav(button: Button) -> void:
 			"font_color" if state_name == "normal" else "font_%s_color" % state_name,
 			Color("b3a18c")
 		)
+
+
+func _layout_title_brand() -> void:
+	var title := find_child("Title", true, false) as Label
+	if title == null:
+		return
+	var cap := clampi(int(round(size.y * 56.0 / 720.0)), 48, 64)
+	if title.label_settings != null:
+		title.label_settings.font_size = cap
+	title.add_theme_font_size_override("font_size", cap)
+	title.custom_minimum_size = Vector2(clampf(float(cap) * 4.5, 200.0, 480.0), float(cap))
 
 
 func _layout_nav() -> void:
@@ -1267,7 +1292,11 @@ func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> 
 			unlocked_raid.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	if soft_lock:
 		button.disabled = true
-		_paint_nav_dimmed(button, system, null, 0)
+		ShellTheme.paint(button, "nav", button.text, true)
+		_mute_nav(button)
+		_tip(button, tip_unlocked)
+		_mark_new(button, false)
+		return
 	else:
 		match system:
 			"raid":

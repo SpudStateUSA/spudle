@@ -13,9 +13,18 @@ static func run_all(host) -> void:
 	_test_find_modal_gated_before_collection(host)
 	_test_tutorial_coach_dwell(host)
 	_test_tutorial_spotlight_ring_not_fill(host)
+	_test_tutorial_card_width_stable(host)
 	_test_nav_lock_glyph_only_when_locked(host)
+	_test_tutorial_nav_all_locked_step1(host)
+	_test_grow_spotlight_tracks_soil(host)
+	_test_rebirth_nav_soft_lock_no_new(host)
 	_test_latest_unlock_save_roundtrip(host)
 	_test_raid_pile_badge_after_harvest(host)
+	_test_proof_pngs_not_identical(host)
+	if host.has_method("queue_ptfix_main_raid_badge"):
+		host.call("queue_ptfix_main_raid_badge")
+	if host.has_method("begin_ptfix_live_tutorial"):
+		host.call("begin_ptfix_live_tutorial")
 	_test_raid_button_exists_when_ready(host)
 	_test_empty_pile_copy(host)
 
@@ -87,6 +96,32 @@ static func _test_tutorial_coach_dwell(host) -> void:
 	host.expect(Tutorial.coach_dwell_ms(state) >= 900, "grow beat has human-visible dwell")
 
 
+static func _test_tutorial_card_width_stable(host) -> void:
+	var target := Button.new()
+	target.custom_minimum_size = Vector2(120, 80)
+	target.size = target.custom_minimum_size
+	target.position = Vector2(360, 260)
+	host.root.add_child(target)
+	var overlay := TutorialOverlay.new()
+	host.root.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.size = host.root.size
+	overlay._ready()
+	overlay.follow(Tutorial.STEPS[0], 1, 7, false, target)
+	var w1: float = (overlay.find_child("TutorialCard", true, false) as Control).size.x
+	var wallet := Control.new()
+	wallet.custom_minimum_size = Vector2(300, 56)
+	wallet.size = wallet.custom_minimum_size
+	wallet.position = Vector2(40, 24)
+	host.root.add_child(wallet)
+	overlay.follow(Tutorial.STEPS[1], 2, 7, true, wallet)
+	var w2: float = (overlay.find_child("TutorialCard", true, false) as Control).size.x
+	host.expect(absf(w1 - w2) < 1.0, "coach card width stays stable when Back appears")
+	wallet.free()
+	target.free()
+	overlay.free()
+
+
 static func _test_tutorial_spotlight_ring_not_fill(host) -> void:
 	var target := Button.new()
 	target.custom_minimum_size = Vector2(120, 80)
@@ -110,6 +145,74 @@ static func _test_tutorial_spotlight_ring_not_fill(host) -> void:
 	host.expect(not hole.visible, "non-ack steps hide the click catcher")
 	target.free()
 	overlay.free()
+
+
+static func _test_tutorial_nav_all_locked_step1(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	state.tutorial_step = 0
+	Tutorial.sync_sim_hold(state)
+	var view := FarmView.new()
+	host.root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1280, 720)
+	view.setup(cat, state, GameSettings.defaults())
+	view.refresh()
+	for pair in [["RaidButton", "raid"], ["CollectionButton", "collection"], ["LabButton", "lab"], ["RebirthButton", "rebirth"]]:
+		var btn := view.find_child(str(pair[0]), true, false) as Button
+		var system := str(pair[1])
+		host.expect(btn != null and btn.disabled, "tutorial step 1 keeps %s disabled" % system)
+		if btn != null:
+			host.expect(btn.icon != null, "tutorial step 1 shows lock on %s" % system)
+			host.expect(not Tutorial.nav_unlocked(state, system), "%s stays locked on step 1" % system)
+	view.free()
+
+
+static func _test_grow_spotlight_tracks_soil(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	Tutorial.sync_sim_hold(state)
+	const PLOT_SCENE := preload("res://scenes/plot.tscn")
+	host.root.size = Vector2i(1280, 720)
+	var plot := PLOT_SCENE.instantiate() as PlotView
+	plot.name = "Plot0"
+	plot.position = Vector2(420, 260)
+	host.root.add_child(plot)
+	plot.apply_layout(1.0)
+	host.expect(plot.spotlight_global_rect().size.x > 8.0, "grow coach soil bounds are measurable")
+	var overlay := TutorialOverlay.new()
+	host.root.add_child(overlay)
+	overlay.size = Vector2(1280, 720)
+	overlay._ready()
+	overlay.follow(Tutorial.STEPS[0], 1, Tutorial.STEPS.size(), false, plot)
+	var ring := overlay.find_child("TutorialSpotRing", true, false) as Control
+	host.expect(ring != null and ring.visible, "grow step shows spotlight ring on Plot0")
+	plot.free()
+	overlay.free()
+
+
+static func _test_rebirth_nav_soft_lock_no_new(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
+	host.expect(Rebirth.nav_soft_lock(cat, state), "fresh life rebirth nav is soft locked")
+	var view := FarmView.new()
+	host.root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1280, 720)
+	view.setup(cat, state, GameSettings.defaults())
+	view.refresh()
+	var rebirth := view.find_child("RebirthButton", true, false) as Button
+	host.expect(rebirth != null and rebirth.disabled and rebirth.icon != null, "soft locked rebirth shows lock glyph")
+	var mark := rebirth.find_child("NewBadge", true, false) as CanvasItem
+	host.expect(mark == null or not mark.visible, "soft locked rebirth has no New badge")
+	view.free()
 
 
 static func _test_nav_lock_glyph_only_when_locked(host) -> void:
@@ -193,4 +296,24 @@ static func _test_raid_button_exists_when_ready(host) -> void:
 
 static func _test_empty_pile_copy(host) -> void:
 	host.expect(not Raid.walk_home_tooltip(1.0).contains("Scoop"), "raid copy does not mention scooping")
+
+
+static func _test_proof_pngs_not_identical(host) -> void:
+	var dir := "res://docs/proof/playthrough-fixes"
+	var access := DirAccess.open(dir)
+	if access == null:
+		return
+	var hashes: Dictionary = {}
+	var files: PackedStringArray = access.get_files()
+	for name in files:
+		if not str(name).ends_with(".png"):
+			continue
+		var path := dir.path_join(str(name))
+		if not FileAccess.file_exists(path):
+			continue
+		var hash: String = FileAccess.get_md5(path)
+		if hashes.has(hash):
+			host.expect(false, "proof %s duplicates %s" % [name, hashes[hash]])
+			return
+		hashes[hash] = name
 

@@ -53,6 +53,10 @@ var _ptfix_rebirth: Node = null
 var _ptfix_rebirth_wait := 0
 var _ptfix_rebirth_phase := ""
 var _ptfix_rebirth_farm: FarmState = null
+var _ptfix_main_badge: Node = null
+var _ptfix_main_wait := 0
+var _ptfix_main_cat: Catalog = null
+var _ptfix_main_state: FarmState = null
 
 
 func _init() -> void:
@@ -72,6 +76,30 @@ func _boot_chrome() -> void:
 
 
 func _process(delta: float) -> bool:
+	if _ptfix_main_badge != null:
+		if _ptfix_main_wait > 0:
+			_ptfix_main_wait -= 1
+			return false
+		if _ptfix_main_state != null and _ptfix_main_cat != null:
+			_ptfix_main_badge.set("state", _ptfix_main_state)
+			var farm_view: FarmView = _ptfix_main_badge.get("view")
+			if farm_view != null:
+				farm_view.setup(_ptfix_main_cat, _ptfix_main_state, _ptfix_main_badge.get("settings"))
+			_ptfix_main_badge.call("_enter_farm")
+			var grow := Farm.grow_duration(_ptfix_main_cat, _ptfix_main_state, "plain_potato")
+			_ptfix_main_state.plots[0].elapsed = grow
+			_ptfix_main_badge.call("_on_collect", 0)
+			var st: FarmState = _ptfix_main_badge.get("state")
+			expect(st != null and Raid.army_total(st) == 1, "main harvest stocks the pile")
+			var badge := _ptfix_main_badge.find_child("RaidPileBadge", true, false) as Label
+			expect(badge != null and badge.visible and badge.text == "1", "main scene shows raid pile badge after harvest")
+		_ptfix_main_badge.queue_free()
+		_ptfix_main_badge = null
+		_ptfix_main_state = null
+		_ptfix_main_cat = null
+		if _play_started and _play == null and not _ptfix_pending():
+			_try_finish_run()
+			return true
 	if _ptfix_rebirth != null:
 		if _ptfix_rebirth_phase == "warm":
 			if _ptfix_rebirth_wait > 0:
@@ -110,6 +138,9 @@ func _process(delta: float) -> bool:
 		expect(beat == "grow" or beat == "wallet_gain", "live Play still on grow or wallet after ~1s")
 		_ptfix_live.queue_free()
 		_ptfix_live = null
+		if _play_started and _play == null and not _ptfix_pending():
+			_try_finish_run()
+			return true
 	if _settings_active:
 		if _tick_settings_layout():
 			_settings_active = false
@@ -123,13 +154,15 @@ func _process(delta: float) -> bool:
 	if _play != null:
 		if _play.tick(delta):
 			_play = null
-			if failed > 0:
+			if failed > 0 and not _ptfix_pending():
 				print("FAILED %d passed %d" % [failed, passed])
 				quit(1)
-			else:
+				return true
+			if not _ptfix_pending():
 				print("OK %d tests" % passed)
 				quit(0)
-			return true
+				return true
+			return false
 		return false
 	if _play_started:
 		return false
@@ -453,6 +486,19 @@ func _run() -> void:
 	RoleTests.run_all(self)
 	_assert_crew_tooltip_wrap()
 
+func _ptfix_pending() -> bool:
+	return _ptfix_main_badge != null or _ptfix_live != null or _ptfix_rebirth != null
+
+
+func _try_finish_run() -> void:
+	if failed > 0:
+		print("FAILED %d passed %d" % [failed, passed])
+		quit(1)
+		return
+	print("OK %d tests" % passed)
+	quit(0)
+
+
 func queue_ptfix_rebirth_find() -> void:
 	var save_path := "user://ptfix_rebirth_find.json"
 	if FileAccess.file_exists(save_path):
@@ -476,6 +522,26 @@ func queue_ptfix_rebirth_find() -> void:
 	_ptfix_rebirth = shell
 	_ptfix_rebirth_phase = "warm"
 	_ptfix_rebirth_wait = 3
+
+
+func queue_ptfix_main_raid_badge() -> void:
+	var path := "user://ptfix_main_raid_badge.json"
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	OS.set_environment("SPUD_SAVE", path)
+	_ptfix_main_cat = Catalog.load_dir("res://data")
+	if _ptfix_main_cat.error != "":
+		expect(false, "main raid badge catalog loads")
+		return
+	_ptfix_main_state = Farm.new_game(_ptfix_main_cat)
+	Tutorial.finish(_ptfix_main_state)
+	var packed := load("res://scenes/main.tscn") as PackedScene
+	if packed == null:
+		expect(false, "main raid badge scene loads")
+		return
+	_ptfix_main_badge = packed.instantiate()
+	root.add_child(_ptfix_main_badge)
+	_ptfix_main_wait = 4
 
 
 func begin_ptfix_live_tutorial() -> void:
@@ -651,10 +717,11 @@ func _assert_shell_chrome(main: Node) -> void:
 	expect(title_quit != null and title_quit.text == "Quit game", "title quit says Quit game")
 	expect(main.find_child("TitleMark", true, false) == null, "title does not repeat the name under the logo")
 	var logo := main.find_child("TitleLogo", true, false) as TextureRect
-	expect(logo != null and logo.visible, "title logo is visible on the title screen")
+	expect(logo != null and not logo.visible, "title hides the legacy Spudpocalypse raster")
 	var wordmark := main.find_child("TitleWordmark", true, false) as Label
-	expect(wordmark != null and wordmark.text == GameTitle.NAME, "title keeps the Spudle wordmark fallback")
-	expect(not wordmark.visible, "title shows the logo instead of the fallback label")
+	expect(wordmark != null and wordmark.text == GameTitle.NAME and wordmark.visible, "title shows the Spudle wordmark")
+	if wordmark != null:
+		expect(wordmark.custom_minimum_size.y >= 48.0 and wordmark.custom_minimum_size.y <= 64.0, "title wordmark cap fits 48-64 at 720p")
 	var farm_view := main.find_child("FarmView", true, false) as FarmView
 	if farm_view != null:
 		var farm_title := farm_view.find_child("Title", true, false) as Label
