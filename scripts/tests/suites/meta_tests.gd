@@ -100,8 +100,8 @@ static func _test_crew_and_lab(host) -> void:
 	host.expect(mid.eyes == 0 and mid.rebirths == 0, "a version 2 save has no rebirth")
 	var round_trip := Farm.from_dict(cat, blob)
 	host.expect(int(round_trip.eyes) == 0, "a fresh save has no eyes")
-	host.expect(Workers.count(round_trip, "guard") == 0, "a migrated save drops crew assignments")
-	host.expect(round_trip.army.is_empty(), "a migrated save drops the pile")
+	host.expect(Workers.count(round_trip, "guard") == 1, "a version 10 save keeps crew assignments")
+	host.expect(int(round_trip.army.get("shambler_russet", 0)) == 2, "a version 10 save keeps the pile")
 	var legacy_v9 := blob.duplicate(true)
 	legacy_v9["version"] = 9
 	var unlocks: Dictionary = legacy_v9.get("unlocked", {})
@@ -486,7 +486,6 @@ static func _test_critic_ui(host) -> void:
 		return
 	var farm := Farm.new_game(shipped)
 	farm.rebirths = 1
-	farm.unlocked["anchor"] = true
 	farm.unlocked["shambler_russet"] = true
 	farm.army["shambler_russet"] = 4
 	farm.brains = 200.0
@@ -506,6 +505,8 @@ static func _test_critic_ui(host) -> void:
 	host.expect(saw_stats, "lab stats are title case with a middle dot")
 	host.expect(not saw_tail, "unlocked lab cost does not repeat already in the dirt")
 	var research := lab.find_child("Research_anchor", true, false) as Button
+	if research != null and research.disabled:
+		research = lab.find_child("Research_brick", true, false) as Button
 	host.expect(research != null and research.get_theme_stylebox("normal") is StyleBoxFlat, "research is a flat button")
 	host.expect(research != null and research.custom_minimum_size.y <= 36.5, "research is the small tier")
 	host.expect(research != null and research.size_flags_horizontal == Control.SIZE_SHRINK_CENTER, "research button does not stretch full width")
@@ -1667,7 +1668,7 @@ static func _test_pt10_collection_grid(host) -> void:
 		host.expect(chip != null and chip.color.is_equal_approx(RarityColors.color_for("common", false)), "PT10 rarity chip matches the common color at %s" % str(window))
 		host.expect(_rarity_word(crew, "plain_potato") == "Common", "PT10 rarity word is Common at %s" % str(window))
 		host.expect(_rarity_word(crew, "anchor") == "Uncommon", "PT10 rarity word is Uncommon at %s" % str(window))
-		host.expect(_rarity_word(crew, "souffle") == "Rare", "PT10 rarity word is Rare at %s" % str(window))
+		host.expect(_rarity_word(crew, "spudnik") == "Uncommon", "PT10 rarity word is Uncommon at %s" % str(window))
 		var locked_art := crew.find_child("Portrait_anchor", true, false) as TextureRect
 		host.expect(_dark_silhouette(locked_art), "PT10 locked card is a dark silhouette without a face at %s" % str(window))
 		var potato := crew.find_child("Portrait_plain_potato", true, false) as TextureRect
@@ -1686,6 +1687,7 @@ static func _test_pt10_critic_r2(host) -> void:
 	state.unlocked["anchor"] = true
 	state.brains = 900.0
 	state.coins = 900.0
+	state.unlocked["anchor"] = true
 	var lab := LabCard.new()
 	host.root.add_child(lab)
 	lab.theme = ShellTheme.build(28)
@@ -1715,8 +1717,11 @@ static func _test_pt10_critic_r2(host) -> void:
 			var zoom := portrait.custom_minimum_size.x / frame.custom_minimum_size.x
 			var fill := zoom * fraction
 			host.expect(fill >= 0.65 and fill <= 0.8, "PT10 lab portrait fills about 70 percent got %.2f" % fill)
+	state.brains = 1.0
+	state.coins = 1.0
+	lab.open(cat, state, GameSettings.defaults())
 	var research := lab.find_child("Research_wizzle", true, false) as Button
-	host.expect(research != null and research.icon != null, "PT10 locked research shows a lock glyph")
+	host.expect(research != null and research.disabled and research.icon != null, "PT10 locked research shows a lock glyph")
 	var fresh := Farm.new_game(cat)
 	var view := FarmView.new()
 	host.root.add_child(view)

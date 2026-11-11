@@ -394,14 +394,16 @@ static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 			if typeof(row) != TYPE_DICTIONARY:
 				continue
 			var crop_id := str(row.get("crop_id", ""))
+			if RetiredRoster.plot_era_crop_ids().has(crop_id):
+				crop_id = "plain_potato"
 			if not catalog.crops.has(crop_id):
 				continue
 			state.plots.append({
 				"crop_id": crop_id,
 				"elapsed": max(0.0, float(row.get("elapsed", 0))),
 			})
-	_migrate_collection_loop(catalog, state, version)
 	_migrate_retired_varieties(state, version)
+	_migrate_collection_loop(catalog, state, version)
 	_ensure_plots(catalog, state)
 	if _plots_need_normalize(catalog, state):
 		normalize_field_plots(catalog, state)
@@ -411,10 +413,14 @@ static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 
 
 static func _migrate_collection_loop(catalog: Catalog, state: FarmState, from_version: int) -> void:
-	state.army.clear()
-	state.crew.clear()
-	state.active_raid = null
-	state.raid_wait = 0.0
+	if from_version < 9:
+		state.army.clear()
+		state.crew.clear()
+		state.active_raid = null
+		state.raid_wait = 0.0
+	elif from_version < SAVE_VERSION:
+		state.active_raid = null
+		state.raid_wait = 0.0
 	if from_version < SAVE_VERSION and catalog.crops.has("plain_potato"):
 		state.unlocked["plain_potato"] = true
 		for i in state.plots.size():

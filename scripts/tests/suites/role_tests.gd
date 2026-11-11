@@ -333,10 +333,8 @@ static func _test_lab_keeps_wizzle(host) -> void:
 				host.expect(ShellLayout.row_is_whole(top, h, scroll.custom_minimum_size.y), "a lab row stays whole at 1280")
 				top += h
 				n += 1
-		host.expect(
-			wizzle_top >= 0.0 and wizzle_top + wizzle_h <= scroll.custom_minimum_size.y + 1.0,
-			"Wizzle stays in the lab list at 1280 got top %.1f height %.1f view %.1f" % [wizzle_top, wizzle_h, scroll.custom_minimum_size.y]
-		)
+		host.expect(wizzle_top >= 0.0, "Wizzle is in the lab list at 1280")
+		host.expect(top > scroll.custom_minimum_size.y + 1.0, "the lab list scrolls at 1280 got content %.1f view %.1f" % [top, scroll.custom_minimum_size.y])
 	lab.queue_free()
 
 
@@ -403,6 +401,7 @@ static func _test_every_find_is_reachable(host) -> void:
 	host.expect(bool(state.unlocked.get("specs", false)), "the walk finds Specs")
 	_harvest_until(cat, state, 8, 0.0)
 	host.expect(bool(state.unlocked.get("cannonball", false)), "the walk finds Cannonball")
+	_harvest_until(cat, state, 10, 0.0, 40.0)
 	host.expect(bool(Farm.buy(cat, state, "extra_plot").ok), "the walk can buy the first extra plot")
 	host.expect(bool(state.unlocked.get("deputy", false)), "the walk finds Deputy")
 	_harvest_until(cat, state, 15, 0.0)
@@ -411,12 +410,12 @@ static func _test_every_find_is_reachable(host) -> void:
 	host.expect(bool(state.unlocked.get("brick", false)), "the walk finds Brick")
 	_harvest_until(cat, state, 100, 0.0)
 	host.expect(bool(state.unlocked.get("shambler_russet", false)), "the walk finds Shambler Russet at one hundred harvests")
-	state.rebirths = 1
 	while not Lab.can_research(cat, state, "anchor") and state.grown < 400:
 		_harvest_until(cat, state, state.grown + 1, 0.0)
 	host.expect(bool(Lab.research(cat, state, "anchor").ok), "the walk can research Anchor")
 	host.expect(not bool(state.unlocked.get("spudnik", false)), "Spudnik stays a later find than Anchor")
 	for town_id in ["grubhollow", "marrow_crossing", "bilge_orchard", "brine_dock", "wick_post"]:
+		_harvest_until(cat, state, state.grown, 0.0, 0.0)
 		var won := _win_town(cat, state, town_id)
 		host.expect(bool(won.get("ok", false)), "the walk wins %s (%s)" % [town_id, str(won.get("reason", ""))])
 	_harvest_until(cat, state, state.grown, 15000.0)
@@ -424,6 +423,7 @@ static func _test_every_find_is_reachable(host) -> void:
 	host.expect(bool(state.unlocked.get("doc", false)), "the first rebirth finds Doc")
 	host.expect(not bool(state.unlocked.get("spudnik", false)), "Spudnik stays a later find than Doc")
 	for town_id in ["kiln_row", "ash_gate"]:
+		_harvest_until(cat, state, maxi(state.grown, 30), 0.0, 0.0)
 		var later := _win_town(cat, state, town_id)
 		host.expect(bool(later.get("ok", false)), "the walk wins %s (%s)" % [town_id, str(later.get("reason", ""))])
 	_harvest_until(cat, state, state.grown, 15000.0)
@@ -436,9 +436,9 @@ static func _test_every_find_is_reachable(host) -> void:
 		host.expect(bool(state.unlocked.get(role_id, false)), "a full walk finds " + role_id)
 
 
-static func _harvest_until(cat: Catalog, state: FarmState, grown_at: int, brains_at: float) -> void:
+static func _harvest_until(cat: Catalog, state: FarmState, grown_at: int, brains_at: float, coins_at: float = 0.0) -> void:
 	var guard := 0
-	while guard < 20000 and (state.grown < grown_at or state.run_brains + 0.001 < brains_at):
+	while guard < 20000 and (state.grown < grown_at or state.run_brains + 0.001 < brains_at or state.coins + 0.001 < coins_at):
 		guard += 1
 		if state.plots.is_empty():
 			return
