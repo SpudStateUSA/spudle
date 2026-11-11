@@ -142,7 +142,7 @@ func _fill() -> void:
 		stale.append(child)
 	for child in stale:
 		_list.remove_child(child)
-		child.free()
+		child.queue_free()
 	if catalog.mutation_order.is_empty():
 		var empty := Label.new()
 		empty.theme_type_variation = "LockLine"

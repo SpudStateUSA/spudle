@@ -7,6 +7,13 @@ static func note_harvest(catalog: Catalog, state: FarmState, crop_id: String, co
 		return
 	state.grown += count
 	RoleRoster.claim(catalog, state)
+	if not bool(state.unlocked.get(crop_id, false)):
+		return
+	var room := Workers.stock_cap(catalog, state) - army_total(state)
+	var add := mini(count, maxi(0, room))
+	if add <= 0:
+		return
+	state.army[crop_id] = int(state.army.get(crop_id, 0)) + add
 
 
 static func tick_wait(state: FarmState, seconds: float) -> void:

@@ -37,7 +37,34 @@ func open(next_catalog: Catalog, next_state: FarmState, next_settings: GameSetti
 		ShellTheme.style_panel_header(_title)
 	_fill()
 	_fit_card()
+	layout_collection()
+	call_deferred("_scroll_to_collection_focus")
 	PanelMotion.reveal(_card, settings)
+
+
+func _scroll_to_collection_focus() -> void:
+	if _scroll == null or state == null:
+		return
+	var focus_id := ""
+	if not state.pending_finds.is_empty():
+		focus_id = str(state.pending_finds[0])
+	elif state.collection_focus != "":
+		focus_id = state.collection_focus
+	if focus_id == "":
+		return
+	call_deferred("_apply_collection_scroll", focus_id)
+
+
+func _apply_collection_scroll(focus_id: String) -> void:
+	if _scroll == null or state == null:
+		return
+	var card := find_child("CrewCollectible_" + focus_id, true, false) as Control
+	if card == null:
+		return
+	var y := card.position.y
+	_scroll.scroll_vertical = int(maxi(0.0, y - 8.0))
+	if state.collection_focus == focus_id:
+		state.collection_focus = ""
 
 
 func _build() -> void:

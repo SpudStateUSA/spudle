@@ -16,6 +16,7 @@ const SEED_TEX := preload("res://assets/ui/icons/glyph_seed.png")
 const GEAR_TEX := preload("res://assets/ui/icons/icon_gear.png")
 const PILL_TEX := preload("res://assets/ui/controls/resource_pill.png")
 const FIST_TEX := preload("res://assets/ui/icons/glyph_fist_battle.png")
+const RaidNavButton = preload("res://scripts/ui/raid_nav_button.gd")
 const FLASK_TEX := preload("res://assets/ui/icons/icon_flask.png")
 const SHIELD_TEX := preload("res://assets/ui/icons/icon_shield.png")
 const LOGO_TEX := preload("res://assets/ui/logo/logo_title.png")
@@ -125,6 +126,13 @@ func setup(next_catalog: Catalog, next_state: FarmState, next_settings: GameSett
 func set_status(text: String) -> void:
 	if status_label != null:
 		status_label.text = text
+
+
+func clear_status_if_substring(sub: String) -> void:
+	if status_label == null or sub == "":
+		return
+	if status_label.text.findn(sub) >= 0:
+		status_label.text = ""
 
 
 func pose_for_shot() -> void:
@@ -447,6 +455,16 @@ func _build() -> void:
 	_bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	_bar.add_theme_constant_override("separation", 12)
 	add_child(_bar)
+	var raid := RaidNavButton.new()
+	raid.name = "RaidButton"
+	raid.text = "Raid"
+	raid.icon = _trimmed_icon(FIST_TEX)
+	raid.expand_icon = true
+	raid.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	raid.add_theme_constant_override("icon_max_width", 20)
+	raid.add_theme_constant_override("h_separation", 8)
+	raid.pressed.connect(func() -> void: raid_requested.emit())
+	_bar.add_child(raid)
 	var collection := Button.new()
 	collection.name = "CollectionButton"
 	collection.text = "Collection"
@@ -1032,10 +1050,12 @@ func _style_nav() -> void:
 	if sig == _nav_sig and _nav_sig != "":
 		return
 	_nav_sig = sig
+	var raid := find_child("RaidButton", true, false) as Button
 	var collection := find_child("CollectionButton", true, false) as Button
 	var lab := find_child("LabButton", true, false) as Button
 	var rebirth := find_child("RebirthButton", true, false) as Button
 	var rebirth_locked := catalog == null or state == null or Rebirth.nav_soft_lock(catalog, state)
+	_style_nav_button(raid, "raid", "Send the pile to march on a town.")
 	_style_nav_button(collection, "collection", "Spuds you have unlocked.")
 	_style_nav_button(lab, "lab", "Breed a new crop.")
 	var rebirth_tip := "Start over and keep a few bonuses."
@@ -1072,10 +1092,11 @@ func _nav_signature(_ready: bool) -> String:
 	parts.append("%.0f" % size.y)
 	if catalog == null or state == null:
 		return "|".join(parts)
-	for system in ["collection", "lab", "rebirth"]:
+	for system in ["raid", "collection", "lab", "rebirth"]:
 		parts.append("1" if Tutorial.nav_unlocked(state, system) else "0")
 		parts.append("1" if Tutorial.badge_due(state, system) else "0")
 	parts.append("1" if not Rebirth.nav_soft_lock(catalog, state) else "0")
+	parts.append("1" if _raid_wait_seconds() > 0.0 else "0")
 	parts.append(Tutorial.fresh_tip(state))
 	return "|".join(parts)
 
@@ -1178,11 +1199,12 @@ func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> 
 	button.icon = null
 	button.expand_icon = false
 	button.custom_minimum_size = Vector2(128, 48)
+	if system == "raid":
+		button.custom_minimum_size.x += 32.0
 	var nav_ok := Tutorial.nav_unlocked(state, system)
 	var soft_lock := false
 	if system == "rebirth":
 		soft_lock = Rebirth.nav_soft_lock(catalog, state)
-	# M7: keep nav slots on-screen; lock with muted fill + tooltip until the tutorial unlocks.
 	button.visible = true
 	if not nav_ok:
 		button.disabled = true
@@ -1191,10 +1213,29 @@ func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> 
 		_tip(button, Tutorial.nav_lock_reason(catalog, state, system))
 		_mark_new(button, false)
 		return
+	if system == "raid" and state.raid_wait > 0.0:
+		var raid_btn := button as RaidNavButton
+		if raid_btn != null:
+			raid_btn.walk_home_locked = true
+			raid_btn.wait_seconds = Callable(self, "_raid_wait_seconds")
+			raid_btn.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
+		_paint_tab(button, "raid", true, _trimmed_icon(FIST_TEX), 20, false)
+		_tip(button, "")
+		_mark_new(button, false)
+		return
+	if system == "raid":
+		var unlocked_raid := button as RaidNavButton
+		if unlocked_raid != null:
+			unlocked_raid.walk_home_locked = false
+			unlocked_raid.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	if soft_lock:
-		_paint_tab(button, system, true, null, 0)
+		button.disabled = true
+		ShellTheme.paint(button, "nav", button.text, true)
+		_mute_nav(button)
 	else:
 		match system:
+			"raid":
+				_paint_tab(button, "raid", false, _trimmed_icon(FIST_TEX), 20)
 			"collection":
 				_paint_tab(button, "collection", false, null, 0)
 			"lab":

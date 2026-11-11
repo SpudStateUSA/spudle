@@ -34,7 +34,7 @@ static func _test_battles(host) -> void:
 	var paid := Farm.collect_plot(long, state, 0)
 	host.expect(bool(paid.ok), "battle fixture can harvest")
 	host.expect(state.grown == 1, "a scoop counts as grown")
-	host.expect(int(state.army.get("spud_a", 0)) == 0, "harvest does not fill the pile")
+	host.expect(int(state.army.get("spud_a", 0)) == 1, "harvest fills the pile")
 	host.expect(not bool(Farm.collect_plot(long, state, 0).ok), "a second scoop without growth pays nothing")
 	host.expect(state.grown == 1, "a missed scoop does not grow the pile")
 	state.army["spud_a"] = 4
@@ -44,7 +44,7 @@ static func _test_battles(host) -> void:
 	host.expect(bool(capped.ok), "a ripe plot still pays when the pile is full")
 	host.expect(state.brains > brains, "a ripe plot still receives brains")
 	host.expect(state.grown == 2, "a ripe plot still counts as grown")
-	host.expect(Raid.army_total(state) == 4, "the pile is unchanged by harvest")
+	host.expect(Raid.army_total(state) == 4, "harvest does not exceed the stock cap")
 
 	var early := Farm.new_game(long)
 	early.grown = 1

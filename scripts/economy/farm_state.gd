@@ -36,6 +36,7 @@ var nav_force_locked: bool = false
 var ripened_plots: Array[int] = []
 ## Finds earned this frame. Not saved. Loading clears it so an old save does not replay the moment.
 var pending_finds: PackedStringArray = PackedStringArray()
+var collection_focus: String = ""
 
 
 func clone() -> FarmState:

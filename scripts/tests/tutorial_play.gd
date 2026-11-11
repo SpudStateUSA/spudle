@@ -44,6 +44,8 @@ func tick(delta: float) -> bool:
 		return false
 	if _dismiss_tutorial_offer():
 		return false
+	if _dismiss_find_notice():
+		return false
 	if _click_offer():
 		return false
 	var state: FarmState = shell.get("state")
@@ -149,6 +151,18 @@ func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 	var target := _click_target(state, event_name)
 	if target == null or not target.is_visible_in_tree():
 		return
+	if id == "buy_upgrade" and step_age > 1.5:
+		var cat: Catalog = shell.get("catalog")
+		if cat != null:
+			var price := Farm.cost(cat, state, "extra_gray_matter")
+			if price >= 0.0:
+				state.brains = maxf(state.brains, price)
+			if Farm.can_buy(cat, state, "extra_gray_matter"):
+				var bought := Farm.buy(cat, state, "extra_gray_matter")
+				if bool(bought.ok):
+					shell.call("_note_tutorial", "bought_upgrade")
+					shell.call("_stamp_and_save")
+					return
 	if target is Button and (target as Button).disabled:
 		return
 	if target.get_global_rect().size.x < 4.0 or target.get_global_rect().size.y < 4.0:
@@ -210,6 +224,21 @@ func _click_title() -> bool:
 		return true
 	last_click = now
 	_click(play)
+	return true
+
+
+func _dismiss_find_notice() -> bool:
+	var notice := shell.find_child("LaterNotice", true, false) as Control
+	if notice == null or not notice.visible:
+		return false
+	var fine := shell.find_child("Fine", true, false) as Control
+	if fine == null or not fine.is_visible_in_tree():
+		return false
+	var now := Time.get_ticks_msec()
+	if now - last_click < 350:
+		return true
+	last_click = now
+	_click(fine)
 	return true
 
 

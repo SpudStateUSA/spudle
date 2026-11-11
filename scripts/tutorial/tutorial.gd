@@ -40,7 +40,7 @@ const STEPS: Array[Dictionary] = [
 		"id": "rebirth_preview",
 		"title": "Rebirth preview",
 		"body": "Later you can spend this life's brains for eyes.\nYou'll return stronger — the field resets.",
-		"target": "IsoField",
+		"target": "RebirthButton",
 		"event": "acknowledge",
 	},
 ]
@@ -190,10 +190,6 @@ static func on_event(state: FarmState, event_name: String) -> bool:
 
 static func sync_sim_hold(state: FarmState) -> void:
 	if state == null:
-		return
-	var id := str(current(state).get("id", ""))
-	if id == "wallet_gain":
-		state.tutorial_sim_hold = false
 		return
 	state.tutorial_sim_hold = active(state) and not state.tutorial_offer
 
@@ -504,6 +500,8 @@ static func _nav_index(system: String) -> int:
 	match system:
 		"collection":
 			return _index_of("collection_open")
+		"raid":
+			return _index_of("buy_upgrade")
 		"lab":
 			return STEPS.size()
 		"rebirth":
@@ -598,6 +596,8 @@ static func nav_lock_reason(_catalog: Catalog, state: FarmState, system: String)
 	match system:
 		"collection":
 			return "Unlocks after you buy your first upgrade."
+		"raid":
+			return "Unlocks after you spend your first brain."
 		"rebirth":
 			return "Unlocks after you've seen your collection."
 		"lab":

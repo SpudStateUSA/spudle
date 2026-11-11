@@ -555,6 +555,9 @@ func _process(_delta: float) -> bool:
 			die("settings stayed open before the raid")
 		return false
 	if phase == "open_raid":
+		if shown("BattleView") and not shown("ResultsCard"):
+			go("wait_battle")
+			return false
 		if shown("RaidPicker"):
 			go("fill_squad")
 			return false

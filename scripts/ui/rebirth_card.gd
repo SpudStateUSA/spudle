@@ -62,12 +62,15 @@ func _build() -> void:
 	title.name = "RebirthHeader"
 	title.text = "Rebirth"
 	title.clip_text = false
+	title.custom_minimum_size.y = 40.0
 	ShellTheme.style_panel_header(title)
 	column.add_child(title)
 	_gain = Label.new()
 	_gain.name = "RebirthGain"
 	_gain.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_gain.clip_text = false
+	_gain.custom_minimum_size.y = 28.0
+	_gain.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	ShellTheme.style_body(_gain, ShellTheme.BODY_SM, false, Color("f0e2c8"))
 	column.add_child(_gain)
 	_note = Label.new()

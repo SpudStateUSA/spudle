@@ -34,7 +34,7 @@ static func reset_run(catalog: Catalog, state: FarmState) -> void:
 	var kept_roles: Array[String] = []
 	for key in state.unlocked.keys():
 		var role_id := str(key)
-		if RoleRoster.is_role(role_id) and bool(state.unlocked[key]):
+		if RoleRoster.keeps_unlock(role_id) and bool(state.unlocked[key]):
 			kept_roles.append(role_id)
 	state.unlocked = _read_unlocks(catalog, null)
 	for role_id in kept_roles:
