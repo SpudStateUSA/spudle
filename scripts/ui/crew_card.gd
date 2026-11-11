@@ -196,6 +196,11 @@ func _fill_collection() -> void:
 	rarity_note.text = CrewInfo.collection_rarity_blurb()
 	ShellTheme.style_body(rarity_note, ShellTheme.BODY_SM, false, Color("b3a18c"))
 	_collection.add_child(rarity_note)
+	var rarity_gap := Control.new()
+	rarity_gap.name = "CrewCollectionRarityGap"
+	rarity_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rarity_gap.custom_minimum_size.y = 12.0
+	_collection.add_child(rarity_gap)
 	var rows: Array = CrewInfo.collection_rows(catalog, state)
 	if rows.is_empty():
 		var empty := Label.new()

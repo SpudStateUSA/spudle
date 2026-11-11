@@ -41,7 +41,7 @@ static func is_role(crop_id: String) -> bool:
 
 
 static func uses_bust(crop_id: String) -> bool:
-	return crop_id == "plain_potato" or is_role(crop_id)
+	return crop_id == "plain_potato" or crop_id == "shambler_russet"
 
 
 static func pose_to_states() -> Dictionary:
@@ -71,7 +71,7 @@ static func bust_path(role_id: String) -> String:
 
 
 static func eye_y(crop_id: String) -> float:
-	if crop_id == "plain_potato":
+	if crop_id == "plain_potato" or crop_id == "shambler_russet":
 		var starter = table().get("starter_bust", {})
 		if typeof(starter) != TYPE_DICTIONARY:
 			return 0.0

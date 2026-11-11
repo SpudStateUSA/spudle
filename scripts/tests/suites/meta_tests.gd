@@ -1687,24 +1687,24 @@ static func _test_pt10_critic_r2(host) -> void:
 	state.unlocked["anchor"] = true
 	state.brains = 900.0
 	state.coins = 900.0
-	state.unlocked["anchor"] = true
 	var lab := LabCard.new()
 	host.root.add_child(lab)
 	lab.theme = ShellTheme.build(28)
 	lab.size = Vector2(1920, 1080)
 	lab.open(cat, state, GameSettings.defaults())
-	var dirt: Label = null
-	for node in lab.find_children("*", "Label", true, false):
-		var label := node as Label
-		if label.text == "That spud is already in the dirt.":
-			dirt = label
-	host.expect(dirt != null, "PT10 dirt line is on the lab row")
-	if dirt != null:
-		var settings := dirt.label_settings
-		host.expect(settings != null and settings.font_size >= 16 and settings.font_size <= 18, "PT10 dirt line is 16 to 18px body got %s" % str(settings.font_size if settings != null else -1))
-		host.expect(settings != null and settings.outline_size == 0, "PT10 dirt line drops the display outline")
-		var font: Font = settings.font if settings != null else null
-		host.expect(_body_face(font), "PT10 dirt line uses the body face")
+	var found_tag := lab.find_child("FoundTag_anchor", true, false) as Label
+	host.expect(found_tag != null and found_tag.text == "Found", "PT10 found lab row shows a Found tag")
+	var block_anchor := lab.find_child("Block_anchor", true, false) as Label
+	host.expect(block_anchor == null or not block_anchor.visible, "PT10 found row hides the yellow block line")
+	state.brains = 1.0
+	state.coins = 1.0
+	lab.open(cat, state, GameSettings.defaults())
+	var block := lab.find_child("Block_cannonball", true, false) as Label
+	host.expect(block != null and block.visible, "PT10 wallet block is on an actionable row")
+	if block != null:
+		host.expect(block.text.find("coughed up") >= 0, "PT10 block line names the wallet")
+		var settings := block.label_settings
+		host.expect(settings != null and settings.font_size >= 16 and settings.font_size <= 18, "PT10 block line is 16 to 18px body got %s" % str(settings.font_size if settings != null else -1))
 	var frame := lab.find_child("PortraitFrame_anchor", true, false) as Panel
 	host.expect(frame != null, "PT10 lab portrait is a framed panel")
 	if frame != null:
@@ -1903,6 +1903,73 @@ static func _migration_unit_total(state: FarmState) -> int:
 	return total
 
 
+static func _test_lab_list_sort_and_found_tag(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
+	state.unlocked["anchor"] = true
+	state.unlocked["brick"] = true
+	state.unlocked["cannonball"] = true
+	state.brains = 500.0
+	state.coins = 500.0
+	var lab := LabCard.new()
+	host.root.add_child(lab)
+	lab.theme = ShellTheme.build(28)
+	lab.size = Vector2(1280, 720)
+	lab.open(cat, state, GameSettings.defaults())
+	lab.layout_lists()
+	var scroll := lab.find_child("LabScroll", true, false) as ScrollContainer
+	host.expect(scroll != null and scroll.get_child_count() > 0, "lab list mounts")
+	var list := scroll.get_child(0) as VBoxContainer
+	host.expect(list != null, "lab scroll has rows")
+	if list != null:
+		host.expect(LabCard.first_row_recipe_id(list) == "caped_russet", "actionable lab rows lead the list")
+	host.expect(lab.find_child("FoundTag_anchor", true, false) != null, "found anchor row has a Found tag")
+	var lock := lab.find_child("Block_anchor", true, false) as Label
+	host.expect(lock == null or not lock.visible, "found anchor row omits the yellow block line")
+	var all := lab.find_child("LabAllFound", true, false)
+	host.expect(all == null or not all.visible, "partial unlock does not show all-found calm line")
+	lab.queue_free()
+
+
+static func _test_collection_rarity_gap(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var crew := CrewCard.new()
+	host.root.add_child(crew)
+	crew.theme = ShellTheme.build(28)
+	crew.size = Vector2(1280, 720)
+	crew.open(cat, Farm.new_game(cat), GameSettings.defaults())
+	var gap := crew.find_child("CrewCollectionRarityGap", true, false) as Control
+	host.expect(gap != null and gap.custom_minimum_size.y >= 12.0, "collection rarity note keeps a 12px gap")
+	crew.queue_free()
+
+
+static func _test_raid_picker_available_label(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
+	state.tutorial_done = true
+	state.grown = maxi(state.grown, int(cat.rules.battle.unlock_grown))
+	state.army = {"plain_potato": 2}
+	var picker := RaidPicker.new()
+	host.root.add_child(picker)
+	picker.theme = ShellTheme.build(28)
+	picker.size = Vector2(1920, 1080)
+	picker.open(cat, state, GameSettings.defaults())
+	picker.fill_for_pose()
+	var pile := picker.find_child("PileChip", true, false) as Label
+	host.expect(pile != null and pile.text == "Available 2", "raid picker labels the pile Available")
+	var bust := picker.find_child("PortraitFrame_plain_potato", true, false) as Panel
+	host.expect(bust != null and bust.custom_minimum_size.x <= 32.5, "raid squad row mounts a 32px bust")
+	picker.queue_free()
+
+
 static func _test_v10_migration_folds_retired_crew(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "":
@@ -2015,6 +2082,9 @@ static func run_all(host) -> void:
 	_test_pt10_collection_grid(host)
 	_test_pt10_critic_r2(host)
 	_test_retired_player_lint(host)
+	_test_lab_list_sort_and_found_tag(host)
+	_test_collection_rarity_gap(host)
+	_test_raid_picker_available_label(host)
 	_test_v10_migration_folds_retired_crew(host)
 	_test_v10_migration_keeps_raid_squad_units(host)
 	_test_save_v9_retired_migration(host)

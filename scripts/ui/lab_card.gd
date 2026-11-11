@@ -8,6 +8,7 @@ signal changed
 
 const LIST_FADE := 24.0
 const PORTRAIT_PX := 96
+const FOUND_MUTED := Color("8a7f6c")
 
 var catalog: Catalog
 var state: FarmState
@@ -42,11 +43,15 @@ func _process(_delta: float) -> void:
 	if not visible or catalog == null or state == null:
 		return
 	for recipe_id in catalog.mutation_order:
-		var reason := Lab.block(catalog, state, str(recipe_id))
-		var button := find_child("Research_" + str(recipe_id), true, false) as Button
+		var id := str(recipe_id)
+		if Lab.already_found(state, id):
+			continue
+		var reason := Lab.display_block(catalog, state, id)
+		var button := find_child("Research_" + id, true, false) as Button
 		if button != null:
 			button.disabled = reason != ""
-		var lock := find_child("Block_" + str(recipe_id), true, false) as Label
+			ShellTheme.paint(button, "small_primary" if reason == "" else "small", "Research", reason != "")
+		var lock := find_child("Block_" + id, true, false) as Label
 		if lock == null:
 			continue
 		lock.text = reason
@@ -108,7 +113,7 @@ func _build() -> void:
 	_list_host.add_child(_scroll)
 	_fade = TextureRect.new()
 	_fade.name = "LabFade"
-	_fade.mouse_filter = MOUSE_FILTER_IGNORE
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fade.texture = _list_fade()
 	_fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_fade.stretch_mode = TextureRect.STRETCH_SCALE
@@ -146,13 +151,34 @@ func _fill() -> void:
 		empty.clip_text = false
 		_list.add_child(empty)
 		return
-	for recipe_id in catalog.mutation_order:
+	var sorted := Lab.sorted_recipe_ids(catalog, state)
+	var open_left := false
+	for recipe_id in sorted:
+		if not Lab.already_found(state, recipe_id):
+			open_left = true
+			break
+	if not open_left:
+		var calm := Label.new()
+		calm.name = "LabAllFound"
+		calm.text = "All potatoes found."
+		calm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ShellTheme.style_body(calm, ShellTheme.BODY_SM, false, Color("b3a18c"))
+		_list.add_child(calm)
+	for recipe_id in sorted:
 		var recipe: Dictionary = catalog.mutations[recipe_id]
 		var row_id := str(recipe_id)
+		var found := Lab.already_found(state, row_id)
 		var block := HBoxContainer.new()
+		block.name = "LabRow_" + row_id
 		block.custom_minimum_size.y = float(PORTRAIT_PX)
 		block.add_theme_constant_override("separation", 12)
-		RosterPortrait.mount_frame(block, RosterPortrait.texture(catalog, row_id), row_id, PORTRAIT_PX)
+		RosterPortrait.mount_frame(
+			block,
+			RosterPortrait.texture(catalog, row_id),
+			row_id,
+			PORTRAIT_PX,
+			RoleRoster.uses_bust(row_id)
+		)
 		var text := VBoxContainer.new()
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		block.add_child(text)
@@ -167,12 +193,6 @@ func _fill() -> void:
 		heading.clip_text = false
 		ShellTheme.style_body(heading, ShellTheme.BODY_LG, true, Color("f0e2c8"))
 		title_row.add_child(heading)
-		var reason := Lab.block(catalog, state, str(recipe_id))
-		var button := Button.new()
-		button.name = "Research_" + str(recipe_id)
-		button.disabled = reason != ""
-		button.pressed.connect(_research.bind(str(recipe_id)))
-		ShellTheme.paint(button, "small_primary" if reason == "" else "small", "Research", reason != "")
 		var recipe_key := row_id
 		if _info == null:
 			_info = InfoPanel.new()
@@ -183,7 +203,21 @@ func _fill() -> void:
 			return UpgradeInfo.lab(catalog, recipe_key)
 		)
 		title_row.add_child(badge)
-		title_row.add_child(button)
+		if found:
+			var tag := Label.new()
+			tag.name = "FoundTag_" + row_id
+			tag.text = "Found"
+			tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			ShellTheme.style_body(tag, ShellTheme.BODY_SM, false, FOUND_MUTED)
+			title_row.add_child(tag)
+		else:
+			var reason := Lab.display_block(catalog, state, row_id)
+			var button := Button.new()
+			button.name = "Research_" + row_id
+			button.disabled = reason != ""
+			button.pressed.connect(_research.bind(row_id))
+			ShellTheme.paint(button, "small_primary" if reason == "" else "small", "Research", reason != "")
+			title_row.add_child(button)
 		var blurb := Label.new()
 		blurb.text = str(recipe.blurb)
 		blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -191,24 +225,29 @@ func _fill() -> void:
 		ShellTheme.style_body(blurb, ShellTheme.BODY_SM, false, Color("b3a18c"))
 		text.add_child(blurb)
 		var cost := Label.new()
-		cost.text = "%d brains, %d coins. %s · %s" % [
-			int(recipe.brains),
-			int(recipe.coins),
-			str(recipe.rarity).capitalize(),
-			str(recipe.trait).capitalize(),
-		]
+		if found:
+			cost.text = "Found in your collection."
+		else:
+			cost.text = "%d brains, %d coins. %s · %s" % [
+				int(recipe.brains),
+				int(recipe.coins),
+				str(recipe.rarity).capitalize(),
+				str(recipe.trait).capitalize(),
+			]
 		cost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		cost.clip_text = false
 		ShellTheme.style_body(cost, ShellTheme.BODY_SM, false, Color("f0e2c8"))
 		text.add_child(cost)
-		var lock := Label.new()
-		lock.name = "Block_" + str(recipe_id)
-		lock.text = reason
-		lock.visible = reason != ""
-		lock.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lock.clip_text = false
-		ShellTheme.style_body(lock, ShellTheme.BODY_SM, false, ShellTheme.LOCK)
-		text.add_child(lock)
+		if not found:
+			var reason := Lab.display_block(catalog, state, row_id)
+			var lock := Label.new()
+			lock.name = "Block_" + row_id
+			lock.text = reason
+			lock.visible = reason != ""
+			lock.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			lock.clip_text = false
+			ShellTheme.style_body(lock, ShellTheme.BODY_SM, false, ShellTheme.LOCK)
+			text.add_child(lock)
 		_list.add_child(block)
 	layout_lists()
 
@@ -232,7 +271,6 @@ func layout_lists() -> void:
 	if size.y > 200.0:
 		box.y = minf(box.y, size.y - 48.0)
 	var host_h := _list_host.size.y if _list_host != null else 0.0
-	# Host size can be the full book before the card assigns the viewport.
 	var allocated := host_h > 80.0 and host_h <= box.y + 1.0
 	var avail := maxf(float(PORTRAIT_PX), box.y - 220.0 - LIST_FADE)
 	if allocated:
@@ -290,3 +328,12 @@ func _research(recipe_id: String) -> void:
 	_fill()
 	if bool(result.ok):
 		changed.emit()
+
+
+static func first_row_recipe_id(list: VBoxContainer) -> String:
+	if list == null:
+		return ""
+	for child in list.get_children():
+		if child.name.begins_with("LabRow_"):
+			return child.name.substr("LabRow_".length())
+	return ""

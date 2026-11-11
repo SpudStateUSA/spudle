@@ -48,7 +48,7 @@ func _process(_delta: float) -> bool:
 			_step = 0
 			return false
 		if _card == "collection":
-			_card = "crew"
+			_card = "raid"
 			if _main.has_method("pose_raid_picker"):
 				_main.call("pose_raid_picker", true)
 			_phase = "wait"
@@ -93,7 +93,9 @@ func _pose_midgame() -> void:
 	state.coins = 900.0
 	state.unlocked["plain_potato"] = true
 	state.unlocked["shambler_russet"] = true
-	for role_id in ["anchor", "specs", "brick", "souffle", "spudnik"]:
+	state.army["plain_potato"] = 6
+	state.army["shambler_russet"] = 4
+	for role_id in ["anchor", "brick", "cannonball"]:
 		state.unlocked[role_id] = true
 	var view: FarmView = _main.find_child("FarmView", true, false) as FarmView
 	if view != null:
@@ -105,6 +107,6 @@ func _pose_midgame() -> void:
 		"collection":
 			if _main.has_method("pose_crew"):
 				_main.call("pose_crew")
-		"crew":
+		"raid":
 			if _main.has_method("pose_raid_picker"):
 				_main.call("pose_raid_picker", true)
