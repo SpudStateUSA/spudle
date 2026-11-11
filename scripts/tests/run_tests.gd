@@ -718,8 +718,6 @@ func _town_hp(sim: Dictionary) -> float:
 func _expect_starters(state: FarmState) -> void:
 	expect(bool(state.unlocked.get("plain_potato", false)), "plain potato stays unlocked")
 	expect(not bool(state.unlocked.get("shambler_russet", false)), "shambler is not a starter unlock")
-	expect(not bool(state.unlocked.get("red_rot", false)), "red rot is not a starter unlock")
-	expect(not bool(state.unlocked.get("sweet_ghoul", false)), "sweet ghoul is not a starter unlock")
 
 
 func _capped_offline_wallet(cat: Catalog, state: FarmState, seconds: float) -> Dictionary:

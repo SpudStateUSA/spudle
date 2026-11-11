@@ -53,6 +53,7 @@
     {"slug": "wizzle", "id": "wizzle", "name": "Wizzle", "eye_y": 194, "bust_sha256": "79d087e53630eebc5477f732568b2f103cb890b8a0ae6b1e5d5a9939134620a8"}
   ],
   "finds": [
+    {"id": "shambler_russet", "kind": "grown", "count": 100},
     {"id": "specs", "kind": "grown", "count": 1},
     {"id": "cannonball", "kind": "grown", "count": 8},
     {"id": "deputy", "kind": "upgrade", "upgrade": "extra_plot", "level": 1},
@@ -63,10 +64,10 @@
     {"id": "tempo", "kind": "win", "town": "brine_dock"},
     {"id": "riff", "kind": "win", "town": "wick_post"},
     {"id": "doc", "kind": "rebirths", "count": 1},
-    {"id": "ember", "kind": "unlock", "crop": "sleepy_russet"},
+    {"id": "ember", "kind": "grown", "count": 15},
     {"id": "souffle", "kind": "win", "town": "kiln_row"},
     {"id": "caped_russet", "kind": "win", "town": "ash_gate"},
     {"id": "spudnik", "kind": "rebirths", "count": 2},
-    {"id": "wizzle", "kind": "unlock", "crop": "night_yam"}
+    {"id": "wizzle", "kind": "rebirths", "count": 3}
   ]
 }

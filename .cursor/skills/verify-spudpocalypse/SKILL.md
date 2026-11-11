@@ -74,7 +74,7 @@ Stable handles:
 
 `rebirth` selects the requested resolution and opens the rebirth card. A new life shows zero eyes and a disabled rebirth button.
 
-`crew` does the harvest steps, assigns the scooped spud to scoop duty, opens the lab with `M`, waits until Sleepy Russet can be researched, buys it, and checks the crew key on Controls.
+`crew` does the harvest steps, assigns the scooped spud to scoop duty, opens the lab with `M`, waits until Anchor can be researched, buys it, and checks the crew key on Controls.
 
 `milestone` does the harvest steps, then keeps scooping until a `Buy_` button enables, buys it, opens Controls, checks the salt fen and cinder locks, marches a squad of up to six pile spuds at Grubhollow, screenshots the fight while the hero is walking, presses rally, skips to the results card, and checks the wallet and the save.
 
@@ -95,7 +95,7 @@ Screenshots, when the journey asks for them:
 - `farm-<width>x<height>.png` after the first scoop
 - `settings-controls-<width>x<height>.png` on the Controls tab
 - `crew-<width>x<height>.png` on the crew card
-- `lab-<width>x<height>.png` after Sleepy Russet is researched
+- `lab-<width>x<height>.png` after Anchor is researched
 - `battle-<width>x<height>.png` while a fighter is walking or striking
 - `results-<width>x<height>.png` on the results card
 

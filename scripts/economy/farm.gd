@@ -1,7 +1,7 @@
 extends RefCounted
 class_name Farm
 
-const SAVE_VERSION := 9
+const SAVE_VERSION := 10
 
 
 static func sim_hold(state: FarmState) -> bool:
@@ -394,12 +394,15 @@ static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 			if typeof(row) != TYPE_DICTIONARY:
 				continue
 			var crop_id := str(row.get("crop_id", ""))
+			if RetiredRoster.plot_era_crop_ids().has(crop_id):
+				crop_id = "plain_potato"
 			if not catalog.crops.has(crop_id):
 				continue
 			state.plots.append({
 				"crop_id": crop_id,
 				"elapsed": max(0.0, float(row.get("elapsed", 0))),
 			})
+	_migrate_retired_varieties(state, version)
 	_migrate_collection_loop(catalog, state, version)
 	_ensure_plots(catalog, state)
 	if _plots_need_normalize(catalog, state):
@@ -410,10 +413,13 @@ static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 
 
 static func _migrate_collection_loop(catalog: Catalog, state: FarmState, from_version: int) -> void:
-	state.army.clear()
-	state.crew.clear()
-	state.active_raid = null
-	state.raid_wait = 0.0
+	if from_version < 9:
+		state.army.clear()
+		state.crew.clear()
+		state.active_raid = null
+		state.raid_wait = 0.0
+	elif from_version < SAVE_VERSION:
+		state.raid_wait = 0.0
 	if from_version < SAVE_VERSION and catalog.crops.has("plain_potato"):
 		state.unlocked["plain_potato"] = true
 		for i in state.plots.size():
@@ -423,6 +429,45 @@ static func _migrate_collection_loop(catalog: Catalog, state: FarmState, from_ve
 			if str(plot.get("crop_id", "")) == "shambler_russet" and not bool(state.unlocked.get("shambler_russet", false)):
 				plot.crop_id = "plain_potato"
 		normalize_field_plots(catalog, state)
+
+
+static func _migrate_retired_varieties(state: FarmState, from_version: int) -> void:
+	if from_version >= 10:
+		return
+	var retired := RetiredRoster.plot_era_crop_ids()
+	if retired.is_empty():
+		return
+	var plain := "plain_potato"
+	for id in retired:
+		var crop_id := str(id)
+		if state.unlocked.has(crop_id):
+			state.unlocked.erase(crop_id)
+		var pile := int(state.army.get(crop_id, 0))
+		if pile > 0:
+			state.army.erase(crop_id)
+			state.army[plain] = int(state.army.get(plain, 0)) + pile
+		for job_key in state.crew.keys():
+			var row = state.crew[job_key]
+			if typeof(row) != TYPE_DICTIONARY:
+				continue
+			var n := int(row.get(crop_id, 0))
+			if n <= 0:
+				continue
+			row.erase(crop_id)
+			row[plain] = int(row.get(plain, 0)) + n
+		if state.active_raid != null and typeof(state.active_raid) == TYPE_DICTIONARY:
+			var squad = (state.active_raid as Dictionary).get("squad", {})
+			if typeof(squad) == TYPE_DICTIONARY:
+				var deployed := int(squad.get(crop_id, 0))
+				if deployed > 0:
+					squad.erase(crop_id)
+					squad[plain] = int(squad.get(plain, 0)) + deployed
+	for i in state.plots.size():
+		var plot: Dictionary = state.plots[i]
+		if typeof(plot) != TYPE_DICTIONARY:
+			continue
+		if retired.has(str(plot.get("crop_id", ""))):
+			plot.crop_id = plain
 
 
 static func _auto_harvest_ripe(catalog: Catalog, state: FarmState) -> void:

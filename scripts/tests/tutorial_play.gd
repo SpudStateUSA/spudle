@@ -315,8 +315,8 @@ func _write_veteran(path: String) -> void:
 		"crew": {"harvest": {"shambler_russet": 1}},
 		"plots": [
 			{"crop_id": "shambler_russet", "elapsed": 0},
-			{"crop_id": "red_rot", "elapsed": 0},
-			{"crop_id": "sweet_ghoul", "elapsed": 0},
+			{"crop_id": "plain_potato", "elapsed": 0},
+			{"crop_id": "plain_potato", "elapsed": 0},
 			{"crop_id": "shambler_russet", "elapsed": 0},
 		],
 	}

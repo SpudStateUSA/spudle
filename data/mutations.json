@@ -1,38 +1,137 @@
 [
   {
-    "id": "sleepy_russet",
+    "id": "anchor",
     "verb": "mutate",
     "parents": ["plain_potato"],
-    "cost": {"brains": 80, "coins": 40},
+    "cost": {"brains": 40, "coins": 20},
     "rarity": "uncommon",
-    "trait": "drowsy",
-    "blurb": "It yawns at the scarecrows."
+    "trait": "steady",
+    "blurb": "Holds the line without fuss."
   },
   {
-    "id": "tart_rot",
+    "id": "brick",
     "verb": "mutate",
-    "parents": ["shambler_russet"],
-    "cost": {"brains": 90, "coins": 50},
+    "parents": ["plain_potato"],
+    "cost": {"brains": 52, "coins": 28},
     "rarity": "uncommon",
-    "trait": "sour",
-    "blurb": "Puckers the whole lane."
+    "trait": "sturdy",
+    "blurb": "Built like a cellar wall."
   },
   {
-    "id": "grave_crumble",
-    "verb": "splice",
-    "parents": ["shambler_russet", "sleepy_russet"],
-    "cost": {"brains": 140, "coins": 100},
-    "rarity": "rare",
-    "trait": "crumbly",
-    "blurb": "Two spuds, one trench coat."
-  },
-  {
-    "id": "night_yam",
+    "id": "cannonball",
     "verb": "mutate",
-    "parents": ["sleepy_russet"],
-    "cost": {"brains": 160, "coins": 120},
+    "parents": ["plain_potato"],
+    "cost": {"brains": 64, "coins": 36},
+    "rarity": "uncommon",
+    "trait": "heavy",
+    "blurb": "Rolls into range and stays."
+  },
+  {
+    "id": "caped_russet",
+    "verb": "mutate",
+    "parents": ["plain_potato"],
+    "cost": {"brains": 76, "coins": 44},
+    "rarity": "uncommon",
+    "trait": "bold",
+    "blurb": "Cape flaps, morale up."
+  },
+  {
+    "id": "deputy",
+    "verb": "mutate",
+    "parents": ["plain_potato"],
+    "cost": {"brains": 88, "coins": 52},
+    "rarity": "uncommon",
+    "trait": "alert",
+    "blurb": "Writes tickets for raiders."
+  },
+  {
+    "id": "diggs",
+    "verb": "mutate",
+    "parents": ["plain_potato"],
+    "cost": {"brains": 100, "coins": 60},
+    "rarity": "uncommon",
+    "trait": "keen",
+    "blurb": "Nose for trouble underground."
+  },
+  {
+    "id": "doc",
+    "verb": "mutate",
+    "parents": ["plain_potato"],
+    "cost": {"brains": 112, "coins": 68},
+    "rarity": "uncommon",
+    "trait": "calm",
+    "blurb": "Patches holes in the pile."
+  },
+  {
+    "id": "ember",
+    "verb": "mutate",
+    "parents": ["plain_potato"],
+    "cost": {"brains": 124, "coins": 76},
+    "rarity": "uncommon",
+    "trait": "warm",
+    "blurb": "Glows through cold nights."
+  },
+  {
+    "id": "patch",
+    "verb": "mutate",
+    "parents": ["plain_potato"],
+    "cost": {"brains": 136, "coins": 84},
+    "rarity": "uncommon",
+    "trait": "mended",
+    "blurb": "Stitches gaps in the march."
+  },
+  {
+    "id": "riff",
+    "verb": "mutate",
+    "parents": ["plain_potato"],
+    "cost": {"brains": 148, "coins": 92},
+    "rarity": "uncommon",
+    "trait": "loud",
+    "blurb": "Keeps the lane on beat."
+  },
+  {
+    "id": "souffle",
+    "verb": "mutate",
+    "parents": ["plain_potato"],
+    "cost": {"brains": 160, "coins": 100},
     "rarity": "rare",
-    "trait": "night owl",
-    "blurb": "Works the late shift. Brings snacks."
+    "trait": "puffy",
+    "blurb": "Rises when the oven calls."
+  },
+  {
+    "id": "specs",
+    "verb": "mutate",
+    "parents": ["plain_potato"],
+    "cost": {"brains": 172, "coins": 108},
+    "rarity": "uncommon",
+    "trait": "sharp",
+    "blurb": "Reads the fine print."
+  },
+  {
+    "id": "spudnik",
+    "verb": "mutate",
+    "parents": ["plain_potato"],
+    "cost": {"brains": 184, "coins": 116},
+    "rarity": "rare",
+    "trait": "orbital",
+    "blurb": "Circles back with snacks."
+  },
+  {
+    "id": "tempo",
+    "verb": "mutate",
+    "parents": ["plain_potato"],
+    "cost": {"brains": 196, "coins": 124},
+    "rarity": "uncommon",
+    "trait": "swift",
+    "blurb": "Sets the raid metronome."
+  },
+  {
+    "id": "wizzle",
+    "verb": "mutate",
+    "parents": ["plain_potato"],
+    "cost": {"brains": 208, "coins": 132},
+    "rarity": "rare",
+    "trait": "whimsy",
+    "blurb": "Confuses the scarecrows."
   }
 ]

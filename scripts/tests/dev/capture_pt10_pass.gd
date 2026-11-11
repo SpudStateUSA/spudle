@@ -158,7 +158,7 @@ func _pose(index: int) -> void:
 				state.coins = 900.0
 				state.unlocked["plain_potato"] = true
 				state.unlocked["shambler_russet"] = true
-				state.unlocked["sleepy_russet"] = true
+				state.unlocked["anchor"] = true
 			var lab_view := _main.find_child("FarmView", true, false) as FarmView
 			if lab_view != null:
 				lab_view.refresh()
@@ -193,7 +193,7 @@ func _pose(index: int) -> void:
 			if state != null:
 				state.unlocked["plain_potato"] = true
 				state.unlocked["shambler_russet"] = true
-				state.unlocked["sleepy_russet"] = true
+				state.unlocked["anchor"] = true
 			var crew_view := _main.find_child("FarmView", true, false) as FarmView
 			if crew_view != null:
 				crew_view.refresh()

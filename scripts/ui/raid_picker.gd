@@ -110,11 +110,11 @@ func _build() -> void:
 	columns.name = "RaidColumns"
 	columns.position = Vector2(PAD, body_top)
 	columns.size = Vector2(MODAL_SIZE.x - PAD * 2.0, body_h)
-	columns.add_theme_constant_override("separation", 32)
+	columns.add_theme_constant_override("separation", 20)
 	_card.add_child(columns)
 	var left_scroll := ScrollContainer.new()
 	left_scroll.name = "TownScroll"
-	left_scroll.custom_minimum_size = Vector2(280, 0)
+	left_scroll.custom_minimum_size = Vector2(220, 0)
 	left_scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	left_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	columns.add_child(left_scroll)
@@ -279,7 +279,7 @@ func _fill() -> void:
 	squad_head.add_child(squad_title)
 	var pile := Label.new()
 	pile.name = "PileChip"
-	pile.text = "Pile %d" % Raid.army_total(state)
+	pile.text = "Available %d" % Raid.army_total(state)
 	ShellTheme.style_body(pile, 18, false, Color("b3a18c"))
 	squad_head.add_child(pile)
 	var unit_scroll := ScrollContainer.new()
@@ -371,6 +371,8 @@ func _unit_row(row: Dictionary, id: String, have: int, cap: int) -> HBoxContaine
 	line.clip_contents = false
 	line.add_theme_constant_override("separation", 8)
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	var bust_tex := RosterPortrait.texture(catalog, id)
+	RosterPortrait.mount_frame(line, bust_tex, id, 32, RoleRoster.uses_bust(id))
 	var name_label := Label.new()
 	name_label.text = str(row.get("name", id))
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL

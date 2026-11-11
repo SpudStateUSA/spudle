@@ -109,7 +109,6 @@ static func _type_atk(cat: Catalog, type_id: String) -> float:
 static func tick_economy(cat: Catalog, state: FarmState, order: PackedStringArray, step: float) -> void:
 	Farm.advance(cat, state, step)
 	buy_one(cat, state, order)
-	research_one(cat, state)
 
 
 static func tick_active(cat: Catalog, state: FarmState, order: PackedStringArray, step: float) -> void:

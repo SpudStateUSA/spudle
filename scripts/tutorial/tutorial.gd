@@ -56,8 +56,8 @@ const LAB_STEPS: Array[Dictionary] = [
 	{
 		"id": "lab_research",
 		"title": "Research",
-		"body": "Research spends brains and coins for a new crop.\nThis one is paid for. Research it.",
-		"target": "Research_sleepy_russet",
+		"body": "The lab buys role spuds you have not found yet.\nThis one is paid for. Research it.",
+		"target": "Research_anchor",
 		"event": "researched",
 		"setup": "grant_research",
 	},
