@@ -78,6 +78,12 @@ func _has_point(point: Vector2) -> bool:
 	return ShellLayout.diamond_contains(point, rect.get_center(), rect.size * 0.5)
 
 
+func spotlight_global_rect() -> Rect2:
+	if soil != null and is_inside_tree():
+		return soil.get_global_rect()
+	return get_global_rect()
+
+
 func show_mound(elapsed: float, grow: float, ready: bool, motion: bool) -> void:
 	if potato.sprite_frames != PlotSheets.build():
 		potato.sprite_frames = PlotSheets.build()

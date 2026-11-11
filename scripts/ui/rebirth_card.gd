@@ -56,19 +56,22 @@ func _build() -> void:
 	column.offset_top = 24
 	column.offset_right = -28
 	column.offset_bottom = -24
-	column.add_theme_constant_override("separation", 8)
+	column.add_theme_constant_override("separation", 12)
 	_card.add_child(column)
 	var title := Label.new()
 	title.name = "RebirthHeader"
 	title.text = "Rebirth"
 	title.clip_text = false
+	title.custom_minimum_size.y = 36.0
 	ShellTheme.style_panel_header(title)
 	column.add_child(title)
 	_gain = Label.new()
 	_gain.name = "RebirthGain"
 	_gain.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_gain.clip_text = false
-	ShellTheme.style_body(_gain, ShellTheme.BODY_SM, false, Color("f0e2c8"))
+	_gain.custom_minimum_size.y = 32.0
+	_gain.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	ShellTheme.style_body(_gain, ShellTheme.BODY_LG, true, Color("f0e2c8"))
 	column.add_child(_gain)
 	_note = Label.new()
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -133,10 +136,11 @@ func _notification(what: int) -> void:
 
 func _life_line(eyes: int, gain: int, brains: float) -> String:
 	if gain < 1 and brains < 1.0:
-		return "Eyes %d." % eyes
+		return "Eyes %d — nothing banked yet this life." % eyes
 	if gain < 1:
-		return "Eyes %d. This life has not banked another eye." % eyes
-	return "Eyes %d. This life banks %d more." % [eyes, gain]
+		return "Eyes %d — no eye ready to bank yet." % eyes
+	var word := "eye" if gain == 1 else "eyes"
+	return "+%d %s (total after rebirth: %d)." % [gain, word, eyes + gain]
 
 
 func _fill() -> void:

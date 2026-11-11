@@ -449,7 +449,6 @@ static func _harvest_until(cat: Catalog, state: FarmState, grown_at: int, brains
 
 
 static func _win_town(cat: Catalog, state: FarmState, town_id: String) -> Dictionary:
-	# Harvest pays the wallet and the harvest count. It does not stock the pile.
 	state.army["plain_potato"] = 1
 	Raid.tick_wait(state, 10000.0)
 	var begun := Raid.begin_raid(cat, state, town_id, {"plain_potato": 1})

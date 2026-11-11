@@ -680,13 +680,13 @@ static func _test_tutorial(host) -> void:
 	var before_brains := offline.brains
 	var report := Farm.apply_offline(cat, offline, 200.0)
 	host.expect(int(report.cycles) > 0, "offline time completes a cycle")
-	host.expect(Raid.army_total(offline) == 0, "offline harvest skips the pile")
+	host.expect(Raid.army_total(offline) > 0, "offline harvest stocks the pile")
 	host.expect(offline.brains > before_brains, "offline harvest still pays brains")
 	var full := Farm.new_game(cat)
 	Tutorial.finish(full)
 	var paid := full.brains
 	Farm.apply_offline(cat, full, 400.0)
-	host.expect(Raid.army_total(full) == 0, "offline progress skips the pile")
+	host.expect(Raid.army_total(full) > 0, "offline progress stocks the pile")
 	host.expect(full.brains > paid, "a full pile still pays brains and coins")
 	for id in cat.upgrade_order:
 		var upgrade: Dictionary = cat.upgrades[id]
@@ -886,7 +886,7 @@ static func _test_auto_harvest_milestone_b(host) -> void:
 	var brains := state.brains
 	Farm.advance(cat, state, 0.05)
 	host.expect(state.brains > brains, "auto harvest pays the wallet")
-	host.expect(int(state.army.get("plain_potato", 0)) == 0, "auto harvest skips the pile")
+	host.expect(int(state.army.get("plain_potato", 0)) == 1, "auto harvest stocks the pile")
 	host.expect(str(state.plots[0].crop_id) == "plain_potato", "auto replant keeps the best crop")
 
 
@@ -911,7 +911,7 @@ static func _test_tutorial_sim_hold(host) -> void:
 	var grow := Farm.new_game(cat)
 	grow.tutorial_step = 1
 	Tutorial.sync_sim_hold(grow)
-	host.expect(not Farm.sim_hold(grow), "wallet lesson releases sim hold so plots can ripen")
+	host.expect(Farm.sim_hold(grow), "wallet lesson keeps sim hold until the tutorial ends")
 	var grow_time := Farm.grow_duration(cat, grow, str(grow.plots[0].crop_id))
 	grow.plots[0]["elapsed"] = maxf(0.0, grow_time - 1.2)
 	Tutorial.pulse_step_sim(cat, grow)
@@ -1748,9 +1748,9 @@ static func _test_pt10_critic_r2(host) -> void:
 	if lab_btn != null and research != null and lab_btn.icon != null and research.icon != null:
 		host.expect(_same_tex(lab_btn.icon, research.icon), "PT10 lab lock matches the research lock")
 	var rebirth_btn := view2.find_child("RebirthButton", true, false) as Button
-	host.expect(rebirth_btn != null and rebirth_btn.disabled and rebirth_btn.icon != null, "PT10 rebirth soft lock shows the lock glyph")
-	if rebirth_btn != null and research != null and rebirth_btn.icon != null and research.icon != null:
-		host.expect(_same_tex(rebirth_btn.icon, research.icon), "PT10 rebirth lock matches the research lock")
+	host.expect(rebirth_btn != null and rebirth_btn.disabled and rebirth_btn.icon != null, "PT10 rebirth soft lock shows a lock glyph")
+	var rebirth_new := rebirth_btn.find_child("NewBadge", true, false) as CanvasItem
+	host.expect(rebirth_new == null or not rebirth_new.visible, "PT10 rebirth soft lock hides the New badge")
 	view2.queue_free()
 	lab.set_meta("pt10_window", Vector2(1920, 1080))
 	host._pending_lab = lab
@@ -1770,7 +1770,7 @@ static func _test_pt10_critic_r2(host) -> void:
 	host.expect(not _rebirth_dev_copy(rebirth), "PT10 a banked life drops the counted-brains line")
 	var banked := false
 	for node in rebirth.find_children("*", "Label", true, false):
-		if (node as Label).text.find("banks 1") >= 0:
+		if (node as Label).text.find("total after rebirth") >= 0 or (node as Label).text.find("+1 eye") >= 0:
 			banked = true
 	host.expect(banked, "PT10 a full life says it banks 1 more")
 	rebirth.queue_free()

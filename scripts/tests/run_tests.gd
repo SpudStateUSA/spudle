@@ -8,6 +8,7 @@ const MetaTests = preload("res://scripts/tests/suites/meta_tests.gd")
 const RoleTests = preload("res://scripts/tests/suites/role_tests.gd")
 const UserDataTests = preload("res://scripts/tests/suites/user_data_tests.gd")
 const SaveGameTests = preload("res://scripts/tests/suites/save_game_tests.gd")
+const PlaythroughFixesTests = preload("res://scripts/tests/suites/playthrough_fixes_tests.gd")
 const TooltipWrap = preload("res://scripts/ui/tooltip_wrap.gd")
 const WalkHomeTooltipPanel = preload("res://scripts/ui/walk_home_tooltip_panel.gd")
 const CaptureUtil = preload("res://scripts/tools/capture_util.gd")
@@ -45,6 +46,17 @@ var _layout_sizes: Array[Vector2i] = [
 	Vector2i(1920, 1080),
 	Vector2i(2560, 1440),
 ]
+var _ptfix_live: Node = null
+var _ptfix_live_left := 0
+var _ptfix_live_warmup := 0
+var _ptfix_rebirth: Node = null
+var _ptfix_rebirth_wait := 0
+var _ptfix_rebirth_phase := ""
+var _ptfix_rebirth_farm: FarmState = null
+var _ptfix_main_badge: Node = null
+var _ptfix_main_wait := 0
+var _ptfix_main_cat: Catalog = null
+var _ptfix_main_state: FarmState = null
 
 
 func _init() -> void:
@@ -64,6 +76,71 @@ func _boot_chrome() -> void:
 
 
 func _process(delta: float) -> bool:
+	if _ptfix_main_badge != null:
+		if _ptfix_main_wait > 0:
+			_ptfix_main_wait -= 1
+			return false
+		if _ptfix_main_state != null and _ptfix_main_cat != null:
+			_ptfix_main_badge.set("state", _ptfix_main_state)
+			var farm_view: FarmView = _ptfix_main_badge.get("view")
+			if farm_view != null:
+				farm_view.setup(_ptfix_main_cat, _ptfix_main_state, _ptfix_main_badge.get("settings"))
+			_ptfix_main_badge.call("_enter_farm")
+			var grow := Farm.grow_duration(_ptfix_main_cat, _ptfix_main_state, "plain_potato")
+			_ptfix_main_state.plots[0].elapsed = grow
+			_ptfix_main_badge.call("_on_collect", 0)
+			var st: FarmState = _ptfix_main_badge.get("state")
+			expect(st != null and Raid.army_total(st) == 1, "main harvest stocks the pile")
+			var badge := _ptfix_main_badge.find_child("RaidPileBadge", true, false) as Label
+			expect(badge != null and badge.visible and badge.text == "1", "main scene shows raid pile badge after harvest")
+		_ptfix_main_badge.queue_free()
+		_ptfix_main_badge = null
+		_ptfix_main_state = null
+		_ptfix_main_cat = null
+		if _play_started and _play == null and not _ptfix_pending():
+			_try_finish_run()
+			return true
+	if _ptfix_rebirth != null:
+		if _ptfix_rebirth_phase == "warm":
+			if _ptfix_rebirth_wait > 0:
+				_ptfix_rebirth_wait -= 1
+				return false
+			if _ptfix_rebirth_farm != null:
+				_ptfix_rebirth.set("state", _ptfix_rebirth_farm)
+			_ptfix_rebirth.call("_enter_farm")
+			_ptfix_rebirth.call("_open_rebirth")
+			_ptfix_rebirth_phase = "assert"
+			_ptfix_rebirth_wait = 2
+			return false
+		if _ptfix_rebirth_wait > 0:
+			_ptfix_rebirth_wait -= 1
+			return false
+		_ptfix_rebirth.call("_present_finds")
+		var notice := _ptfix_rebirth.find_child("LaterNotice", true, false) as Control
+		var rebirth := _ptfix_rebirth.find_child("RebirthCard", true, false) as Control
+		expect(rebirth != null and rebirth.visible, "rebirth card stays open under find test")
+		expect(notice != null and notice.visible, "find modal shows over an open rebirth card")
+		expect(int(notice.z_index) > int(rebirth.z_index), "find notice stacks above rebirth card")
+		_ptfix_rebirth.queue_free()
+		_ptfix_rebirth = null
+		_ptfix_rebirth_phase = ""
+		_ptfix_rebirth_farm = null
+	if _ptfix_live != null:
+		if _ptfix_live_warmup > 0:
+			_ptfix_live_warmup -= 1
+			return false
+		_ptfix_live_left -= 1
+		if _ptfix_live_left > 0:
+			return false
+		var state: FarmState = _ptfix_live.get("state")
+		var step: Dictionary = Tutorial.current(state) if state != null else {}
+		var beat := str(step.get("id", ""))
+		expect(beat == "grow" or beat == "wallet_gain", "live Play still on grow or wallet after ~1s")
+		_ptfix_live.queue_free()
+		_ptfix_live = null
+		if _play_started and _play == null and not _ptfix_pending():
+			_try_finish_run()
+			return true
 	if _settings_active:
 		if _tick_settings_layout():
 			_settings_active = false
@@ -77,13 +154,15 @@ func _process(delta: float) -> bool:
 	if _play != null:
 		if _play.tick(delta):
 			_play = null
-			if failed > 0:
+			if failed > 0 and not _ptfix_pending():
 				print("FAILED %d passed %d" % [failed, passed])
 				quit(1)
-			else:
+				return true
+			if not _ptfix_pending():
 				print("OK %d tests" % passed)
 				quit(0)
-			return true
+				return true
+			return false
 		return false
 	if _play_started:
 		return false
@@ -403,8 +482,85 @@ func _run() -> void:
 	AnimationTests.run_all(self)
 	CombatTests.run_all(self)
 	MetaTests.run_all(self)
+	PlaythroughFixesTests.run_all(self)
 	RoleTests.run_all(self)
 	_assert_crew_tooltip_wrap()
+
+func _ptfix_pending() -> bool:
+	return _ptfix_main_badge != null or _ptfix_live != null or _ptfix_rebirth != null
+
+
+func _try_finish_run() -> void:
+	if failed > 0:
+		print("FAILED %d passed %d" % [failed, passed])
+		quit(1)
+		return
+	print("OK %d tests" % passed)
+	quit(0)
+
+
+func queue_ptfix_rebirth_find() -> void:
+	var save_path := "user://ptfix_rebirth_find.json"
+	if FileAccess.file_exists(save_path):
+		DirAccess.remove_absolute(save_path)
+	OS.set_environment("SPUD_SAVE", save_path)
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		expect(false, "rebirth find catalog loads")
+		return
+	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
+	state.unlocked["doc"] = true
+	state.pending_finds = PackedStringArray(["doc"])
+	var packed := load("res://scenes/main.tscn") as PackedScene
+	if packed == null:
+		expect(false, "rebirth find main scene loads")
+		return
+	var shell: Node = packed.instantiate()
+	root.add_child(shell)
+	_ptfix_rebirth_farm = state
+	_ptfix_rebirth = shell
+	_ptfix_rebirth_phase = "warm"
+	_ptfix_rebirth_wait = 3
+
+
+func queue_ptfix_main_raid_badge() -> void:
+	var path := "user://ptfix_main_raid_badge.json"
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	OS.set_environment("SPUD_SAVE", path)
+	_ptfix_main_cat = Catalog.load_dir("res://data")
+	if _ptfix_main_cat.error != "":
+		expect(false, "main raid badge catalog loads")
+		return
+	_ptfix_main_state = Farm.new_game(_ptfix_main_cat)
+	Tutorial.finish(_ptfix_main_state)
+	var packed := load("res://scenes/main.tscn") as PackedScene
+	if packed == null:
+		expect(false, "main raid badge scene loads")
+		return
+	_ptfix_main_badge = packed.instantiate()
+	root.add_child(_ptfix_main_badge)
+	_ptfix_main_wait = 4
+
+
+func begin_ptfix_live_tutorial() -> void:
+	var path := "user://ptfix_live_tutorial.json"
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	OS.set_environment("SPUD_SAVE", path)
+	var packed := load("res://scenes/main.tscn") as PackedScene
+	if packed == null:
+		expect(false, "playthrough live tutorial main scene loads")
+		return
+	var shell: Node = packed.instantiate()
+	root.add_child(shell)
+	if shell.has_method("apply_window_size"):
+		shell.call("apply_window_size", Vector2i(1280, 720))
+	_ptfix_live = shell
+	_ptfix_live_warmup = 4
+	_ptfix_live_left = 62
+
 
 func expect(cond: bool, name: String) -> void:
 	if cond:
@@ -561,9 +717,11 @@ func _assert_shell_chrome(main: Node) -> void:
 	expect(title_quit != null and title_quit.text == "Quit game", "title quit says Quit game")
 	expect(main.find_child("TitleMark", true, false) == null, "title does not repeat the name under the logo")
 	var logo := main.find_child("TitleLogo", true, false) as TextureRect
-	expect(logo != null and not logo.visible, "legacy raster title art is hidden")
+	expect(logo != null and not logo.visible, "title hides the legacy Spudpocalypse raster")
 	var wordmark := main.find_child("TitleWordmark", true, false) as Label
-	expect(wordmark != null and wordmark.text == GameTitle.NAME, "title shows the Spudle wordmark")
+	expect(wordmark != null and wordmark.text == GameTitle.NAME and wordmark.visible, "title shows the Spudle wordmark")
+	if wordmark != null:
+		expect(wordmark.custom_minimum_size.y >= 48.0 and wordmark.custom_minimum_size.y <= 64.0, "title wordmark cap fits 48-64 at 720p")
 	var farm_view := main.find_child("FarmView", true, false) as FarmView
 	if farm_view != null:
 		var farm_title := farm_view.find_child("Title", true, false) as Label
@@ -1318,7 +1476,8 @@ func _assert_raid_walk_home_nav() -> void:
 	view.theme = ShellTheme.build(28)
 	view.size = Vector2(1920, 1080)
 	view.setup(shipped, farm, GameSettings.defaults())
-	expect(view.find_child("RaidButton", true, false) == null, "milestone B removes raid nav")
+	var raid := view.find_child("RaidButton", true, false)
+	expect(raid != null, "playthrough restores raid nav button")
 	expect(view.find_child("ScoopButton", true, false) == null, "milestone B removes scoop nav")
 	var collection := view.find_child("CollectionButton", true, false) as Button
 	expect(collection != null, "CollectionButton exists on farm nav")

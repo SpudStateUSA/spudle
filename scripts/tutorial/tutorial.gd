@@ -40,7 +40,7 @@ const STEPS: Array[Dictionary] = [
 		"id": "rebirth_preview",
 		"title": "Rebirth preview",
 		"body": "Later you can spend this life's brains for eyes.\nYou'll return stronger — the field resets.",
-		"target": "IsoField",
+		"target": "RebirthButton",
 		"event": "acknowledge",
 	},
 ]
@@ -87,6 +87,12 @@ const TIPS := {
 }
 
 const SYSTEMS: PackedStringArray = ["collection", "lab", "rebirth"]
+
+const STEP_DWELL_MS: Dictionary = {
+	"grow": 1000,
+	"wallet_gain": 1000,
+	"buy_upgrade": 900,
+}
 
 
 static func prepare_new(state: FarmState) -> void:
@@ -191,10 +197,6 @@ static func on_event(state: FarmState, event_name: String) -> bool:
 static func sync_sim_hold(state: FarmState) -> void:
 	if state == null:
 		return
-	var id := str(current(state).get("id", ""))
-	if id == "wallet_gain":
-		state.tutorial_sim_hold = false
-		return
 	state.tutorial_sim_hold = active(state) and not state.tutorial_offer
 
 
@@ -202,6 +204,22 @@ static func wallet_lesson(state: FarmState) -> bool:
 	if state == null or state.tutorial_done:
 		return false
 	return str(current(state).get("id", "")) == "wallet_gain"
+
+
+static func coach_dwell_ms(state: FarmState) -> int:
+	if state == null:
+		return 600
+	var step := current(state)
+	if step.is_empty():
+		return 600
+	var id := str(step.get("id", ""))
+	return int(STEP_DWELL_MS.get(id, 600))
+
+
+static func allows_find_modal(state: FarmState) -> bool:
+	if state == null or state.tutorial_done:
+		return true
+	return state.tutorial_step >= _index_of("collection_open")
 
 
 static func pulse_key(state: FarmState) -> String:
@@ -230,8 +248,11 @@ static func pulse_step_sim(catalog: Catalog, state: FarmState) -> void:
 			state.ripened_plots.clear()
 			on_event(state, "plot_ripe")
 	elif id == "wallet_gain" and event == "wallet_updated":
+		var brains_before := state.brains
 		_pulse_plots_to_ripe(catalog, state, Farm.plot_count(catalog, state))
 		Farm.advance(catalog, state, 0.25, true)
+		if state.brains > brains_before + 0.001:
+			on_event(state, "wallet_updated")
 
 
 static func _pulse_plots_to_ripe(catalog: Catalog, state: FarmState, count: int) -> void:
@@ -504,6 +525,8 @@ static func _nav_index(system: String) -> int:
 	match system:
 		"collection":
 			return _index_of("collection_open")
+		"raid":
+			return _index_of("buy_upgrade")
 		"lab":
 			return STEPS.size()
 		"rebirth":
@@ -598,6 +621,8 @@ static func nav_lock_reason(_catalog: Catalog, state: FarmState, system: String)
 	match system:
 		"collection":
 			return "Unlocks after you buy your first upgrade."
+		"raid":
+			return "Unlocks after you spend your first brain."
 		"rebirth":
 			return "Unlocks after you've seen your collection."
 		"lab":

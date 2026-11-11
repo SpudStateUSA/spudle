@@ -40,6 +40,27 @@ static func is_role(crop_id: String) -> bool:
 	return ids().has(crop_id)
 
 
+static func find_ids() -> PackedStringArray:
+	var out := PackedStringArray()
+	var rows = table().get("finds", [])
+	if typeof(rows) != TYPE_ARRAY:
+		return out
+	for row in rows:
+		if typeof(row) != TYPE_DICTIONARY:
+			continue
+		var id := str(row.get("id", ""))
+		if id != "":
+			out.append(id)
+	return out
+
+
+## Collection finds and lab roles survive rebirth. Starter potato always returns via _read_unlocks.
+static func keeps_unlock(crop_id: String) -> bool:
+	if crop_id == "plain_potato":
+		return true
+	return is_role(crop_id) or find_ids().has(crop_id)
+
+
 static func uses_bust(crop_id: String) -> bool:
 	return crop_id == "plain_potato" or crop_id == "shambler_russet"
 
@@ -282,6 +303,7 @@ static func claim(catalog: Catalog, state: FarmState) -> void:
 		if not _reached(state, row):
 			continue
 		state.unlocked[id] = true
+		state.latest_unlock = id
 		state.pending_finds.append(id)
 
 

@@ -44,6 +44,8 @@ func _init() -> void:
 func _process(_delta: float) -> bool:
 	if dead:
 		return true
+	if main != null and _dismiss_find_notice():
+		return false
 	frames += 1
 	if phase == "boot":
 		if frames < 2:
@@ -354,7 +356,7 @@ func _process(_delta: float) -> bool:
 			var blob := ""
 			for node in card.find_children("*", "Label", true, false):
 				blob += (node as Label).text + "\n"
-			if blob.find("Eyes 0") < 0 or blob.find("bank 0") < 0:
+			if blob.find("Eyes 0") < 0 or (blob.find("bank 0") < 0 and blob.find("nothing banked") < 0):
 				die("rebirth card did not show an empty life. " + blob)
 			if not _hero_playing("idle"):
 				die("the hero is not idling behind the rebirth card")
@@ -385,6 +387,8 @@ func _process(_delta: float) -> bool:
 		if now.x > wallet_before.x or now.y > wallet_before.y:
 			_write_text("wallet-after.txt", wallet_text())
 			_shot("farm-%dx%d" % [size.x, size.y])
+			if main.has_method("_stamp_and_save"):
+				main.call("_stamp_and_save")
 			_copy_save()
 			var saved := _save_dict()
 			if float(saved.get("brains", 0)) <= 0.0 and float(saved.get("coins", 0)) <= 0.0:
@@ -555,10 +559,15 @@ func _process(_delta: float) -> bool:
 			die("settings stayed open before the raid")
 		return false
 	if phase == "open_raid":
+		if shown("BattleView") and not shown("ResultsCard"):
+			go("wait_battle")
+			return false
 		if shown("RaidPicker"):
 			go("fill_squad")
 			return false
 		if shown("LaterNotice"):
+			if _dismiss_find_notice():
+				return false
 			die("raid is still a later notice. " + _notice_text())
 		_poll_auto_harvest()
 		var now_ms := Time.get_ticks_msec()
@@ -837,6 +846,20 @@ func _must(node_name: String) -> Button:
 func shown(node_name: String) -> bool:
 	var node := main.find_child(node_name, true, false) as CanvasItem
 	return node != null and node.is_visible_in_tree()
+
+
+func _dismiss_find_notice() -> bool:
+	if main == null:
+		return false
+	var notice := main.find_child("LaterNotice", true, false) as Control
+	if notice == null or not notice.visible:
+		return false
+	var fine := main.find_child("Fine", true, false) as Control
+	if fine == null or not fine.is_visible_in_tree():
+		return false
+	print("VERIFY click Fine find notice")
+	click(fine, "dismiss find")
+	return true
 
 
 func click(button: Button, why: String) -> void:

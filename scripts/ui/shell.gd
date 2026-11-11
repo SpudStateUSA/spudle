@@ -49,6 +49,10 @@ var _harvest_step := ""
 var _harvest_baseline := 0
 var _wallet_baseline := -1.0
 var _tutorial_pulse_key := ""
+var _tutorial_step_key := ""
+var _tutorial_step_frames := 0
+var _tutorial_step_entered_ms := 0
+var _deferred_finds: PackedStringArray = PackedStringArray()
 
 
 func _ready() -> void:
@@ -169,11 +173,14 @@ func _ready() -> void:
 	rebirth_card = RebirthCard.new()
 	rebirth_card.name = "RebirthCard"
 	rebirth_card.visible = false
+	rebirth_card.z_index = 10
 	rebirth_card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(rebirth_card)
 	rebirth_card.closed.connect(func() -> void:
 		rebirth_card.visible = false
 		_set_nav("")
+		_flush_deferred_finds()
+		_try_pending_raid_results()
 	)
 	rebirth_card.changed.connect(_on_crew_changed)
 	rebirth_card.reborn.connect(func(_eyes: int) -> void: _cue(SoundTable.REBIRTH))
@@ -188,6 +195,7 @@ func _ready() -> void:
 	battle.rallied.connect(func() -> void: _note_tutorial("huddled"))
 	guide = TutorialOverlay.new()
 	guide.name = "TutorialOverlay"
+	guide.theme = Theme.new()
 	guide.visible = false
 	guide.z_index = 35
 	guide.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -289,6 +297,8 @@ func apply_window_size(size: Vector2i) -> void:
 	if win != null:
 		SettingsApply.apply_display(settings, win)
 	_apply_theme()
+	if title != null and title.has_method("layout_for_viewport"):
+		title.call("layout_for_viewport", Vector2(size))
 
 
 func _enter_farm() -> void:
@@ -303,12 +313,7 @@ func _enter_farm() -> void:
 	if view != null:
 		view.visible = true
 		view.refresh()
-	if not _pending_raid.is_empty() and not capture:
-		battle.catalog = catalog
-		battle.settings = settings
-		battle.show_results(_pending_raid)
-		_cue(SoundTable.PANEL)
-		_pending_raid = {}
+	_try_pending_raid_results()
 	if not _pending_away.is_empty() and not capture:
 		_show_away(_pending_away)
 		_pending_away = {}
@@ -334,6 +339,8 @@ func _process(delta: float) -> void:
 	if not capture and not paused and not Farm.sim_hold(state):
 		Farm.advance(catalog, state, delta * sim_scale)
 		_note_wallet_gain()
+		if view != null and Raid.army_total(state) > 0:
+			view.clear_status_if_substring("pile is empty")
 	if battle != null and battle.visible:
 		battle.paused = paused or Farm.sim_hold(state)
 	if view != null:
@@ -489,7 +496,7 @@ func _on_raid_button() -> void:
 		view.set_status("The squad is still walking home.")
 		return
 	if Raid.army_total(state) < 1:
-		view.set_status("The pile is empty. Scoop a few more.")
+		view.set_status("The pile is empty. Harvest a few more.")
 		return
 	if menu.visible:
 		menu.visible = false
@@ -508,7 +515,7 @@ func _on_raid_button() -> void:
 			return
 		var squad := Raid.auto_squad(catalog, state)
 		if squad.is_empty():
-			view.set_status("The pile is empty. Scoop a few more.")
+			view.set_status("The pile is empty. Harvest a few more.")
 			return
 		_cue(SoundTable.PANEL)
 		Tutorial.ack_badge(state, "raid")
@@ -538,6 +545,8 @@ func _on_march(town_id: String, squad: Dictionary) -> void:
 	if not bool(begun.ok):
 		view.set_status(str(begun.reason))
 		return
+	if view != null:
+		view.clear_status_if_substring("pile is empty")
 	var town := Raid.town_by_id(catalog, town_id)
 	var sim := Raid.make_sim(catalog, state, squad, town)
 	_stamp_and_save()
@@ -818,6 +827,12 @@ func _hide_cards() -> void:
 		battle.visible = false
 	if away != null:
 		away.visible = false
+	if notice != null:
+		notice.visible = false
+	if find_row != null:
+		find_row.visible = false
+	if state != null:
+		state.pending_finds = PackedStringArray()
 
 
 ## Spend-confirm modal for proof shots (icon + effect line; cost is in the effect string).
@@ -1090,10 +1105,23 @@ func _sync_tutorial_impl(run_tutorial_automation: bool) -> void:
 		_tutorial_pulse_key = ""
 	_watch_harvest()
 	_apply_tutorial_setup()
-	if run_tutorial_automation:
-		_tutorial_pulse_step_sim()
-		Tutorial.consider_mini(catalog, state)
 	var step := Tutorial.current(state)
+	if not step.is_empty() and str(step.get("id", "")) == "buy_upgrade":
+		if not Farm.can_buy(catalog, state, "extra_gray_matter"):
+			_grant_cost("extra_gray_matter")
+	if run_tutorial_automation:
+		var step_id := str(step.get("id", "")) if not step.is_empty() else ""
+		if step_id != _tutorial_step_key:
+			_tutorial_step_key = step_id
+			_tutorial_step_frames = 0
+			_tutorial_step_entered_ms = Time.get_ticks_msec()
+		else:
+			_tutorial_step_frames += 1
+		var dwell_ms := Tutorial.coach_dwell_ms(state)
+		var elapsed_ms := Time.get_ticks_msec() - _tutorial_step_entered_ms
+		if _tutorial_step_frames >= 2 and elapsed_ms >= dwell_ms:
+			_tutorial_pulse_step_sim()
+		Tutorial.consider_mini(catalog, state)
 	if step.is_empty():
 		guide.hide_mark()
 		return
@@ -1230,6 +1258,17 @@ func _tutorial_allows(event_name: String) -> bool:
 	if state == null or not Tutorial.active(state):
 		return true
 	return str(Tutorial.current(state).get("event", "")) == event_name
+
+
+func _tutorial_skips_spend_confirm(upgrade_id: String) -> bool:
+	if state == null or state.tutorial_done:
+		return false
+	var step := Tutorial.current(state)
+	if step.is_empty():
+		return false
+	if str(step.get("id", "")) != "buy_upgrade":
+		return false
+	return str(step.get("target", "")) == "Buy_" + upgrade_id
 
 
 func _note_tutorial(event_name: String) -> void:
@@ -1385,6 +1424,7 @@ func _on_collect(index: int) -> void:
 	}], settings)
 	_cue(SoundTable.HARVEST)
 	view.set_status("Harvested a %s." % str(catalog.crops[str(result.crop_id)].name))
+	view.refresh()
 	_stamp_and_save()
 
 
@@ -1395,7 +1435,7 @@ func _on_buy(id: String, quantity: int = 1, max_buy: bool = false) -> void:
 		return
 	var qty := int(quote.quantity)
 	var total := float(quote.total_cost)
-	if GameSettings.needs_confirm(settings, total):
+	if GameSettings.needs_confirm(settings, total) and not _tutorial_skips_spend_confirm(id):
 		pending_buy = id
 		pending_buy_qty = qty
 		var upgrade: Dictionary = catalog.upgrades[id]
@@ -1669,6 +1709,8 @@ func _accept_tutorial_offer() -> void:
 	if offer != null:
 		offer.visible = false
 	_offer_open = false
+	_try_pending_raid_results()
+	_sync_tutorial()
 	_stamp_and_save()
 
 
@@ -1679,11 +1721,14 @@ func _decline_tutorial_offer() -> void:
 	if offer != null:
 		offer.visible = false
 	_offer_open = false
+	_try_pending_raid_results()
+	_sync_tutorial()
 	_stamp_and_save()
 
 
 func _build_notice(overlay: CanvasLayer) -> void:
 	notice = _dimmer("LaterNotice")
+	notice.z_index = 40
 	overlay.add_child(notice)
 	notice_card = _dialog_card()
 	notice_card.name = "NoticeCard"
@@ -1733,7 +1778,7 @@ func _show_find(text: String, role_id: String) -> void:
 	find_title.text = text
 	for child in find_art.get_children():
 		find_art.remove_child(child)
-		child.free()
+		child.queue_free()
 	var tex := RosterPortrait.texture(catalog, role_id)
 	RosterPortrait.mount_frame(find_art, tex, role_id, 72, RoleRoster.uses_bust(role_id))
 	var font := find_title.get_theme_font("font")
@@ -1760,12 +1805,38 @@ func _show_find(text: String, role_id: String) -> void:
 	ShellLayout.center_on(notice_card, width)
 	PanelMotion.reveal(notice_card, settings)
 	_cue(SoundTable.PANEL)
+	if state != null:
+		state.collection_focus = role_id
+
+
+func _try_pending_raid_results() -> void:
+	if _pending_raid.is_empty() or capture or catalog == null or battle == null:
+		return
+	if state != null and state.tutorial_offer:
+		return
+	if offer != null and offer.visible:
+		return
+	battle.catalog = catalog
+	battle.settings = settings
+	battle.show_results(_pending_raid)
+	_cue(SoundTable.PANEL)
+	_pending_raid = {}
+
+
+func _flush_deferred_finds() -> void:
+	if state == null or catalog == null or _deferred_finds.is_empty():
+		return
+	state.pending_finds = _deferred_finds
+	_deferred_finds = PackedStringArray()
+	_present_finds()
 
 
 func _present_finds() -> void:
 	if state == null or catalog == null or state.pending_finds.is_empty():
 		return
 	if away != null and away.visible:
+		return
+	if not Tutorial.allows_find_modal(state):
 		return
 	if notice != null and notice.visible:
 		return
@@ -1779,12 +1850,9 @@ func _present_finds() -> void:
 	if names.is_empty():
 		return
 	var line := "You found %s." % ", ".join(names)
-	if Tutorial.current(state).is_empty():
-		if notice == null or find_row == null:
-			return
-		_show_find(line, str(found_ids[0]))
-	elif view != null:
-		view.set_status(line)
+	if notice == null or find_row == null:
+		return
+	_show_find(line, str(found_ids[0]))
 
 
 func _dimmer(node_name: String) -> Panel:
