@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ctgs1v08kqkfw"
-path="res://.godot/imported/pause_title.png-2dbef56e46bc4b3f08d490850d9e919d.ctex"
+uid="uid://chcl1ajnky2wl"
+path="res://.godot/imported/title_bg.png-270fc60408b5784b5f468368320aea4e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/logo/pause_title.png"
-dest_files=["res://.godot/imported/pause_title.png-2dbef56e46bc4b3f08d490850d9e919d.ctex"]
+source_file="res://assets/ui/title/title_bg.png"
+dest_files=["res://.godot/imported/title_bg.png-270fc60408b5784b5f468368320aea4e.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

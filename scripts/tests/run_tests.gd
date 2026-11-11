@@ -9,6 +9,7 @@ const RoleTests = preload("res://scripts/tests/suites/role_tests.gd")
 const UserDataTests = preload("res://scripts/tests/suites/user_data_tests.gd")
 const SaveGameTests = preload("res://scripts/tests/suites/save_game_tests.gd")
 const PlaythroughFixesTests = preload("res://scripts/tests/suites/playthrough_fixes_tests.gd")
+const TitleArtTests = preload("res://scripts/tests/suites/title_art_tests.gd")
 const TooltipWrap = preload("res://scripts/ui/tooltip_wrap.gd")
 const WalkHomeTooltipPanel = preload("res://scripts/ui/walk_home_tooltip_panel.gd")
 const CaptureUtil = preload("res://scripts/tools/capture_util.gd")
@@ -483,6 +484,7 @@ func _run() -> void:
 	CombatTests.run_all(self)
 	MetaTests.run_all(self)
 	PlaythroughFixesTests.run_all(self)
+	TitleArtTests.run_all(self)
 	RoleTests.run_all(self)
 	_assert_crew_tooltip_wrap()
 
@@ -716,12 +718,22 @@ func _assert_shell_chrome(main: Node) -> void:
 	var title_quit := main.find_child("TitleQuitButton", true, false) as Button
 	expect(title_quit != null and title_quit.text == "Quit game", "title quit says Quit game")
 	expect(main.find_child("TitleMark", true, false) == null, "title does not repeat the name under the logo")
-	var logo := main.find_child("TitleLogo", true, false) as TextureRect
-	expect(logo != null and not logo.visible, "title hides the legacy Spudpocalypse raster")
-	var wordmark := main.find_child("TitleWordmark", true, false) as Label
-	expect(wordmark != null and wordmark.text == GameTitle.NAME and wordmark.visible, "title shows the Spudle wordmark")
-	if wordmark != null:
-		expect(wordmark.custom_minimum_size.y >= 48.0 and wordmark.custom_minimum_size.y <= 64.0, "title wordmark cap fits 48-64 at 720p")
+	expect(main.find_child("TitleLogo", true, false) == null, "title drops the legacy Spudpocalypse raster node")
+	var wordmark := main.find_child("TitleWordmark", true, false) as TextureRect
+	expect(wordmark != null and wordmark.visible and wordmark.texture != null, "title shows the Spudle wordmark art")
+	if wordmark != null and wordmark.texture != null:
+		expect(str(wordmark.texture.resource_path).ends_with("spudle-wordmark-2x.png"), "title wordmark uses the 2x raster")
+		var vp := main.get_viewport().get_visible_rect().size
+		var title_screen := main.find_child("TitleScreen", true, false) as TitleScreen
+		if title_screen != null:
+			var ink := title_screen.painted_wordmark_ink_height(vp)
+			expect(ink >= 48, "title wordmark painted ink height is at least 48px at 720p got %d" % ink)
+			var layout := title_screen.wordmark_layout_rect(vp)
+			expect(absf(layout.position.y - vp.y * 0.05) < 2.0, "wordmark top sits at 5 percent margin")
+			var ref := vp.y / 720.0
+			expect(absf(title_screen.wordmark_display_width(vp) - 440.0 * ref) < 2.0, "wordmark display width scales by viewport height")
+			var sprout_clear_y := vp.y * 0.05 + 163.0 * ref + 6.0
+			expect(layout.position.y + layout.size.y <= sprout_clear_y, "wordmark clears the hero sprout")
 	var farm_view := main.find_child("FarmView", true, false) as FarmView
 	if farm_view != null:
 		var farm_title := farm_view.find_child("Title", true, false) as Label
@@ -1079,9 +1091,11 @@ func _assert_kit_buttons() -> void:
 		if button == null:
 			continue
 		expect(button.custom_minimum_size.y <= 48.5 and button.custom_minimum_size.y >= 39.5, node_name + " is a compact tier")
-	var title_bg := _chrome.find_child("TitleBackground", true, false) as ColorRect
+	var title_bg := _chrome.find_child("TitleBackground", true, false) as TextureRect
 	var farm_bg := _chrome.find_child("Background", true, false) as ColorRect
-	expect(title_bg != null and farm_bg != null and title_bg.color.is_equal_approx(farm_bg.color) and title_bg.color.is_equal_approx(ShellTheme.SCENE_BG), "title and farm share one dark background")
+	expect(title_bg != null and title_bg.texture != null and str(title_bg.texture.resource_path).ends_with("title_bg.png"), "title uses the painted plate background")
+	expect(title_bg != null and farm_bg != null, "title and farm backgrounds exist")
+	expect(farm_bg.color.is_equal_approx(ShellTheme.SCENE_BG), "farm keeps the kit scene fill behind the plate")
 	var flavor := _chrome.find_child("Flavor", true, false) as Label
 	var status := _chrome.find_child("Status", true, false) as Label
 	for line in [flavor, status]:

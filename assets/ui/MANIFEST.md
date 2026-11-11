@@ -53,8 +53,9 @@ RGBA PNGs at **2x**. Ink #150801. Strokes: 6 px outer and glyph, 4 px inner rims
 | `icons/icon_seed.png` | 128×128 | TextureButton / HUD round button |
 | `icons/icon_shield.png` | 128×128 | TextureButton / HUD round button |
 | `icons/icon_sprout.png` | 128×128 | TextureButton / HUD round button |
-| `logo/logo_title.png` | 1400×340 | Title TextureRect |
-| `logo/pause_title.png` | 640×160 | Pause menu title TextureRect |
+| `logo/spudle-wordmark.png` | 1116×436 | Title wordmark 1x |
+| `logo/spudle-wordmark-2x.png` | 2232×872 | Title wordmark 2x |
+| `title/title_bg.png` | 2520×1080 | Title background plate |
 | `panels/card_common.png` | 192×192 | RarityCard_* variation, margins 40 |
 | `panels/card_epic.png` | 192×192 | RarityCard_* variation, margins 40 |
 | `panels/card_legendary.png` | 192×192 | RarityCard_* variation, margins 40 |

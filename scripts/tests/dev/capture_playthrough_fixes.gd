@@ -25,6 +25,7 @@ func _init() -> void:
 		_plan.append({"size": size, "tag": "collection-after-find", "pose": "collection_specs", "warmup": 8})
 		_plan.append({"size": size, "tag": "rebirth-after-plus-eyes", "pose": "rebirth_gain", "warmup": 8})
 		_plan.append({"size": size, "tag": "rebirth-find-over-card", "pose": "rebirth_find", "warmup": 8})
+	_plan.append({"size": Vector2i(2560, 1080), "tag": "title-screen", "pose": "title", "warmup": 8})
 
 
 func _process(_delta: float) -> bool:

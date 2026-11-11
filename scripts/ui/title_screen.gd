@@ -5,92 +5,132 @@ signal play_pressed
 signal settings_pressed
 signal quit_pressed
 
-const LOGO_TEX := preload("res://assets/ui/logo/logo_title.png")
+const BG_TEX := preload("res://assets/ui/title/title_bg.png")
+const WORDMARK_TEX := preload("res://assets/ui/logo/spudle-wordmark-2x.png")
+const WORDMARK_BASE_W := 440.0
+const WORDMARK_BASE_H := 163.0
+const WORDMARK_REF_H := 720.0
+const INK_ALPHA_MIN := 0.12
 
-var _logo: TextureRect
-var _wordmark: Label
-var _column: VBoxContainer
+var _bg: TextureRect
+var _wordmark: TextureRect
+var _controls: VBoxContainer
 
 
 func _ready() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var bg := ColorRect.new()
-	bg.name = "TitleBackground"
-	bg.color = ShellTheme.SCENE_BG
-	bg.set_anchors_preset(PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
-	var center := CenterContainer.new()
-	center.name = "TitleCenter"
-	center.set_anchors_preset(PRESET_FULL_RECT)
-	add_child(center)
-	_column = VBoxContainer.new()
-	_column.name = "TitleColumn"
-	_column.alignment = BoxContainer.ALIGNMENT_CENTER
-	_column.add_theme_constant_override("separation", 28)
-	center.add_child(_column)
-	_logo = TextureRect.new()
-	_logo.name = "TitleLogo"
-	_logo.texture = LOGO_TEX
-	_logo.visible = false
-	_logo.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_logo.custom_minimum_size = Vector2(480, 56)
-	_logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_column.add_child(_logo)
-	_wordmark = Label.new()
+	_bg = TextureRect.new()
+	_bg.name = "TitleBackground"
+	_bg.texture = BG_TEX
+	_bg.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_bg.set_anchors_preset(PRESET_FULL_RECT)
+	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bg)
+	_wordmark = TextureRect.new()
 	_wordmark.name = "TitleWordmark"
-	_wordmark.text = GameTitle.NAME
-	_wordmark.visible = true
-	_wordmark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ShellTheme.style_panel_header(_wordmark)
-	_wordmark.custom_minimum_size = Vector2(480, 120)
-	_column.add_child(_wordmark)
-	_column.add_theme_constant_override("separation", 12)
+	_wordmark.texture = WORDMARK_TEX
+	_wordmark.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_wordmark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_wordmark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_wordmark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_wordmark)
+	_controls = VBoxContainer.new()
+	_controls.name = "TitleControls"
+	_controls.alignment = BoxContainer.ALIGNMENT_CENTER
+	_controls.add_theme_constant_override("separation", 12)
+	add_child(_controls)
 	var play := Button.new()
 	play.name = "PlayButton"
 	ShellTheme.paint(play, "primary", "Play")
 	play.pressed.connect(func() -> void: play_pressed.emit())
-	_column.add_child(play)
+	_controls.add_child(play)
 	var settings := Button.new()
 	settings.name = "TitleSettingsButton"
 	ShellTheme.paint(settings, "secondary", "Settings")
 	settings.pressed.connect(func() -> void: settings_pressed.emit())
-	_column.add_child(settings)
+	_controls.add_child(settings)
 	var quit := Button.new()
 	quit.name = "TitleQuitButton"
 	ShellTheme.paint(quit, "secondary", "Quit game")
 	quit.pressed.connect(func() -> void: quit_pressed.emit())
-	_column.add_child(quit)
-	call_deferred("_layout_wordmark")
+	_controls.add_child(quit)
+	call_deferred("_layout_all")
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
-		_layout_wordmark()
+		_layout_all()
 
 
 func layout_for_viewport(size: Vector2) -> void:
 	if size.y < 1.0:
 		return
-	var cap := clampi(int(round(size.y * 56.0 / 720.0)), 48, 64)
-	if _logo != null:
-		var w := clampf(float(cap) * 7.5, 360.0, 720.0)
-		_logo.custom_minimum_size = Vector2(w, float(cap))
-	_layout_wordmark()
+	_layout_all(size)
 
 
-func _layout_wordmark() -> void:
-	if _column == null:
+func wordmark_display_width(viewport: Vector2) -> float:
+	return WORDMARK_BASE_W * (viewport.y / WORDMARK_REF_H)
+
+
+func wordmark_display_height(viewport: Vector2) -> float:
+	return WORDMARK_BASE_H * (viewport.y / WORDMARK_REF_H)
+
+
+func wordmark_layout_rect(viewport: Vector2) -> Rect2:
+	var w := wordmark_display_width(viewport)
+	var th := wordmark_display_height(viewport)
+	var top := viewport.y * 0.05
+	return Rect2((viewport.x - w) * 0.5, top, w, th)
+
+
+static func texture_ink_height(tex: Texture2D, alpha_min: float = INK_ALPHA_MIN) -> int:
+	if tex == null:
+		return 0
+	var image := tex.get_image()
+	if image == null or image.is_empty():
+		return 0
+	var top := image.get_height()
+	var bottom := -1
+	for y in image.get_height():
+		for x in image.get_width():
+			if image.get_pixel(x, y).a >= alpha_min:
+				top = mini(top, y)
+				bottom = maxi(bottom, y)
+				break
+	if bottom < 0:
+		return 0
+	return bottom - top + 1
+
+
+func painted_wordmark_ink_height(viewport: Vector2) -> int:
+	var src_h := texture_ink_height(WORDMARK_TEX)
+	if src_h <= 0 or WORDMARK_TEX == null or WORDMARK_TEX.get_width() <= 0:
+		return 0
+	var scale := wordmark_display_width(viewport) / float(WORDMARK_TEX.get_width())
+	return int(round(float(src_h) * scale))
+
+
+func _layout_all(size: Vector2 = Vector2.ZERO) -> void:
+	if _bg == null or _wordmark == null or _controls == null:
 		return
-	var vp := get_viewport_rect().size
-	var cap := clampi(int(round(vp.y * 56.0 / 720.0)), 48, 64)
-	if _wordmark != null:
-		_wordmark.custom_minimum_size = Vector2(clampf(float(cap) * 7.5, 360.0, 720.0), float(cap))
-		if _wordmark.label_settings != null:
-			_wordmark.label_settings.font_size = cap
-		_wordmark.add_theme_font_size_override("font_size", cap)
-	var gap := 28 if cap >= 56 else 22
-	_column.add_theme_constant_override("separation", gap)
+	var vp := size if size.y >= 1.0 else get_viewport_rect().size
+	if vp.y < 1.0:
+		return
+	var margin_bottom := vp.y * 0.05
+	var word_w := wordmark_display_width(vp)
+	var word_rect := wordmark_layout_rect(vp)
+	_wordmark.position = word_rect.position
+	_wordmark.size = word_rect.size
+	_wordmark.custom_minimum_size = Vector2(word_w, word_rect.size.y)
+	var controls_h := _controls.get_combined_minimum_size().y
+	_controls.size = Vector2(word_w, controls_h)
+	_controls.position = Vector2((vp.x - word_w) * 0.5, vp.y - margin_bottom - controls_h)
+	_controls.custom_minimum_size = Vector2(word_w, 0.0)
+	_bg.set_anchors_preset(PRESET_FULL_RECT)
+	_bg.offset_left = 0.0
+	_bg.offset_top = 0.0
+	_bg.offset_right = 0.0
+	_bg.offset_bottom = 0.0

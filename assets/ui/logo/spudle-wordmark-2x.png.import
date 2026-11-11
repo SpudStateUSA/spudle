@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ctwai1autfqca"
-path="res://.godot/imported/logo_title.png-dcc74aa125b126e808671040ada9fb4f.ctex"
+uid="uid://c5tyook5xh1rf"
+path="res://.godot/imported/spudle-wordmark-2x.png-18497992d68c05b801e5f0fc8003c154.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/logo/logo_title.png"
-dest_files=["res://.godot/imported/logo_title.png-dcc74aa125b126e808671040ada9fb4f.ctex"]
+source_file="res://assets/ui/logo/spudle-wordmark-2x.png"
+dest_files=["res://.godot/imported/spudle-wordmark-2x.png-18497992d68c05b801e5f0fc8003c154.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

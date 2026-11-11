@@ -1,0 +1,40 @@
+extends RefCounted
+class_name TitleArtTests
+
+
+static func run_all(host) -> void:
+	_test_wordmark_ink_heights(host)
+	_test_wordmark_layout_smoke(host)
+	_test_title_background_asset(host)
+
+
+static func _probe() -> TitleScreen:
+	return TitleScreen.new()
+
+
+static func _test_wordmark_ink_heights(host) -> void:
+	var screen := _probe()
+	var ink_720 := screen.painted_wordmark_ink_height(Vector2(1280, 720))
+	var ink_1080 := screen.painted_wordmark_ink_height(Vector2(1920, 1080))
+	host.expect(ink_720 >= 48, "wordmark painted ink height is at least 48px at 1280x720 got %d" % ink_720)
+	host.expect(ink_1080 >= 48, "wordmark painted ink height is at least 48px at 1920x1080 got %d" % ink_1080)
+
+
+static func _test_wordmark_layout_smoke(host) -> void:
+	var screen := _probe()
+	var vp720 := Vector2(1280, 720)
+	var rect := screen.wordmark_layout_rect(vp720)
+	host.expect(absf(rect.position.y - 36.0) < 1.0, "wordmark top is 5 percent at 720p")
+	host.expect(absf(screen.wordmark_display_width(vp720) - 440.0) < 1.0, "wordmark width is 440 at 720p")
+	host.expect(absf(rect.size.y - 163.0) < 2.0, "wordmark display height is 163 at 720p")
+	host.expect(rect.position.y + rect.size.y <= 199.0, "wordmark bottom stays above the sprout at 720p")
+	var vp2520 := Vector2(2520, 1080)
+	host.expect(absf(screen.wordmark_display_width(vp2520) - 660.0) < 2.0, "wordmark width scales by height on ultrawide")
+	host.expect(absf(screen.wordmark_display_width(vp2520) - vp2520.x * 0.34375) > 100.0, "wordmark does not scale by viewport width on ultrawide")
+
+
+static func _test_title_background_asset(host) -> void:
+	host.expect(FileAccess.file_exists("res://assets/ui/title/title_bg.png"), "title_bg ships in repo")
+	var tex := load("res://assets/ui/title/title_bg.png") as Texture2D
+	if tex != null:
+		host.expect(tex.get_width() == 2520 and tex.get_height() == 1080, "title_bg is the 2520x1080 plate")
