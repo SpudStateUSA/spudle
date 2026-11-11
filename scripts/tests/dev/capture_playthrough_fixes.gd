@@ -56,7 +56,8 @@ func _pose(kind: String) -> void:
 	var state: FarmState = _main.get("state")
 	if cat == null or state == null:
 		return
-	_main.call("_hide_cards", false)
+	if _main.has_method("_hide_cards"):
+		_main.call("_hide_cards")
 	match kind:
 		"grow":
 			state = Farm.new_game(cat)
