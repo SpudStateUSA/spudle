@@ -176,7 +176,9 @@ static func _test_crew_and_lab(host) -> void:
 	host.expect_near(scoop.brains, 0.0, "a ready plot stays unpicked before auto harvest unlocks")
 	Tutorial.finish(scoop)
 	Farm.advance(cat, scoop, 0.05)
-	host.expect_near(scoop.brains, 2.0, "auto harvest pays the first ripe plot")
+	var crop0 := str(scoop.plots[0].crop_id)
+	var first_pay := float(Farm.payout(cat, scoop, crop0).brains)
+	host.expect_near(scoop.brains, first_pay, "auto harvest pays the first ripe plot")
 	host.expect(not Farm.is_ready(cat, scoop, 0), "auto harvest clears the first plot")
 
 	var away := Farm.new_game(cat)

@@ -2,17 +2,17 @@
   {
     "id": "plain_potato",
     "name": "Potato",
-    "grow_seconds": 120,
-    "brains": 2,
-    "coins": 4,
+    "grow_seconds": 80,
+    "brains": 3.25,
+    "coins": 5,
     "rarity": "common"
   },
   {
     "id": "shambler_russet",
     "name": "Shambler Russet",
-    "grow_seconds": 120,
-    "brains": 2,
-    "coins": 4,
+    "grow_seconds": 80,
+    "brains": 3.25,
+    "coins": 5,
     "rarity": "common"
   }
 ]

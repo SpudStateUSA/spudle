@@ -4,8 +4,8 @@
     "name": "Extra plot",
     "description": "One more plot.",
     "currency": "coins",
-    "base_cost": 40,
-    "cost_growth": 1.65,
+    "base_cost": 32,
+    "cost_growth": 1.58,
     "max_level": 8,
     "effect": "plot_slots",
     "per_level": 1
