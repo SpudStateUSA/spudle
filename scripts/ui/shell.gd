@@ -51,6 +51,7 @@ var _wallet_baseline := -1.0
 var _tutorial_pulse_key := ""
 var _tutorial_step_key := ""
 var _tutorial_step_frames := 0
+var _tutorial_step_entered_ms := 0
 var _deferred_finds: PackedStringArray = PackedStringArray()
 
 
@@ -172,6 +173,7 @@ func _ready() -> void:
 	rebirth_card = RebirthCard.new()
 	rebirth_card.name = "RebirthCard"
 	rebirth_card.visible = false
+	rebirth_card.z_index = 10
 	rebirth_card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(rebirth_card)
 	rebirth_card.closed.connect(func() -> void:
@@ -1103,9 +1105,12 @@ func _sync_tutorial_impl(run_tutorial_automation: bool) -> void:
 		if step_id != _tutorial_step_key:
 			_tutorial_step_key = step_id
 			_tutorial_step_frames = 0
+			_tutorial_step_entered_ms = Time.get_ticks_msec()
 		else:
 			_tutorial_step_frames += 1
-		if _tutorial_step_frames >= 2:
+		var dwell_ms := Tutorial.coach_dwell_ms(state)
+		var elapsed_ms := Time.get_ticks_msec() - _tutorial_step_entered_ms
+		if _tutorial_step_frames >= 2 and elapsed_ms >= dwell_ms:
 			_tutorial_pulse_step_sim()
 		Tutorial.consider_mini(catalog, state)
 	if step.is_empty():
@@ -1713,6 +1718,7 @@ func _decline_tutorial_offer() -> void:
 
 func _build_notice(overlay: CanvasLayer) -> void:
 	notice = _dimmer("LaterNotice")
+	notice.z_index = 40
 	overlay.add_child(notice)
 	notice_card = _dialog_card()
 	notice_card.name = "NoticeCard"
@@ -1820,12 +1826,7 @@ func _present_finds() -> void:
 		return
 	if away != null and away.visible:
 		return
-	if rebirth_card != null and rebirth_card.visible:
-		for id in state.pending_finds:
-			var key := str(id)
-			if not _deferred_finds.has(key):
-				_deferred_finds.append(key)
-		state.pending_finds = PackedStringArray()
+	if not Tutorial.allows_find_modal(state):
 		return
 	if notice != null and notice.visible:
 		return

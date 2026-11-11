@@ -37,6 +37,8 @@ var ripened_plots: Array[int] = []
 ## Finds earned this frame. Not saved. Loading clears it so an old save does not replay the moment.
 var pending_finds: PackedStringArray = PackedStringArray()
 var collection_focus: String = ""
+## Last crop unlocked via finds (collection sort / scroll).
+var latest_unlock: String = ""
 
 
 func clone() -> FarmState:

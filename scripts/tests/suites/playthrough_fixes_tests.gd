@@ -7,11 +7,16 @@ const CrewInfo = preload("res://scripts/ui/crew_info.gd")
 static func run_all(host) -> void:
 	_test_harvest_fills_raid_pile(host)
 	_test_shambler_persists_rebirth(host)
-	_test_collection_sorts_found_first(host)
+	_test_collection_sorts_newest_find_first(host)
 	_test_tutorial_starts_on_grow(host)
-	_test_find_modal_not_status_in_tutorial(host)
+	_test_find_modal_gated_before_collection(host)
+	_test_tutorial_coach_dwell(host)
 	_test_raid_button_exists_when_ready(host)
 	_test_empty_pile_copy(host)
+	if host.has_method("queue_ptfix_rebirth_find"):
+		host.call("queue_ptfix_rebirth_find")
+	if host.has_method("begin_ptfix_live_tutorial"):
+		host.call("begin_ptfix_live_tutorial")
 
 
 static func _test_harvest_fills_raid_pile(host) -> void:
@@ -42,16 +47,17 @@ static func _test_shambler_persists_rebirth(host) -> void:
 	host.expect(bool(state.unlocked.get("specs", false)), "specs stays unlocked after rebirth")
 
 
-static func _test_collection_sorts_found_first(host) -> void:
+static func _test_collection_sorts_newest_find_first(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "":
 		return
 	var state := Farm.new_game(cat)
+	state.unlocked["plain_potato"] = true
 	state.unlocked["specs"] = true
+	state.latest_unlock = "specs"
 	var rows: Array = CrewInfo.collection_rows(cat, state)
 	host.expect(rows.size() >= 2, "collection has multiple rows")
-	var first: Dictionary = rows[0]
-	host.expect(bool(first.get("unlocked", false)), "collection lists unlocked spuds first")
+	host.expect(str(rows[0].get("id", "")) == "specs", "newest find sorts to the top of collection")
 
 
 static func _test_tutorial_starts_on_grow(host) -> void:
@@ -64,15 +70,20 @@ static func _test_tutorial_starts_on_grow(host) -> void:
 	host.expect(Farm.sim_hold(state), "tutorial holds sim before the wallet lesson")
 
 
-static func _test_find_modal_not_status_in_tutorial(host) -> void:
+static func _test_find_modal_gated_before_collection(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "":
 		return
 	var state := Farm.new_game(cat)
-	state.tutorial_step = 1
-	state.pending_finds = PackedStringArray(["specs"])
-	var step := Tutorial.current(state)
-	host.expect(not step.is_empty(), "tutorial step is active with a pending find")
+	host.expect(not Tutorial.allows_find_modal(state), "find modal waits until collection beat")
+	state.tutorial_step = Tutorial.STEPS.size()
+	state.tutorial_done = true
+	host.expect(Tutorial.allows_find_modal(state), "finished tutorial allows find modal")
+
+
+static func _test_tutorial_coach_dwell(host) -> void:
+	var state := Farm.new_game(Catalog.load_dir("res://data"))
+	host.expect(Tutorial.coach_dwell_ms(state) >= 900, "grow beat has human-visible dwell")
 
 
 static func _test_raid_button_exists_when_ready(host) -> void:
@@ -94,3 +105,4 @@ static func _test_raid_button_exists_when_ready(host) -> void:
 
 static func _test_empty_pile_copy(host) -> void:
 	host.expect(not Raid.walk_home_tooltip(1.0).contains("Scoop"), "raid copy does not mention scooping")
+

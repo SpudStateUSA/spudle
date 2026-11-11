@@ -77,12 +77,24 @@ static func collection_rows(catalog: Catalog, state: FarmState) -> Array:
 			"unlocked": unlocked,
 			"help": crop_rarity_line(catalog, id),
 		})
+	var focus := ""
+	if state != null:
+		focus = str(state.latest_unlock)
+		if focus == "":
+			focus = str(state.collection_focus)
 	rows.sort_custom(func(a, b) -> bool:
 		var ua := bool(a.get("unlocked", false))
 		var ub := bool(b.get("unlocked", false))
 		if ua != ub:
 			return ua
-		return str(a.get("id", "")) < str(b.get("id", ""))
+		var a_id := str(a.get("id", ""))
+		var b_id := str(b.get("id", ""))
+		if focus != "":
+			if a_id == focus:
+				return true
+			if b_id == focus:
+				return false
+		return a_id < b_id
 	)
 	return rows
 

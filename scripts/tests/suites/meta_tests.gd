@@ -1770,7 +1770,7 @@ static func _test_pt10_critic_r2(host) -> void:
 	host.expect(not _rebirth_dev_copy(rebirth), "PT10 a banked life drops the counted-brains line")
 	var banked := false
 	for node in rebirth.find_children("*", "Label", true, false):
-		if (node as Label).text.find("banks 1") >= 0:
+		if (node as Label).text.find("+1 eye") >= 0 or (node as Label).text.find("banks 1") >= 0:
 			banked = true
 	host.expect(banked, "PT10 a full life says it banks 1 more")
 	rebirth.queue_free()

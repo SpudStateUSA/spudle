@@ -46,6 +46,13 @@ var _layout_sizes: Array[Vector2i] = [
 	Vector2i(1920, 1080),
 	Vector2i(2560, 1440),
 ]
+var _ptfix_live: Node = null
+var _ptfix_live_left := 0
+var _ptfix_live_warmup := 0
+var _ptfix_rebirth: Node = null
+var _ptfix_rebirth_wait := 0
+var _ptfix_rebirth_phase := ""
+var _ptfix_rebirth_farm: FarmState = null
 
 
 func _init() -> void:
@@ -65,6 +72,44 @@ func _boot_chrome() -> void:
 
 
 func _process(delta: float) -> bool:
+	if _ptfix_rebirth != null:
+		if _ptfix_rebirth_phase == "warm":
+			if _ptfix_rebirth_wait > 0:
+				_ptfix_rebirth_wait -= 1
+				return false
+			if _ptfix_rebirth_farm != null:
+				_ptfix_rebirth.set("state", _ptfix_rebirth_farm)
+			_ptfix_rebirth.call("_enter_farm")
+			_ptfix_rebirth.call("_open_rebirth")
+			_ptfix_rebirth_phase = "assert"
+			_ptfix_rebirth_wait = 2
+			return false
+		if _ptfix_rebirth_wait > 0:
+			_ptfix_rebirth_wait -= 1
+			return false
+		_ptfix_rebirth.call("_present_finds")
+		var notice := _ptfix_rebirth.find_child("LaterNotice", true, false) as Control
+		var rebirth := _ptfix_rebirth.find_child("RebirthCard", true, false) as Control
+		expect(rebirth != null and rebirth.visible, "rebirth card stays open under find test")
+		expect(notice != null and notice.visible, "find modal shows over an open rebirth card")
+		expect(int(notice.z_index) > int(rebirth.z_index), "find notice stacks above rebirth card")
+		_ptfix_rebirth.queue_free()
+		_ptfix_rebirth = null
+		_ptfix_rebirth_phase = ""
+		_ptfix_rebirth_farm = null
+	if _ptfix_live != null:
+		if _ptfix_live_warmup > 0:
+			_ptfix_live_warmup -= 1
+			return false
+		_ptfix_live_left -= 1
+		if _ptfix_live_left > 0:
+			return false
+		var state: FarmState = _ptfix_live.get("state")
+		var step: Dictionary = Tutorial.current(state) if state != null else {}
+		var beat := str(step.get("id", ""))
+		expect(beat == "grow" or beat == "wallet_gain", "live Play still on grow or wallet after ~1s")
+		_ptfix_live.queue_free()
+		_ptfix_live = null
 	if _settings_active:
 		if _tick_settings_layout():
 			_settings_active = false
@@ -407,6 +452,49 @@ func _run() -> void:
 	PlaythroughFixesTests.run_all(self)
 	RoleTests.run_all(self)
 	_assert_crew_tooltip_wrap()
+
+func queue_ptfix_rebirth_find() -> void:
+	var save_path := "user://ptfix_rebirth_find.json"
+	if FileAccess.file_exists(save_path):
+		DirAccess.remove_absolute(save_path)
+	OS.set_environment("SPUD_SAVE", save_path)
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		expect(false, "rebirth find catalog loads")
+		return
+	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
+	state.unlocked["doc"] = true
+	state.pending_finds = PackedStringArray(["doc"])
+	var packed := load("res://scenes/main.tscn") as PackedScene
+	if packed == null:
+		expect(false, "rebirth find main scene loads")
+		return
+	var shell: Node = packed.instantiate()
+	root.add_child(shell)
+	_ptfix_rebirth_farm = state
+	_ptfix_rebirth = shell
+	_ptfix_rebirth_phase = "warm"
+	_ptfix_rebirth_wait = 3
+
+
+func begin_ptfix_live_tutorial() -> void:
+	var path := "user://ptfix_live_tutorial.json"
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	OS.set_environment("SPUD_SAVE", path)
+	var packed := load("res://scenes/main.tscn") as PackedScene
+	if packed == null:
+		expect(false, "playthrough live tutorial main scene loads")
+		return
+	var shell: Node = packed.instantiate()
+	root.add_child(shell)
+	if shell.has_method("apply_window_size"):
+		shell.call("apply_window_size", Vector2i(1280, 720))
+	_ptfix_live = shell
+	_ptfix_live_warmup = 4
+	_ptfix_live_left = 62
+
 
 func expect(cond: bool, name: String) -> void:
 	if cond:

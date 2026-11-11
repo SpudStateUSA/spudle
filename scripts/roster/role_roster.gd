@@ -303,6 +303,7 @@ static func claim(catalog: Catalog, state: FarmState) -> void:
 		if not _reached(state, row):
 			continue
 		state.unlocked[id] = true
+		state.latest_unlock = id
 		state.pending_finds.append(id)
 
 

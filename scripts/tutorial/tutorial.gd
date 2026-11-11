@@ -88,6 +88,12 @@ const TIPS := {
 
 const SYSTEMS: PackedStringArray = ["collection", "lab", "rebirth"]
 
+const STEP_DWELL_MS: Dictionary = {
+	"grow": 1000,
+	"wallet_gain": 1000,
+	"buy_upgrade": 900,
+}
+
 
 static func prepare_new(state: FarmState) -> void:
 	state.tutorial_version = VERSION
@@ -200,6 +206,22 @@ static func wallet_lesson(state: FarmState) -> bool:
 	return str(current(state).get("id", "")) == "wallet_gain"
 
 
+static func coach_dwell_ms(state: FarmState) -> int:
+	if state == null:
+		return 600
+	var step := current(state)
+	if step.is_empty():
+		return 600
+	var id := str(step.get("id", ""))
+	return int(STEP_DWELL_MS.get(id, 600))
+
+
+static func allows_find_modal(state: FarmState) -> bool:
+	if state == null or state.tutorial_done:
+		return true
+	return state.tutorial_step >= _index_of("collection_open")
+
+
 static func pulse_key(state: FarmState) -> String:
 	if state == null or not state.tutorial_sim_hold:
 		return ""
@@ -226,8 +248,11 @@ static func pulse_step_sim(catalog: Catalog, state: FarmState) -> void:
 			state.ripened_plots.clear()
 			on_event(state, "plot_ripe")
 	elif id == "wallet_gain" and event == "wallet_updated":
+		var brains_before := state.brains
 		_pulse_plots_to_ripe(catalog, state, Farm.plot_count(catalog, state))
 		Farm.advance(catalog, state, 0.25, true)
+		if state.brains > brains_before + 0.001:
+			on_event(state, "wallet_updated")
 
 
 static func _pulse_plots_to_ripe(catalog: Catalog, state: FarmState, count: int) -> void:
