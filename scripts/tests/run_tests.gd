@@ -711,7 +711,11 @@ func _assert_shell_chrome(main: Node) -> void:
 	if play != null:
 		var play_box := play.get_theme_stylebox("normal") as StyleBoxFlat
 		expect(play_box != null and play_box.bg_color.is_equal_approx(Color("426e20")), "play is the flat primary")
-		expect(play.custom_minimum_size.y <= 48.5, "play is the compact primary")
+		expect(play.custom_minimum_size.y >= 58.0, "title play is the large primary CTA")
+		var title_vp := main.get_viewport().get_visible_rect().size
+		var play_slot := TitleScreen.play_layout_rect(title_vp)
+		expect(absf(play.global_position.y + play.size.y - title_vp.y * 0.95) < 4.0, "title play bottom sits on the 5 percent margin")
+		expect(play.size.x >= play_slot.size.x * 0.95, "title play matches the wide CTA width")
 		var title_settings := main.find_child("TitleSettingsButton", true, false) as Button
 		var soil_box := title_settings.get_theme_stylebox("normal") as StyleBoxFlat if title_settings != null else null
 		expect(soil_box != null and soil_box.bg_color.is_equal_approx(Color("6b4424")), "title settings is the flat secondary")
@@ -1089,6 +1093,15 @@ func _assert_kit_buttons() -> void:
 		var button := _chrome.find_child(node_name, true, false) as Button
 		expect(button != null, node_name + " exists for kit height")
 		if button == null:
+			continue
+		var title_screen := _chrome.find_child("TitleScreen", true, false) as CanvasItem
+		var on_title := title_screen != null and title_screen.is_visible_in_tree()
+		if on_title and node_name == "PlayButton":
+			expect(button.custom_minimum_size.y >= 58.0, "title Play uses the large CTA tier")
+			continue
+		if on_title and (node_name == "TitleSettingsButton" or node_name == "TitleQuitButton"):
+			var title_scale := title_screen.get_viewport().get_visible_rect().size.y / 720.0
+			expect(button.custom_minimum_size.y >= 30.0 * title_scale - 1.0 and button.custom_minimum_size.y <= 40.0 * title_scale + 2.0, node_name + " is the smaller title secondary")
 			continue
 		expect(button.custom_minimum_size.y <= 48.5 and button.custom_minimum_size.y >= 39.5, node_name + " is a compact tier")
 	var title_bg := _chrome.find_child("TitleBackground", true, false) as TextureRect

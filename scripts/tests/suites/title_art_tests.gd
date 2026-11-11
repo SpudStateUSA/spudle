@@ -6,6 +6,8 @@ static func run_all(host) -> void:
 	_test_wordmark_ink_heights(host)
 	_test_wordmark_layout_smoke(host)
 	_test_title_background_asset(host)
+	_test_play_slot(host)
+	_test_controls_clear_hero(host)
 
 
 static func _probe() -> TitleScreen:
@@ -38,3 +40,25 @@ static func _test_title_background_asset(host) -> void:
 	var tex := load("res://assets/ui/title/title_bg.png") as Texture2D
 	if tex != null:
 		host.expect(tex.get_width() == 2520 and tex.get_height() == 1080, "title_bg is the 2520x1080 plate")
+
+
+static func _test_play_slot(host) -> void:
+	for vp in [Vector2(1280, 720), Vector2(1920, 1080)]:
+		var play := TitleScreen.play_layout_rect(vp)
+		var scale := TitleScreen.viewport_scale(vp)
+		var top_y := TitleScreen.PLAY_SLOT_TOP_Y * scale
+		var bottom_y := TitleScreen.PLAY_SLOT_BOTTOM_Y * scale
+		host.expect(play.position.y >= top_y - 2.0, "play top is in the approved slot at %s got %.1f" % [str(vp), play.position.y])
+		host.expect(play.position.y + play.size.y <= bottom_y + 2.0, "play bottom is in the approved slot at %s got %.1f" % [str(vp), play.position.y + play.size.y])
+		host.expect(play.size.x >= 280.0 * scale - 2.0, "play is the wide CTA at %s" % str(vp))
+		host.expect(play.size.y >= 58.0 * scale - 2.0 and play.size.y <= 72.0 * scale + 2.0, "play height matches the title CTA at %s" % str(vp))
+
+
+static func _test_controls_clear_hero(host) -> void:
+	var hero := TitleScreen.hero_mound_rect(Vector2(1280, 720))
+	for vp in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(2520, 1080)]:
+		var mound := TitleScreen.hero_mound_rect(vp)
+		for rect in TitleScreen.title_control_rects(vp):
+			host.expect(not TitleScreen.rects_intersect(rect, mound), "title control %s stays off the hero mound at %s" % [str(rect), str(vp)])
+		if vp == Vector2(1280, 720):
+			host.expect(not TitleScreen.rects_intersect(TitleScreen.play_layout_rect(vp), hero), "play stays off the hero mound at 720p")
