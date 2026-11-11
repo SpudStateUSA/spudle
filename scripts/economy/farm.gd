@@ -419,7 +419,6 @@ static func _migrate_collection_loop(catalog: Catalog, state: FarmState, from_ve
 		state.active_raid = null
 		state.raid_wait = 0.0
 	elif from_version < SAVE_VERSION:
-		state.active_raid = null
 		state.raid_wait = 0.0
 	if from_version < SAVE_VERSION and catalog.crops.has("plain_potato"):
 		state.unlocked["plain_potato"] = true
@@ -455,8 +454,7 @@ static func _migrate_retired_varieties(state: FarmState, from_version: int) -> v
 			if n <= 0:
 				continue
 			row.erase(crop_id)
-			if row.is_empty():
-				state.crew.erase(job_key)
+			row[plain] = int(row.get(plain, 0)) + n
 		if state.active_raid != null and typeof(state.active_raid) == TYPE_DICTIONARY:
 			var squad = (state.active_raid as Dictionary).get("squad", {})
 			if typeof(squad) == TYPE_DICTIONARY:

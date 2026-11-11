@@ -1883,6 +1883,76 @@ static func _test_retired_player_lint(host) -> void:
 			host.expect(not text.contains(banned), "player-facing file omits plot-era name %s in %s" % [banned, path])
 
 
+static func _migration_unit_total(state: FarmState) -> int:
+	if state == null:
+		return 0
+	var total := 0
+	for key in state.army.keys():
+		total += int(state.army[key])
+	for job_key in state.crew.keys():
+		var row = state.crew[job_key]
+		if typeof(row) != TYPE_DICTIONARY:
+			continue
+		for crop_key in row.keys():
+			total += int(row[crop_key])
+	if state.active_raid != null and typeof(state.active_raid) == TYPE_DICTIONARY:
+		var squad = (state.active_raid as Dictionary).get("squad", {})
+		if typeof(squad) == TYPE_DICTIONARY:
+			for key in squad.keys():
+				total += int(squad[key])
+	return total
+
+
+static func _test_v10_migration_folds_retired_crew(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var payload := {
+		"version": 9,
+		"brains": 5.0,
+		"coins": 3.0,
+		"unlocked": {"plain_potato": true, "grave_crumble": true},
+		"crew": {"harvest": {"grave_crumble": 1, "plain_potato": 1}},
+	}
+	var loaded := Farm.from_dict(cat, payload)
+	host.expect(loaded != null, "v9 crew migration loads")
+	if loaded == null:
+		return
+	var harvest = loaded.crew.get("harvest", {})
+	host.expect(typeof(harvest) == TYPE_DICTIONARY, "harvest crew survives migration")
+	if typeof(harvest) == TYPE_DICTIONARY:
+		host.expect(int(harvest.get("plain_potato", 0)) == 2, "retired crew counts fold into plain_potato")
+		host.expect(not harvest.has("grave_crumble"), "grave crumble leaves the crew map")
+
+
+static func _test_v10_migration_keeps_raid_squad_units(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var payload := {
+		"version": 9,
+		"brains": 5.0,
+		"coins": 3.0,
+		"unlocked": {"plain_potato": true, "tart_rot": true},
+		"army": {"red_rot": 2},
+		"active_raid": {"town_id": "grubhollow", "squad": {"tart_rot": 3}},
+	}
+	var before := 2 + 3
+	var loaded := Farm.from_dict(cat, payload)
+	host.expect(loaded != null, "v9 raid migration loads")
+	if loaded == null:
+		return
+	host.expect(loaded.active_raid != null, "v9 to v10 keeps an active raid")
+	host.expect(str(loaded.active_raid.town_id) == "grubhollow", "raid keeps its town")
+	var squad = loaded.active_raid.get("squad", {})
+	host.expect(typeof(squad) == TYPE_DICTIONARY, "raid keeps a squad map")
+	if typeof(squad) == TYPE_DICTIONARY:
+		host.expect(int(squad.get("plain_potato", 0)) == 3, "marched retired spuds become plain_potato in the squad")
+		host.expect(not squad.has("tart_rot"), "tart rot leaves the squad map")
+	host.expect(int(loaded.army.get("plain_potato", 0)) == 2, "pile folds separately from the march")
+	host.expect(_migration_unit_total(loaded) == before, "migration conserves unit totals across pile raid and crew")
+
+
 static func _test_save_v9_retired_migration(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "":
@@ -1897,13 +1967,14 @@ static func _test_save_v9_retired_migration(host) -> void:
 		"coins": 3.0,
 		"unlocked": unlocked,
 		"army": {"sleepy_russet": 2, "red_rot": 1},
-		"crew": {"harvest": {"grave_crumble": 1}},
+		"crew": {"harvest": {"grave_crumble": 1, "plain_potato": 1}},
 		"plots": [
 			{"crop_id": "red_rot", "elapsed": 1.0},
 			{"crop_id": "night_yam", "elapsed": 2.0},
 		],
-		"active_raid": {"town_id": "grubhollow", "squad": {"tart_rot": 1}},
+		"active_raid": {"town_id": "grubhollow", "squad": {"tart_rot": 3}},
 	}
+	var before := 3 + 2 + 3
 	var loaded := Farm.from_dict(cat, payload)
 	host.expect(loaded != null, "version 9 save with retired ids loads")
 	if loaded == null:
@@ -1913,6 +1984,10 @@ static func _test_save_v9_retired_migration(host) -> void:
 	for plot in loaded.plots:
 		host.expect(str(plot.crop_id) == "plain_potato", "migration rewrites plots to plain_potato")
 	host.expect(int(loaded.army.get("plain_potato", 0)) >= 3, "migration folds the pile into plain_potato")
+	var harvest = loaded.crew.get("harvest", {})
+	if typeof(harvest) == TYPE_DICTIONARY:
+		host.expect(int(harvest.get("plain_potato", 0)) == 2, "combined fixture folds crew into plain_potato")
+	host.expect(_migration_unit_total(loaded) == before, "combined fixture conserves every spud count")
 
 
 static func run_all(host) -> void:
@@ -1940,4 +2015,6 @@ static func run_all(host) -> void:
 	_test_pt10_collection_grid(host)
 	_test_pt10_critic_r2(host)
 	_test_retired_player_lint(host)
+	_test_v10_migration_folds_retired_crew(host)
+	_test_v10_migration_keeps_raid_squad_units(host)
 	_test_save_v9_retired_migration(host)
