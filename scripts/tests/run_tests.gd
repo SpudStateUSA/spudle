@@ -16,8 +16,24 @@ const CaptureUtil = preload("res://scripts/tools/capture_util.gd")
 const CrewInfo = preload("res://scripts/ui/crew_info.gd")
 const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 
+const MIN_TOTAL_PASSED := 5583
+
+const SUITE_SCRIPT_PATHS := [
+	"res://scripts/tests/suites/economy_tests.gd",
+	"res://scripts/tests/suites/user_data_tests.gd",
+	"res://scripts/tests/suites/save_game_tests.gd",
+	"res://scripts/tests/suites/settings_tests.gd",
+	"res://scripts/tests/suites/animation_tests.gd",
+	"res://scripts/tests/suites/combat_tests.gd",
+	"res://scripts/tests/suites/meta_tests.gd",
+	"res://scripts/tests/suites/playthrough_fixes_tests.gd",
+	"res://scripts/tests/suites/title_art_tests.gd",
+	"res://scripts/tests/suites/role_tests.gd",
+]
+
 var passed := 0
 var failed := 0
+var _suite_counts: Dictionary = {}
 var _chrome: Node
 var _chrome_frames := -1
 var _play = null
@@ -476,23 +492,53 @@ func _tick_esc_regression() -> bool:
 
 
 func _run() -> void:
-	EconomyTests.run_all(self)
-	UserDataTests.run_all(self)
-	SaveGameTests.run_all(self)
-	SettingsTests.run_all(self)
-	AnimationTests.run_all(self)
-	CombatTests.run_all(self)
-	MetaTests.run_all(self)
-	PlaythroughFixesTests.run_all(self)
-	TitleArtTests.run_all(self)
-	RoleTests.run_all(self)
+	_verify_suite_scripts()
+	_run_suite(EconomyTests, "EconomyTests", 100)
+	_run_suite(UserDataTests, "UserDataTests", 8)
+	_run_suite(SaveGameTests, "SaveGameTests", 8)
+	_run_suite(SettingsTests, "SettingsTests", 40)
+	_run_suite(AnimationTests, "AnimationTests", 20)
+	_run_suite(CombatTests, "CombatTests", 100)
+	_run_suite(MetaTests, "MetaTests", 400)
+	_run_suite(PlaythroughFixesTests, "PlaythroughFixesTests", 25)
+	_run_suite(TitleArtTests, "TitleArtTests", 40)
+	_run_suite(RoleTests, "RoleTests", 750)
 	_assert_crew_tooltip_wrap()
+
+
+func _verify_suite_scripts() -> void:
+	for path in SUITE_SCRIPT_PATHS:
+		var script: GDScript = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as GDScript
+		expect(script != null, "suite script loads " + path)
+		if script == null:
+			continue
+		expect(script.has_method("run_all"), "suite script exposes run_all " + path)
+
+
+func _run_suite(suite: Object, suite_name: String, min_passed: int) -> void:
+	if suite == null:
+		expect(false, suite_name + " suite reference is missing")
+		return
+	if not suite.has_method("run_all"):
+		expect(false, suite_name + " missing run_all")
+		return
+	var before := passed
+	suite.call("run_all", self)
+	var delta := passed - before
+	_suite_counts[suite_name] = delta
+	print("SUITE ", suite_name, " ", delta)
+	expect(delta >= min_passed, "%s ran %d tests expected at least %d" % [suite_name, delta, min_passed])
 
 func _ptfix_pending() -> bool:
 	return _ptfix_main_badge != null or _ptfix_live != null or _ptfix_rebirth != null
 
 
 func _try_finish_run() -> void:
+	if passed < MIN_TOTAL_PASSED:
+		failed += 1
+		print("FAIL total passed %d below minimum %d" % [passed, MIN_TOTAL_PASSED])
+	for key in _suite_counts.keys():
+		print("SUITE_SUMMARY ", key, " ", int(_suite_counts[key]))
 	if failed > 0:
 		print("FAILED %d passed %d" % [failed, passed])
 		quit(1)
