@@ -47,7 +47,7 @@ There is no long-lived server. The wrapper starts Godot, waits until that proces
 - `Wallet` and `ScoopButton` exist. Play is visible. The farm and Wallet are not visible.
 - The window title is Spudle.
 - No label is showing a catalog error.
-- The shell theme font is Lilita One. `TitleLogo` uses `logo_title.png`. `PauseTitle` uses `pause_title.png`. Plot 0's ready frames come from `plot_ready.png`. The hero idle body is `idle_front/body.png`. Settings uses `panel_frame.png` and Quit uses `btn_danger_normal.png`. `res://assets/art_drop` is not a directory. The pause screenshot is taken only after the kit panel fill is in the viewport.
+- The shell theme font is Lilita One. `TitleWordmark` uses `spudle-wordmark-2x.png` on `title_bg.png`. `PauseTitle` is the PAUSED label. Plot 0's ready frames come from `plot_ready.png`. The hero idle body is `idle_front/body.png`. Settings uses `panel_frame.png` and Quit uses `btn_danger_normal.png`. `res://assets/art_drop` is not a directory. The pause screenshot is taken only after the kit panel fill is in the viewport.
 
 Doctor does not click the farm and does not write a screenshot. A failed doctor exits 1 with `VERIFY FAIL` and the reason.
 
@@ -57,7 +57,7 @@ The harness loads `res://scenes/main.tscn` and uses the buttons a player sees. G
 
 Stable handles:
 
-- `ScoopButton`, `RaidButton`, `SettingsButton`, `Wallet`, `Status`, `TitleLogo`, `PauseTitle`, `BrainIcon`, `CoinIcon`, `QuitButton`
+- `ScoopButton`, `RaidButton`, `SettingsButton`, `Wallet`, `Status`, `TitleWordmark`, `PauseTitle`, `BrainIcon`, `CoinIcon`, `QuitButton`
 - Plot buttons under `IsoField`. A ripe plot plays the `ready` animation on `PotatoSprite`.
 - `Buy_<upgrade id>` in the shop
 - `SettingsMenu`, `Tab_audio`, `Tab_video`, `Tab_controls`, `Tab_gameplay`, `Tab_accessibility`, `SettingsClose`, `Resolution`

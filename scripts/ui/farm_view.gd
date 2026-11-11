@@ -19,7 +19,6 @@ const FIST_TEX := preload("res://assets/ui/icons/glyph_fist_battle.png")
 const RaidNavButton = preload("res://scripts/ui/raid_nav_button.gd")
 const FLASK_TEX := preload("res://assets/ui/icons/icon_flask.png")
 const SHIELD_TEX := preload("res://assets/ui/icons/icon_shield.png")
-const LOGO_TEX := preload("res://assets/ui/logo/logo_title.png")
 const FARM_BG_PATH := "res://assets/farm/farm_background.png"
 const SHOP_FADE := 24.0
 const SHOP_ROW := 88.0
@@ -255,16 +254,6 @@ func _build() -> void:
 	var titles := VBoxContainer.new()
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(titles)
-	var logo := TextureRect.new()
-	logo.name = "TitleLogo"
-	logo.texture = LOGO_TEX
-	logo.visible = false
-	logo.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	logo.custom_minimum_size = Vector2(640, 156)
-	logo.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	titles.add_child(logo)
 	var title := Label.new()
 	title.name = "Title"
 	title.text = GameTitle.NAME

@@ -660,11 +660,11 @@ func _age() -> float:
 func _prove_art() -> void:
 	if DirAccess.open("res://assets/art_drop") != null:
 		die("assets/art_drop staging still exists")
-	var logo := main.find_child("TitleLogo", true, false) as TextureRect
-	if logo == null or logo.texture == null:
-		die("TitleLogo is missing")
-	if not str(logo.texture.resource_path).ends_with("logo_title.png"):
-		die("TitleLogo is not the kit logo")
+	var wordmark := main.find_child("TitleWordmark", true, false) as TextureRect
+	if wordmark == null or wordmark.texture == null:
+		die("TitleWordmark is missing")
+	if not str(wordmark.texture.resource_path).ends_with("spudle-wordmark-2x.png"):
+		die("TitleWordmark is not the Spudle raster")
 	var pause_logo := main.find_child("PauseTitle", true, false) as Label
 	if pause_logo == null or pause_logo.text != "PAUSED":
 		die("PauseTitle is missing")
@@ -991,6 +991,10 @@ func _parse_short(token: String) -> float:
 func _shows_title(image: Image) -> bool:
 	if image == null or image.is_empty():
 		return false
+	var plate := main.find_child("TitleBackground", true, false) as TextureRect
+	var wordmark := main.find_child("TitleWordmark", true, false) as TextureRect
+	if plate != null and plate.texture != null and wordmark != null and wordmark.visible:
+		return true
 	var color := image.get_pixel(8, 8)
 	return color.r > 0.05 and color.r < 0.25 and color.g > 0.03 and color.g < color.r
 

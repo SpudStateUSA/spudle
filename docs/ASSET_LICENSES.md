@@ -13,3 +13,7 @@ The game plays it on the Music bus at about −12 dB by default (`GameSettings.d
 ## Role characters
 
 The 15 role collectibles (Anchor, Brick, Cannonball, Caped Russet, Deputy, Diggs, Doc, Ember, Patch, Riff, Soufflé, Specs, Spudnik, Tempo, and Wizzle) and their bust portraits are original art generated with Grok for this project.
+
+## Title screen
+
+`assets/ui/title/title_bg.png` and `assets/ui/logo/spudle-wordmark.png` / `spudle-wordmark-2x.png` are original art generated with Grok for this project.

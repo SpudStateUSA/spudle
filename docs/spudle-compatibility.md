@@ -29,4 +29,4 @@ On startup (`UserDataCompat.migrate_legacy_user_data` in `shell.gd`, before load
 
 ## UI title
 
-Farm/title screens show the **Spudle** wordmark label (`GameTitle.NAME`); legacy raster `logo_title.png` is hidden until new art ships.
+The title screen shows the Grok **Spudle** wordmark raster (`spudle-wordmark-2x.png`) on the painted title plate. The farm HUD still uses the **Spudle** label (`GameTitle.NAME`).

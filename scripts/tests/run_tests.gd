@@ -9,14 +9,31 @@ const RoleTests = preload("res://scripts/tests/suites/role_tests.gd")
 const UserDataTests = preload("res://scripts/tests/suites/user_data_tests.gd")
 const SaveGameTests = preload("res://scripts/tests/suites/save_game_tests.gd")
 const PlaythroughFixesTests = preload("res://scripts/tests/suites/playthrough_fixes_tests.gd")
+const TitleArtTests = preload("res://scripts/tests/suites/title_art_tests.gd")
 const TooltipWrap = preload("res://scripts/ui/tooltip_wrap.gd")
 const WalkHomeTooltipPanel = preload("res://scripts/ui/walk_home_tooltip_panel.gd")
 const CaptureUtil = preload("res://scripts/tools/capture_util.gd")
 const CrewInfo = preload("res://scripts/ui/crew_info.gd")
 const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 
+const MIN_TOTAL_PASSED := 5583
+
+const SUITE_SCRIPT_PATHS := [
+	"res://scripts/tests/suites/economy_tests.gd",
+	"res://scripts/tests/suites/user_data_tests.gd",
+	"res://scripts/tests/suites/save_game_tests.gd",
+	"res://scripts/tests/suites/settings_tests.gd",
+	"res://scripts/tests/suites/animation_tests.gd",
+	"res://scripts/tests/suites/combat_tests.gd",
+	"res://scripts/tests/suites/meta_tests.gd",
+	"res://scripts/tests/suites/playthrough_fixes_tests.gd",
+	"res://scripts/tests/suites/title_art_tests.gd",
+	"res://scripts/tests/suites/role_tests.gd",
+]
+
 var passed := 0
 var failed := 0
+var _suite_counts: Dictionary = {}
 var _chrome: Node
 var _chrome_frames := -1
 var _play = null
@@ -475,22 +492,53 @@ func _tick_esc_regression() -> bool:
 
 
 func _run() -> void:
-	EconomyTests.run_all(self)
-	UserDataTests.run_all(self)
-	SaveGameTests.run_all(self)
-	SettingsTests.run_all(self)
-	AnimationTests.run_all(self)
-	CombatTests.run_all(self)
-	MetaTests.run_all(self)
-	PlaythroughFixesTests.run_all(self)
-	RoleTests.run_all(self)
+	_verify_suite_scripts()
+	_run_suite(EconomyTests, "EconomyTests", 100)
+	_run_suite(UserDataTests, "UserDataTests", 8)
+	_run_suite(SaveGameTests, "SaveGameTests", 8)
+	_run_suite(SettingsTests, "SettingsTests", 40)
+	_run_suite(AnimationTests, "AnimationTests", 20)
+	_run_suite(CombatTests, "CombatTests", 100)
+	_run_suite(MetaTests, "MetaTests", 400)
+	_run_suite(PlaythroughFixesTests, "PlaythroughFixesTests", 25)
+	_run_suite(TitleArtTests, "TitleArtTests", 40)
+	_run_suite(RoleTests, "RoleTests", 750)
 	_assert_crew_tooltip_wrap()
+
+
+func _verify_suite_scripts() -> void:
+	for path in SUITE_SCRIPT_PATHS:
+		var script: GDScript = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as GDScript
+		expect(script != null, "suite script loads " + path)
+		if script == null:
+			continue
+		expect(script.has_method("run_all"), "suite script exposes run_all " + path)
+
+
+func _run_suite(suite: Object, suite_name: String, min_passed: int) -> void:
+	if suite == null:
+		expect(false, suite_name + " suite reference is missing")
+		return
+	if not suite.has_method("run_all"):
+		expect(false, suite_name + " missing run_all")
+		return
+	var before := passed
+	suite.call("run_all", self)
+	var delta := passed - before
+	_suite_counts[suite_name] = delta
+	print("SUITE ", suite_name, " ", delta)
+	expect(delta >= min_passed, "%s ran %d tests expected at least %d" % [suite_name, delta, min_passed])
 
 func _ptfix_pending() -> bool:
 	return _ptfix_main_badge != null or _ptfix_live != null or _ptfix_rebirth != null
 
 
 func _try_finish_run() -> void:
+	if passed < MIN_TOTAL_PASSED:
+		failed += 1
+		print("FAIL total passed %d below minimum %d" % [passed, MIN_TOTAL_PASSED])
+	for key in _suite_counts.keys():
+		print("SUITE_SUMMARY ", key, " ", int(_suite_counts[key]))
 	if failed > 0:
 		print("FAILED %d passed %d" % [failed, passed])
 		quit(1)
@@ -709,19 +757,33 @@ func _assert_shell_chrome(main: Node) -> void:
 	if play != null:
 		var play_box := play.get_theme_stylebox("normal") as StyleBoxFlat
 		expect(play_box != null and play_box.bg_color.is_equal_approx(Color("426e20")), "play is the flat primary")
-		expect(play.custom_minimum_size.y <= 48.5, "play is the compact primary")
+		expect(play.custom_minimum_size.y >= 58.0, "title play is the large primary CTA")
+		var title_vp := main.get_viewport().get_visible_rect().size
+		var play_slot := TitleScreen.play_layout_rect(title_vp)
+		expect(absf(play.global_position.y + play.size.y - title_vp.y * 0.95) < 4.0, "title play bottom sits on the 5 percent margin")
+		expect(play.size.x >= play_slot.size.x * 0.95, "title play matches the wide CTA width")
 		var title_settings := main.find_child("TitleSettingsButton", true, false) as Button
 		var soil_box := title_settings.get_theme_stylebox("normal") as StyleBoxFlat if title_settings != null else null
 		expect(soil_box != null and soil_box.bg_color.is_equal_approx(Color("6b4424")), "title settings is the flat secondary")
 	var title_quit := main.find_child("TitleQuitButton", true, false) as Button
 	expect(title_quit != null and title_quit.text == "Quit game", "title quit says Quit game")
 	expect(main.find_child("TitleMark", true, false) == null, "title does not repeat the name under the logo")
-	var logo := main.find_child("TitleLogo", true, false) as TextureRect
-	expect(logo != null and not logo.visible, "title hides the legacy Spudpocalypse raster")
-	var wordmark := main.find_child("TitleWordmark", true, false) as Label
-	expect(wordmark != null and wordmark.text == GameTitle.NAME and wordmark.visible, "title shows the Spudle wordmark")
-	if wordmark != null:
-		expect(wordmark.custom_minimum_size.y >= 48.0 and wordmark.custom_minimum_size.y <= 64.0, "title wordmark cap fits 48-64 at 720p")
+	expect(main.find_child("TitleLogo", true, false) == null, "title drops the legacy Spudpocalypse raster node")
+	var wordmark := main.find_child("TitleWordmark", true, false) as TextureRect
+	expect(wordmark != null and wordmark.visible and wordmark.texture != null, "title shows the Spudle wordmark art")
+	if wordmark != null and wordmark.texture != null:
+		expect(str(wordmark.texture.resource_path).ends_with("spudle-wordmark-2x.png"), "title wordmark uses the 2x raster")
+		var vp := main.get_viewport().get_visible_rect().size
+		var title_screen := main.find_child("TitleScreen", true, false) as TitleScreen
+		if title_screen != null:
+			var ink := title_screen.painted_wordmark_ink_height(vp)
+			expect(ink >= 48, "title wordmark painted ink height is at least 48px at 720p got %d" % ink)
+			var layout := title_screen.wordmark_layout_rect(vp)
+			expect(absf(layout.position.y - vp.y * 0.05) < 2.0, "wordmark top sits at 5 percent margin")
+			var ref := vp.y / 720.0
+			expect(absf(title_screen.wordmark_display_width(vp) - 440.0 * ref) < 2.0, "wordmark display width scales by viewport height")
+			var sprout_clear_y := vp.y * 0.05 + 163.0 * ref + 6.0
+			expect(layout.position.y + layout.size.y <= sprout_clear_y, "wordmark clears the hero sprout")
 	var farm_view := main.find_child("FarmView", true, false) as FarmView
 	if farm_view != null:
 		var farm_title := farm_view.find_child("Title", true, false) as Label
@@ -1078,10 +1140,21 @@ func _assert_kit_buttons() -> void:
 		expect(button != null, node_name + " exists for kit height")
 		if button == null:
 			continue
+		var title_screen := _chrome.find_child("TitleScreen", true, false) as CanvasItem
+		var on_title := title_screen != null and title_screen.is_visible_in_tree()
+		if on_title and node_name == "PlayButton":
+			expect(button.custom_minimum_size.y >= 58.0, "title Play uses the large CTA tier")
+			continue
+		if on_title and (node_name == "TitleSettingsButton" or node_name == "TitleQuitButton"):
+			var title_scale := title_screen.get_viewport().get_visible_rect().size.y / 720.0
+			expect(button.custom_minimum_size.y >= 30.0 * title_scale - 1.0 and button.custom_minimum_size.y <= 40.0 * title_scale + 2.0, node_name + " is the smaller title secondary")
+			continue
 		expect(button.custom_minimum_size.y <= 48.5 and button.custom_minimum_size.y >= 39.5, node_name + " is a compact tier")
-	var title_bg := _chrome.find_child("TitleBackground", true, false) as ColorRect
+	var title_bg := _chrome.find_child("TitleBackground", true, false) as TextureRect
 	var farm_bg := _chrome.find_child("Background", true, false) as ColorRect
-	expect(title_bg != null and farm_bg != null and title_bg.color.is_equal_approx(farm_bg.color) and title_bg.color.is_equal_approx(ShellTheme.SCENE_BG), "title and farm share one dark background")
+	expect(title_bg != null and title_bg.texture != null and str(title_bg.texture.resource_path).ends_with("title_bg.png"), "title uses the painted plate background")
+	expect(title_bg != null and farm_bg != null, "title and farm backgrounds exist")
+	expect(farm_bg.color.is_equal_approx(ShellTheme.SCENE_BG), "farm keeps the kit scene fill behind the plate")
 	var flavor := _chrome.find_child("Flavor", true, false) as Label
 	var status := _chrome.find_child("Status", true, false) as Label
 	for line in [flavor, status]:
