@@ -81,6 +81,12 @@ func _build() -> void:
 	title.text = "Mutation lab"
 	ShellTheme.style_panel_header(title)
 	column.add_child(title)
+	var purpose := Label.new()
+	purpose.name = "LabPurpose"
+	purpose.text = "The lab only unlocks new potatoes you have not found yet."
+	purpose.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ShellTheme.style_body(purpose, ShellTheme.BODY_SM, false, Color("b3a18c"))
+	column.add_child(purpose)
 	var header_gap := Control.new()
 	header_gap.custom_minimum_size.y = 8
 	header_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE

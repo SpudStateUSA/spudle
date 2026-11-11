@@ -14,53 +14,5 @@
     "brains": 2,
     "coins": 4,
     "rarity": "common"
-  },
-  {
-    "id": "red_rot",
-    "name": "Red Rot",
-    "grow_seconds": 70,
-    "brains": 3,
-    "coins": 3,
-    "rarity": "uncommon"
-  },
-  {
-    "id": "sweet_ghoul",
-    "name": "Sweet Ghoul",
-    "grow_seconds": 52,
-    "brains": 4,
-    "coins": 2,
-    "rarity": "rare"
-  },
-  {
-    "id": "sleepy_russet",
-    "name": "Sleepy Russet",
-    "grow_seconds": 100,
-    "brains": 3,
-    "coins": 6,
-    "rarity": "uncommon"
-  },
-  {
-    "id": "tart_rot",
-    "name": "Tart Rot",
-    "grow_seconds": 50,
-    "brains": 5,
-    "coins": 4,
-    "rarity": "uncommon"
-  },
-  {
-    "id": "grave_crumble",
-    "name": "Grave Crumble",
-    "grow_seconds": 70,
-    "brains": 6,
-    "coins": 6,
-    "rarity": "rare"
-  },
-  {
-    "id": "night_yam",
-    "name": "Night Yam",
-    "grow_seconds": 55,
-    "brains": 7,
-    "coins": 5,
-    "rarity": "rare"
   }
 ]

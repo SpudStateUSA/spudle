@@ -143,7 +143,7 @@
     "id": "red_rot",
     "name": "Red Rot",
     "family": "red",
-    "playable": true,
+    "playable": false,
     "parents": [],
     "animations": {
       "frame_size": 256,
@@ -213,7 +213,7 @@
     "id": "sweet_ghoul",
     "name": "Sweet Ghoul",
     "family": "sweet",
-    "playable": true,
+    "playable": false,
     "parents": [],
     "animations": {
       "frame_size": 256,
@@ -493,7 +493,7 @@
     "id": "sleepy_russet",
     "name": "Sleepy Russet",
     "family": "russet",
-    "playable": true,
+    "playable": false,
     "parents": [
       "plain_potato"
     ],
@@ -565,7 +565,7 @@
     "id": "tart_rot",
     "name": "Tart Rot",
     "family": "red",
-    "playable": true,
+    "playable": false,
     "parents": [
       "shambler_russet"
     ],
@@ -637,7 +637,7 @@
     "id": "grave_crumble",
     "name": "Grave Crumble",
     "family": "russet",
-    "playable": true,
+    "playable": false,
     "parents": [
       "shambler_russet",
       "sleepy_russet"
@@ -710,7 +710,7 @@
     "id": "night_yam",
     "name": "Night Yam",
     "family": "sweet",
-    "playable": true,
+    "playable": false,
     "parents": [
       "sleepy_russet"
     ],

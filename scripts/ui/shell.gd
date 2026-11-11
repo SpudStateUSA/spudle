@@ -630,7 +630,7 @@ func pose_tutorial(step_id: String) -> void:
 		if step_id.begins_with("lab"):
 			state.lab_tutorial_done = false
 			state.tutorial_mini = "lab"
-			state.tutorial_focus = "sleepy_russet"
+			state.tutorial_focus = "anchor"
 			state.brains = maxf(state.brains, 200.0)
 			state.coins = maxf(state.coins, 200.0)
 			state.tutorial_mini_step = 0 if step_id == "lab_open" else 1
