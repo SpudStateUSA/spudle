@@ -28,27 +28,22 @@ func _process(_delta: float) -> bool:
 	if _shot >= SIZES.size():
 		quit(0)
 		return true
+	var size := SIZES[_shot]
 	if _warmup <= 0:
-		var size := SIZES[_shot]
 		if _main.has_method("apply_window_size"):
 			_main.call("apply_window_size", size)
-		var title := _main.get("title") as TitleScreen
-		var view := _main.get("view") as CanvasItem
-		if title != null:
-			title.visible = true
-			title.call("layout_for_viewport", Vector2(size))
-		if view != null:
-			view.visible = false
-		_main.set("_screen", "title")
-		_main.call("_hide_cards")
-		_warmup = 12
+		var win := root as Window
+		if win != null:
+			win.content_scale_size = size
+			win.size = size
+			DisplayServer.window_set_size(size)
+		_pose_title(size)
+		_warmup = 16
 		return false
 	_warmup -= 1
 	if _warmup > 0:
 		return false
-	var size := SIZES[_shot]
-	var win := root as Window
-	var err := CaptureUtil.shoot_png(win, OUT, "title-screen-%dx%d" % [size.x, size.y])
+	var err := _shoot_viewport(size)
 	if err != OK:
 		push_error("capture failed err=%s" % err)
 		quit(1)
@@ -56,3 +51,52 @@ func _process(_delta: float) -> bool:
 	_shot += 1
 	_warmup = 0
 	return false
+
+
+func _pose_title(size: Vector2i) -> void:
+	var cat: Catalog = _main.get("catalog")
+	if cat != null:
+		var state: FarmState = Farm.new_game(cat)
+		Tutorial.finish(state)
+		_main.set("state", state)
+	var guide: Node = _main.get("guide")
+	if guide != null and guide.has_method("hide_mark"):
+		guide.call("hide_mark")
+	if guide is CanvasItem:
+		(guide as CanvasItem).visible = false
+	var title := _main.get("title") as TitleScreen
+	var view := _main.get("view") as CanvasItem
+	if title != null:
+		title.visible = true
+		title.call("layout_for_viewport", Vector2(size))
+	if view != null:
+		view.visible = false
+	_main.set("_screen", "title")
+	_main.call("_hide_cards")
+	_dismiss_notices()
+
+
+func _dismiss_notices() -> void:
+	var notice := _main.find_child("LaterNotice", true, false) as Control
+	if notice != null:
+		notice.visible = false
+	var coach := _main.find_child("TutorialCoach", true, false) as CanvasItem
+	if coach != null:
+		coach.visible = false
+	var ring := _main.find_child("TutorialSpotRing", true, false) as CanvasItem
+	if ring != null:
+		ring.visible = false
+
+
+func _shoot_viewport(size: Vector2i) -> int:
+	var win := root as Window
+	var vp := win.get_viewport()
+	var tex := vp.get_texture()
+	if tex == null:
+		return ERR_CANT_CREATE
+	var image := tex.get_image()
+	if image == null:
+		return ERR_CANT_CREATE
+	if image.get_width() != size.x or image.get_height() != size.y:
+		image.resize(size.x, size.y)
+	return image.save_png(OUT.path_join("title-screen-%dx%d.png" % [size.x, size.y]))

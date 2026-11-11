@@ -16,9 +16,12 @@ const PLAY_BASE_H := 63.0
 const PLAY_SLOT_TOP_Y := 604.0
 const PLAY_SLOT_BOTTOM_Y := 684.0
 const SECONDARY_BASE_H := 36.0
-const CONTROL_GAP_BASE := 12.0
 const PLAY_FONT_BASE_PX := 28
-const HERO_MOUND_RECT_720 := Rect2(380.0, 230.0, 520.0, 210.0)
+const SECONDARY_GAP_BASE := 8.0
+# Cover-fit title_bg saturation mask (measure_title_hero_bbox.gd): potato + mound ink at 720p.
+const HERO_MOUND_RECT_1280_720 := Rect2(167.0, 159.0, 639.0, 461.0)
+const HERO_MOUND_RECT_1920_1080 := Rect2(250.0, 238.0, 959.0, 690.0)
+const HERO_MOUND_RECT_2520_1080 := Rect2(328.0, 238.0, 1259.0, 690.0)
 
 var _bg: TextureRect
 var _wordmark: TextureRect
@@ -105,33 +108,53 @@ static func play_layout_rect(viewport: Vector2) -> Rect2:
 
 
 static func hero_mound_rect(viewport: Vector2) -> Rect2:
+	var key := Vector2i(int(viewport.x), int(viewport.y))
+	match key:
+		Vector2i(1280, 720):
+			return HERO_MOUND_RECT_1280_720
+		Vector2i(1920, 1080):
+			return HERO_MOUND_RECT_1920_1080
+		Vector2i(2520, 1080):
+			return HERO_MOUND_RECT_2520_1080
 	var scale := viewport_scale(viewport)
-	return Rect2(
-		HERO_MOUND_RECT_720.position * scale,
-		HERO_MOUND_RECT_720.size * scale
-	)
+	return Rect2(HERO_MOUND_RECT_1280_720.position * scale, HERO_MOUND_RECT_1280_720.size * scale)
 
 
-static func secondary_button_rect(viewport: Vector2, slot_from_bottom: int) -> Rect2:
+static func secondary_size_estimates(viewport: Vector2) -> Array:
 	var scale := viewport_scale(viewport)
+	var h := SECONDARY_BASE_H * scale
+	return [Vector2(132.0 * scale, h), Vector2(168.0 * scale, h)]
+
+
+static func secondary_layout_rects(viewport: Vector2, settings_size: Vector2, quit_size: Vector2) -> Array:
+	var margin_x := viewport.x * 0.05
+	var bottom := viewport.y * 0.95
+	var gap := SECONDARY_GAP_BASE * viewport_scale(viewport)
+	var right := viewport.x - margin_x
 	var play := play_layout_rect(viewport)
-	var gap := CONTROL_GAP_BASE * scale
-	var sec_h := SECONDARY_BASE_H * scale
-	var play_w := play.size.x
-	var sec_w := maxf(200.0 * scale, play_w * 0.72)
-	var bottom := play.position.y - gap
-	for i in slot_from_bottom:
-		bottom -= sec_h + gap
-	var top := bottom - sec_h
-	return Rect2((viewport.x - sec_w) * 0.5, top, sec_w, sec_h)
+	var quit_rect := Rect2(right - quit_size.x, bottom - quit_size.y, quit_size.x, quit_size.y)
+	var settings_rect := Rect2(
+		right - quit_size.x - gap - settings_size.x,
+		bottom - settings_size.y,
+		settings_size.x,
+		settings_size.y
+	)
+	if settings_rect.position.x < play.position.x + play.size.x + gap:
+		quit_rect = Rect2(right - quit_size.x, bottom - quit_size.y, quit_size.x, quit_size.y)
+		settings_rect = Rect2(
+			right - settings_size.x,
+			quit_rect.position.y - gap - settings_size.y,
+			settings_size.x,
+			settings_size.y
+		)
+	return [settings_rect, quit_rect]
 
 
 static func title_control_rects(viewport: Vector2) -> Array:
-	return [
-		play_layout_rect(viewport),
-		secondary_button_rect(viewport, 0),
-		secondary_button_rect(viewport, 1),
-	]
+	var sizes := secondary_size_estimates(viewport)
+	var play := play_layout_rect(viewport)
+	var secondaries := secondary_layout_rects(viewport, sizes[0], sizes[1])
+	return [play, secondaries[0], secondaries[1]]
 
 
 static func rects_intersect(a: Rect2, b: Rect2) -> bool:
@@ -198,8 +221,13 @@ func _layout_all(size: Vector2 = Vector2.ZERO) -> void:
 	_style_secondary(_settings, "Settings", scale)
 	_style_secondary(_quit, "Quit game", scale)
 	_place_button(_play, play_layout_rect(vp))
-	_place_button(_quit, secondary_button_rect(vp, 0))
-	_place_button(_settings, secondary_button_rect(vp, 1))
+	var secondary := secondary_layout_rects(
+		vp,
+		_settings.get_combined_minimum_size(),
+		_quit.get_combined_minimum_size()
+	)
+	_place_button(_settings, secondary[0])
+	_place_button(_quit, secondary[1])
 	_bg.set_anchors_preset(PRESET_FULL_RECT)
 	_bg.offset_left = 0.0
 	_bg.offset_top = 0.0

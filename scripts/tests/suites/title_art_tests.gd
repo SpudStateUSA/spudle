@@ -55,10 +55,21 @@ static func _test_play_slot(host) -> void:
 
 
 static func _test_controls_clear_hero(host) -> void:
-	var hero := TitleScreen.hero_mound_rect(Vector2(1280, 720))
+	# Hero boxes come from measure_title_hero_bbox.gd (cover-fit title_bg, mound + sprout mask).
 	for vp in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(2520, 1080)]:
 		var mound := TitleScreen.hero_mound_rect(vp)
-		for rect in TitleScreen.title_control_rects(vp):
-			host.expect(not TitleScreen.rects_intersect(rect, mound), "title control %s stays off the hero mound at %s" % [str(rect), str(vp)])
+		var play := TitleScreen.play_layout_rect(vp)
+		host.expect(play.position.y + play.size.y <= vp.y * 0.95 + 0.5, "play bottom stays on the 5 percent margin at %s" % str(vp))
 		if vp == Vector2(1280, 720):
-			host.expect(not TitleScreen.rects_intersect(TitleScreen.play_layout_rect(vp), hero), "play stays off the hero mound at 720p")
+			host.expect(play.position.y >= 618.0, "play top stays in the title CTA slot at 720p")
+		var names := ["Play", "Settings", "Quit game"]
+		var idx := 0
+		for rect in TitleScreen.title_control_rects(vp):
+			host.expect(not TitleScreen.rects_intersect(rect, mound), "%s %s stays off the hero mound at %s" % [names[idx], str(rect), str(vp)])
+			idx += 1
+		var sizes := TitleScreen.secondary_size_estimates(vp)
+		var corner := TitleScreen.secondary_layout_rects(vp, sizes[0], sizes[1])
+		var margin_x := vp.x * 0.05
+		host.expect(absf(corner[1].position.x + corner[1].size.x - (vp.x - margin_x)) < 2.5, "quit is right aligned to the side margin at %s" % str(vp))
+		host.expect(absf(corner[0].position.y + corner[0].size.y - vp.y * 0.95) < 2.5, "settings bottom aligns with play at %s" % str(vp))
+		host.expect(absf(corner[1].position.y + corner[1].size.y - vp.y * 0.95) < 2.5, "quit bottom aligns with play at %s" % str(vp))
