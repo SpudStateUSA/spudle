@@ -103,12 +103,14 @@ jobs:
         with:
           name: export-smoke-log
           path: build/export-smoke.log
+          retention-days: 3
 
       - name: Upload unsigned exe
         uses: actions/upload-artifact@v4
         with:
           name: Spudle-unsigned-windows
           path: build/Spudle.exe
+          retention-days: 3
 
   tutorial-slow:
     runs-on: ubuntu-latest
