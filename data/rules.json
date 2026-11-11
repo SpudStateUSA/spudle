@@ -29,7 +29,7 @@
     }
   },
   "rebirth": {
-    "brains_per_eye": 15000,
-    "min_brains": 15000
+    "brains_per_eye": 7500,
+    "min_brains": 7500
   }
 }
