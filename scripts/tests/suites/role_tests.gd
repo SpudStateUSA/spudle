@@ -7,6 +7,7 @@ static func run_all(host) -> void:
 	_test_coverage_and_bytes(host)
 	_test_one_body_scale(host)
 	_test_bust_placement(host)
+	_test_shambler_bust(host)
 	_test_old_save(host)
 	_test_stage_finds(host)
 	_test_every_find_is_reachable(host)
@@ -178,6 +179,30 @@ static func _test_bust_placement(host) -> void:
 				break
 		host.expect(matched, "locked silhouette is #4a3828")
 		host.expect(fill.r > well.r and fill.g > well.g, "locked silhouette stays lighter than the portrait well")
+
+
+static func _test_shambler_bust(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	host.expect(str(cat.crops["shambler_russet"].get("portrait", "")) == RoleRoster.SHAMBLER_BUST, "Shambler portrait is its own bust")
+	host.expect(RoleRoster.bust_path("shambler_russet") == RoleRoster.SHAMBLER_BUST, "Shambler bust path is the shambler bust")
+	host.expect(not RoleRoster.uses_bust("shambler_russet"), "Shambler bust is framed like the role busts")
+	var row := RosterPortrait.resolve(cat, "shambler_russet")
+	host.expect(str(row.portrait_path) == RoleRoster.SHAMBLER_BUST and not bool(row.uses_placeholder), "Shambler collection art resolves to the bust")
+	var tex := load(RoleRoster.SHAMBLER_BUST) as Texture2D
+	var brick := load(RoleRoster.bust_path("brick")) as Texture2D
+	host.expect(tex != null and tex.get_image() != null, "Shambler bust loads")
+	if tex == null or tex.get_image() == null or brick == null:
+		return
+	var art := tex.get_image()
+	host.expect(art.get_width() == 256 and art.get_height() == 256, "Shambler bust is 256 square like the role busts")
+	var mine := RosterPortrait.fill_scale(tex)
+	var theirs := RosterPortrait.fill_scale(brick)
+	host.expect(absf(mine - theirs) <= 0.05, "Shambler bust fills the tile like Brick got %.2f vs %.2f" % [mine, theirs])
+	var opaque_bottom := 0
+	for x in art.get_width():
+		if art.get_pixel(x, art.get_height() - 1).a > 0.9:
+			opaque_bottom += 1
+	host.expect(opaque_bottom > 120, "Shambler bust is cropped at the chest like the role busts got %d" % opaque_bottom)
 
 
 static func _test_old_save(host) -> void:
