@@ -1862,14 +1862,20 @@ static func _assert_bled_bust(host, crew: CrewCard, crop_id: String, window: Var
 	host.expect(not RoleRoster.uses_bust(crop_id), "%s uses the shared bust framing" % crop_id)
 	var image := portrait.texture.get_image()
 	var scale := portrait.size.y / float(image.get_height())
+	var mask := portrait.get_parent() as Control
+	host.expect(mask != null and str(mask.name) == "PortraitMask_" + crop_id and mask.clip_children == CanvasItem.CLIP_CHILDREN_AND_DRAW, "%s bust is clipped by the rounded inner mask at %s" % [crop_id, str(window)])
+	if mask == null:
+		return
+	var inner := float(CrewCard.TILE_PX - RosterPortrait.RIM_PX * 2)
+	var well := mask.get_theme_stylebox("panel") as StyleBoxFlat
+	host.expect(mask.position == Vector2(RosterPortrait.RIM_PX, RosterPortrait.RIM_PX) and mask.size == Vector2(inner, inner), "%s mask sits inside the 2px rim at %s" % [crop_id, str(window)])
+	host.expect(well != null and well.corner_radius_top_left == RosterPortrait.RIM_RADIUS - RosterPortrait.RIM_PX, "%s mask follows the rim's rounded corners" % crop_id)
 	var floor_y := portrait.position.y + portrait.size.y
-	var px := float(CrewCard.TILE_PX)
-	host.expect(absf(floor_y - (px - RosterPortrait.RIM_PX)) <= 0.5, "%s bust bleeds to the inner tile floor at %s got %.1f" % [crop_id, str(window), floor_y])
+	host.expect(absf(floor_y - inner) <= 0.5, "%s bust bleeds to the inner tile floor at %s got %.1f" % [crop_id, str(window), floor_y])
 	var top := portrait.position.y + float(RosterPortrait.opaque_top(image)) * scale
-	host.expect(top >= float(RosterPortrait.RIM_PX) + 4.0, "%s sprout clears the top rim at %s got %.1f" % [crop_id, str(window), top])
-	var left := portrait.position.x + float(RoleRoster.opaque_min_x(image)) * scale
-	var right := portrait.position.x + float(image.get_width() - RoleRoster.opaque_min_x(_mirror(image))) * scale
-	host.expect(left >= float(RosterPortrait.RIM_RADIUS) - 2.0 and right <= px - float(RosterPortrait.RIM_RADIUS) + 2.0, "%s bust stays inside the rounded corners at %s got %.1f..%.1f" % [crop_id, str(window), left, right])
+	host.expect(top >= 4.0 and top <= 8.0, "Critic F3 %s sprout sits 4-8 px under the rim at %s got %.1f" % [crop_id, str(window), top])
+	var content := inner - top
+	host.expect(content >= inner * 0.94, "Critic F3 %s bust fills the tile height at %s got %.1f of %.0f" % [crop_id, str(window), content, inner])
 
 
 static func _mirror(image: Image) -> Image:
@@ -1898,6 +1904,17 @@ static func _assert_pt10_collection_portraits(host, crew: CrewCard) -> void:
 	var header := crew.find_child("CrewHeader", true, false) as Control
 	if header != null:
 		host.expect(absf(frame.get_global_rect().position.x - header.get_global_rect().position.x) <= 1.0, "Critic C5 first tile lines up with the header at %s got %.1f vs %.1f" % [str(window), frame.get_global_rect().position.x, header.get_global_rect().position.x])
+	var panel := crew.find_child("CrewCardPanel", true, false) as Control
+	var grid := crew.find_child("CrewCollectionGrid", true, false) as GridContainer
+	if panel != null and grid != null:
+		var cols := grid.columns
+		var grid_w := float(cols * CrewCard.TILE_PX + (cols - 1) * CrewCard.TILE_GUTTER)
+		var left_gap := frame.get_global_rect().position.x - (panel.get_global_rect().position.x + 28.0)
+		var right_gap := (panel.get_global_rect().end.x - 28.0) - (frame.get_global_rect().position.x + grid_w)
+		host.expect(absf(left_gap - right_gap) <= 1.5, "Critic F2 header and grid are centred as one block at %s got %.1f / %.1f" % [str(window), left_gap, right_gap])
+		host.expect(absf(panel.size.y - (ShellLayout.big_card(28).y + float(CrewCard.EXTRA_H))) <= 1.0, "Critic F1 collection card is %d px taller at %s got %.0f" % [CrewCard.EXTRA_H, str(window), panel.size.y])
+	var back := crew.find_child("CrewClose", true, false) as Control
+	host.expect(back != null and str(back.get_parent().name) == "CrewHeaderRow", "Critic F1 Back to farm sits in the title row at %s" % str(window))
 	var name_h := -1.0
 	for node in crew.find_children("CollectibleName_*", "Label", true, false):
 		var title := node as Label

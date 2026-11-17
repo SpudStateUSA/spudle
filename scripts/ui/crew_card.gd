@@ -11,6 +11,9 @@ const TILE_GUTTER := 60
 const ROW_GAP := 12
 ## "Rarity is cosmetic." (Critic C6): one step up from the 18 px chip label.
 const NOTE_PX := 20
+## Critic F1: the Collection card is this much taller than big_card, grown downward only,
+## so row 2's names show without scrolling (stays above the bottom nav).
+const EXTRA_H := 60
 
 signal closed
 signal changed
@@ -19,6 +22,7 @@ var catalog: Catalog
 var state: FarmState
 var settings: GameSettings
 var _card: Panel
+var _column: VBoxContainer
 var _list: VBoxContainer
 var _collection: VBoxContainer
 var _grid: GridContainer
@@ -98,14 +102,22 @@ func _build() -> void:
 	column.offset_bottom = -24
 	column.add_theme_constant_override("separation", 0)
 	_card.add_child(column)
+	_column = column
 	var title := Label.new()
 	_title = title
 	title.name = "CrewHeader"
 	title.text = "Collection"
 	title.clip_text = false
 	title.custom_minimum_size.y = 40
+	title.size_flags_horizontal = SIZE_EXPAND_FILL
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	ShellTheme.style_panel_header(title)
-	column.add_child(title)
+	## Critic F1: "Back to farm" shares the title row, so the list gets the card's full height.
+	var head_row := HBoxContainer.new()
+	head_row.name = "CrewHeaderRow"
+	head_row.add_theme_constant_override("separation", 12)
+	column.add_child(head_row)
+	head_row.add_child(title)
 	var header_gap := Control.new()
 	header_gap.name = "CrewHeaderGap"
 	header_gap.custom_minimum_size.y = 16
@@ -139,9 +151,6 @@ func _build() -> void:
 	_collection.size_flags_horizontal = SIZE_EXPAND_FILL
 	_collection.add_theme_constant_override("separation", 4)
 	_list.add_child(_collection)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_END
-	column.add_child(row)
 	var back := Button.new()
 	back.name = "CrewClose"
 	ShellTheme.paint(back, "secondary", "Back to farm")
@@ -149,7 +158,8 @@ func _build() -> void:
 		visible = false
 		closed.emit()
 	)
-	row.add_child(back)
+	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head_row.add_child(back)
 
 
 func _fill() -> void:
@@ -170,8 +180,8 @@ func _fit_card() -> void:
 	_card.offset_left = -box.x * 0.5
 	_card.offset_right = box.x * 0.5
 	_card.offset_top = -box.y * 0.5
-	_card.offset_bottom = box.y * 0.5
-	_card.custom_minimum_size = box
+	_card.offset_bottom = box.y * 0.5 + float(EXTRA_H)
+	_card.custom_minimum_size = box + Vector2(0.0, float(EXTRA_H))
 	_place_top_fade()
 	layout_collection()
 
@@ -211,6 +221,11 @@ func layout_collection() -> void:
 	var gap := float(TILE_GUTTER)
 	var cols := maxi(1, int((inner + gap) / (card_w + gap)))
 	_grid.columns = cols
+	## Critic F2: header and grid share one left edge, centred as a block in the card.
+	var grid_w := float(cols) * card_w + float(cols - 1) * gap
+	var pad := floorf(maxf(0.0, inner - grid_w) * 0.5)
+	if _column != null:
+		_column.offset_left = 28.0 + pad
 	_grid.add_theme_constant_override("h_separation", int(gap))
 	_grid.add_theme_constant_override("v_separation", ROW_GAP)
 	for child in _grid.get_children():

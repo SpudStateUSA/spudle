@@ -37,9 +37,10 @@ const FILL_OF_FRAME := 0.70
 const FRAME_PX := 96
 const RIM_PX := 2
 const RIM_RADIUS := 10
-## Bled busts: the chest cut sits on the inner floor (just above the 2 px rim) and the art
-## covers this share of the inner tile height. Bust width stays inside the 10 px corner radius.
-const BLEED_FILL := 0.86
+## Bled busts (Critic C4/F3): the chest cut sits on the inner floor and the art covers this
+## share of the inner tile height (about 112% of the r2 0.86), leaving ~5 px over the sprout.
+## The bust lives in a rounded inner mask, so the rim clips its sides and stays intact.
+const BLEED_FILL := 0.96
 
 
 static func content_fraction(tex: Texture2D) -> float:
@@ -119,6 +120,7 @@ static func mount_frame(parent: Node, tex: Texture2D, node_id: String, px: int =
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var drawn := float(px)
 	var origin := Vector2((float(px) - drawn) * 0.5, (float(px) - drawn) * 0.5)
+	var holder: Control = frame
 	if bust and tex != null and tex.get_image() != null:
 		var image := tex.get_image()
 		var place: Dictionary = RoleRoster.portrait_place(float(image.get_width()), RoleRoster.eye_y(node_id), RoleRoster.opaque_center_x(image), float(px))
@@ -141,7 +143,19 @@ static func mount_frame(parent: Node, tex: Texture2D, node_id: String, px: int =
 		var inner := float(px - RIM_PX * 2)
 		var content := float(image.get_height() - opaque_top(image))
 		drawn = inner * BLEED_FILL / content * float(image.get_height())
-		origin = Vector2((float(px) - drawn) * 0.5, float(px - RIM_PX) - drawn)
+		origin = Vector2((inner - drawn) * 0.5, inner - drawn)
+		var mask := Panel.new()
+		mask.name = "PortraitMask_" + node_id
+		mask.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mask.position = Vector2(RIM_PX, RIM_PX)
+		mask.size = Vector2(inner, inner)
+		mask.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+		var well := StyleBoxFlat.new()
+		well.bg_color = box.bg_color
+		well.set_corner_radius_all(RIM_RADIUS - RIM_PX)
+		mask.add_theme_stylebox_override("panel", well)
+		frame.add_child(mask)
+		holder = mask
 	else:
 		var zoom := fill_scale(tex)
 		drawn = float(px) * zoom
@@ -149,7 +163,7 @@ static func mount_frame(parent: Node, tex: Texture2D, node_id: String, px: int =
 	portrait.custom_minimum_size = Vector2(drawn, drawn)
 	portrait.size = Vector2(drawn, drawn)
 	portrait.position = origin
-	frame.add_child(portrait)
+	holder.add_child(portrait)
 	parent.add_child(frame)
 	return frame
 
