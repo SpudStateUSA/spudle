@@ -5,6 +5,13 @@ const CrewInfo = preload("res://scripts/ui/crew_info.gd")
 const TooltipWrap = preload("res://scripts/ui/tooltip_wrap.gd")
 const RosterPortrait = preload("res://scripts/ui/roster_portrait.gd")
 
+## Collection tiles (Critic C2): 132 px portraits on a 60 px gutter, so four columns fill the card.
+const TILE_PX := 132
+const TILE_GUTTER := 60
+const ROW_GAP := 12
+## "Rarity is cosmetic." (Critic C6): one step up from the 18 px chip label.
+const NOTE_PX := 20
+
 signal closed
 signal changed
 
@@ -200,12 +207,12 @@ func layout_collection() -> void:
 	if font_px < 1:
 		font_px = 28
 	var inner := ShellLayout.big_card(font_px).x - 56.0
-	var card_w := 196.0
-	var gap := 12.0
+	var card_w := float(TILE_PX)
+	var gap := float(TILE_GUTTER)
 	var cols := maxi(1, int((inner + gap) / (card_w + gap)))
 	_grid.columns = cols
 	_grid.add_theme_constant_override("h_separation", int(gap))
-	_grid.add_theme_constant_override("v_separation", int(gap))
+	_grid.add_theme_constant_override("v_separation", ROW_GAP)
 	for child in _grid.get_children():
 		var card := child as Control
 		if card == null:
@@ -221,7 +228,7 @@ func _fill_collection() -> void:
 	rarity_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rarity_note.clip_text = false
 	rarity_note.text = CrewInfo.collection_rarity_blurb()
-	ShellTheme.style_body(rarity_note, ShellTheme.BODY_SM, false, Color("b3a18c"))
+	ShellTheme.style_body(rarity_note, NOTE_PX, false, Color("b3a18c"))
 	_collection.add_child(rarity_note)
 	var rarity_gap := Control.new()
 	rarity_gap.name = "CrewCollectionRarityGap"
@@ -258,7 +265,7 @@ func _fill_collection() -> void:
 			tex = RosterPortrait.texture(catalog, crop_id)
 		elif ResourceLoader.exists(RosterPortrait.SILHOUETTE_PATH):
 			tex = load(RosterPortrait.SILHOUETTE_PATH) as Texture2D
-		RosterPortrait.mount_frame(card, tex, crop_id, RosterPortrait.FRAME_PX, unlocked and RoleRoster.uses_bust(crop_id))
+		RosterPortrait.mount_frame(card, tex, crop_id, TILE_PX, unlocked and RoleRoster.uses_bust(crop_id), unlocked)
 		var rarity_row := HBoxContainer.new()
 		rarity_row.add_theme_constant_override("separation", 8)
 		rarity_row.alignment = BoxContainer.ALIGNMENT_CENTER

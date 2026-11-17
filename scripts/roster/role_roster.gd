@@ -62,8 +62,10 @@ static func keeps_unlock(crop_id: String) -> bool:
 	return is_role(crop_id) or find_ids().has(crop_id)
 
 
-static func uses_bust(crop_id: String) -> bool:
-	return crop_id == "plain_potato"
+## Every roster bust (Potato, Shambler and the 15 roles) now comes out of the same
+## bust pipeline, so none of them need the old eye-line crop.
+static func uses_bust(_crop_id: String) -> bool:
+	return false
 
 
 static func pose_to_states() -> Dictionary:
