@@ -486,7 +486,7 @@ static func _test_critic_ui(host) -> void:
 	var blob := ""
 	for node in crew.find_children("*", "Label", true, false):
 		blob += (node as Label).text + "\n"
-	host.expect(blob.contains("Color marks the ladder tier."), "collection shows the tier band note")
+	host.expect(blob.contains("Rim color is the tier band."), "collection shows the tier band note")
 	host.expect(blob.contains("Potato"), "collection lists the starter potato")
 	host.expect(not blob.contains("pile "), "collection has no pile counts")
 	host.expect(not blob.contains("assigned"), "collection has no assignment counts")
@@ -738,7 +738,7 @@ static func _test_crew_collection(host) -> void:
 	host.expect(str(line.get("shown", "")) == "Potato", "discovered collection name is Potato")
 	host.expect(saw_hidden, "collection includes a locked spud")
 	host.expect(str(line.get("help", "")).contains("brains"), "collection explains the harvest")
-	host.expect(CrewInfo.collection_rarity_blurb() == "Color marks the ladder tier.", "collection blurb names the tier color")
+	host.expect(CrewInfo.collection_rarity_blurb() == "Rim color is the tier band. Pips count the step within a band.", "collection blurb names the tier color")
 
 
 static func _test_bottom_nav_kit(host) -> void:
@@ -1516,7 +1516,7 @@ static func _test_pt10_collection_grid(host) -> void:
 		if crew.has_method("layout_collection"):
 			crew.layout_collection()
 		var note := crew.find_child("CrewCollectionShelfNote", true, false) as Label
-		host.expect(note != null and note.text == "Color marks the ladder tier.", "PT10 collection note at %s" % str(window))
+		host.expect(note != null and note.text == CrewInfo.collection_rarity_blurb(), "PT10 collection note at %s" % str(window))
 		if note != null:
 			host.expect(note.get_theme_font_size("font_size") == CrewCard.NOTE_PX and CrewCard.NOTE_PX > ShellTheme.BODY_SM, "Critic C6 rarity note is 20px body, a step above the chip label, at %s" % str(window))
 			host.expect(_body_face(note.get_theme_font("font")), "PT10 rarity note uses the body face at %s" % str(window))
@@ -1562,11 +1562,9 @@ static func _test_pt10_collection_grid(host) -> void:
 		)
 		var shown := crew.find_child("CollectibleName_plain_potato", true, false) as Label
 		host.expect(shown != null and shown.text == "Potato", "PT10 discovered card reads Potato at %s" % str(window))
-		var chip := crew.find_child("TierBandChip_plain_potato", true, false) as ColorRect
-		host.expect(chip != null and chip.color.is_equal_approx(CropLadder.band_color("grey", false)), "PT10 tier chip matches grey at %s" % str(window))
-		host.expect(_rarity_word(crew, "plain_potato") == "Grey", "PT10 tier word is Grey at %s" % str(window))
-		host.expect(_rarity_word(crew, "anchor") == "Blue", "PT10 tier word is Blue at %s" % str(window))
-		host.expect(_rarity_word(crew, "spudnik") == "Gold", "PT10 tier word is Gold at %s" % str(window))
+		var rim := crew.find_child("TierFrameRim", true, false) as Panel
+		host.expect(rim != null, "PT10 shelf frame has a colored rim at %s" % str(window))
+		host.expect(crew.find_child("TierBandWord_plain_potato", true, false) == null, "PT10 has no band word labels at %s" % str(window))
 		var locked_art := crew.find_child("Portrait_anchor", true, false) as TextureRect
 		host.expect(_dark_silhouette(locked_art), "PT10 locked card is a dark silhouette without a face at %s" % str(window))
 		var potato := crew.find_child("Portrait_plain_potato", true, false) as TextureRect

@@ -56,6 +56,7 @@ static func effect_total(catalog: Catalog, state: FarmState, effect: String) -> 
 			continue
 		total += float(level(state, id)) * float(upgrade.per_level)
 	total += Rebirth.effect_total(catalog, state, effect)
+	total += CropLadder.tier_effect_total(state, effect)
 	return total
 
 
@@ -123,6 +124,22 @@ static func advance(catalog: Catalog, state: FarmState, seconds: float, ignore_s
 		_auto_harvest_ripe(catalog, state)
 	elif not sim_hold(state) and Tutorial.crew_acts(state):
 		_auto_harvest_ripe(catalog, state)
+
+
+static func tap_nudge_grow(catalog: Catalog, state: FarmState, index: int) -> bool:
+	var bump := CropLadder.tier_effect_total(state, "tap_grow_seconds")
+	if bump <= 0.0:
+		return false
+	_ensure_plots(catalog, state)
+	if index < 0 or index >= plot_count(catalog, state):
+		return false
+	if is_ready(catalog, state, index):
+		return false
+	var plot: Dictionary = state.plots[index]
+	var grow := grow_duration(catalog, state, str(plot.crop_id))
+	plot.elapsed = minf(float(plot.elapsed) + bump, grow)
+	state.plots[index] = plot
+	return true
 
 
 static func collect_plot(catalog: Catalog, state: FarmState, index: int) -> Dictionary:

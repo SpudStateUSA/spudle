@@ -861,9 +861,11 @@ func _rebuild_shop() -> void:
 		child.free()
 	if shop_box != null:
 		shop_box.custom_minimum_size.x = list_w
-	if Farm.can_upgrade_farm(catalog, state):
-		TierFrame.build_upgrade_row(shop_box, catalog, state, settings, list_w, func() -> void:
-			upgrade_farm_requested.emit()
+	if state.farm_tier_index + 1 < CropLadder.count():
+		var ready := Farm.can_upgrade_farm(catalog, state)
+		TierFrame.build_upgrade_row(shop_box, catalog, state, settings, list_w, ready, func() -> void:
+			if Farm.can_upgrade_farm(catalog, state):
+				upgrade_farm_requested.emit()
 		)
 	for id in catalog.upgrade_order:
 		var upgrade: Dictionary = catalog.upgrades[id]

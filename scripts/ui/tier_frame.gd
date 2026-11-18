@@ -3,6 +3,7 @@ class_name TierFrame
 
 const OUTLINE_FALLBACK := "#1a120b"
 const WELL_FALLBACK := "#3a2a1c"
+const SHELF_RIM_PX := 3
 const HUD_RING_PX := 2
 const PIP_SLOTS := 4
 const PIP_SIZE := 6
@@ -51,7 +52,7 @@ static func dress_shelf_frame(frame: Panel, crop_id: String, colorblind: bool = 
 		var rim_box := StyleBoxFlat.new()
 		rim_box.bg_color = Color(0, 0, 0, 0)
 		rim_box.border_color = rim_for_crop(crop_id, colorblind)
-		rim_box.set_border_width_all(2)
+		rim_box.set_border_width_all(SHELF_RIM_PX)
 		rim_box.set_corner_radius_all(2)
 		rim_ring.add_theme_stylebox_override("panel", rim_box)
 		frame.add_child(rim_ring)
@@ -91,19 +92,20 @@ static func dress_shelf_frame(frame: Panel, crop_id: String, colorblind: bool = 
 		frame.add_child(stitch)
 
 
-static func add_pip_row(parent: Control, crop_id: String) -> void:
+static func add_pip_row(parent: Control, crop_id: String, colorblind: bool = false) -> void:
 	var row := HBoxContainer.new()
 	row.name = "TierFramePips_" + crop_id
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 4)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var active := CropLadder.pip_in_band(crop_id)
+	var pip_fill := rim_for_crop(crop_id, colorblind)
 	for i in PIP_SLOTS:
 		var pip := Panel.new()
 		pip.custom_minimum_size = Vector2(PIP_SIZE, PIP_SIZE)
 		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var box := StyleBoxFlat.new()
-		box.bg_color = outline_color() if i < active else well_color()
+		box.bg_color = pip_fill if i < active else well_color()
 		box.border_color = outline_color()
 		box.set_border_width_all(1)
 		box.set_corner_radius_all(2)
@@ -207,16 +209,27 @@ static func wrap_harvest_values(stack: VBoxContainer, crop_id: String, colorblin
 	stack.add_child(panel)
 
 
+static func upgrade_button_label(state: FarmState, ready: bool, mode: String) -> String:
+	var next_name := CropLadder.display_name(CropLadder.crop_id_for(state.farm_tier_index + 1))
+	var base := "Upgrade farm to %s  (5×)" % next_name
+	if ready:
+		return base
+	var goal := CropLadder.upgrade_goal(state.farm_tier_index + 1)
+	var have := LogMoney.parse(state.farm_value)
+	return "%s — %s / %s" % [base, BigNumber.format_shop(have, mode), BigNumber.format_shop(goal, mode)]
+
+
 static func build_upgrade_row(
 	parent: VBoxContainer,
 	catalog: Catalog,
 	state: FarmState,
 	settings: GameSettings,
 	list_w: float,
+	ready: bool,
 	on_press: Callable
 ) -> Control:
 	var next_id := CropLadder.crop_id_for(state.farm_tier_index + 1)
-	var next_name := CropLadder.display_name(next_id)
+	var mode := settings.number_format if settings != null else "short"
 	var row := HBoxContainer.new()
 	row.name = "UpgradeFarmRow"
 	row.custom_minimum_size = Vector2(list_w, 56)
@@ -233,11 +246,14 @@ static func build_upgrade_row(
 	row.add_child(holder)
 	var climb := Button.new()
 	climb.name = "UpgradeFarmButton"
-	climb.text = "Upgrade farm to %s  (5×)" % next_name
+	climb.text = upgrade_button_label(state, ready, mode)
+	climb.disabled = not ready
 	climb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	climb.custom_minimum_size = Vector2(list_w - 58.0, 48)
-	ShellTheme.paint(climb, "primary", climb.text, false)
-	climb.pressed.connect(on_press)
+	var tier := "primary" if ready else "row_locked"
+	ShellTheme.paint(climb, tier, climb.text, not ready)
+	if ready:
+		climb.pressed.connect(on_press)
 	row.add_child(climb)
 	return row
 

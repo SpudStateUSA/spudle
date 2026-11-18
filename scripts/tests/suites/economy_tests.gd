@@ -408,6 +408,66 @@ static func _test_tier_band_pips(host) -> void:
 	host.expect(bool(CropLadder.frame_style("shambler_russet").get("stitched", false)), "shambler uses stitched frame data")
 
 
+static func _test_shelf_ladder_order(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		host.expect(false, "shelf order catalog loads")
+		return
+	var state := Farm.new_game(cat)
+	state.unlocked["specs"] = true
+	state.unlocked["shambler_russet"] = true
+	var rows: Array = CrewInfo.collection_rows(cat, state)
+	host.expect(rows.size() == CropLadder.count(), "shelf lists every ladder tier")
+	for i in rows.size():
+		var row: Dictionary = rows[i]
+		host.expect(CropLadder.index_of(str(row.get("id", ""))) == i, "shelf row %d is ladder order" % i)
+	host.expect(str(rows[0].get("id", "")) == "plain_potato", "shelf starts at Potato")
+	host.expect(str(rows[16].get("id", "")) == "shambler_russet", "shelf ends at Shambler")
+
+
+static func _test_tier_perks(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	host.expect(CropLadder.tier_effect_total(state, "lab_cost_mult") == 0.0, "no lab perk before unlock")
+	state.unlocked["specs"] = true
+	host.expect(is_equal_approx(CropLadder.tier_effect_total(state, "lab_cost_mult"), -0.05), "Specs cuts lab cost")
+	host.expect(is_equal_approx(Lab.recipe_cost_mult(state), 0.95), "Specs lab mult is 0.95")
+	state.unlocked["tempo"] = true
+	host.expect(is_equal_approx(Farm.grow_multiplier(cat, state), 1.08), "Tempo speeds growth")
+	state.unlocked["spudnik"] = true
+	host.expect(is_equal_approx(Farm.offline_cap(cat, state) - float(cat.rules.base_offline_seconds), 3600.0), "Spudnik adds offline cap")
+	host.expect(not Farm.tap_nudge_grow(cat, state, 0), "tap nudge waits for Cannonball")
+	state.unlocked["cannonball"] = true
+	state.plots[0].elapsed = 0.0
+	host.expect(Farm.tap_nudge_grow(cat, state, 0), "Cannonball nudges a growing plot")
+	host.expect(float(state.plots[0].elapsed) >= 6.0, "tap nudge advances elapsed")
+
+
+static func _test_upgrade_farm_shop_button(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var settings := GameSettings.defaults()
+	var state := Farm.new_game(cat)
+	var view := FarmView.new()
+	host.root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1280, 720)
+	view.setup(cat, state, settings)
+	view.refresh()
+	var locked := view.find_child("UpgradeFarmButton", true, false) as Button
+	host.expect(locked != null, "upgrade farm button shows on tier 0")
+	host.expect(locked.disabled, "upgrade farm button is disabled when goal unmet")
+	host.expect(locked.text.find("/") > 0, "locked upgrade shows progress fraction")
+	state.farm_value = CropLadder.upgrade_goal(1)
+	view.refresh()
+	var ready := view.find_child("UpgradeFarmButton", true, false) as Button
+	host.expect(ready != null and not ready.disabled, "upgrade farm button enables at goal")
+	view.queue_free()
+
+
 static func run_all(host) -> void:
 	_test_format(host)
 	_test_format_shop(host)
@@ -426,3 +486,6 @@ static func run_all(host) -> void:
 	_test_harvest_one_per_worker(host)
 	_test_log_money_and_upgrade(host)
 	_test_tier_band_pips(host)
+	_test_shelf_ladder_order(host)
+	_test_tier_perks(host)
+	_test_upgrade_farm_shop_button(host)

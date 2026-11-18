@@ -282,25 +282,7 @@ func _fill_collection() -> void:
 			tex = load(RosterPortrait.SILHOUETTE_PATH) as Texture2D
 		var portrait_frame := RosterPortrait.mount_frame(card, tex, crop_id, TILE_PX, unlocked and RoleRoster.uses_bust(crop_id), unlocked)
 		TierFrame.dress_shelf_frame(portrait_frame, crop_id, colorblind)
-		var rarity_row := HBoxContainer.new()
-		rarity_row.add_theme_constant_override("separation", 8)
-		rarity_row.alignment = BoxContainer.ALIGNMENT_CENTER
-		card.add_child(rarity_row)
-		var chip := ColorRect.new()
-		chip.name = "TierBandChip_" + crop_id
-		chip.custom_minimum_size = Vector2(18, 18)
-		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		chip.visible = false
-		chip.color = CropLadder.band_color(str(entry.get("tier_band", "grey")), colorblind)
-		rarity_row.add_child(chip)
-		TierFrame.add_pip_row(card, crop_id)
-		var word := Label.new()
-		word.name = "TierBandWord_" + crop_id
-		word.text = str(entry.get("band_word", ""))
-		word.clip_text = false
-		ShellTheme.style_body(word, ShellTheme.BODY_SM, false, Color("f0e2c8"))
-		rarity_row.add_child(word)
+		TierFrame.add_pip_row(card, crop_id, colorblind)
 		var title := Label.new()
 		title.name = "CollectibleName_" + crop_id
 		title.text = str(entry.get("shown", "???"))

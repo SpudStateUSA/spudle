@@ -28,7 +28,7 @@ static func job_help(job_id: String) -> String:
 
 
 static func collection_rarity_blurb() -> String:
-	return "Color marks the ladder tier."
+	return "Rim color is the tier band. Pips count the step within a band."
 
 
 static func crop_rarity_line(catalog: Catalog, crop_id: String) -> String:
@@ -49,7 +49,9 @@ static func collection_rows(catalog: Catalog, state: FarmState) -> Array:
 	var rows: Array = []
 	if catalog == null or state == null:
 		return rows
-	for crop_id in catalog.crop_order:
+	for crop_id in CropLadder.collection_ids():
+		if not catalog.crops.has(crop_id):
+			continue
 		var id := str(crop_id)
 		var crop: Dictionary = catalog.crops[id]
 		var unlocked := bool(state.unlocked.get(id, false))
@@ -63,7 +65,7 @@ static func collection_rows(catalog: Catalog, state: FarmState) -> Array:
 			perk = CropLadder.perk(id)
 		var goal_line := "On the shelf"
 		if goal.gt(0.0):
-			goal_line = ("Unlock at %s" if not unlocked else "Shelf at %s") % BigNumber.format(goal)
+			goal_line = ("Unlocks at %s farm value" if not unlocked else "Unlocked at %s farm value") % BigNumber.format(goal)
 		rows.append({
 			"id": id,
 			"name": roster_name,
@@ -77,24 +79,8 @@ static func collection_rows(catalog: Catalog, state: FarmState) -> Array:
 			"unlocked": unlocked,
 			"help": shelf_help(catalog, state, id),
 		})
-	var focus := ""
-	if state != null:
-		focus = str(state.latest_unlock)
-		if focus == "":
-			focus = str(state.collection_focus)
-	rows.sort_custom(func(a, b) -> bool:
-		var ua := bool(a.get("unlocked", false))
-		var ub := bool(b.get("unlocked", false))
-		if ua != ub:
-			return ua
-		var a_id := str(a.get("id", ""))
-		var b_id := str(b.get("id", ""))
-		if focus != "":
-			if a_id == focus:
-				return true
-			if b_id == focus:
-				return false
-		return a_id < b_id
+	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return CropLadder.index_of(str(a.get("id", ""))) < CropLadder.index_of(str(b.get("id", "")))
 	)
 	return rows
 
@@ -116,7 +102,7 @@ static func shelf_help(catalog: Catalog, state: FarmState, crop_id: String) -> S
 		perk = CropLadder.perk(crop_id)
 	var goal_line := "On the shelf"
 	if goal.gt(0.0):
-		goal_line = ("Unlock at %s" if not unlocked else "Shelf at %s") % BigNumber.format(goal)
+		goal_line = ("Unlocks at %s farm value" if not unlocked else "Unlocked at %s farm value") % BigNumber.format(goal)
 	var stage := CropLadder.stage_name(crop_id)
 	var parts: PackedStringArray = PackedStringArray()
 	if stage != "":

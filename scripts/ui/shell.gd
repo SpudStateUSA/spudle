@@ -1118,6 +1118,11 @@ func _open_lab() -> void:
 func _on_collect(index: int) -> void:
 	var result := Farm.collect_plot(catalog, state, index)
 	if not bool(result.ok):
+		if Farm.tap_nudge_grow(catalog, state, index):
+			view.set_status("Cannonball tap: the mound jumps ahead.")
+			view.refresh()
+			_stamp_and_save()
+			return
 		view.set_status("Still cooking. The dirt is not rushed.")
 		return
 	view.show_scoop([{

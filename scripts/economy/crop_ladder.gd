@@ -34,6 +34,13 @@ static func count() -> int:
 	return tiers().size()
 
 
+static func collection_ids() -> PackedStringArray:
+	var out := PackedStringArray()
+	for i in count():
+		out.append(crop_id_for(i))
+	return out
+
+
 static func tier(index: int) -> Dictionary:
 	var rows := tiers()
 	if index < 0 or index >= rows.size():
@@ -138,7 +145,36 @@ static func pip_in_band_index(tier_index: int) -> int:
 
 
 static func perk(crop_id: String) -> String:
-	return str(tier(index_of(crop_id)).get("perk_blurb", ""))
+	var row := tier(index_of(crop_id))
+	var blurb := str(row.get("perk_blurb", ""))
+	if blurb == "":
+		return ""
+	if bool(row.get("perk_coming", false)):
+		return blurb + " (coming soon)"
+	return blurb
+
+
+static func perk_effects(crop_id: String) -> Array:
+	var raw = tier(index_of(crop_id)).get("perk_effects", [])
+	if typeof(raw) != TYPE_ARRAY:
+		return []
+	return raw
+
+
+static func tier_effect_total(state: FarmState, effect_type: String) -> float:
+	if state == null or effect_type == "":
+		return 0.0
+	var total := 0.0
+	for i in count():
+		var id := crop_id_for(i)
+		if not bool(state.unlocked.get(id, false)):
+			continue
+		for eff in perk_effects(id):
+			if typeof(eff) != TYPE_DICTIONARY:
+				continue
+			if str(eff.get("type", "")) == effect_type:
+				total += float(eff.get("value", 0.0))
+	return total
 
 
 static func stage_name(crop_id: String) -> String:
