@@ -213,6 +213,12 @@ func _pose(shot: Dictionary) -> void:
 			scroll.scroll_vertical = 0
 		return
 	_prepare_shelf()
+	if kind == "shelf":
+		var crew := _main.find_child("CrewScroll", true, false) as ScrollContainer
+		if crew != null:
+			var bar := crew.get_v_scroll_bar()
+			if bar != null:
+				crew.scroll_vertical = int(bar.max_value * 0.28)
 
 
 func state_farm_ready_for_sparkle() -> void:
@@ -253,7 +259,7 @@ func _check(shot: Dictionary) -> bool:
 	if kind == "zoom":
 		var crop_id := str(shot.get("crop_id", ""))
 		var card := _main.find_child("CrewCollectible_" + crop_id, true, false) as Control
-		return card != null and card.find_child("TierFrameRim", true, false) != null
+		return card != null and card.find_child("TierFrameShelfDraw", true, false) != null
 	if kind == "hud_zoom":
 		return _main.find_child("CropHudWrap", true, false) != null
 	if kind == "farm":
@@ -279,13 +285,13 @@ func _check(shot: Dictionary) -> bool:
 		var sham := _main.find_child("CrewCollectible_shambler_russet", true, false) as Control
 		if sham == null:
 			return false
-		var stitched := sham.find_child("TierFrameStitched", true, false)
-		return stitched != null and sham.is_visible_in_tree()
+		var draw := sham.find_child("TierFrameShelfDraw", true, false)
+		return draw != null and sham.is_visible_in_tree()
 	var note := _main.find_child("CrewCollectionShelfNote", true, false) as Label
 	if note == null or note.text != CrewInfo.collection_rarity_blurb():
 		print("CAPTURE_LADDER note ", note, " text ", note.text if note != null else "")
 		return false
 	if _main.find_child("TierBandWord_plain_potato", true, false) != null:
 		return false
-	var rims := _main.find_children("TierFrameRim", "Panel", true, false)
-	return rims.size() >= 5
+	var layers := _main.find_children("TierFrameShelfDraw", "Control", true, false)
+	return layers.size() >= 5

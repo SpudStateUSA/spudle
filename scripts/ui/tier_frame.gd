@@ -6,7 +6,8 @@ const WELL_FALLBACK := "#3a2a1c"
 const SHELF_RIM_PX := 3
 const HUD_RING_PX := 2
 const PIP_SLOTS := 4
-const PIP_SIZE := 6
+const PIP_SIZE := 7
+const SHELF_DRAW := preload("res://scripts/ui/tier_frame_shelf_draw.gd")
 
 
 static func outline_color() -> Color:
@@ -37,59 +38,23 @@ static func _outer_stylebox() -> StyleBoxFlat:
 static func dress_shelf_frame(frame: Panel, crop_id: String, colorblind: bool = false) -> void:
 	if frame == null:
 		return
-	var style := CropLadder.frame_style(crop_id)
-	frame.add_theme_stylebox_override("panel", _outer_stylebox())
 	frame.set_meta("tier_frame_band", CropLadder.band(crop_id))
-	if frame.get_node_or_null("TierFrameRim") == null:
-		var rim_ring := Panel.new()
-		rim_ring.name = "TierFrameRim"
-		rim_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		rim_ring.set_anchors_preset(Control.PRESET_FULL_RECT)
-		rim_ring.offset_left = 3
-		rim_ring.offset_top = 3
-		rim_ring.offset_right = -3
-		rim_ring.offset_bottom = -3
-		var rim_box := StyleBoxFlat.new()
-		rim_box.bg_color = Color(0, 0, 0, 0)
-		rim_box.border_color = rim_for_crop(crop_id, colorblind)
-		rim_box.set_border_width_all(SHELF_RIM_PX)
-		rim_box.set_corner_radius_all(2)
-		rim_ring.add_theme_stylebox_override("panel", rim_box)
-		frame.add_child(rim_ring)
-		frame.move_child(rim_ring, 0)
-	if bool(style.get("burst", false)):
-		var burst := TierFrameBurst.new()
-		burst.name = "TierFrameBurst"
-		burst.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		burst.set_anchors_preset(Control.PRESET_FULL_RECT)
-		burst.offset_left = 4
-		burst.offset_top = 4
-		burst.offset_right = -4
-		burst.offset_bottom = -4
-		var alpha := float(style.get("burst_opacity", 0.25))
-		burst.fill = rim_for_crop(crop_id, colorblind)
-		burst.fill.a = alpha
-		frame.add_child(burst)
-		frame.move_child(burst, 0)
-	var sparkle_n := int(style.get("sparkles", 0))
-	if sparkle_n > 0 and not bool(style.get("stitched", false)):
-		for i in sparkle_n:
-			var spark := ColorRect.new()
-			spark.name = "TierFrameSparkle_%d" % i
-			spark.color = rim_for_crop(crop_id, colorblind)
-			spark.custom_minimum_size = Vector2(4, 4)
-			spark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			spark.set_meta("tier_sparkle_slot", i)
-			frame.add_child(spark)
-		frame.resized.connect(func() -> void: _place_sparkles(frame, sparkle_n))
-		_place_sparkles(frame, sparkle_n)
-	if bool(style.get("stitched", false)):
-		var stitch := TierFrameStitched.new()
-		stitch.name = "TierFrameStitched"
-		stitch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		stitch.set_anchors_preset(Control.PRESET_FULL_RECT)
-		stitch.rim = rim_for_crop(crop_id, colorblind)
-		frame.add_child(stitch)
+	for child in frame.get_children():
+		var tag := str(child.name)
+		if tag.begins_with("TierFrame"):
+			child.queue_free()
+	var clear := StyleBoxFlat.new()
+	clear.bg_color = Color(0, 0, 0, 0)
+	clear.set_border_width_all(0)
+	frame.add_theme_stylebox_override("panel", clear)
+	var layer: Node = SHELF_DRAW.new()
+	layer.name = "TierFrameShelfDraw"
+	layer.set("crop_id", crop_id)
+	layer.set("colorblind", colorblind)
+	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frame.add_child(layer)
+	frame.move_child(layer, 0)
+	layer.queue_redraw()
 
 
 static func add_pip_row(parent: Control, crop_id: String, colorblind: bool = false) -> void:
@@ -105,29 +70,14 @@ static func add_pip_row(parent: Control, crop_id: String, colorblind: bool = fal
 		pip.custom_minimum_size = Vector2(PIP_SIZE, PIP_SIZE)
 		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var box := StyleBoxFlat.new()
-		box.bg_color = pip_fill if i < active else well_color()
-		box.border_color = outline_color()
-		box.set_border_width_all(1)
-		box.set_corner_radius_all(2)
+		var on := i < active
+		box.bg_color = pip_fill if on else well_color()
+		box.border_color = pip_fill if on else pip_fill.darkened(0.35)
+		box.set_border_width_all(2 if on else 1)
+		box.set_corner_radius_all(1)
 		pip.add_theme_stylebox_override("panel", box)
 		row.add_child(pip)
 	parent.add_child(row)
-
-
-static func _place_sparkles(frame: Control, sparkle_n: int) -> void:
-	var margin := 5.0
-	for child in frame.get_children():
-		if not str(child.name).begins_with("TierFrameSparkle_"):
-			continue
-		var slot := int(child.get_meta("tier_sparkle_slot", 0))
-		match slot:
-			0:
-				child.position = Vector2(margin, margin)
-			1:
-				child.position = Vector2(frame.size.x - margin - 4.0, margin)
-			_:
-				child.position = Vector2(frame.size.x - margin - 4.0, frame.size.y - margin - 4.0)
-		child.size = Vector2(4, 4)
 
 
 static func sync_hud_ring(wrapper: Panel, crop_id: String, colorblind: bool = false) -> void:

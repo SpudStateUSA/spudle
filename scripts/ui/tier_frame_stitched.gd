@@ -4,6 +4,11 @@ class_name TierFrameStitched
 var rim := Color.WHITE
 
 
+func _ready() -> void:
+	resized.connect(queue_redraw)
+	queue_redraw()
+
+
 func _draw() -> void:
 	var w := size.x
 	var h := size.y

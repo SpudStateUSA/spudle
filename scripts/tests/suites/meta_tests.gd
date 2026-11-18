@@ -1562,8 +1562,8 @@ static func _test_pt10_collection_grid(host) -> void:
 		)
 		var shown := crew.find_child("CollectibleName_plain_potato", true, false) as Label
 		host.expect(shown != null and shown.text == "Potato", "PT10 discovered card reads Potato at %s" % str(window))
-		var rim := crew.find_child("TierFrameRim", true, false) as Panel
-		host.expect(rim != null, "PT10 shelf frame has a colored rim at %s" % str(window))
+		var draw := crew.find_child("TierFrameShelfDraw", true, false) as Control
+		host.expect(draw != null, "PT10 shelf frame has tier band art at %s" % str(window))
 		host.expect(crew.find_child("TierBandWord_plain_potato", true, false) == null, "PT10 has no band word labels at %s" % str(window))
 		var locked_art := crew.find_child("Portrait_anchor", true, false) as TextureRect
 		host.expect(_dark_silhouette(locked_art), "PT10 locked card is a dark silhouette without a face at %s" % str(window))

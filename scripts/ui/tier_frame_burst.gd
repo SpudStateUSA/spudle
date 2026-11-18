@@ -4,6 +4,11 @@ class_name TierFrameBurst
 var fill := Color.WHITE
 
 
+func _ready() -> void:
+	resized.connect(queue_redraw)
+	queue_redraw()
+
+
 func _draw() -> void:
 	var center := size * 0.5
 	var outer := minf(size.x, size.y) * 0.46
