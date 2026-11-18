@@ -1,7 +1,7 @@
 extends RefCounted
 class_name MouseCanvasCoords
 
-## Design-canvas mouse mapping for stretch / window override / letterbox (PT8-4 walk-home hit-test).
+## Design-canvas mouse mapping for stretch, window override, and letterbox.
 
 
 static func _viewport_override_size(_vp: Viewport) -> Vector2:

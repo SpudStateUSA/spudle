@@ -105,17 +105,7 @@ static func guard_mult(state: FarmState) -> float:
 
 
 static func _best_unlocked(catalog: Catalog, state: FarmState) -> String:
-	var best_id := ""
-	var best_score := -1.0
-	for crop_id in catalog.crop_order:
-		if not bool(state.unlocked.get(crop_id, false)):
-			continue
-		var crop: Dictionary = catalog.crops[crop_id]
-		var score := (float(crop.brains) + float(crop.coins)) / float(crop.grow_seconds)
-		if score > best_score:
-			best_score = score
-			best_id = str(crop_id)
-	return best_id
+	return Farm.field_crop_id(catalog, state)
 
 
 static func _base_cap(catalog: Catalog) -> int:

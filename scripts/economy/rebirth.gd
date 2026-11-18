@@ -17,9 +17,15 @@ static func preview(catalog: Catalog, state: FarmState) -> int:
 		return 0
 	var per := float(rules.get("brains_per_eye", 0))
 	var minimum := float(rules.get("min_brains", per))
-	if per <= 0.0 or state.run_brains + 0.0001 < minimum:
+	var run := LogMoney.parse(state.run_brains)
+	if per <= 0.0 or run.lt(minimum):
 		return 0
-	return int(floor(sqrt(state.run_brains / per)))
+	var lg := 0.5 * (run.log10_value() - (log(per) / log(10.0)))
+	if is_nan(lg) or lg < 0.0:
+		return 0
+	if lg > 9.0:
+		lg = 9.0
+	return int(floor(pow(10.0, lg) + 0.000000001))
 
 
 static func nav_soft_lock(catalog: Catalog, state: FarmState) -> bool:
@@ -30,10 +36,11 @@ static func nav_soft_lock(catalog: Catalog, state: FarmState) -> bool:
 	return preview(catalog, state) < 1
 
 
-static func note(state: FarmState, brains: float) -> void:
-	if brains <= 0.0:
+static func note(state: FarmState, brains) -> void:
+	var earned := LogMoney.parse(brains)
+	if earned.sig <= 0.0:
 		return
-	state.run_brains += brains
+	state.run_brains = LogMoney.parse(state.run_brains).add(earned)
 
 
 static func level(state: FarmState, id: String) -> int:

@@ -134,8 +134,8 @@ func _notification(what: int) -> void:
 		_sync_list_layout()
 
 
-func _life_line(eyes: int, gain: int, brains: float) -> String:
-	if gain < 1 and brains < 1.0:
+func _life_line(eyes: int, gain: int, brains) -> String:
+	if gain < 1 and LogMoney.parse(brains).lt(1.0):
 		return "Eyes %d — nothing banked yet this life." % eyes
 	if gain < 1:
 		return "Eyes %d — no eye ready to bank yet." % eyes

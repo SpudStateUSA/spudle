@@ -138,7 +138,7 @@ func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 		if str(Tutorial.current(state).get("event", "")) != "wallet_updated":
 			return
 		var cat: Catalog = shell.get("catalog")
-		if cat != null and state.brains < 0.001:
+		if cat != null and LogMoney.parse(state.brains).lt(0.001):
 			Tutorial.pulse_step_sim(cat, state)
 		shell.call("_note_wallet_gain")
 		return
@@ -156,7 +156,7 @@ func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 		if cat != null:
 			var price := Farm.cost(cat, state, "extra_gray_matter")
 			if price >= 0.0:
-				state.brains = maxf(state.brains, price)
+				state.brains = LogMoney.larger(state.brains, price)
 			if Farm.can_buy(cat, state, "extra_gray_matter"):
 				var bought := Farm.buy(cat, state, "extra_gray_matter")
 				if bool(bought.ok):
@@ -339,7 +339,7 @@ func _write_veteran(path: String) -> void:
 		"brains": 200,
 		"coins": 120,
 		"grown": 8,
-		"run_brains": 20000.0,
+		"run_brains": 20000000000.0,
 		"army": {"shambler_russet": 2},
 		"crew": {"harvest": {"shambler_russet": 1}},
 		"plots": [

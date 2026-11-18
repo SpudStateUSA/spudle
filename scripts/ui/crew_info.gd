@@ -28,25 +28,15 @@ static func job_help(job_id: String) -> String:
 
 
 static func collection_rarity_blurb() -> String:
-	return "Rarity is cosmetic."
+	return "Color marks the ladder tier."
 
 
 static func crop_rarity_line(catalog: Catalog, crop_id: String) -> String:
-	if catalog == null or not catalog.crops.has(crop_id):
-		return ""
-	var crop: Dictionary = catalog.crops[crop_id]
-	var rarity := str(crop.get("rarity", "common")).capitalize()
-	var cosmetic := collection_rarity_blurb()
-	var combat := ""
-	for z in catalog.zombie_types:
-		if typeof(z) == TYPE_DICTIONARY and str(z.get("id", "")) == crop_id and bool(z.get("playable", false)):
-			combat = ""
-			break
-	return "%s — %s%s" % [rarity, cosmetic, combat]
+	return shelf_help(catalog, null, crop_id)
 
 
 static func tally(state: FarmState, crop_id: String) -> Dictionary:
-	var pile := int(state.army.get(crop_id, 0))
+	var pile := 0
 	var assigned := 0
 	for key in state.crew.keys():
 		var row = state.crew[key]
@@ -64,13 +54,28 @@ static func collection_rows(catalog: Catalog, state: FarmState) -> Array:
 		var crop: Dictionary = catalog.crops[id]
 		var unlocked := bool(state.unlocked.get(id, false))
 		var roster_name := catalog.roster_name(id)
+		var band := CropLadder.band(id)
+		var goal := CropLadder.shelf_goal(id)
+		var value_line := "???"
+		var perk := ""
+		if unlocked:
+			value_line = "%s brains · %s coins" % [BigNumber.format(float(crop.get("brains", 0.0))), BigNumber.format(float(crop.get("coins", 0.0)))]
+			perk = CropLadder.perk(id)
+		var goal_line := "On the shelf"
+		if goal.gt(0.0):
+			goal_line = ("Unlock at %s" if not unlocked else "Shelf at %s") % BigNumber.format(goal)
 		rows.append({
 			"id": id,
 			"name": roster_name,
 			"shown": roster_name if unlocked else "???",
-			"rarity": str(crop.get("rarity", "common")),
+			"tier_band": band,
+			"band_word": CropLadder.band_word(band),
+			"value_line": value_line,
+			"goal_line": goal_line,
+			"perk": perk,
+			"stage": CropLadder.stage_name(id),
 			"unlocked": unlocked,
-			"help": crop_rarity_line(catalog, id),
+			"help": shelf_help(catalog, state, id),
 		})
 	var focus := ""
 	if state != null:
@@ -96,3 +101,28 @@ static func collection_rows(catalog: Catalog, state: FarmState) -> Array:
 
 static func _owns_any(state: FarmState, crop_id: String) -> bool:
 	return tally(state, crop_id).total > 0
+
+
+static func shelf_help(catalog: Catalog, state: FarmState, crop_id: String) -> String:
+	if catalog == null or not catalog.crops.has(crop_id):
+		return ""
+	var unlocked := state != null and bool(state.unlocked.get(crop_id, false))
+	var crop: Dictionary = catalog.crops[crop_id]
+	var goal := CropLadder.shelf_goal(crop_id)
+	var value_line := "???"
+	var perk := ""
+	if unlocked:
+		value_line = "%s brains · %s coins" % [BigNumber.format(float(crop.get("brains", 0.0))), BigNumber.format(float(crop.get("coins", 0.0)))]
+		perk = CropLadder.perk(crop_id)
+	var goal_line := "On the shelf"
+	if goal.gt(0.0):
+		goal_line = ("Unlock at %s" if not unlocked else "Shelf at %s") % BigNumber.format(goal)
+	var stage := CropLadder.stage_name(crop_id)
+	var parts: PackedStringArray = PackedStringArray()
+	if stage != "":
+		parts.append(stage)
+	if perk != "":
+		parts.append(perk)
+	parts.append(value_line)
+	parts.append(goal_line)
+	return ". ".join(parts)

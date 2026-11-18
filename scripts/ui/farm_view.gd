@@ -3,6 +3,7 @@ class_name FarmView
 
 signal collect_plot(index: int)
 signal buy_upgrade(id: String, quantity: int, max_buy: bool)
+signal upgrade_farm_requested
 signal crew_requested
 signal rebirth_requested
 signal lab_requested
@@ -713,6 +714,17 @@ func _spawn_number(index: int, gain: Gain, mode: String, motion: bool) -> void:
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.z_index = 100
 	stack.add_theme_constant_override("separation", 0)
+	var bust_id := Farm.field_crop_id(catalog, state)
+	var bust_path := RoleRoster.bust_path(bust_id)
+	if bust_path != "" and ResourceLoader.exists(bust_path):
+		var bust := TextureRect.new()
+		bust.name = "HarvestBust"
+		bust.texture = load(bust_path) as Texture2D
+		bust.custom_minimum_size = Vector2(48, 48)
+		bust.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bust.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		bust.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stack.add_child(bust)
 	if gain.brains > 0.0:
 		stack.add_child(_gain_label("+%s brains" % BigNumber.format(gain.brains, mode), Color("e17d86")))
 	if gain.coins > 0.0:
@@ -844,6 +856,18 @@ func _rebuild_shop() -> void:
 		child.free()
 	if shop_box != null:
 		shop_box.custom_minimum_size.x = list_w
+	if Farm.can_upgrade_farm(catalog, state):
+		var next_name := Farm.next_farm_name(catalog, state)
+		var climb := Button.new()
+		climb.name = "UpgradeFarmButton"
+		climb.text = "Upgrade farm to %s" % next_name
+		climb.custom_minimum_size = Vector2(list_w, 48)
+		climb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ShellTheme.paint(climb, "primary", climb.text, false)
+		climb.pressed.connect(func() -> void:
+			upgrade_farm_requested.emit()
+		)
+		shop_box.add_child(climb)
 	for id in catalog.upgrade_order:
 		var upgrade: Dictionary = catalog.upgrades[id]
 		var level_n := Farm.level(state, id)
@@ -903,8 +927,8 @@ func _rebuild_shop() -> void:
 		var ratio := 1.0
 		if price > 0.0:
 			var purse := str(upgrade.currency)
-			var have := state.brains if purse == "brains" else state.coins
-			ratio = clampf(have / price, 0.0, 1.0)
+			var have = state.brains if purse == "brains" else state.coins
+			ratio = LogMoney.parse(have).ratio_clamped(price)
 		text_col.add_child(_shop_afford_bar(ratio))
 		var button := Button.new()
 		button.name = "Buy_%s" % id
@@ -1038,7 +1062,7 @@ func _style_nav() -> void:
 		var minimum := 15000
 		if catalog != null and catalog.rules.has("rebirth"):
 			minimum = int(catalog.rules.rebirth.get("min_brains", minimum))
-		rebirth_tip = "Need %d brains this life." % minimum
+		rebirth_tip = "Need %s brains this life." % BigNumber.format(minimum)
 	_style_nav_button(rebirth, "rebirth", rebirth_tip)
 	if _nav_tip != null:
 		var fresh := "" if state == null else Tutorial.fresh_tip(state)
@@ -1300,6 +1324,9 @@ func _shop_signature() -> String:
 	parts.append(str(settings.hold_to_confirm))
 	parts.append(BigNumber.format(state.brains, settings.number_format))
 	parts.append(BigNumber.format(state.coins, settings.number_format))
+	parts.append(str(state.farm_tier_index))
+	parts.append(str(Farm.can_upgrade_farm(catalog, state)))
+	parts.append(BigNumber.format(state.farm_value, settings.number_format))
 	for id in catalog.upgrade_order:
 		parts.append(str(Farm.level(state, id)))
 		parts.append(str(Farm.can_buy(catalog, state, id)))

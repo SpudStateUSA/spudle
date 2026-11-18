@@ -30,7 +30,7 @@ func _process(_delta: float) -> bool:
 		var state: FarmState = _main.get("state")
 		if state != null and cat.error == "":
 			Tutorial.finish(state)
-			state.run_brains = 20000.0
+			state.run_brains = 20000000000.0
 			Rebirth.perform(cat, state)
 			var view: FarmView = _main.find_child("FarmView", true, false) as FarmView
 			if view != null:

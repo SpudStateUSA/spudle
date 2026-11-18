@@ -60,8 +60,8 @@ func _process(_delta: float) -> bool:
 				if stage == "mid":
 					while Farm.plot_count(cat, st) < 8:
 						if not Farm.can_buy(cat, st, "extra_plot"):
-							st.brains += 1.0e12
-							st.coins += 1.0e12
+							st.brains = LogMoney.parse(st.brains).add(1.0e12)
+							st.coins = LogMoney.parse(st.coins).add(1.0e12)
 						Farm.buy(cat, st, "extra_plot")
 				elif stage == "max":
 					MaxUpgradesBot.max_all_catalog(cat, st)

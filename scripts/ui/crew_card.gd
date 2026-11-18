@@ -9,7 +9,7 @@ const RosterPortrait = preload("res://scripts/ui/roster_portrait.gd")
 const TILE_PX := 132
 const TILE_GUTTER := 60
 const ROW_GAP := 12
-## "Rarity is cosmetic." (Critic C6): one step up from the 18 px chip label.
+## Shelf note sits one step up from the 18 px band chip.
 const NOTE_PX := 20
 ## Critic F1: the Collection card is this much taller than big_card, grown downward only,
 ## so row 2's names show without scrolling (stays above the bottom nav).
@@ -239,14 +239,14 @@ func _fill_collection() -> void:
 	if _collection == null or catalog == null or state == null:
 		return
 	var rarity_note := Label.new()
-	rarity_note.name = "CrewCollectionRarityNote"
+	rarity_note.name = "CrewCollectionShelfNote"
 	rarity_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rarity_note.clip_text = false
 	rarity_note.text = CrewInfo.collection_rarity_blurb()
 	ShellTheme.style_body(rarity_note, NOTE_PX, false, Color("b3a18c"))
 	_collection.add_child(rarity_note)
 	var rarity_gap := Control.new()
-	rarity_gap.name = "CrewCollectionRarityGap"
+	rarity_gap.name = "CrewCollectionShelfGap"
 	rarity_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rarity_gap.custom_minimum_size.y = 12.0
 	_collection.add_child(rarity_gap)
@@ -286,15 +286,15 @@ func _fill_collection() -> void:
 		rarity_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		card.add_child(rarity_row)
 		var chip := ColorRect.new()
-		chip.name = "RarityChip_" + crop_id
+		chip.name = "TierBandChip_" + crop_id
 		chip.custom_minimum_size = Vector2(18, 18)
 		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		chip.color = RarityColors.color_for(str(entry.get("rarity", "common")), colorblind)
+		chip.color = CropLadder.band_color(str(entry.get("tier_band", "grey")), colorblind)
 		rarity_row.add_child(chip)
 		var word := Label.new()
-		word.name = "RarityWord_" + crop_id
-		word.text = str(entry.get("rarity", "common")).capitalize()
+		word.name = "TierBandWord_" + crop_id
+		word.text = str(entry.get("band_word", ""))
 		word.clip_text = false
 		ShellTheme.style_body(word, ShellTheme.BODY_SM, false, Color("f0e2c8"))
 		rarity_row.add_child(word)
@@ -317,5 +317,31 @@ func _fill_collection() -> void:
 		else:
 			title.tooltip_text = ""
 		card.add_child(title)
+		var value_label := Label.new()
+		value_label.name = "ShelfValue_" + crop_id
+		value_label.text = str(entry.get("value_line", ""))
+		value_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		value_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ShellTheme.style_body(value_label, ShellTheme.BODY_SM, false, Color("b3a18c"))
+		card.add_child(value_label)
+		var goal_label := Label.new()
+		goal_label.name = "ShelfGoal_" + crop_id
+		goal_label.text = str(entry.get("goal_line", ""))
+		goal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		goal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		goal_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ShellTheme.style_body(goal_label, ShellTheme.BODY_SM, false, Color("f0e2c8"))
+		card.add_child(goal_label)
+		var perk := str(entry.get("perk", ""))
+		if perk != "":
+			var perk_label := Label.new()
+			perk_label.name = "ShelfPerk_" + crop_id
+			perk_label.text = perk
+			perk_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			perk_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			perk_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			ShellTheme.style_body(perk_label, ShellTheme.BODY_SM, false, Color("b3a18c"))
+			card.add_child(perk_label)
 		_grid.add_child(card)
 	layout_collection()

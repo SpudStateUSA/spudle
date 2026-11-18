@@ -56,7 +56,7 @@ static func _brains_after_load(host, dest_primary: String) -> float:
 	var state := Farm.from_dict(cat, data)
 	if state == null:
 		return -1.0
-	return state.brains
+	return LogMoney.parse(state.brains).to_float()
 
 
 static func _test_migrate_skips_save_family_when_corrupt_tmp(host) -> void:

@@ -67,6 +67,10 @@ static func load_dir(dir: String) -> Catalog:
 	if role_err != "":
 		cat.error = role_err
 		return cat
+	var ladder_err := CropLadder.apply(cat)
+	if ladder_err != "":
+		cat.error = ladder_err
+		return cat
 	role_err = _take_mutations(cat, mutations_data)
 	if role_err != "":
 		cat.error = role_err

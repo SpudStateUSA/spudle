@@ -169,7 +169,7 @@ func _pose(index: int) -> void:
 			if state != null:
 				state.rebirths = 0
 				state.eyes = 0
-				state.run_brains = 20000.0
+				state.run_brains = 20000000000.0
 			var rebirth_view := _main.find_child("FarmView", true, false) as FarmView
 			if rebirth_view != null:
 				rebirth_view.refresh()
@@ -181,7 +181,7 @@ func _pose(index: int) -> void:
 			if state != null and cat != null:
 				state.rebirths = 0
 				state.eyes = 0
-				state.run_brains = 20000.0
+				state.run_brains = 20000000000.0
 				Rebirth.perform(cat, state)
 			var after_view := _main.find_child("FarmView", true, false) as FarmView
 			if after_view != null:

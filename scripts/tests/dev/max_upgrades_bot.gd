@@ -64,8 +64,8 @@ static func max_all_catalog(cat: Catalog, state: FarmState) -> void:
 			if max_lv > 0 and Farm.level(state, id) >= max_lv:
 				break
 			if not Farm.can_buy(cat, state, id):
-				state.brains += 1.0e15
-				state.coins += 1.0e15
+				state.brains = LogMoney.parse(state.brains).add(1.0e15)
+				state.coins = LogMoney.parse(state.coins).add(1.0e15)
 			var r := Farm.buy(cat, state, id)
 			if not bool(r.ok):
 				break

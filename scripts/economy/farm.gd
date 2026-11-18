@@ -1,7 +1,7 @@
 extends RefCounted
 class_name Farm
 
-const SAVE_VERSION := 11
+const SAVE_VERSION := 12
 
 
 static func sim_hold(state: FarmState) -> bool:
@@ -10,18 +10,19 @@ static func sim_hold(state: FarmState) -> bool:
 
 static func new_game(catalog: Catalog) -> FarmState:
 	var state := FarmState.new()
-	state.brains = float(catalog.rules.starting_brains)
-	state.coins = float(catalog.rules.starting_coins)
+	_set_starter_wallet(catalog, state)
 	state.crew = {}
 	state.unlocked = _read_unlocks(catalog, null)
+	_grant_reached_tiers(catalog, state)
 	_ensure_plots(catalog, state)
 	Tutorial.prepare_new(state)
 	return state
 
 
 static func reset_run(catalog: Catalog, state: FarmState) -> void:
-	state.brains = float(catalog.rules.starting_brains) + Rebirth.effect_total(catalog, state, "start_brains")
-	state.coins = float(catalog.rules.starting_coins)
+	_set_starter_wallet(catalog, state)
+	state.farm_tier_index = 0
+	state.farm_value = LogMoney.zero()
 	state.upgrade_levels = {}
 	state.plots = []
 	state.grown = 0
@@ -39,6 +40,7 @@ static func reset_run(catalog: Catalog, state: FarmState) -> void:
 	state.unlocked = _read_unlocks(catalog, null)
 	for role_id in kept_roles:
 		state.unlocked[role_id] = true
+	_grant_reached_tiers(catalog, state)
 	_ensure_plots(catalog, state)
 
 
@@ -130,9 +132,7 @@ static func collect_plot(catalog: Catalog, state: FarmState, index: int) -> Dict
 	var plot: Dictionary = state.plots[index]
 	var crop_id := str(plot.crop_id)
 	var pay := payout(catalog, state, crop_id)
-	state.brains += float(pay.brains)
-	state.coins += float(pay.coins)
-	Rebirth.note(state, float(pay.brains))
+	_credit_harvest(state, pay.brains, pay.coins)
 	plot.elapsed = 0.0
 	note_harvest(catalog, state, 1)
 	_replant_to_best(catalog, state, index)
@@ -169,91 +169,99 @@ static func collect_ready(catalog: Catalog, state: FarmState) -> Dictionary:
 
 
 static func cost(catalog: Catalog, state: FarmState, id: String) -> float:
-	if not catalog.upgrades.has(id):
+	var price := cost_money(catalog, state, id)
+	if price == null:
 		return -1.0
+	return price.to_float()
+
+
+static func cost_money(catalog: Catalog, state: FarmState, id: String) -> LogMoney:
+	if catalog == null or state == null or not catalog.upgrades.has(id):
+		return null
 	var upgrade: Dictionary = catalog.upgrades[id]
 	var current := level(state, id)
 	var max_level := int(upgrade.max_level)
 	if max_level > 0 and current >= max_level:
-		return -1.0
-	return float(upgrade.base_cost) * pow(float(upgrade.cost_growth), float(current))
+		return null
+	var base := float(upgrade.base_cost)
+	var growth := float(upgrade.cost_growth)
+	if base <= 0.0 or is_nan(base):
+		return null
+	if current <= 0 or is_equal_approx(growth, 1.0):
+		return LogMoney.from_number(base)
+	var lg := log(base) / log(10.0) + float(current) * log(growth) / log(10.0)
+	var exponent := int(floor(lg))
+	var significand := pow(10.0, lg - float(exponent))
+	return LogMoney.from_parts(significand, exponent)
 
 
 static func can_buy(catalog: Catalog, state: FarmState, id: String) -> bool:
-	var price := cost(catalog, state, id)
-	if price < 0.0:
+	var price := cost_money(catalog, state, id)
+	if price == null:
 		return false
 	var upgrade: Dictionary = catalog.upgrades[id]
-	if str(upgrade.currency) == "brains":
-		return state.brains + 0.0001 >= price
-	return state.coins + 0.0001 >= price
+	var wallet = state.brains if str(upgrade.currency) == "brains" else state.coins
+	return _can_afford(wallet, price)
 
 
 static func buy(catalog: Catalog, state: FarmState, id: String) -> Dictionary:
 	if not can_buy(catalog, state, id):
 		return {"ok": false, "cost": 0.0}
-	var price := cost(catalog, state, id)
+	var price := cost_money(catalog, state, id)
 	var upgrade: Dictionary = catalog.upgrades[id]
-	if str(upgrade.currency) == "brains":
-		state.brains -= price
-	else:
-		state.coins -= price
+	_debit(state, str(upgrade.currency), price)
 	state.upgrade_levels[id] = level(state, id) + 1
 	_ensure_plots(catalog, state)
 	RoleRoster.claim(catalog, state)
-	return {"ok": true, "cost": price}
+	return {"ok": true, "cost": price.to_float()}
 
 
 ## PT7-4: quote a multi-level purchase. [param want_count] is levels to buy; [param max_buy] uses all affordable levels.
 static func quote_batch(catalog: Catalog, state: FarmState, id: String, want_count: int, max_buy: bool = false) -> Dictionary:
 	var sim := state.clone()
 	var qty := 0
-	var total := 0.0
+	var total := LogMoney.zero()
 	var currency := ""
 	while true:
 		if not max_buy and want_count > 0 and qty >= want_count:
 			break
-		var price := cost(catalog, sim, id)
-		if price < 0.0 or not can_buy(catalog, sim, id):
+		var price := cost_money(catalog, sim, id)
+		if price == null or not can_buy(catalog, sim, id):
 			break
 		if currency == "":
 			currency = str(catalog.upgrades[id].currency)
-		total += price
-		if currency == "brains":
-			sim.brains -= price
-		else:
-			sim.coins -= price
+		total = total.add(price)
+		_debit(sim, currency, price)
 		sim.upgrade_levels[id] = level(sim, id) + 1
 		qty += 1
 		if max_buy:
 			continue
 		if want_count > 0 and qty >= want_count:
 			break
-	return {"ok": qty > 0, "quantity": qty, "total_cost": total, "currency": currency}
+	return {"ok": qty > 0, "quantity": qty, "total_cost": total.to_float(), "currency": currency}
 
 
 static func buy_batch(catalog: Catalog, state: FarmState, id: String, want_count: int, max_buy: bool = false) -> Dictionary:
 	var quote := quote_batch(catalog, state, id, want_count, max_buy)
 	if not bool(quote.ok):
 		return {"ok": false, "cost": 0.0, "quantity": 0}
-	var spent := 0.0
+	var spent := LogMoney.zero()
 	var bought := 0
 	var currency := str(quote.currency)
 	for _i in int(quote.quantity):
 		if not can_buy(catalog, state, id):
 			break
-		var price := cost(catalog, state, id)
-		if currency == "brains":
-			state.brains -= price
-		else:
-			state.coins -= price
+		var price := cost_money(catalog, state, id)
+		if price == null:
+			break
+		_debit(state, currency, price)
 		state.upgrade_levels[id] = level(state, id) + 1
-		spent += price
+		spent = spent.add(price)
 		bought += 1
 	_ensure_plots(catalog, state)
 	if bought > 0:
 		RoleRoster.claim(catalog, state)
-	return {"ok": bought > 0, "cost": spent, "quantity": bought}
+	return {"ok": bought > 0, "cost": spent.to_float(), "quantity": bought}
 
 
 static func apply_offline(catalog: Catalog, state: FarmState, seconds: float) -> Dictionary:
@@ -273,8 +281,8 @@ static func apply_offline(catalog: Catalog, state: FarmState, seconds: float) ->
 	if applied > cap:
 		applied = cap
 		capped = true
-	var brains_before := state.brains
-	var coins_before := state.coins
+	var brains_before := LogMoney.parse(state.brains)
+	var coins_before := LogMoney.parse(state.coins)
 	var cycles := 0
 	_ensure_plots(catalog, state)
 	Workers.retarget_all_plots(catalog, state)
@@ -290,16 +298,14 @@ static func apply_offline(catalog: Catalog, state: FarmState, seconds: float) ->
 		if gained <= 0:
 			continue
 		var pay := payout(catalog, state, str(plot.crop_id))
-		state.brains += float(pay.brains) * float(gained)
-		state.coins += float(pay.coins) * float(gained)
-		Rebirth.note(state, float(pay.brains) * float(gained))
+		_credit_harvest(state, LogMoney.from_number(float(pay.brains)).mul(float(gained)), LogMoney.from_number(float(pay.coins)).mul(float(gained)))
 		cycles += gained
 		note_harvest(catalog, state, gained)
 	return {
 		"applied_seconds": applied,
 		"capped": capped,
-		"brains": state.brains - brains_before,
-		"coins": state.coins - coins_before,
+		"brains": LogMoney.parse(state.brains).sub(brains_before).to_float(),
+		"coins": LogMoney.parse(state.coins).sub(coins_before).to_float(),
 		"cycles": cycles,
 	}
 
@@ -326,8 +332,10 @@ static func to_dict(state: FarmState) -> Dictionary:
 	return {
 		"version": SAVE_VERSION,
 		"saved_at": state.saved_at,
-		"brains": state.brains,
-		"coins": state.coins,
+		"brains": LogMoney.parse(state.brains).to_dict(),
+		"coins": LogMoney.parse(state.coins).to_dict(),
+		"farm_value": LogMoney.parse(state.farm_value).to_dict(),
+		"farm_tier_index": state.farm_tier_index,
 		"upgrade_levels": state.upgrade_levels.duplicate(true),
 		"plots": state.plots.duplicate(true),
 		"grown": state.grown,
@@ -340,7 +348,7 @@ static func to_dict(state: FarmState) -> Dictionary:
 		"eyes": state.eyes,
 		"rebirth_levels": state.rebirth_levels.duplicate(true),
 		"rebirths": state.rebirths,
-		"run_brains": state.run_brains,
+		"run_brains": LogMoney.parse(state.run_brains).to_dict(),
 		"tutorial_done": state.tutorial_done,
 		"tutorial_step": state.tutorial_step,
 		"tutorial_version": state.tutorial_version,
@@ -367,8 +375,9 @@ static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 	var state := FarmState.new()
 	state.latest_unlock = str(data.get("latest_unlock", ""))
 	state.collection_focus = str(data.get("collection_focus", ""))
-	state.brains = max(0.0, float(data.get("brains", 0)))
-	state.coins = max(0.0, float(data.get("coins", 0)))
+	state.brains = _money_from_save(data.get("brains", 0))
+	state.coins = _money_from_save(data.get("coins", 0))
+	state.farm_tier_index = clampi(int(data.get("farm_tier_index", 0)), 0, maxi(0, CropLadder.count() - 1))
 	state.saved_at = int(data.get("saved_at", 0))
 	state.grown = max(0, int(data.get("grown", 0)))
 	state.raid_wait = max(0.0, float(data.get("raid_wait", 0)))
@@ -377,7 +386,7 @@ static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 	state.crew = _read_crew(data.get("crew", {}))
 	state.eyes = maxi(0, int(data.get("eyes", 0)))
 	state.rebirths = maxi(0, int(data.get("rebirths", 0)))
-	state.run_brains = maxf(0.0, float(data.get("run_brains", 0)))
+	state.run_brains = _money_from_save(data.get("run_brains", 0))
 	Tutorial.migrate(state, data)
 	var rebirth_levels = data.get("rebirth_levels", {})
 	if typeof(rebirth_levels) == TYPE_DICTIONARY:
@@ -413,6 +422,11 @@ static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 			})
 	_migrate_retired_varieties(state, version)
 	_migrate_collection_loop(catalog, state, version)
+	if data.has("farm_value"):
+		state.farm_value = _money_from_save(data.get("farm_value", 0))
+	elif version < 12:
+		state.farm_value = _legacy_farm_value(catalog, state.grown)
+	_grant_reached_tiers(catalog, state)
 	_ensure_plots(catalog, state)
 	if _plots_need_normalize(catalog, state):
 		normalize_field_plots(catalog, state)
@@ -459,8 +473,8 @@ static func _refund_raid_stock(catalog: Catalog, state: FarmState) -> void:
 			continue
 		state.unlocked[id] = true
 		var crop: Dictionary = catalog.crops[id]
-		state.brains += float(crop.get("brains", 0.0)) * float(n)
-		state.coins += float(crop.get("coins", 0.0)) * float(n)
+		# A refund pays the wallet only. It is not a harvest, so the shelf goal stays put.
+		_add_wallet(state, LogMoney.from_number(float(crop.get("brains", 0.0))).mul(float(n)), LogMoney.from_number(float(crop.get("coins", 0.0))).mul(float(n)))
 
 
 static func _add_refund_counts(into: Dictionary, raw) -> void:
@@ -582,10 +596,47 @@ static func _read_unlocks(catalog: Catalog, raw) -> Dictionary:
 
 
 static func field_crop_id(catalog: Catalog, state: FarmState) -> String:
-	var best := Workers.best_unlocked(catalog, state)
-	if best != "":
-		return best
+	if catalog == null or state == null:
+		return ""
+	var id := CropLadder.crop_id_for(state.farm_tier_index)
+	if id != "" and catalog.crops.has(id):
+		return id
 	return _unlocked_pattern(catalog, state, 0)
+
+
+static func can_upgrade_farm(catalog: Catalog, state: FarmState) -> bool:
+	if catalog == null or state == null:
+		return false
+	var next := state.farm_tier_index + 1
+	if next >= CropLadder.count():
+		return false
+	return LogMoney.parse(state.farm_value).ge(CropLadder.upgrade_goal(next))
+
+
+static func next_farm_name(catalog: Catalog, state: FarmState) -> String:
+	if catalog == null or state == null:
+		return ""
+	var id := CropLadder.crop_id_for(state.farm_tier_index + 1)
+	if id == "" or not catalog.crops.has(id):
+		return ""
+	return catalog.roster_name(id)
+
+
+static func upgrade_farm(catalog: Catalog, state: FarmState) -> Dictionary:
+	if not can_upgrade_farm(catalog, state):
+		return {"ok": false, "crop_id": "", "name": ""}
+	state.farm_tier_index += 1
+	_set_starter_wallet(catalog, state)
+	state.farm_value = LogMoney.zero()
+	state.plots.clear()
+	_grant_reached_tiers(catalog, state)
+	_ensure_plots(catalog, state)
+	RoleRoster.claim(catalog, state)
+	var id := field_crop_id(catalog, state)
+	var shown := id
+	if catalog.crops.has(id):
+		shown = catalog.roster_name(id)
+	return {"ok": true, "crop_id": id, "name": shown}
 
 
 static func normalize_field_plots(catalog: Catalog, state: FarmState) -> void:
@@ -619,8 +670,76 @@ static func _ensure_plots(catalog: Catalog, state: FarmState) -> void:
 static func _unlocked_pattern(catalog: Catalog, state: FarmState, index: int) -> String:
 	var pattern: Array = catalog.rules.plot_crop_pattern
 	var size := pattern.size()
+	if size <= 0:
+		return ""
 	for step in size:
 		var crop_id := str(pattern[(index + step) % size])
 		if bool(state.unlocked.get(crop_id, false)):
 			return crop_id
 	return str(pattern[index % size])
+
+
+static func _set_starter_wallet(catalog: Catalog, state: FarmState) -> void:
+	var brains := float(catalog.rules.starting_brains) + Rebirth.effect_total(catalog, state, "start_brains")
+	state.brains = maxf(0.0, brains)
+	state.coins = maxf(0.0, float(catalog.rules.starting_coins))
+
+
+static func _grant_reached_tiers(catalog: Catalog, state: FarmState) -> void:
+	if catalog == null or state == null:
+		return
+	var last := mini(state.farm_tier_index, CropLadder.count() - 1)
+	if last < 0:
+		return
+	for i in last + 1:
+		var id := CropLadder.crop_id_for(i)
+		if id != "" and catalog.crops.has(id):
+			state.unlocked[id] = true
+
+
+static func _credit_harvest(state: FarmState, brains, coins) -> void:
+	var earned_brains := LogMoney.parse(brains).max_zero()
+	var earned_coins := LogMoney.parse(coins).max_zero()
+	_add_wallet(state, earned_brains, earned_coins)
+	if earned_brains.sig > 0.0:
+		state.farm_value = LogMoney.parse(state.farm_value).add(earned_brains)
+		Rebirth.note(state, earned_brains)
+	if earned_coins.sig > 0.0:
+		state.farm_value = LogMoney.parse(state.farm_value).add(earned_coins)
+
+
+static func _add_wallet(state: FarmState, brains, coins) -> void:
+	var earned_brains := LogMoney.parse(brains)
+	var earned_coins := LogMoney.parse(coins)
+	if earned_brains.sig != 0.0:
+		state.brains = LogMoney.parse(state.brains).add(earned_brains).max_zero()
+	if earned_coins.sig != 0.0:
+		state.coins = LogMoney.parse(state.coins).add(earned_coins).max_zero()
+
+
+static func _debit(state: FarmState, currency: String, price: LogMoney) -> void:
+	if currency == "brains":
+		state.brains = LogMoney.parse(state.brains).sub(price).max_zero()
+	else:
+		state.coins = LogMoney.parse(state.coins).sub(price).max_zero()
+
+
+static func _can_afford(wallet, price: LogMoney) -> bool:
+	var have := LogMoney.parse(wallet)
+	if have.ge(price):
+		return true
+	if price.log10_value() > 12.0:
+		return false
+	return have.to_float() + 0.0001 >= price.to_float()
+
+
+static func _money_from_save(raw) -> LogMoney:
+	return LogMoney.parse(raw).max_zero()
+
+
+static func _legacy_farm_value(catalog: Catalog, grown: int) -> LogMoney:
+	if catalog == null or grown <= 0 or not catalog.crops.has("plain_potato"):
+		return LogMoney.zero()
+	var crop: Dictionary = catalog.crops["plain_potato"]
+	var each := float(crop.get("brains", 0.0)) + float(crop.get("coins", 0.0))
+	return LogMoney.from_number(float(grown) * each)

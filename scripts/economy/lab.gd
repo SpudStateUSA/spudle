@@ -49,8 +49,8 @@ static func research(catalog: Catalog, state: FarmState, recipe_id: String) -> D
 	if reason != "":
 		return {"ok": false, "reason": reason}
 	var recipe: Dictionary = catalog.mutations[recipe_id]
-	state.brains -= float(recipe.brains)
-	state.coins -= float(recipe.coins)
+	state.brains = LogMoney.parse(state.brains).sub(float(recipe.brains)).max_zero()
+	state.coins = LogMoney.parse(state.coins).sub(float(recipe.coins)).max_zero()
 	state.unlocked[recipe_id] = true
 	RoleRoster.claim(catalog, state)
 	return {"ok": true, "reason": ""}
@@ -66,6 +66,6 @@ static func block(catalog: Catalog, state: FarmState, recipe_id: String) -> Stri
 	for parent_id in parents:
 		if not bool(state.unlocked.get(str(parent_id), false)):
 			return "The parent spuds are still locked."
-	if state.brains + 0.0001 < float(recipe.brains) or state.coins + 0.0001 < float(recipe.coins):
+	if not LogMoney.parse(state.brains).ge(float(recipe.brains)) or not LogMoney.parse(state.coins).ge(float(recipe.coins)):
 		return "That costs more than the dirt has coughed up."
 	return ""

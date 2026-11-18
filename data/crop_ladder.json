@@ -1,0 +1,286 @@
+{
+  "farm_value": "Brains plus coins earned from harvests since the last farm upgrade or rebirth. Spending does not lower it.",
+  "stages": [
+    "Heartland",
+    "Salt Fen",
+    "Cinder Terrace"
+  ],
+  "tier_bands": [
+    "grey",
+    "green",
+    "blue",
+    "purple",
+    "gold"
+  ],
+  "tiers": [
+    {
+      "tier": 0,
+      "crop_id": "plain_potato",
+      "display_name": "Potato",
+      "stage": "Heartland",
+      "tier_band": "grey",
+      "perk_blurb": "The first crop. Steady brains and coins.",
+      "grow_seconds": 80,
+      "brains": 3.25,
+      "coins": 5.0,
+      "shelf_goal": 0,
+      "upgrade_goal": 0
+    },
+    {
+      "tier": 1,
+      "crop_id": "specs",
+      "display_name": "Specs",
+      "stage": "Heartland",
+      "tier_band": "grey",
+      "perk_blurb": "Reads the row. Each harvest pays about five times a Potato.",
+      "grow_seconds": 80,
+      "brains": 16.25,
+      "coins": 25.0,
+      "shelf_goal": 8,
+      "upgrade_goal": {
+        "sig": 2.5,
+        "exp": 3
+      }
+    },
+    {
+      "tier": 2,
+      "crop_id": "cannonball",
+      "display_name": "Cannonball",
+      "stage": "Heartland",
+      "tier_band": "grey",
+      "perk_blurb": "A heavy crop. The purse jumps again.",
+      "grow_seconds": 80,
+      "brains": 81.25,
+      "coins": 125.0,
+      "shelf_goal": 60,
+      "upgrade_goal": {
+        "sig": 2.0,
+        "exp": 4
+      }
+    },
+    {
+      "tier": 3,
+      "crop_id": "ember",
+      "display_name": "Ember",
+      "stage": "Heartland",
+      "tier_band": "green",
+      "perk_blurb": "Warm rows. The pay climbs another step.",
+      "grow_seconds": 80,
+      "brains": 406.25,
+      "coins": 625.0,
+      "shelf_goal": 400,
+      "upgrade_goal": {
+        "sig": 1.5,
+        "exp": 5
+      }
+    },
+    {
+      "tier": 4,
+      "crop_id": "brick",
+      "display_name": "Brick",
+      "stage": "Heartland",
+      "tier_band": "green",
+      "perk_blurb": "Solid yield from a solid spud.",
+      "grow_seconds": 80,
+      "brains": 2031.25,
+      "coins": 3125.0,
+      "shelf_goal": 2500,
+      "upgrade_goal": {
+        "sig": 1.2,
+        "exp": 6
+      }
+    },
+    {
+      "tier": 5,
+      "crop_id": "deputy",
+      "display_name": "Deputy",
+      "stage": "Heartland",
+      "tier_band": "green",
+      "perk_blurb": "Keeps the tally. The harvest gets louder.",
+      "grow_seconds": 80,
+      "brains": 10156.25,
+      "coins": 15625.0,
+      "shelf_goal": 15000,
+      "upgrade_goal": {
+        "sig": 1.0,
+        "exp": 7
+      }
+    },
+    {
+      "tier": 6,
+      "crop_id": "anchor",
+      "display_name": "Anchor",
+      "stage": "Salt Fen",
+      "tier_band": "blue",
+      "perk_blurb": "Holds a higher price in the fen.",
+      "grow_seconds": 80,
+      "brains": 50781.25,
+      "coins": 78125.0,
+      "shelf_goal": 100000,
+      "upgrade_goal": {
+        "sig": 8.0,
+        "exp": 7
+      }
+    },
+    {
+      "tier": 7,
+      "crop_id": "diggs",
+      "display_name": "Diggs",
+      "stage": "Salt Fen",
+      "tier_band": "blue",
+      "perk_blurb": "Digs up a much fatter purse.",
+      "grow_seconds": 80,
+      "brains": 253906.25,
+      "coins": 390625.0,
+      "shelf_goal": 700000,
+      "upgrade_goal": {
+        "sig": 6.0,
+        "exp": 8
+      }
+    },
+    {
+      "tier": 8,
+      "crop_id": "patch",
+      "display_name": "Patch",
+      "stage": "Salt Fen",
+      "tier_band": "blue",
+      "perk_blurb": "Mends the row and the payout.",
+      "grow_seconds": 80,
+      "brains": 1269531.25,
+      "coins": 1953125.0,
+      "shelf_goal": 5000000,
+      "upgrade_goal": {
+        "sig": 5.0,
+        "exp": 9
+      }
+    },
+    {
+      "tier": 9,
+      "crop_id": "tempo",
+      "display_name": "Tempo",
+      "stage": "Salt Fen",
+      "tier_band": "blue",
+      "perk_blurb": "The rhythm of the fen pays more.",
+      "grow_seconds": 80,
+      "brains": 6347656.25,
+      "coins": 9765625.0,
+      "shelf_goal": 30000000,
+      "upgrade_goal": {
+        "sig": 4.0,
+        "exp": 10
+      }
+    },
+    {
+      "tier": 10,
+      "crop_id": "riff",
+      "display_name": "Riff",
+      "stage": "Salt Fen",
+      "tier_band": "purple",
+      "perk_blurb": "A louder harvest from the same dirt.",
+      "grow_seconds": 80,
+      "brains": 31738281.25,
+      "coins": 48828125.0,
+      "shelf_goal": 200000000,
+      "upgrade_goal": {
+        "sig": 3.0,
+        "exp": 11
+      }
+    },
+    {
+      "tier": 11,
+      "crop_id": "doc",
+      "display_name": "Doc",
+      "stage": "Salt Fen",
+      "tier_band": "purple",
+      "perk_blurb": "Calm hands. A sharp jump in pay.",
+      "grow_seconds": 80,
+      "brains": 158691406.25,
+      "coins": 244140625.0,
+      "shelf_goal": 1500000000,
+      "upgrade_goal": {
+        "sig": 2.0,
+        "exp": 12
+      }
+    },
+    {
+      "tier": 12,
+      "crop_id": "souffle",
+      "display_name": "Souffl\u00e9",
+      "stage": "Cinder Terrace",
+      "tier_band": "purple",
+      "perk_blurb": "Light on top. Heavy in the jar.",
+      "grow_seconds": 80,
+      "brains": 793457031.25,
+      "coins": 1220703125.0,
+      "shelf_goal": 10000000000,
+      "upgrade_goal": {
+        "sig": 1.5,
+        "exp": 13
+      }
+    },
+    {
+      "tier": 13,
+      "crop_id": "caped_russet",
+      "display_name": "Caped Russet",
+      "stage": "Cinder Terrace",
+      "tier_band": "purple",
+      "perk_blurb": "The cape is show. The pay is the point.",
+      "grow_seconds": 80,
+      "brains": 3967285156.25,
+      "coins": 6103515625.0,
+      "shelf_goal": 80000000000,
+      "upgrade_goal": {
+        "sig": 1.0,
+        "exp": 14
+      }
+    },
+    {
+      "tier": 14,
+      "crop_id": "spudnik",
+      "display_name": "Spudnik",
+      "stage": "Cinder Terrace",
+      "tier_band": "gold",
+      "perk_blurb": "High orbit. The wallet follows.",
+      "grow_seconds": 80,
+      "brains": 19836425781.25,
+      "coins": 30517578125.0,
+      "shelf_goal": 500000000000,
+      "upgrade_goal": {
+        "sig": 8.0,
+        "exp": 14
+      }
+    },
+    {
+      "tier": 15,
+      "crop_id": "wizzle",
+      "display_name": "Wizzle",
+      "stage": "Cinder Terrace",
+      "tier_band": "gold",
+      "perk_blurb": "Strange crop. Familiar, larger money.",
+      "grow_seconds": 80,
+      "brains": 99182128906.25,
+      "coins": 152587890625.0,
+      "shelf_goal": 3000000000000,
+      "upgrade_goal": {
+        "sig": 6.0,
+        "exp": 15
+      }
+    },
+    {
+      "tier": 16,
+      "crop_id": "shambler_russet",
+      "display_name": "Shambler Russet",
+      "stage": "Cinder Terrace",
+      "tier_band": "gold",
+      "perk_blurb": "The shelf's last name. The largest harvest.",
+      "grow_seconds": 80,
+      "brains": 495910644531.25,
+      "coins": 762939453125.0,
+      "shelf_goal": 20000000000000,
+      "upgrade_goal": {
+        "sig": 4.0,
+        "exp": 16
+      }
+    }
+  ]
+}

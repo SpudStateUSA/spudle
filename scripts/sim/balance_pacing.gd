@@ -61,6 +61,8 @@ static func tick_economy(cat: Catalog, state: FarmState, order: PackedStringArra
 static func tick_reasonable_player(cat: Catalog, state: FarmState, order: PackedStringArray, step: float) -> void:
 	Farm.advance(cat, state, step)
 	buy_one(cat, state, order)
+	if Farm.can_upgrade_farm(cat, state):
+		Farm.upgrade_farm(cat, state)
 
 
 static func tick_active(cat: Catalog, state: FarmState, order: PackedStringArray, step: float) -> void:

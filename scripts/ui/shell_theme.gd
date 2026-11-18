@@ -443,8 +443,6 @@ static func _buttons(theme: Theme) -> void:
 	_install_flat(theme, "Button", "primary")
 	theme.set_type_variation("SecondaryButton", "Button")
 	_install_flat(theme, "SecondaryButton", "secondary")
-	theme.set_type_variation("BattleButton", "Button")
-	_install_flat(theme, "BattleButton", "secondary")
 	theme.set_type_variation("DangerButton", "Button")
 	_install_flat(theme, "DangerButton", "danger")
 	_install_flat(theme, "OptionButton", "secondary")
@@ -516,12 +514,6 @@ static func _button_set(
 	theme.set_color("font_disabled_color", type_name, INK)
 	theme.set_color("font_outline_color", type_name, OUTLINE)
 	theme.set_constant("outline_size", type_name, 6)
-	if type_name == "BattleButton":
-		var fist := load("%s/icons/glyph_fist_battle.png" % UI) as Texture2D
-		if fist != null:
-			theme.set_icon("icon", type_name, fist)
-			theme.set_constant("icon_max_width", type_name, 32)
-			theme.set_constant("h_separation", type_name, 8)
 
 
 static func _panels(theme: Theme) -> void:

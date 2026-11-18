@@ -50,7 +50,7 @@ static func _test_shambler_persists_rebirth(host) -> void:
 	var state := Farm.new_game(cat)
 	state.unlocked["shambler_russet"] = true
 	state.unlocked["specs"] = true
-	state.run_brains = 20000.0
+	state.run_brains = 20000000000.0
 	host.expect(bool(Rebirth.perform(cat, state).ok), "rebirth succeeds")
 	host.expect(bool(state.unlocked.get("shambler_russet", false)), "shambler stays unlocked after rebirth")
 	host.expect(bool(state.unlocked.get("specs", false)), "specs stays unlocked after rebirth")
