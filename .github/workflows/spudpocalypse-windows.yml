@@ -3,11 +3,18 @@ name: spudpocalypse-windows
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   export-windows:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -97,20 +104,32 @@ jobs:
             exit "$status"
           fi
 
-      - name: Upload export smoke log
-        uses: actions/upload-artifact@v4
+      - name: Print export smoke log
         if: always()
-        with:
-          name: export-smoke-log
-          path: build/export-smoke.log
-          retention-days: 3
+        run: cat build/export-smoke.log 2>/dev/null || echo "no smoke log"
 
-      - name: Upload unsigned exe
-        uses: actions/upload-artifact@v4
-        with:
-          name: Spudle-unsigned-windows
-          path: build/Spudle.exe
-          retention-days: 3
+      # Actions artifact storage is capped, so builds go to private draft
+      # releases (build-<sha7>) instead. Release assets don't count against it.
+      # Forks get a read-only token, so they skip this step.
+      - name: Publish exe as draft release
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          tag="build-${SHA:0:7}"
+          (cd build && sha256sum Spudle.exe > SHA256SUMS.txt)
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" build/Spudle.exe build/SHA256SUMS.txt build/export-smoke.log --clobber
+          else
+            gh release create "$tag" build/Spudle.exe build/SHA256SUMS.txt build/export-smoke.log \
+              --draft --target "$SHA" --title "$tag" --notes "Unsigned Windows build for commit $SHA"
+          fi
+          # Keep only the newest 3 build drafts.
+          gh release list --limit 200 --json tagName,isDraft,createdAt \
+            --jq '[.[] | select(.isDraft and (.tagName|startswith("build-")))] | sort_by(.createdAt) | reverse | .[3:] | .[].tagName' |
+          while read -r old; do gh release delete "$old" --yes --cleanup-tag; done
 
   tutorial-slow:
     runs-on: ubuntu-latest
