@@ -1,15 +1,15 @@
 # Settings
 
-Settings is a full-window card with five tabs. Video changes the window size. Controls lists the battle keys and can rebind them.
+Settings is a full-window card with five tabs. Video changes the window size. Controls lists the spare keys and can rebind them.
 
 ## Sub-features
 
 - `settings-open` opens the card from the Settings button and from Esc.
 - `settings-resolution` picks 1280x720 or 3840x2160 from the Video list.
 - `settings-fps-cap` sets **30 / 60 / 120 / 144** only. Legacy `fps_cap` **0** (old Unlimited) in `settings.cfg` is migrated to **60** on load. Finite caps set `Engine.max_fps` to the chosen value (when the cap is below monitor refresh, VSync is turned off so the cap can stick on GL Compatibility). Dev matrix script: `scripts/tests/dev/measure_fps_matrix.gd` (see `docs/proof/m7/pt6-fps-matrix.log` if present).
-- `settings-controls` shows the three battle bindings.
+- `settings-controls` shows Skip ahead, Huddle, and Cheer.
 - `settings-close` returns to the farm.
-- `settings-esc-farm` On the farm with no other overlay open, **Esc** toggles this menu open and closed (second Esc or **Resume** returns to play; Quit is only from the title or explicit Quit control). Dismiss **battle results** (and other cards) first — otherwise Esc closes those layers instead.
+- `settings-esc-farm` On the farm with no other overlay open, **Esc** toggles this menu open and closed (second Esc or **Resume** returns to play; Quit is only from the title or explicit Quit control). Dismiss an open card first. Otherwise Esc closes that card instead.
 
 ## How to get to it (user POV)
 
@@ -27,13 +27,13 @@ Preconditions:
 
 - **Open.** Click `SettingsButton`. `SettingsMenu` is visible.
 - **Choose the size.** Click `Tab_video`. On `Resolution`, choose `1280 x 720` or `3840 x 2160` to match the journey argument. The next screenshot is exactly that many pixels.
-- **Read the battle keys.** Click `Tab_controls`. The labels `Start or skip battle`, `Battle rally`, and `Battle cheer` are visible, with `Bind_start_or_skip_battle`, `Bind_ability_1`, and `Bind_ability_2`.
+- **Read the spare keys.** Click `Tab_controls`. The labels `Skip ahead`, `Huddle`, and `Cheer` are visible, with `Bind_start_or_skip_battle`, `Bind_ability_1`, and `Bind_ability_2`.
 - **Close.** Click `SettingsClose`. `SettingsMenu` is hidden and the field is usable.
 - **Proof.** `settings-controls-<width>x<height>.png` shows the Controls tab at the requested size.
 
 ## Gotchas
 
-- Esc during a raid pauses the fight instead of opening settings. Close the picker and the results card first.
+- Esc opens settings when no collection, lab, or rebirth card is open.
 - A resolution the screen cannot fit is absent from the list. That is a failed precondition, not a pass.
 - Rebinding is listed so a later run can press a key and cancel with Esc. The milestone journey checks that the rows are present. It does not change the bindings.
 - The Audio sliders drive Master, Music, SFX, UI, and Ambience. Music, SFX, UI, and Ambience each have a cue. The field starts the music bed and the ambience bed. The Settings button eases the card and plays the panel sound. Esc opens the same card without that ease. Reduced flashing is off in a fresh file. When it is on, it blocks that ease, the hover and press scale, the harvest motion, the hit flash, and screen shake even if Screen shake stays checked. This journey does not flip that checkbox.

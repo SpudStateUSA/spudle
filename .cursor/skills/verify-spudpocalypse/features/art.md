@@ -12,11 +12,11 @@ Every driven screen uses the shared Theme from `ShellTheme.build`. The title sho
 
 ## How to get to it (user POV)
 
-Launch the game. The title screen shows the logo, Play, Settings, and Quit. Play opens the farm. Open Settings for the pause title. Scoop a ripe plot to see plot sheet motion. Raid to see the walking hero.
+Launch the game. The title screen shows the logo, Play, Settings, and Quit. Play opens the farm. Open Settings for the pause title. Harvest a ripe plot to see plot sheet motion. The hero idles on the farm.
 
 ## Driving it with drive.sh
 
-`doctor` calls `_prove_art` once the window is ready, then exits. `harvest`, `crew`, `rebirth`, and `milestone` call the same check, shoot `title-*` on the title screen at the requested size, press Play, then open settings and shoot `pause-*`. The check fails if Play is missing, if the farm or Wallet is visible on that boot, if the theme font is not Lilita One, if `TitleWordmark` or `PauseTitle` has the wrong asset, if plot ready frames are not `plot_ready.png`, if the hero body is not `idle_front/body.png`, if the settings card or Quit button is not the kit texture, or if `res://assets/art_drop` exists. The pause shot waits until the viewport center is the panel fill, so a cleared frame at the new resolution does not count. Option rows use the soil button so Resume stays the one green control. Lab and battle shots already come from crew and milestone.
+`doctor` calls `_prove_art` once the window is ready, then exits. `harvest`, `crew`, `rebirth`, and `milestone` call the same check, shoot `title-*` on the title screen at the requested size, press Play, then open settings and shoot `pause-*`. The check fails if Play is missing, if the farm or Wallet is visible on that boot, if the theme font is not Lilita One, if `TitleWordmark` or `PauseTitle` has the wrong asset, if plot ready frames are not `plot_ready.png`, if the hero body is not `idle_front/body.png`, if the settings card or Quit button is not the kit texture, or if `res://assets/art_drop` exists. The pause shot waits until the viewport center is the panel fill, so a cleared frame at the new resolution does not count. Option rows use the soil button so Resume stays the one green control. Lab shots already come from crew and milestone.
 
 ## Gotchas
 

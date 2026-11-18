@@ -206,7 +206,7 @@ static func _test_shambler_bust(host) -> void:
 
 
 static func _test_old_save(host) -> void:
-	host.expect(Farm.SAVE_VERSION == 10, "save version stays 10")
+	host.expect(Farm.SAVE_VERSION == 11, "save version stays 11")
 	var cat := Catalog.load_dir("res://data")
 	var old := Farm.from_dict(cat, {
 		"version": 1,
@@ -292,16 +292,16 @@ static func _test_stage_finds(host) -> void:
 	host.expect(int(loaded.upgrade_levels.get("extra_plot", 0)) == 1, "a version 9 save keeps Extra plot")
 	host.expect(bool(loaded.unlocked.get("specs", false)), "a version 9 save past the first harvest finds Specs on load")
 	host.expect(bool(loaded.unlocked.get("deputy", false)), "a version 9 save with Extra plot finds Deputy on load")
-	host.expect(bool(loaded.unlocked.get("anchor", false)), "a version 9 save that beat Grubhollow finds Anchor on load")
+	host.expect(not bool(loaded.unlocked.get("anchor", false)), "a town win no longer finds Anchor")
 	host.expect(not bool(loaded.unlocked.get("cannonball", false)), "three harvests do not find Cannonball")
 	host.expect(not bool(loaded.unlocked.get("diggs", false)), "a version 9 save does not find Diggs without Marrow")
 	host.expect(not bool(loaded.unlocked.get("wizzle", false)), "a version 9 save does not find Wizzle")
 	host.expect(loaded.pending_finds.is_empty(), "loading does not replay the found moment")
 	var again := Farm.from_dict(cat, Farm.to_dict(loaded))
 	host.expect(again != null and again.brains == 11.0 and again.grown == 3, "a version 9 save round-trips the wallet and the harvest count")
-	host.expect(int(Farm.to_dict(loaded).get("version", 0)) == 10, "the round trip upgrades to version 10")
+	host.expect(int(Farm.to_dict(loaded).get("version", 0)) == 11, "the round trip upgrades to version 11")
 	if again != null:
-		host.expect(bool(again.unlocked.get("anchor", false)) and bool(again.unlocked.get("specs", false)), "a version 9 save round-trips the finds it earned")
+		host.expect(bool(again.unlocked.get("specs", false)) and not bool(again.unlocked.get("anchor", false)), "a version 9 save round-trips the harvest finds it earned")
 		host.expect(not bool(again.unlocked.get("wizzle", false)), "a version 9 save round-trips without the finds it has not earned")
 	loaded.grown = 8
 	RoleRoster.claim(cat, loaded)
@@ -439,18 +439,24 @@ static func _test_every_find_is_reachable(host) -> void:
 		_harvest_until(cat, state, state.grown + 1, 0.0)
 	host.expect(bool(Lab.research(cat, state, "anchor").ok), "the walk can research Anchor")
 	host.expect(not bool(state.unlocked.get("spudnik", false)), "Spudnik stays a later find than Anchor")
-	for town_id in ["grubhollow", "marrow_crossing", "bilge_orchard", "brine_dock", "wick_post"]:
-		_harvest_until(cat, state, state.grown, 0.0, 0.0)
-		var won := _win_town(cat, state, town_id)
-		host.expect(bool(won.get("ok", false)), "the walk wins %s (%s)" % [town_id, str(won.get("reason", ""))])
+	_harvest_until(cat, state, 140, 0.0)
+	host.expect(bool(state.unlocked.get("anchor", false)), "the walk finds Anchor at 140 harvests")
+	_harvest_until(cat, state, 180, 0.0)
+	host.expect(bool(state.unlocked.get("diggs", false)), "the walk finds Diggs at 180 harvests")
+	_harvest_until(cat, state, 220, 0.0)
+	host.expect(bool(state.unlocked.get("patch", false)), "the walk finds Patch at 220 harvests")
+	_harvest_until(cat, state, 280, 0.0)
+	host.expect(bool(state.unlocked.get("tempo", false)), "the walk finds Tempo at 280 harvests")
+	_harvest_until(cat, state, 340, 0.0)
+	host.expect(bool(state.unlocked.get("riff", false)), "the walk finds Riff at 340 harvests")
 	_harvest_until(cat, state, state.grown, 15000.0)
 	host.expect(bool(Rebirth.perform(cat, state).ok), "the walk can rebirth once")
 	host.expect(bool(state.unlocked.get("doc", false)), "the first rebirth finds Doc")
 	host.expect(not bool(state.unlocked.get("spudnik", false)), "Spudnik stays a later find than Doc")
-	for town_id in ["kiln_row", "ash_gate"]:
-		_harvest_until(cat, state, maxi(state.grown, 30), 0.0, 0.0)
-		var later := _win_town(cat, state, town_id)
-		host.expect(bool(later.get("ok", false)), "the walk wins %s (%s)" % [town_id, str(later.get("reason", ""))])
+	_harvest_until(cat, state, 420, 0.0)
+	host.expect(bool(state.unlocked.get("souffle", false)), "the walk finds Souffle at 420 harvests")
+	_harvest_until(cat, state, 500, 0.0)
+	host.expect(bool(state.unlocked.get("caped_russet", false)), "the walk finds Caped Russet at 500 harvests")
 	_harvest_until(cat, state, state.grown, 15000.0)
 	host.expect(bool(Rebirth.perform(cat, state).ok), "the walk can rebirth again")
 	host.expect(bool(state.unlocked.get("spudnik", false)), "the second rebirth finds Spudnik")
@@ -471,15 +477,6 @@ static func _harvest_until(cat: Catalog, state: FarmState, grown_at: int, brains
 		plot.elapsed = Farm.grow_duration(cat, state, str(plot.crop_id))
 		if not bool(Farm.collect_plot(cat, state, 0).ok):
 			return
-
-
-static func _win_town(cat: Catalog, state: FarmState, town_id: String) -> Dictionary:
-	state.army["plain_potato"] = 1
-	Raid.tick_wait(state, 10000.0)
-	var begun := Raid.begin_raid(cat, state, town_id, {"plain_potato": 1})
-	if not bool(begun.ok):
-		return begun
-	return Raid.settle_raid(cat, state, {"outcome": "win", "units": []})
 
 
 static func _test_find_notice(host) -> void:

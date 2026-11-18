@@ -347,11 +347,11 @@ func _fill_accessibility() -> void:
 func _bind_label(action: String) -> String:
 	match action:
 		"start_or_skip_battle":
-			return "Start or skip battle"
+			return "Skip ahead"
 		"ability_1":
-			return "Battle rally"
+			return "Huddle"
 		"ability_2":
-			return "Battle cheer"
+			return "Cheer"
 		"open_workers":
 			return "Open the crew"
 		"open_mutation_lab":

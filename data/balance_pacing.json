@@ -3,12 +3,12 @@
   "step_seconds": 1,
   "targets": {
     "first_rebirth_active_seconds": [2700, 3600],
-    "region_first_raid_seconds": [480, 720],
     "upgrade_tier_max_ratio": 3.0
   },
+  "stage_grown_count": 30,
   "bots": {
     "active_farmer": {
-      "description": "Online play. Advance one second, scoop ripe plots, then shop, lab, crew, and idle raids.",
+      "description": "Online play. Advance one second, harvest ripe plots, then shop and lab.",
       "buy_order": [
         "extra_plot",
         "fatter_yield",
@@ -17,12 +17,10 @@
         "faster_rot",
         "longer_nap"
       ],
-      "research": "cheapest",
-      "crew": "surplus_to_jobs",
-      "raid": "auto_win_only"
+      "research": "cheapest"
     },
     "idle_away": {
-      "description": "Five minutes away, then the same active loop. Used for the first town in each region.",
+      "description": "Five minutes away, then the same active loop.",
       "offline_chunk_seconds": 300,
       "buy_order": [
         "extra_plot",
@@ -32,11 +30,8 @@
         "faster_rot",
         "longer_nap"
       ],
-      "research": "cheapest",
-      "crew": "surplus_to_jobs",
-      "raid": "auto_win_only"
+      "research": "cheapest"
     }
   },
-  "regions_probe_order": ["heartland", "salt_fen", "cinder_terrace"],
   "upgrade_probe_id": "extra_plot"
 }

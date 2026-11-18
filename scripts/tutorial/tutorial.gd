@@ -278,9 +278,7 @@ static func sim_progress_snapshot(state: FarmState) -> Dictionary:
 		"tutorial_mini_step": state.tutorial_mini_step,
 		"brains": state.brains,
 		"coins": state.coins,
-		"army": state.army.duplicate(true),
 		"plots": state.plots.duplicate(true),
-		"raid_wait": state.raid_wait,
 		"grown": state.grown,
 	}
 
@@ -525,8 +523,6 @@ static func _nav_index(system: String) -> int:
 	match system:
 		"collection":
 			return _index_of("collection_open")
-		"raid":
-			return _index_of("buy_upgrade")
 		"lab":
 			return STEPS.size()
 		"rebirth":
@@ -621,8 +617,6 @@ static func nav_lock_reason(_catalog: Catalog, state: FarmState, system: String)
 	match system:
 		"collection":
 			return "Unlocks after you buy your first upgrade."
-		"raid":
-			return "Unlocks after you spend your first brain."
 		"rebirth":
 			return "Unlocks after you've seen your collection."
 		"lab":

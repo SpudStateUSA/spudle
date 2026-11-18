@@ -6,7 +6,7 @@ Rebirth banks eyes from the brains this life has counted, then resets the field.
 
 - `rebirth-open` opens the card from the farm bar.
 - `rebirth-empty` keeps `DoRebirth` disabled until this life would bank at least one eye. That takes 32000 counted brains. A fresh game is still at zero, so the button is shut.
-- `rebirth-copy` tells the player the field, the crew, the lab, and the town wins reset.
+- `rebirth-copy` tells the player the field, the crew, and the lab reset.
 
 ## How to get to it (user POV)
 

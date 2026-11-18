@@ -1,7 +1,7 @@
 extends RefCounted
 class_name Farm
 
-const SAVE_VERSION := 10
+const SAVE_VERSION := 11
 
 
 static func sim_hold(state: FarmState) -> bool:
@@ -108,7 +108,6 @@ static func advance(catalog: Catalog, state: FarmState, seconds: float, ignore_s
 	state.ripened_plots.clear()
 	if seconds <= 0.0:
 		return
-	Raid.tick_wait(state, seconds)
 	_ensure_plots(catalog, state)
 	var n := plot_count(catalog, state)
 	for i in n:
@@ -135,9 +134,16 @@ static func collect_plot(catalog: Catalog, state: FarmState, index: int) -> Dict
 	state.coins += float(pay.coins)
 	Rebirth.note(state, float(pay.brains))
 	plot.elapsed = 0.0
-	Raid.note_harvest(catalog, state, crop_id, 1)
+	note_harvest(catalog, state, 1)
 	_replant_to_best(catalog, state, index)
 	return {"ok": true, "brains": pay.brains, "coins": pay.coins, "crop_id": crop_id}
+
+
+static func note_harvest(catalog: Catalog, state: FarmState, count: int) -> void:
+	if state == null or count <= 0:
+		return
+	state.grown += count
+	RoleRoster.claim(catalog, state)
 
 
 static func collect_ready(catalog: Catalog, state: FarmState) -> Dictionary:
@@ -288,8 +294,7 @@ static func apply_offline(catalog: Catalog, state: FarmState, seconds: float) ->
 		state.coins += float(pay.coins) * float(gained)
 		Rebirth.note(state, float(pay.brains) * float(gained))
 		cycles += gained
-		Raid.note_harvest(catalog, state, str(plot.crop_id), gained)
-	Raid.tick_wait(state, applied)
+		note_harvest(catalog, state, gained)
 	return {
 		"applied_seconds": applied,
 		"capped": capped,
@@ -326,10 +331,10 @@ static func to_dict(state: FarmState) -> Dictionary:
 		"upgrade_levels": state.upgrade_levels.duplicate(true),
 		"plots": state.plots.duplicate(true),
 		"grown": state.grown,
-		"army": state.army.duplicate(true),
+		"army": {},
 		"battle_wins": state.battle_wins.duplicate(true),
-		"raid_wait": state.raid_wait,
-		"active_raid": null if state.active_raid == null else (state.active_raid as Dictionary).duplicate(true),
+		"raid_wait": 0.0,
+		"active_raid": null,
 		"crew": state.crew.duplicate(true),
 		"unlocked": state.unlocked.duplicate(true),
 		"eyes": state.eyes,
@@ -423,6 +428,9 @@ static func _migrate_collection_loop(catalog: Catalog, state: FarmState, from_ve
 		state.active_raid = null
 		state.raid_wait = 0.0
 	elif from_version < SAVE_VERSION:
+		_refund_raid_stock(catalog, state)
+		state.army.clear()
+		state.active_raid = null
 		state.raid_wait = 0.0
 	if from_version < SAVE_VERSION and catalog.crops.has("plain_potato"):
 		state.unlocked["plain_potato"] = true
@@ -433,6 +441,34 @@ static func _migrate_collection_loop(catalog: Catalog, state: FarmState, from_ve
 			if str(plot.get("crop_id", "")) == "shambler_russet" and not bool(state.unlocked.get("shambler_russet", false)):
 				plot.crop_id = "plain_potato"
 		normalize_field_plots(catalog, state)
+
+
+static func _refund_raid_stock(catalog: Catalog, state: FarmState) -> void:
+	var counts := {}
+	_add_refund_counts(counts, state.army)
+	if typeof(state.active_raid) == TYPE_DICTIONARY:
+		_add_refund_counts(counts, (state.active_raid as Dictionary).get("squad", {}))
+	for key in counts.keys():
+		var n := int(counts[key])
+		if n <= 0:
+			continue
+		var id := str(key)
+		if not catalog.crops.has(id):
+			id = "plain_potato"
+		if not catalog.crops.has(id):
+			continue
+		state.unlocked[id] = true
+		var crop: Dictionary = catalog.crops[id]
+		state.brains += float(crop.get("brains", 0.0)) * float(n)
+		state.coins += float(crop.get("coins", 0.0)) * float(n)
+
+
+static func _add_refund_counts(into: Dictionary, raw) -> void:
+	if typeof(raw) != TYPE_DICTIONARY:
+		return
+	for key in raw.keys():
+		var id := str(key)
+		into[id] = int(into.get(id, 0)) + maxi(0, int(raw[key]))
 
 
 static func _migrate_retired_varieties(state: FarmState, from_version: int) -> void:

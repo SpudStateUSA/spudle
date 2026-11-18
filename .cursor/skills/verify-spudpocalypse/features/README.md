@@ -40,15 +40,15 @@ Each feature file starts with an H1 and one paragraph. Then four H2 sections, in
 
 - [Farm and harvest](./farm.md) covers a ripe plot, the scoop button, and the save.
 - [Shop](./shop.md) covers buying one affordable improvement.
-- [Settings](./settings.md) covers the tabs, the battle key labels, and resolution.
-- [Town raid](./battle.md) covers the squad, the fight, rally, skip, and the results card.
-- [Crew](./workers.md) covers assigning a pile spud to scoop duty, and the crew key.
+- [Settings](./settings.md) covers the tabs, the spare key labels, and resolution.
+- [Battles](./battle.md) records that the player has no raid screen and no headless combat.
+- [Crew](./workers.md) covers the collection and the crew key.
 - [Mutation lab](./lab.md) covers researching Anchor from the lab card.
 - [Rebirth](./rebirth.md) covers the eyes card and a new life that has not earned one.
-- [Regions](./regions.md) covers the salt fen and cinder terrace locks on the raid list.
-- [Hero rig](./rig.md) covers the cutout hero idling on the farm and walking in a fight.
+- [Regions](./regions.md) records that the player has no region list.
+- [Hero rig](./rig.md) covers the cutout hero idling on the farm.
 - [Art kit](./art.md) covers the shared Theme, title logo, plot sheets, and hero body paths.
 
-Milestone 7 (clarity / pacing) adds **muted bottom-nav slots** until tutorial beats unlock Crew, Raid, Lab, and Rebirth (`nav-gated-*`); a **Scoop crew chip** when harvest is staffed (`scoop-chip-*`); **one-tap Raid** before the first rebirth (`tutorial-raid_quick-*`); a **seven-beat main tutorial** (`tutorial-grow-*` … `tutorial-rebirth_preview-*`, **Step N of 7**); **offline welcome** (`tutorial-away-*`); and **Esc** opening settings only when no overlay (including battle **results**) is open — see [Farm](./farm.md), [Town raid](./battle.md), [Crew](./workers.md), and [Settings](./settings.md).
+The player nav is Collection, Lab, and Rebirth. The tutorial is the idle loop. Esc opens settings when no farm card is open. See [Farm](./farm.md), [Battles](./battle.md), [Crew](./workers.md), and [Settings](./settings.md).
 
 Regenerate batch proofs (X11 / `CaptureUtil`): `bash scripts/tests/dev/run_with_xvfb.sh res://scripts/tests/dev/capture_m7_proofs.gd`. Spend confirm modal: `bash scripts/tests/dev/run_with_xvfb.sh res://scripts/tests/dev/pt6_confirm_screenshots.gd`.

@@ -2,7 +2,7 @@
 
 Spudle is an idle farm for Windows. You inherit a dead uncle's potato field. The soil brings the potatoes back as shambling spuds. They keep growing while the game is closed. You check in, scoop the ripe ones, and buy questionable improvements with brains and coins.
 
-This repository is milestone 5. The idle farm, the town raids, the crew, and the mutation lab are in. Rebirth banks eyes and permanent upgrades, then resets the field. The Salt Fen opens after Bilge Orchard. Cinder Terrace opens after a rebirth. The hero on the farm and in a fight is the cutout rig in `assets/hero_rig`. A scoop, a buy, a hit, and a rebirth play a sound and a short motion. Reduced flashing turns the motion off. The sounds live in `assets/audio/sounds.tres`, one cue per event, on the Music, SFX, UI, and Ambience buses.
+This repository is the idle farm. Grow a crop, harvest into the wallet, buy improvements, open the collection, use the mutation lab, and rebirth. Rebirth banks eyes and permanent upgrades, then resets the field. The hero on the farm is the cutout rig in `assets/hero_rig`. A harvest, a buy, and a rebirth play a sound and a short motion. Reduced flashing turns the motion off. The sounds live in `assets/audio/sounds.tres`, one cue per event, on the Music, SFX, UI, and Ambience buses.
 
 The code is fully AI-coded. The pictures in the game are original placeholders drawn for this project. Final art will be AI-generated, with a Created with Grok credit.
 
@@ -34,7 +34,7 @@ The process prints `OK` and exits 0 when the economy checks pass.
 godot --headless --path . --script res://scripts/sim/balance_sim.gd -- --hours 8
 ```
 
-The sim closes the game for five minutes at a time, banks the capped offline harvest, buys one affordable upgrade, researches the cheapest recipe it can afford, puts surplus spuds on the crew, and marches the furthest open town. It prints brains, coins, crew counts, and unlocked crops each hour, plus a line for each raid. A second line shows one uninterrupted close for the same number of hours, with nobody home to march. The run is deterministic.
+The sim closes the game for five minutes at a time, banks the capped offline harvest, buys one affordable upgrade, and researches the cheapest recipe it can afford. It prints brains, coins, crew counts, and unlocked crops each hour. A second line shows one uninterrupted close for the same number of hours. The run is deterministic.
 
 ## Export a Windows build
 
@@ -56,19 +56,19 @@ Audio sliders drive the Master, Music, SFX, UI, and Ambience buses. Video includ
 
 Each potato type in `data/zombie_types.json` points at a strip for idle, grow, ready, harvest, walk, attack, hit, and death. The farm plays grow, ready, and harvest on an isometric diamond grid. The pictures are simple cartoons with a dark outline and flat autumn colors. `docs/ART_SPEC.md` is the sheet contract. Frames are 256 pixels square in the placeholders, with the pivot at the feet. `scripts/tools/make_placeholders.py` redraws them.
 
-## Battles
+## Harvest
 
-Scooping a ripe spud adds it to a pile, up to the cap in `rules.json`. **Raid the towns** sends a squad at a town from `data/towns.json`. The fight plays on its own. You can hit **Spud huddle**, **Compost cheer**, change the speed, or skip. Walk, attack, hit, and death clips come from the same sheets as the farm. A win pays brains and coins and opens the next town. A loss pays a smaller consolation. The squad then walks home for the town's cooldown. Wins, the pile, and a raid in progress live in the farm save.
+A ripe plot pays brains and coins into the wallet and adds one to the harvest count. That count unlocks collection finds. There is no march pile and no town fight on the farm screen.
 
-The battle keys are **Start or skip battle**, **Battle rally**, and **Battle cheer** on the Controls tab. Reduced flashing turns off the extra hit flash. Screen shake stays its own toggle.
+The Controls tab lists **Skip ahead**, **Huddle**, and **Cheer**. Those keys do not open a fight. Reduced flashing turns off the extra hit flash. Screen shake stays its own toggle.
 
-## Crew
+## Collection
 
-A spud on the pile can take a job. **The crew** opens the board. Scoop duty picks ripe plots while you are playing. Seed duty points plots at the best unlocked crop and keeps how far along they were. Each wheelbarrow spud raises the pile cap by 4. Each night watch spud makes the farm side tougher in a fight. Four is the limit on a job. Press W. The Controls tab lists that bind as **Open the crew**.
+**Collection** opens the roster. Four is the limit on a hired job. Press W. The Controls tab lists that bind as **Open the crew**.
 
 ## Mutation lab
 
-Press M. The lab lists each recipe with its blurb, its cost, its rarity, and its trait. Research spends brains and coins once. The parent spuds have to be unlocked already. The new spud can then be planted and marched. Doing it again does not spend.
+Press M. The lab lists each recipe with its blurb, its cost, its rarity, and its trait. Research spends brains and coins once. The parent spuds have to be unlocked already. The new spud can then be planted. Doing it again does not spend.
 
 ## Balance
 

@@ -14,7 +14,7 @@ func _init() -> void:
 	print("reasonable_player_pacing")
 	print("first_rebirth_seconds=%.0f" % rebirth_s)
 	print("collection_find_seconds=%.0f id=%s" % [float(timeline.collection_find_seconds), timeline.collection_find_id])
-	print("raid_win_seconds=%.0f town=%s" % [float(timeline.first_raid_seconds), timeline.first_raid_town])
+	print("stage_grown_seconds=%.0f" % float(timeline.stage_grown_seconds))
 	print("rebirth_ready_seconds=%.0f" % float(timeline.rebirth_ready_seconds))
 	print("lab_unlock_seconds=%.0f" % float(timeline.lab_unlock_seconds))
 	print(result.report)

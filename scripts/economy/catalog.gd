@@ -17,13 +17,11 @@ var crop_order: PackedStringArray = PackedStringArray()
 var upgrades: Dictionary = {}
 var upgrade_order: PackedStringArray = PackedStringArray()
 var buildings: Array = []
-var towns: Array = []
 var zombie_types: Array = []
 var jobs: Dictionary = {}
 var job_order: PackedStringArray = PackedStringArray()
 var mutations: Dictionary = {}
 var mutation_order: PackedStringArray = PackedStringArray()
-var regions: Array = []
 var rebirth: Dictionary = {}
 var rebirth_order: PackedStringArray = PackedStringArray()
 var error: String = ""
@@ -34,13 +32,11 @@ static func load_dir(dir: String) -> Catalog:
 	var crops_data = _read_json(dir.path_join("crops.json"))
 	var upgrades_data = _read_json(dir.path_join("upgrades.json"))
 	var buildings_data = _read_json(dir.path_join("buildings.json"))
-	var towns_data = _read_json(dir.path_join("towns.json"))
 	var types_data = _read_json(dir.path_join("zombie_types.json"))
 	var jobs_data = _read_json(dir.path_join("jobs.json"))
 	var mutations_data = _read_json(dir.path_join("mutations.json"))
-	var regions_data = _read_json(dir.path_join("regions.json"))
 	var rebirth_data = _read_json(dir.path_join("rebirth.json"))
-	if rules_data == null or crops_data == null or upgrades_data == null or jobs_data == null or mutations_data == null or regions_data == null or rebirth_data == null:
+	if rules_data == null or crops_data == null or upgrades_data == null or jobs_data == null or mutations_data == null or rebirth_data == null:
 		var broken := Catalog.new()
 		broken.error = "missing catalog file in " + dir
 		return broken
@@ -52,19 +48,19 @@ static func load_dir(dir: String) -> Catalog:
 		var broken := Catalog.new()
 		broken.error = "crops.json and upgrades.json must be arrays"
 		return broken
-	if typeof(buildings_data) != TYPE_ARRAY or typeof(towns_data) != TYPE_ARRAY or typeof(types_data) != TYPE_ARRAY:
+	if typeof(buildings_data) != TYPE_ARRAY or typeof(types_data) != TYPE_ARRAY:
 		var broken := Catalog.new()
-		broken.error = "buildings, towns, and zombie_types must be arrays"
+		broken.error = "buildings and zombie_types must be arrays"
 		return broken
 	if typeof(jobs_data) != TYPE_ARRAY or typeof(mutations_data) != TYPE_ARRAY:
 		var broken := Catalog.new()
 		broken.error = "jobs and mutations must be arrays"
 		return broken
-	if typeof(regions_data) != TYPE_ARRAY or typeof(rebirth_data) != TYPE_ARRAY:
+	if typeof(rebirth_data) != TYPE_ARRAY:
 		var broken := Catalog.new()
-		broken.error = "regions and rebirth must be arrays"
+		broken.error = "rebirth must be an array"
 		return broken
-	var cat := from_parts(rules_data, crops_data, upgrades_data, buildings_data, towns_data, types_data, jobs_data, [], regions_data, rebirth_data)
+	var cat := from_parts(rules_data, crops_data, upgrades_data, buildings_data, types_data, jobs_data, [], rebirth_data)
 	if cat.error != "":
 		return cat
 	var role_err := RoleRoster.apply(cat)
@@ -82,16 +78,13 @@ static func from_parts(
 	crop_rows: Array,
 	upgrade_rows: Array,
 	buildings_in: Array,
-	towns_in: Array,
 	types_in: Array,
 	jobs_in: Array,
 	mutations_in: Array,
-	regions_in: Array = [],
 	rebirth_in: Array = [],
 ) -> Catalog:
 	var cat := Catalog.new()
 	cat.buildings = buildings_in.duplicate(true)
-	cat.towns = towns_in.duplicate(true)
 	cat.zombie_types = types_in.duplicate(true)
 	var err := _validate_rules(rules_in)
 	if err != "":
@@ -114,10 +107,6 @@ static func from_parts(
 	if err != "":
 		cat.error = err
 		return cat
-	err = _take_regions(cat, regions_in)
-	if err != "":
-		cat.error = err
-		return cat
 	err = _take_rebirth(cat, rebirth_in)
 	if err != "":
 		cat.error = err
@@ -129,11 +118,6 @@ static func from_parts(
 	for crop_id in pattern:
 		if not cat.crops.has(str(crop_id)):
 			cat.error = "plot pattern names unknown crop " + str(crop_id)
-			return cat
-	if cat.rules.has("battle"):
-		err = _validate_battle(cat)
-		if err != "":
-			cat.error = err
 			return cat
 	_sync_roster_names(cat)
 	return cat
@@ -175,6 +159,10 @@ static func _validate_rules(rules_in: Dictionary) -> String:
 		return "max_plots is below starting_plots"
 	if float(rules_in.base_offline_seconds) < 0.0:
 		return "base_offline_seconds is negative"
+	if rules_in.has("battle"):
+		return "battle rules are not part of the farm"
+	if int(rules_in.get("crew_stock_cap", 0)) < 1:
+		return "crew_stock_cap must be at least 1"
 	return ""
 
 
@@ -322,76 +310,6 @@ static func _take_upgrades(cat: Catalog, rows: Array) -> String:
 	return ""
 
 
-static func _take_regions(cat: Catalog, rows: Array) -> String:
-	var town_ids := {}
-	for town in cat.towns:
-		if typeof(town) == TYPE_DICTIONARY:
-			town_ids[str(town.get("id", ""))] = true
-	var seen_town := {}
-	for row in rows:
-		if typeof(row) != TYPE_DICTIONARY:
-			return "region row is not an object"
-		var id := str(row.get("id", ""))
-		if id == "":
-			return "region is missing an id"
-		for prior in cat.regions:
-			if str(prior.get("id", "")) == id:
-				return "duplicate region id " + id
-		if str(row.get("name", "")) == "" or str(row.get("blurb", "")) == "":
-			return "region " + id + " needs a name and a blurb"
-		var modifier := str(row.get("modifier", ""))
-		if not Regions.MODIFIERS.has(modifier):
-			return "region " + id + " has a bad modifier"
-		var mult := float(row.get("mult", 0))
-		if mult <= 0.0:
-			return "region " + id + " has a bad multiplier"
-		var unlock = row.get("unlock", null)
-		if typeof(unlock) != TYPE_DICTIONARY:
-			return "region " + id + " has a bad unlock"
-		var kind := str(unlock.get("kind", ""))
-		var gate := {"kind": kind, "town": "", "count": 0}
-		if kind == "start":
-			pass
-		elif kind == "town":
-			var town_id := str(unlock.get("town", ""))
-			if not town_ids.has(town_id):
-				return "region " + id + " unlocks from an unknown town"
-			gate.town = town_id
-		elif kind == "rebirths":
-			var count := int(unlock.get("count", 0))
-			if count < 1:
-				return "region " + id + " needs a rebirth count"
-			gate.count = count
-		else:
-			return "region " + id + " has a bad unlock"
-		var listed = row.get("towns", [])
-		if typeof(listed) != TYPE_ARRAY or listed.is_empty():
-			return "region " + id + " has no towns"
-		var towns: Array = []
-		for town_id in listed:
-			var tid := str(town_id)
-			if not town_ids.has(tid):
-				return "region " + id + " names an unknown town"
-			if seen_town.has(tid):
-				return "town " + tid + " is in two regions"
-			seen_town[tid] = true
-			towns.append(tid)
-		cat.regions.append({
-			"id": id,
-			"name": str(row.get("name", id)),
-			"blurb": str(row.get("blurb", "")),
-			"modifier": modifier,
-			"mult": mult,
-			"unlock": gate,
-			"towns": towns,
-		})
-	if not rows.is_empty():
-		for town_id in town_ids.keys():
-			if str(town_id) != "" and not seen_town.has(str(town_id)):
-				return "town " + str(town_id) + " is not in a region"
-	return ""
-
-
 static func _take_rebirth(cat: Catalog, rows: Array) -> String:
 	for row in rows:
 		if typeof(row) != TYPE_DICTIONARY:
@@ -424,77 +342,6 @@ static func _take_rebirth(cat: Catalog, rows: Array) -> String:
 		var rules = cat.rules.get("rebirth", null)
 		if typeof(rules) != TYPE_DICTIONARY or float(rules.get("brains_per_eye", 0)) <= 0.0 or float(rules.get("min_brains", -1)) < 0.0:
 			return "rebirth rules are missing"
-	return ""
-
-
-static func _validate_battle(cat: Catalog) -> String:
-	var battle = cat.rules.get("battle", null)
-	if typeof(battle) != TYPE_DICTIONARY:
-		return "battle rules must be an object"
-	for key in ["stock_cap", "squad_size", "unlock_grown"]:
-		if int(battle.get(key, 0)) < 1:
-			return "battle " + key + " must be at least 1"
-	if float(battle.get("tick_seconds", 0)) <= 0.0 or float(battle.get("max_seconds", 0)) <= 0.0:
-		return "battle timing must be positive"
-	if float(battle.get("melee_range", 0)) <= 0.0 or float(battle.get("lane_length", 0)) <= float(battle.get("melee_range", 0)):
-		return "battle lane is shorter than melee range"
-	if float(battle.get("sprite_layout", 0)) < 64.0:
-		return "battle sprite layout is too small"
-	var rally = battle.get("rally", null)
-	if typeof(rally) != TYPE_DICTIONARY or float(rally.get("cooldown", 0)) <= 0.0 or float(rally.get("duration", 0)) <= 0.0 or float(rally.get("atk_mult", 0)) <= 0.0 or str(rally.get("name", "")) == "":
-		return "battle rally is incomplete"
-	var cheer = battle.get("cheer", null)
-	var heal := float(cheer.get("heal_fraction", -1)) if typeof(cheer) == TYPE_DICTIONARY else -1.0
-	if typeof(cheer) != TYPE_DICTIONARY or float(cheer.get("cooldown", 0)) <= 0.0 or heal < 0.0 or heal > 1.0 or str(cheer.get("name", "")) == "":
-		return "battle cheer is incomplete"
-	var speeds = battle.get("speeds", [])
-	if typeof(speeds) != TYPE_ARRAY or speeds.is_empty():
-		return "battle speeds are empty"
-	for speed in speeds:
-		if float(speed) <= 0.0:
-			return "battle speed must be positive"
-	var combat_ids := {}
-	for row in cat.zombie_types:
-		if typeof(row) != TYPE_DICTIONARY:
-			return "zombie type is not an object"
-		var id := str(row.get("id", ""))
-		var combat = row.get("combat", null)
-		if typeof(combat) != TYPE_DICTIONARY:
-			return "zombie " + id + " has no combat"
-		for stat in ["hp", "atk", "interval"]:
-			if float(combat.get(stat, 0)) <= 0.0:
-				return "zombie " + id + " has a bad " + stat
-		if float(combat.get("speed", -1)) < 0.0:
-			return "zombie " + id + " has a bad speed"
-		combat_ids[id] = true
-	var seen := {}
-	for town in cat.towns:
-		if typeof(town) != TYPE_DICTIONARY:
-			return "town is not an object"
-		var id := str(town.get("id", ""))
-		if id == "" or seen.has(id):
-			return "town id is missing or duplicated"
-		seen[id] = true
-		if str(town.get("name", "")) == "" or str(town.get("blurb", "")) == "":
-			return "town " + id + " needs a name and a blurb"
-		if float(town.get("cooldown_seconds", -1)) < 0.0:
-			return "town " + id + " has a bad cooldown"
-		for purse_name in ["rewards", "consolation"]:
-			var purse = town.get(purse_name, null)
-			if typeof(purse) != TYPE_DICTIONARY or float(purse.get("brains", -1)) < 0.0 or float(purse.get("coins", -1)) < 0.0:
-				return "town " + id + " has a bad " + purse_name
-		var requires := str(town.get("requires", ""))
-		if requires != "" and not seen.has(requires):
-			return "town " + id + " requires a later or unknown town"
-		var defenders = town.get("defenders", [])
-		if typeof(defenders) != TYPE_ARRAY or defenders.is_empty():
-			return "town " + id + " has no defenders"
-		for defender in defenders:
-			if typeof(defender) != TYPE_DICTIONARY:
-				return "town " + id + " defender is not an object"
-			var type_id := str(defender.get("type", ""))
-			if int(defender.get("count", 0)) < 1 or not combat_ids.has(type_id):
-				return "town " + id + " defender is unknown"
 	return ""
 
 

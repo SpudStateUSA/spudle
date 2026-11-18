@@ -3,7 +3,6 @@ extends SceneTree
 const EconomyTests = preload("res://scripts/tests/suites/economy_tests.gd")
 const SettingsTests = preload("res://scripts/tests/suites/settings_tests.gd")
 const AnimationTests = preload("res://scripts/tests/suites/animation_tests.gd")
-const CombatTests = preload("res://scripts/tests/suites/combat_tests.gd")
 const MetaTests = preload("res://scripts/tests/suites/meta_tests.gd")
 const RoleTests = preload("res://scripts/tests/suites/role_tests.gd")
 const UserDataTests = preload("res://scripts/tests/suites/user_data_tests.gd")
@@ -11,12 +10,11 @@ const SaveGameTests = preload("res://scripts/tests/suites/save_game_tests.gd")
 const PlaythroughFixesTests = preload("res://scripts/tests/suites/playthrough_fixes_tests.gd")
 const TitleArtTests = preload("res://scripts/tests/suites/title_art_tests.gd")
 const TooltipWrap = preload("res://scripts/ui/tooltip_wrap.gd")
-const WalkHomeTooltipPanel = preload("res://scripts/ui/walk_home_tooltip_panel.gd")
 const CaptureUtil = preload("res://scripts/tools/capture_util.gd")
 const CrewInfo = preload("res://scripts/ui/crew_info.gd")
 const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 
-const MIN_TOTAL_PASSED := 5583
+const MIN_TOTAL_PASSED := 5681
 
 const SUITE_SCRIPT_PATHS := [
 	"res://scripts/tests/suites/economy_tests.gd",
@@ -24,7 +22,6 @@ const SUITE_SCRIPT_PATHS := [
 	"res://scripts/tests/suites/save_game_tests.gd",
 	"res://scripts/tests/suites/settings_tests.gd",
 	"res://scripts/tests/suites/animation_tests.gd",
-	"res://scripts/tests/suites/combat_tests.gd",
 	"res://scripts/tests/suites/meta_tests.gd",
 	"res://scripts/tests/suites/playthrough_fixes_tests.gd",
 	"res://scripts/tests/suites/title_art_tests.gd",
@@ -43,7 +40,6 @@ var _pending_shop: FarmView = null
 var _pending_crew: CrewCard = null
 var _pending_collection: Array = []
 var _pending_lab: LabCard = null
-var _pending_battle: BattleView = null
 var _pending_rebirth: RebirthCard = null
 var _pending_plot: PlotView = null
 var _settings_queue: Array = []
@@ -107,9 +103,9 @@ func _process(delta: float) -> bool:
 			_ptfix_main_state.plots[0].elapsed = grow
 			_ptfix_main_badge.call("_on_collect", 0)
 			var st: FarmState = _ptfix_main_badge.get("state")
-			expect(st != null and Raid.army_total(st) == 1, "main harvest stocks the pile")
-			var badge := _ptfix_main_badge.find_child("RaidPileBadge", true, false) as Label
-			expect(badge != null and badge.visible and badge.text == "1", "main scene shows raid pile badge after harvest")
+			expect(st != null and st.grown >= 1 and st.army.is_empty(), "main harvest counts grown and leaves the pile empty")
+			expect(_ptfix_main_badge.find_child("RaidButton", true, false) == null, "main scene has no raid nav")
+			expect(_ptfix_main_badge.find_child("RaidPileBadge", true, false) == null, "main scene has no raid pile badge")
 		_ptfix_main_badge.queue_free()
 		_ptfix_main_badge = null
 		_ptfix_main_state = null
@@ -196,8 +192,6 @@ func _process(delta: float) -> bool:
 			lab.open(_chrome.get("catalog"), _chrome.get("state"), _chrome.get("settings"))
 		if _chrome.has_method("open_settings_tab"):
 			_chrome.open_settings_tab("controls")
-		if _pending_battle != null:
-			_pending_battle.show_results({"outcome": "win", "brains": 4.0, "coins": 2.0, "survivors": {}, "fallen": {}, "town_id": "grubhollow"})
 		return false
 	if _chrome_frames < 6:
 		return false
@@ -222,11 +216,9 @@ func _process(delta: float) -> bool:
 	_assert_pt8_hover_seams()
 	_assert_pt8_farm_cover()
 	_assert_tutorial_scrim_seam()
-	_assert_raid_walk_home_nav()
+	_assert_idle_nav()
 	_assert_idle_nav_keeps_stylebox()
-	_assert_raid_walk_home_reload()
-	_assert_raid_walk_home_tutorial_raid_step()
-	_assert_raid_walk_home_results_ready()
+	_assert_no_player_raid()
 	if _pending_shop != null:
 		_assert_shop_layout_viewport(_pending_shop)
 		_pending_shop.queue_free()
@@ -243,9 +235,6 @@ func _process(delta: float) -> bool:
 		MetaTests._assert_pt10_lab_frames(self, _pending_lab)
 		_pending_lab.queue_free()
 		_pending_lab = null
-	if _pending_battle != null:
-		_pending_battle.queue_free()
-		_pending_battle = null
 	if _pending_rebirth != null:
 		_pending_rebirth.queue_free()
 		_pending_rebirth = null
@@ -374,8 +363,7 @@ func _setup_esc_regression(main: Node) -> void:
 	if menu.visible:
 		menu.visible = false
 	expect(not menu.visible, "settings starts closed on farm for esc regression")
-	# Entering farm replays pending raid/offline; clear so Esc regression toggles settings, not overlays.
-	_esc_shell.set("_pending_raid", {})
+	# Entering farm may show the offline popup; clear it so Esc toggles settings.
 	_esc_shell.set("_pending_away", {})
 	main.call_deferred("_enter_farm")
 	call_deferred("_clear_battle_results_for_test")
@@ -389,11 +377,7 @@ func _clear_battle_results_for_test() -> void:
 	var away := _esc_shell.get("away") as CanvasItem
 	if away != null:
 		away.visible = false
-	var b := _esc_shell.find_child("BattleView", true, false) as BattleView
-	if b != null:
-		b.dismiss_results_overlay()
-		b.visible = false
-	for prop in ["picker", "crew_card", "lab_card", "rebirth_card"]:
+	for prop in ["crew_card", "lab_card", "rebirth_card"]:
 		var c: Variant = _esc_shell.get(prop)
 		if c is CanvasItem:
 			(c as CanvasItem).visible = false
@@ -498,7 +482,6 @@ func _run() -> void:
 	_run_suite(SaveGameTests, "SaveGameTests", 8)
 	_run_suite(SettingsTests, "SettingsTests", 40)
 	_run_suite(AnimationTests, "AnimationTests", 20)
-	_run_suite(CombatTests, "CombatTests", 100)
 	_run_suite(MetaTests, "MetaTests", 400)
 	_run_suite(PlaythroughFixesTests, "PlaythroughFixesTests", 25)
 	_run_suite(TitleArtTests, "TitleArtTests", 40)
@@ -632,6 +615,7 @@ func fixture() -> Catalog:
 		"starting_brains": 0.0,
 		"starting_coins": 0.0,
 		"plot_crop_pattern": ["spud_a"],
+		"crew_stock_cap": 24,
 	}
 	var crops: Array = [
 		{"id": "spud_a", "name": "A", "grow_seconds": 10.0, "brains": 2.0, "coins": 1.0},
@@ -645,7 +629,7 @@ func fixture() -> Catalog:
 		{"id": "gray", "name": "Gray", "description": "brains", "currency": "brains", "base_cost": 100.0, "cost_growth": 2.0, "max_level": 0, "effect": "brain_flat", "per_level": 1.0},
 		{"id": "lint", "name": "Lint", "description": "coins", "currency": "coins", "base_cost": 100.0, "cost_growth": 2.0, "max_level": 0, "effect": "coin_flat", "per_level": 2.0},
 	]
-	return Catalog.from_parts(rules, crops, upgrades, [], [], [], [], [])
+	return Catalog.from_parts(rules, crops, upgrades, [], [], [], [])
 
 
 func _tick_settings_layout() -> bool:
@@ -879,61 +863,6 @@ func _assert_shell_chrome(main: Node) -> void:
 			expect(crew_box != null and crew_box.texture != null and str(crew_box.texture.resource_path).ends_with("panel_frame.png"), "crew card uses the kit frame")
 
 
-func _battle_catalog(max_seconds: float) -> Catalog:
-	var rules := {
-		"starting_plots": 2,
-		"max_plots": 6,
-		"base_offline_seconds": 100.0,
-		"autosave_seconds": 15.0,
-		"starting_brains": 0.0,
-		"starting_coins": 0.0,
-		"plot_crop_pattern": ["spud_a"],
-		"battle": {
-			"stock_cap": 4,
-			"squad_size": 2,
-			"unlock_grown": 2,
-			"tick_seconds": 1.0,
-			"max_seconds": max_seconds,
-			"lane_length": 200.0,
-			"melee_range": 20.0,
-			"sprite_layout": 200.0,
-			"speeds": [1, 2, 4],
-			"rally": {"name": "Spud huddle", "cooldown": 5.0, "duration": 2.0, "atk_mult": 2.0},
-			"cheer": {"name": "Compost cheer", "cooldown": 4.0, "heal_fraction": 0.5},
-		},
-	}
-	var crops: Array = [
-		{"id": "spud_a", "name": "A", "grow_seconds": 10.0, "brains": 2.0, "coins": 1.0},
-		{"id": "spud_b", "name": "B", "grow_seconds": 5.0, "brains": 1.0, "coins": 4.0},
-	]
-	var upgrades: Array = [
-		{"id": "ok", "name": "Ok", "description": "", "currency": "coins", "base_cost": 10.0, "cost_growth": 2.0, "max_level": 0, "effect": "coin_flat", "per_level": 1.0},
-	]
-	var types: Array = [
-		{"id": "spud_a", "name": "A", "playable": true, "combat": {"hp": 10, "atk": 5, "interval": 2, "speed": 30}},
-		{"id": "spud_b", "name": "B", "playable": true, "combat": {"hp": 8, "atk": 4, "interval": 2, "speed": 30}},
-		{"id": "dummy", "name": "Dummy", "playable": false, "combat": {"hp": 10, "atk": 3, "interval": 2, "speed": 0}},
-	]
-	var towns: Array = [
-		{"id": "alpha", "name": "Alpha", "blurb": "A small town.", "requires": "", "cooldown_seconds": 10, "rewards": {"brains": 10, "coins": 7}, "consolation": {"brains": 1, "coins": 1}, "defenders": [{"type": "dummy", "count": 1}]},
-		{"id": "beta", "name": "Beta", "blurb": "The next town.", "requires": "alpha", "cooldown_seconds": 10, "rewards": {"brains": 20, "coins": 20}, "consolation": {"brains": 0, "coins": 0}, "defenders": [{"type": "dummy", "count": 1}]},
-	]
-	return Catalog.from_parts(rules, crops, upgrades, [], towns, types, [], [])
-
-
-func _farm_unit(sim: Dictionary) -> Dictionary:
-	for unit in sim.units:
-		if str(unit.side) == "farm":
-			return unit
-	return {}
-
-
-func _town_hp(sim: Dictionary) -> float:
-	for unit in sim.units:
-		if str(unit.side) == "town":
-			return float(unit.max_hp)
-	return 0.0
-
 
 func _expect_starters(state: FarmState) -> void:
 	expect(bool(state.unlocked.get("plain_potato", false)), "plain potato stays unlocked")
@@ -957,29 +886,6 @@ func _capped_offline_wallet(cat: Catalog, state: FarmState, seconds: float) -> D
 		coins += float(pay.coins) * float(gained)
 	return {"brains": brains, "coins": coins}
 
-
-func _town_row(cat: Catalog, id: String) -> Dictionary:
-	for town in cat.towns:
-		if str(town.get("id", "")) == id:
-			return town
-	return {}
-
-
-func _combat_of(cat: Catalog, id: String) -> Dictionary:
-	for row in cat.zombie_types:
-		if str(row.get("id", "")) != id:
-			continue
-		var combat = row.get("combat", {})
-		if typeof(combat) == TYPE_DICTIONARY:
-			return combat
-	return {}
-
-
-func _battle_text_clears_lip(box: StyleBox, _pressed: bool = false) -> bool:
-	var tex := box as StyleBoxTexture
-	if tex == null:
-		return false
-	return tex.texture_margin_top + tex.texture_margin_bottom < float(ShellTheme.KIT_HEIGHT)
 
 
 func _theme_font_path(font: Font) -> String:
@@ -1168,20 +1074,6 @@ func _assert_kit_buttons() -> void:
 		expect(_theme_font_path(line_font).ends_with("Nunito-Variable.ttf"), label.name + " theme font is Nunito")
 		expect(_nunito_weight(line_font) == 400, label.name + " is Nunito regular")
 		expect(_weight_changes_width(line_font, "The soil kept"), label.name + " weight changes the drawn width")
-	if _pending_battle != null:
-		var battle_bg := _pending_battle.find_child("BattleBackground", true, false) as ColorRect
-		var lane := _pending_battle.find_child("BattleLane", true, false) as ColorRect
-		expect(battle_bg != null and battle_bg.color.is_equal_approx(ShellTheme.SCENE_BG), "battle uses the shared background")
-		expect(lane != null and _contrast(lane.color, ShellTheme.SCENE_BG) >= 3.0, "battle lane contrast is at least 3 to 1")
-		var results_dim := _pending_battle.get("_results_dim") as ColorRect
-		expect(results_dim != null and results_dim.color.is_equal_approx(ShellTheme.SCRIM), "results scrim is 60 percent #0d0805")
-		for node_name in ["RallyButton", "CheerButton", "SpeedButton", "SkipButton", "ResultsDismiss"]:
-			var button := _pending_battle.find_child(node_name, true, false) as Button
-			expect(button != null and button.custom_minimum_size.y <= 48.5, node_name + " is compact got " + str(button.custom_minimum_size if button != null else Vector2.ZERO))
-		var results_title := _pending_battle.find_child("ResultsTitle", true, false) as Label
-		expect(results_title != null and results_title.get_theme_font_size("font_size") == 28, "results title is Lilita 28")
-		var grid := _pending_battle.find_child("ResultsGrid", true, false) as GridContainer
-		expect(grid != null and grid.columns == 2, "results body is a two-column grid")
 	if _pending_rebirth != null:
 		var again := _pending_rebirth.find_child("DoRebirth", true, false) as Button
 		var later := _pending_rebirth.find_child("RebirthClose", true, false) as Button
@@ -1537,7 +1429,7 @@ func _assert_idle_nav_keeps_stylebox() -> void:
 	view.queue_free()
 
 
-func _assert_raid_walk_home_nav() -> void:
+func _assert_idle_nav() -> void:
 	var shipped := Catalog.load_dir("res://data")
 	expect(shipped.error == "", "collection nav catalog loads")
 	if shipped.error != "":
@@ -1549,53 +1441,66 @@ func _assert_raid_walk_home_nav() -> void:
 	view.theme = ShellTheme.build(28)
 	view.size = Vector2(1920, 1080)
 	view.setup(shipped, farm, GameSettings.defaults())
-	var raid := view.find_child("RaidButton", true, false)
-	expect(raid != null, "playthrough restores raid nav button")
-	expect(view.find_child("ScoopButton", true, false) == null, "milestone B removes scoop nav")
-	var collection := view.find_child("CollectionButton", true, false) as Button
-	expect(collection != null, "CollectionButton exists on farm nav")
+	expect(view.find_child("RaidButton", true, false) == null, "farm nav has no raid button")
+	expect(view.find_child("ScoopButton", true, false) == null, "farm nav has no scoop button")
+	var names := ["CollectionButton", "LabButton", "RebirthButton"]
+	var bar := view.find_child("BottomBar", true, false) as HBoxContainer
+	expect(bar != null and bar.get_child_count() == names.size(), "farm nav is collection, lab, and rebirth")
+	for node_name in names:
+		var button := view.find_child(node_name, true, false) as Button
+		expect(button != null and button.custom_minimum_size.x >= 120.0, node_name + " is a nav tab")
 	view.queue_free()
 
 
-func _assert_raid_walk_home_reload() -> void:
-	expect(true, "milestone B clears walk-home raid nav")
+func _assert_no_player_raid() -> void:
+	var roots := [
+		"res://scripts/ui",
+		"res://scripts/tutorial",
+		"res://scenes",
+		"res://data",
+	]
+	var tokens := ["RaidNavButton", "RaidButton", "RaidPicker", "BattleView", "RaidPileBadge", "WalkHomeTooltip"]
+	var data_copy_re := RegEx.new()
+	data_copy_re.compile("(?i)\"[^\"\\n]*(raid|raider|march|squad|battle|town|army|walk home|deployed)[^\"\\n]*\"")
+	var script_copy_re := RegEx.new()
+	script_copy_re.compile("(?i)\"[^\"\\n]* (?:[^\"\\n]*(raid|raider|march|squad|battle|town|army|walk home|deployed)[^\"\\n]*|[^\"\\n]*(raid|raider|march)[^\"\\n]*)\"")
+	for root_path in roots:
+		var dir := DirAccess.open(root_path)
+		if dir == null:
+			expect(false, "player raid lint can open " + root_path)
+			continue
+		_lint_player_raid_dir(dir, root_path, tokens, data_copy_re, script_copy_re)
 
 
-func _assert_raid_walk_home_results_ready() -> void:
-	var shipped := Catalog.load_dir("res://data")
-	if shipped.error != "":
-		return
-	var farm := Farm.new_game(shipped)
-	Tutorial.finish(farm)
-	farm.raid_wait = 12.0
-	var shell: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	root.add_child(shell)
-	if shell.has_method("apply_window_size"):
-		shell.call("apply_window_size", Vector2i(1920, 1080))
-	shell.call("_enter_farm")
-	var battle: BattleView = shell.find_child("BattleView", true, false) as BattleView
-	var state: FarmState = shell.get("state") as FarmState
-	var catalog: Catalog = shell.get("catalog") as Catalog
-	var settings: GameSettings = shell.get("settings") as GameSettings
-	if state == null or battle == null or catalog == null:
-		shell.queue_free()
-		return
-	battle.catalog = catalog
-	if settings != null:
-		battle.settings = settings
-	state.raid_wait = 12.0
-	expect(state.raid_wait > 0.0, "walk home still active before results")
-	var receipt := {"outcome": "win", "brains": 4.0, "coins": 2.0, "survivors": {}, "fallen": {}, "town_id": "grubhollow"}
-	battle.show_results(receipt)
-	expect(battle.showing_results(), "results overlay can open while squad is walking home")
-	expect(state.raid_wait > 0.0, "walk home timer not cleared by results overlay")
-	battle.dismiss_results_overlay()
-	expect(not battle.showing_results(), "results dismiss returns to farm walk-home state")
-	shell.queue_free()
+func _player_raid_copy_allowed(path: String) -> bool:
+	for part in path.replace("\\", "/").split("/"):
+		if part == "fixtures" or part == "tests" or part == "migration":
+			return true
+	return false
 
 
-func _assert_raid_walk_home_tutorial_raid_step() -> void:
-	expect(true, "milestone B removes the raid tutorial step")
+func _lint_player_raid_dir(dir: DirAccess, root_path: String, tokens: Array, data_copy_re: RegEx, script_copy_re: RegEx) -> void:
+	dir.list_dir_begin()
+	var name := dir.get_next()
+	while name != "":
+		if name != "." and name != "..":
+			var path := root_path.path_join(name)
+			if _player_raid_copy_allowed(path):
+				name = dir.get_next()
+				continue
+			if dir.current_is_dir():
+				var nested := DirAccess.open(path)
+				if nested != null:
+					_lint_player_raid_dir(nested, path, tokens, data_copy_re, script_copy_re)
+			elif name.ends_with(".gd") or name.ends_with(".tscn") or name.ends_with(".json"):
+				var text := FileAccess.get_file_as_string(path)
+				for token in tokens:
+					expect(not text.contains(str(token)), path + " has no " + str(token))
+				var copy_re := script_copy_re if name.ends_with(".gd") or name.ends_with(".tscn") else data_copy_re
+				var hit := copy_re.search(text)
+				expect(hit == null, path + " has no player-facing raid copy")
+		name = dir.get_next()
+	dir.list_dir_end()
 
 
 func _assert_harvest_popup() -> void:
@@ -2090,59 +1995,6 @@ func _assert_round5(host: Node) -> void:
 	expect(muted != null and muted.bg_color.is_equal_approx(ShellTheme.NAV_LOCKED), "muted nav fill clears the plate")
 	expect(not muted.bg_color.is_equal_approx(nav_fill), "muted nav is quieter than the enabled fill")
 	expect(rebirth.tooltip_text.contains("brains"), "the muted rebirth tooltip is the lock reason")
-	var picker := RaidPicker.new()
-	root.add_child(picker)
-	picker.theme = ShellTheme.build(28)
-	picker.size = Vector2(1920, 1080)
-	var raid_state := Farm.new_game(cat)
-	raid_state.grown = 99
-	raid_state.army["shambler_russet"] = 4
-	picker.open(cat, raid_state, GameSettings.defaults())
-	var march := picker.find_child("MarchButton", true, false) as Button
-	var stay := picker.find_child("RaidClose", true, false) as Button
-	var card := picker.find_child("RaidCard", true, false) as Control
-	expect(card != null and march != null and stay != null, "raid card has march and stay home")
-	if march != null and stay != null:
-		var march_rect := march.get_global_rect()
-		var stay_rect := stay.get_global_rect()
-		expect(march_rect.end.x <= 1528.5 and march_rect.end.y <= 908.5, "march stays inside the raid card got " + str(march_rect))
-		expect(stay_rect.end.x <= 1528.5 and stay_rect.end.y <= 908.5, "stay home stays inside the raid card got " + str(stay_rect))
-		expect(march.custom_minimum_size.y <= 48.5 and stay.custom_minimum_size.y <= 48.5, "raid footer buttons are compact")
-		expect(stay.text == "Stay home", "stay home label stays")
-		expect(march.disabled, "an empty squad cannot march")
-	var hint := picker.find_child("SquadHint", true, false) as Label
-	expect(hint != null and hint.visible and hint.text == "Add a crew member to march.", "empty squad hint is shown")
-	var grub := picker.find_child("Town_grubhollow", true, false) as Button
-	expect(grub != null and not grub.disabled, "grubhollow is a selectable town")
-	var locked := picker.find_child("Town_kiln_row", true, false) as Button
-	var lock_line := picker.find_child("Lock_kiln_row", true, false) as Label
-	expect(locked != null and locked.disabled, "a locked town is not a yellow pill")
-	if locked != null:
-		var locked_box := locked.get_theme_stylebox("disabled") as StyleBoxFlat
-		expect(locked_box != null and not locked_box.bg_color.is_equal_approx(Color("ffe14d")), "locked town fill is not yellow")
-	expect(lock_line != null and lock_line.get_theme_color("font_color").is_equal_approx(Color("b3a18c")), "lock line is soil not gold")
-	expect(grub.custom_minimum_size.y <= 44.5, "town rows are 44px")
-	var stepper := picker.find_child("SquadPlus_shambler_russet", true, false) as Button
-	expect(stepper != null and stepper.custom_minimum_size.y <= 36.5, "raid steppers are 36px")
-	_assert_flat_buttons(picker)
-	_assert_labels_fit(picker)
-	for window in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]:
-		picker.size = window
-		picker.notification(Control.NOTIFICATION_RESIZED)
-		var modal := picker.find_child("RaidCard", true, false) as Control
-		expect(modal != null and modal.get_global_rect().end.x <= picker.get_global_rect().end.x + 1.0 and modal.get_global_rect().end.y <= picker.get_global_rect().end.y + 1.0, "raid card stays inside %s" % str(window))
-		if modal == null:
-			continue
-		for node in modal.find_children("*", "Control", true, false):
-			var control := node as Control
-			if not control.visible or _inside_scroll(control):
-				continue
-			var rect := control.get_global_rect()
-			if rect.size.x < 1.0 or rect.size.y < 1.0:
-				continue
-			var bounds := modal.get_global_rect().grow(2.0)
-			expect(bounds.encloses(rect), "%s stays inside the raid card at %s got %s" % [control.name, str(window), str(rect)])
-	picker.queue_free()
 	_assert_flat_buttons(host)
 	_assert_labels_fit(host)
 

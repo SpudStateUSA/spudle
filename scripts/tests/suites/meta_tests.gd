@@ -13,6 +13,12 @@ const _FACE_CROP_ICO_SHA256 := "4492ee1e9002bd60b6b7a88406fcd45c466bb5961a9ae669
 const _FACE_CROP_MASTER_SHA256 := "9e4aecc79dbcdf52abac2f3ac5c48e14f3ec6e6d3856aaf8e54bcafcbb4fe274"
 const _FACE_CROP_512_SHA256 := "7bf0070842c59628850a208c7dbea070ef86192cdb7cab7410dafb3ad3da537c"
 
+const _RETIRED_RAID_PLAYER_BLURBS := [
+	"Writes tickets for raiders.",
+	"Stitches gaps in the march.",
+	"Sets the raid metronome.",
+]
+
 static func _test_crew_and_lab(host) -> void:
 	var plain: Catalog = host.fixture()
 	host.expect(str(plain.crops["spud_a"].rarity) == "common", "omitted rarity defaults to common")
@@ -37,7 +43,6 @@ static func _test_crew_and_lab(host) -> void:
 				continue
 			found = true
 			host.expect(bool(row.get("playable", false)), id + " is playable")
-			host.expect(typeof(row.get("combat", null)) == TYPE_DICTIONARY, id + " has combat")
 			if not RoleRoster.is_role(id):
 				var parents: Array = recipe.parents
 				host.expect(row.get("parents", []) == parents, id + " parents match the recipe")
@@ -96,12 +101,15 @@ static func _test_crew_and_lab(host) -> void:
 	host.expect(bool(Workers.assign(cat, writer, "guard", "shambler_russet", 1).ok), "a guard can be assigned before saving")
 	var blob := Farm.to_dict(writer)
 	host.expect(int(blob.version) == Farm.SAVE_VERSION, "saves are written at the current save version")
+	host.expect((blob.get("army", {}) as Dictionary).is_empty(), "a current save writes an empty pile")
+	host.expect(blob.get("active_raid") == null, "a current save writes no active raid")
+	host.expect_near(float(blob.get("raid_wait", -1.0)), 0.0, "a current save writes no walk-home timer")
 	host.expect(old.eyes == 0 and old.rebirths == 0, "a version 1 save has no rebirth")
 	host.expect(mid.eyes == 0 and mid.rebirths == 0, "a version 2 save has no rebirth")
 	var round_trip := Farm.from_dict(cat, blob)
 	host.expect(int(round_trip.eyes) == 0, "a fresh save has no eyes")
-	host.expect(Workers.count(round_trip, "guard") == 1, "a version 10 save keeps crew assignments")
-	host.expect(int(round_trip.army.get("shambler_russet", 0)) == 2, "a version 10 save keeps the pile")
+	host.expect(Workers.count(round_trip, "guard") == 1, "a current save keeps crew assignments")
+	host.expect(round_trip.army.is_empty(), "a current save does not restore the pile")
 	var legacy_v9 := blob.duplicate(true)
 	legacy_v9["version"] = 9
 	var unlocks: Dictionary = legacy_v9.get("unlocked", {})
@@ -140,14 +148,6 @@ static func _test_crew_and_lab(host) -> void:
 	host.expect(not bool(denied.ok), "a locked parent blocks research")
 	host.expect_near(blocked.brains, 1000.0, "a blocked recipe does not spend")
 	host.expect(not bool(blocked.unlocked.get("anchor", false)), "a blocked recipe stays locked")
-
-	var march := Farm.new_game(cat)
-	march.grown = 4
-	march.army = {"anchor": 1}
-	var refused := Raid.begin_raid(cat, march, "grubhollow", {"anchor": 1})
-	host.expect(not bool(refused.ok), "a locked id is rejected by begin_raid")
-	host.expect(str(refused.reason) != "", "a locked id names a reason")
-	host.expect(int(march.army.get("anchor", 0)) == 1, "a rejected raid keeps the pile")
 
 	var crew := Farm.new_game(cat)
 	crew.army = {"shambler_russet": 5}
@@ -209,26 +209,6 @@ static func _test_crew_and_lab(host) -> void:
 	host.expect(bool(Workers.assign(cat, guards, "guard", "shambler_russet", 1).ok), "first guard")
 	host.expect(bool(Workers.assign(cat, guards, "guard", "shambler_russet", 1).ok), "second guard")
 	host.expect_near(Workers.guard_mult(guards), 1.16, "two guards multiply by 1.16")
-	var guarded := BattleSim.build(cat, {"shambler_russet": 1}, host._town_row(cat, "grubhollow"), Workers.guard_mult(guards))
-	var farm_atk := 0.0
-	var town_atk := 0.0
-	for unit in guarded.units:
-		if str(unit.side) == "farm":
-			farm_atk = float(unit.atk)
-		elif str(unit.side) == "town":
-			town_atk = float(unit.atk)
-	var shambler: Dictionary = host._combat_of(cat, "shambler_russet")
-	var scarecrow: Dictionary = host._combat_of(cat, "grub_scarecrow")
-	host.expect_near(farm_atk, float(shambler.atk) * 1.16, "a farm unit's attack takes the guard multiplier")
-	host.expect_near(town_atk, float(scarecrow.atk), "a town unit is not multiplied")
-
-	var squad := {"shambler_russet": 6}
-	var grub := BattleSim.build(cat, squad, host._town_row(cat, "grubhollow"))
-	BattleSim.resolve(grub)
-	host.expect(str(grub.outcome) == "win", "six shamblers beat Grubhollow")
-	var bilge := BattleSim.build(cat, squad, host._town_row(cat, "bilge_orchard"))
-	BattleSim.resolve(bilge)
-	host.expect(str(bilge.outcome) == "lose", "six shamblers lose to Bilge Orchard")
 
 
 static func _test_rebirth_and_regions(host) -> void:
@@ -236,7 +216,6 @@ static func _test_rebirth_and_regions(host) -> void:
 	host.expect(cat.error == "", "rebirth catalog loads " + cat.error)
 	if cat.error != "":
 		return
-	host.expect(cat.regions.size() == 3, "three regions are on the map")
 	var v3 := {
 		"version": 3,
 		"brains": 11.0,
@@ -287,32 +266,6 @@ static func _test_rebirth_and_regions(host) -> void:
 	host.expect_near(fresh.run_brains, 0.0, "a rebirth starts a new count")
 	host.expect(not Rebirth.perform(cat, fresh).ok, "a second rebirth with no count does nothing")
 	host.expect(fresh.rebirths == 1, "the refused rebirth does not add another life")
-	var grown := Farm.new_game(cat)
-	grown.grown = 30
-	host.expect(not Raid.town_unlocked(cat, grown, host._town_row(cat, "brine_dock")), "the salt fen stays shut before Bilge falls")
-	host.expect(not Raid.town_unlocked(cat, grown, host._town_row(cat, "kiln_row")), "cinder stays shut before a rebirth")
-	grown.battle_wins["bilge_orchard"] = 1
-	host.expect(Raid.town_unlocked(cat, grown, host._town_row(cat, "brine_dock")), "Bilge opens the salt fen")
-	host.expect(not Raid.town_unlocked(cat, grown, host._town_row(cat, "wick_post")), "Wick Post still waits on the dock")
-	host.expect(not Raid.town_unlocked(cat, grown, host._town_row(cat, "kiln_row")), "a heartland win does not open cinder")
-	grown.rebirths = 1
-	host.expect(Raid.town_unlocked(cat, grown, host._town_row(cat, "kiln_row")), "a rebirth opens Kiln Row")
-	host.expect(not Raid.town_unlocked(cat, grown, host._town_row(cat, "ash_gate")), "Ash Gate waits on Kiln Row")
-	var town: Dictionary = host._town_row(cat, "brine_dock")
-	grown.brains = 0.0
-	grown.run_brains = 0.0
-	grown.active_raid = {"town_id": "brine_dock", "squad": {}}
-	var paid := Raid.settle_raid(cat, grown, {"outcome": "win", "units": []})
-	host.expect_near(float(paid.brains), float(town.rewards.brains) * 1.5, "the salt fen pays time and a half")
-	host.expect_near(grown.run_brains, float(paid.brains), "fen brains count toward the next eye")
-	var kiln: Dictionary = host._town_row(cat, "kiln_row")
-	var squad := {"shambler_russet": 1}
-	var plain := BattleSim.build(cat, squad, kiln, 1.0, 1.0)
-	var hard := BattleSim.build(cat, squad, kiln, 1.0, Regions.modifier(cat, "kiln_row", "defender_hp"))
-	var plain_hp: float = host._town_hp(plain)
-	var hard_hp: float = host._town_hp(hard)
-	host.expect(plain_hp > 0.0, "kiln has defenders")
-	host.expect_near(hard_hp, plain_hp * 1.15, "cinder defenders are tougher")
 
 
 static func _test_juice(host) -> void:
@@ -392,8 +345,8 @@ static func _test_juice(host) -> void:
 	host.expect(rows.size() == 2, "two ripe plots return two plot entries")
 	var summed := float(rows[0].brains) + float(rows[1].brains)
 	host.expect_near(summed, float(scooped.brains), "plot entries sum to the collected brains")
-	host.expect(Farm.SAVE_VERSION == 10, "save version is 10")
-	for version in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]:
+	host.expect(Farm.SAVE_VERSION == 11, "save version is 11")
+	for version in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]:
 		var loaded := Farm.from_dict(plots_cat, {"version": version, "brains": 4, "coins": 1, "plots": []})
 		host.expect(loaded != null, "version %d fixture loads" % version)
 		host.expect_near(loaded.brains, 4.0, "version %d keeps brains" % version)
@@ -549,26 +502,15 @@ static func _test_critic_ui(host) -> void:
 		host.expect(host._theme_font_path(crew_title_label.get_theme_font("font")).ends_with("LilitaOne-Regular.ttf"), "collection header font is Lilita One")
 	crew.size = Vector2(1280, 720)
 	host._pending_crew = crew
-	var parked_settings := GameSettings.defaults()
-	parked_settings.reduced_flashing = true
 	var parked_catalog := Catalog.load_dir("res://data")
 	host.expect(parked_catalog.error == "", "parked critic catalog loads")
-	var battle := BattleView.new()
-	host.root.add_child(battle)
-	battle.theme = ShellTheme.build(28)
-	battle.size = Vector2(1920, 1080)
-	battle.begin(parked_catalog, parked_settings, {"outcome": "", "tick_seconds": 0.25, "rally_cd": 0.0, "cheer_cd": 0.0}, "Grubhollow")
-	var rally := battle.find_child("RallyButton", true, false) as Button
-	host.expect(rally != null and rally.custom_minimum_size.y <= 36.5, "battle top bar buttons are the small tier")
-	host.expect(rally != null and is_equal_approx(rally.get_theme_stylebox("normal").expand_margin_bottom, 0.0), "battle top bar face is not shrunk")
-	host._pending_battle = battle
 	var rebirth := RebirthCard.new()
 	host.root.add_child(rebirth)
 	rebirth.theme = ShellTheme.build(28)
 	rebirth.size = Vector2(1920, 1080)
 	var rebirth_state := Farm.new_game(parked_catalog)
 	rebirth_state.eyes = 1
-	rebirth.open(parked_catalog, rebirth_state, parked_settings)
+	rebirth.open(parked_catalog, rebirth_state, GameSettings.defaults())
 	host._pending_rebirth = rebirth
 
 
@@ -583,16 +525,6 @@ static func _test_playtest(host) -> void:
 			continue
 		var text := FileAccess.get_file_as_string("res://assets/ui/buttons/" + path)
 		host.expect(text.contains("mipmaps/generate=false"), path + " has mipmaps off")
-	var battle_image := Image.load_from_file(ProjectSettings.globalize_path("res://assets/ui/buttons/btn_battle_normal.png"))
-	host.expect(battle_image != null, "battle button image loads")
-	if battle_image != null:
-		var red := false
-		for y in range(100, mini(112, battle_image.get_height())):
-			for x in range(battle_image.get_width()):
-				var pixel := battle_image.get_pixel(x, y)
-				if pixel.r > 0.6 and pixel.g < 0.35 and pixel.b < 0.4 and pixel.a > 0.5:
-					red = true
-		host.expect(not red, "battle button has no red stripe")
 	var fresh := FarmState.new()
 	Tutorial.prepare_new(fresh)
 	host.expect(Tutorial.active(fresh), "a new game starts the guided tutorial")
@@ -682,13 +614,13 @@ static func _test_tutorial(host) -> void:
 	var before_brains := offline.brains
 	var report := Farm.apply_offline(cat, offline, 200.0)
 	host.expect(int(report.cycles) > 0, "offline time completes a cycle")
-	host.expect(Raid.army_total(offline) > 0, "offline harvest stocks the pile")
+	host.expect(offline.grown > 0 and offline.army.is_empty(), "offline harvest counts grown and leaves the pile empty")
 	host.expect(offline.brains > before_brains, "offline harvest still pays brains")
 	var full := Farm.new_game(cat)
 	Tutorial.finish(full)
 	var paid := full.brains
 	Farm.apply_offline(cat, full, 400.0)
-	host.expect(Raid.army_total(full) > 0, "offline progress stocks the pile")
+	host.expect(full.grown > 0 and full.army.is_empty(), "offline progress counts grown without a pile")
 	host.expect(full.brains > paid, "a full pile still pays brains and coins")
 	for id in cat.upgrade_order:
 		var upgrade: Dictionary = cat.upgrades[id]
@@ -888,7 +820,7 @@ static func _test_auto_harvest_milestone_b(host) -> void:
 	var brains := state.brains
 	Farm.advance(cat, state, 0.05)
 	host.expect(state.brains > brains, "auto harvest pays the wallet")
-	host.expect(int(state.army.get("plain_potato", 0)) == 1, "auto harvest stocks the pile")
+	host.expect(state.grown >= 1 and state.army.is_empty(), "auto harvest counts grown and leaves the pile empty")
 	host.expect(str(state.plots[0].crop_id) == "plain_potato", "auto replant keeps the best crop")
 
 
@@ -931,7 +863,6 @@ static func _test_tutorial_sim_hold(host) -> void:
 const _EXPORT_SHIPPED_ROOTS: PackedStringArray = [
 	"res://scripts/ui/",
 	"res://scripts/tutorial/",
-	"res://scripts/battle/",
 	"res://scripts/economy/",
 	"res://scripts/settings/",
 	"res://scripts/audio/",
@@ -1500,47 +1431,6 @@ static func _test_critic_visual_r1(host) -> void:
 			var wizzle_font := wizzle.get_theme_font("font")
 			host.expect(_body_face(wizzle_font), "J4 wizzle name uses the body face")
 		lab.queue_free()
-		var picker := RaidPicker.new()
-		host.root.add_child(picker)
-		picker.theme = ShellTheme.build(28)
-		picker.size = window
-		var raid_state := Farm.new_game(cat)
-		raid_state.tutorial_done = true
-		raid_state.grown = 99
-		raid_state.unlocked["anchor"] = true
-		raid_state.army["anchor"] = 2
-		picker.open(cat, raid_state, GameSettings.defaults())
-		picker.layout_lists()
-		var columns := picker.find_child("RaidColumns", true, false) as Control
-		host.expect(columns != null and not columns.clip_contents, "J2 raid columns do not clip at %s" % str(window))
-		var town_scroll := picker.find_child("TownScroll", true, false) as ScrollContainer
-		var town_list := picker.find_child("TownList", true, false) as Container
-		host.expect(town_scroll != null and town_scroll.custom_minimum_size.y >= 48.0, "J2 town scroll snaps to a real row at %s" % str(window))
-		if town_scroll != null and town_list != null:
-			var town_top := 0.0
-			var town_n := 0
-			for child in town_list.get_children():
-				var town_row := child as Control
-				if town_row == null:
-					continue
-				var town_h := maxf(town_row.custom_minimum_size.y, town_row.get_combined_minimum_size().y)
-				if town_h < 1.0:
-					continue
-				if town_n > 0:
-					town_top += 8.0
-				host.expect(ShellLayout.row_is_whole(town_top, town_h, town_scroll.custom_minimum_size.y), "J2 town row stays whole at %s" % str(window))
-				town_top += town_h
-				town_n += 1
-		var minus := picker.find_child("SquadMinus_anchor", true, false) as Control
-		var plus := picker.find_child("SquadPlus_anchor", true, false) as Control
-		var unit_scroll := picker.find_child("UnitScroll", true, false) as ScrollContainer
-		host.expect(minus != null and plus != null and unit_scroll != null, "J2 anchor steppers exist at %s" % str(window))
-		if minus != null and unit_scroll != null:
-			var unit_row := minus.get_parent() as Control
-			var unit_h := maxf(unit_row.custom_minimum_size.y, unit_row.get_combined_minimum_size().y)
-			host.expect(ShellLayout.row_is_whole(unit_row.position.y, unit_h, unit_scroll.custom_minimum_size.y), "J2 anchor steppers stay whole at %s" % str(window))
-			host.expect(not unit_row.clip_contents and minus.custom_minimum_size.y >= 36.0 and plus.custom_minimum_size.y >= 36.0, "J2 anchor steppers keep their hit size at %s" % str(window))
-		picker.queue_free()
 	host.expect(ShellScript.away_time_label(45.0) == "Counted under 1 min.", "J8 a short away does not say 0 min")
 	host.expect(ShellScript.away_time_label(480.0) == "Counted 8 min.", "J8 eight minutes stay eight minutes")
 	var away_text: String = ShellScript.away_body_text({"applied_seconds": 45.0, "capped": false, "brains": 8.0, "coins": 4.0, "cycles": 4}, "short")
@@ -1936,6 +1826,16 @@ static func _test_retired_player_lint(host) -> void:
 			host.expect(not text.contains(banned), "player-facing file omits plot-era name %s in %s" % [banned, path])
 
 
+static func _test_raid_copy_lint_fail_then_pass(host) -> void:
+	var data_re := RegEx.new()
+	data_re.compile("(?i)\"[^\"\\n]*(raid|raider|march|squad|battle|town|army|walk home|deployed)[^\"\\n]*\"")
+	for blurb in _RETIRED_RAID_PLAYER_BLURBS:
+		host.expect(data_re.search("\"" + blurb + "\"") != null, "lint guard would fail retired blurb: " + blurb)
+	var mutations := FileAccess.get_file_as_string("res://data/mutations.json")
+	for blurb in _RETIRED_RAID_PLAYER_BLURBS:
+		host.expect(not mutations.contains(blurb), "mutations replaced retired blurb")
+
+
 static func _migration_unit_total(state: FarmState) -> int:
 	if state == null:
 		return 0
@@ -2001,28 +1901,6 @@ static func _test_collection_rarity_gap(host) -> void:
 	crew.queue_free()
 
 
-static func _test_raid_picker_available_label(host) -> void:
-	var cat := Catalog.load_dir("res://data")
-	if cat.error != "":
-		return
-	var state := Farm.new_game(cat)
-	Tutorial.finish(state)
-	state.tutorial_done = true
-	state.grown = maxi(state.grown, int(cat.rules.battle.unlock_grown))
-	state.army = {"plain_potato": 2}
-	var picker := RaidPicker.new()
-	host.root.add_child(picker)
-	picker.theme = ShellTheme.build(28)
-	picker.size = Vector2(1920, 1080)
-	picker.open(cat, state, GameSettings.defaults())
-	picker.fill_for_pose()
-	var pile := picker.find_child("PileChip", true, false) as Label
-	host.expect(pile != null and pile.text == "Available 2", "raid picker labels the pile Available")
-	var bust := picker.find_child("PortraitFrame_plain_potato", true, false) as Panel
-	host.expect(bust != null and bust.custom_minimum_size.x <= 32.5, "raid squad row mounts a 32px bust")
-	picker.queue_free()
-
-
 static func _test_v10_migration_folds_retired_crew(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "":
@@ -2045,7 +1923,51 @@ static func _test_v10_migration_folds_retired_crew(host) -> void:
 		host.expect(not harvest.has("grave_crumble"), "grave crumble leaves the crew map")
 
 
-static func _test_v10_migration_keeps_raid_squad_units(host) -> void:
+static func _refund_for(cat: Catalog, crop_id: String, count: int) -> Vector2:
+	var id := crop_id if cat.crops.has(crop_id) else "plain_potato"
+	var crop: Dictionary = cat.crops[id]
+	return Vector2(float(crop.get("brains", 0.0)) * float(count), float(crop.get("coins", 0.0)) * float(count))
+
+
+static func _test_v11_migration_refunds_raid_stock(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var payload := {
+		"version": 10,
+		"brains": 20.0,
+		"coins": 8.0,
+		"grown": 0,
+		"unlocked": {"plain_potato": true},
+		"army": {"shambler_russet": 2, "not_a_crop": 1},
+		"active_raid": {"town_id": "grubhollow", "squad": {"plain_potato": 3, "anchor": 1}},
+		"raid_wait": 40.0,
+		"crew": {"harvest": {"shambler_russet": 1}},
+	}
+	var loaded := Farm.from_dict(cat, payload)
+	host.expect(loaded != null, "a version 10 save with a pile and a march loads")
+	if loaded == null:
+		return
+	var brains := 20.0
+	var coins := 8.0
+	for row in [["shambler_russet", 2], ["not_a_crop", 1], ["plain_potato", 3], ["anchor", 1]]:
+		var pay := _refund_for(cat, str(row[0]), int(row[1]))
+		brains += pay.x
+		coins += pay.y
+	host.expect_near(loaded.brains, brains, "v11 refunds pile and squad brains")
+	host.expect_near(loaded.coins, coins, "v11 refunds pile and squad coins")
+	host.expect(loaded.army.is_empty() and loaded.active_raid == null, "v11 clears the pile and the march")
+	host.expect_near(loaded.raid_wait, 0.0, "v11 clears walk home")
+	host.expect(Workers.count(loaded, "harvest") == 1, "v11 leaves hired crew on the roster")
+	host.expect(bool(loaded.unlocked.get("shambler_russet", false)), "v11 unlocks a refunded crop")
+	host.expect(bool(loaded.unlocked.get("plain_potato", false)), "v11 unlocks plain potato from an unknown pile id")
+	host.expect(bool(loaded.unlocked.get("anchor", false)), "v11 unlocks a refunded role")
+	var saved := Farm.to_dict(loaded)
+	var again := Farm.from_dict(cat, saved)
+	host.expect(again != null and is_equal_approx(again.brains, loaded.brains) and is_equal_approx(again.coins, loaded.coins), "saving after migration does not pay the pile twice")
+
+
+static func _test_v9_migration_refunds_folded_raid_stock(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "":
 		return
@@ -2053,24 +1975,20 @@ static func _test_v10_migration_keeps_raid_squad_units(host) -> void:
 		"version": 9,
 		"brains": 5.0,
 		"coins": 3.0,
+		"grown": 0,
 		"unlocked": {"plain_potato": true, "tart_rot": true},
 		"army": {"red_rot": 2},
 		"active_raid": {"town_id": "grubhollow", "squad": {"tart_rot": 3}},
 	}
-	var before := 2 + 3
 	var loaded := Farm.from_dict(cat, payload)
 	host.expect(loaded != null, "v9 raid migration loads")
 	if loaded == null:
 		return
-	host.expect(loaded.active_raid != null, "v9 to v10 keeps an active raid")
-	host.expect(str(loaded.active_raid.town_id) == "grubhollow", "raid keeps its town")
-	var squad = loaded.active_raid.get("squad", {})
-	host.expect(typeof(squad) == TYPE_DICTIONARY, "raid keeps a squad map")
-	if typeof(squad) == TYPE_DICTIONARY:
-		host.expect(int(squad.get("plain_potato", 0)) == 3, "marched retired spuds become plain_potato in the squad")
-		host.expect(not squad.has("tart_rot"), "tart rot leaves the squad map")
-	host.expect(int(loaded.army.get("plain_potato", 0)) == 2, "pile folds separately from the march")
-	host.expect(_migration_unit_total(loaded) == before, "migration conserves unit totals across pile raid and crew")
+	var pay := _refund_for(cat, "plain_potato", 5)
+	host.expect_near(loaded.brains, 5.0 + pay.x, "folded raid stock refunds as plain potato brains")
+	host.expect_near(loaded.coins, 3.0 + pay.y, "folded raid stock refunds as plain potato coins")
+	host.expect(loaded.army.is_empty() and loaded.active_raid == null, "v9 raid stock is cleared after the refund")
+	host.expect(_migration_unit_total(loaded) == 0, "refunded raid units leave the roster maps")
 
 
 static func _test_save_v9_retired_migration(host) -> void:
@@ -2094,7 +2012,6 @@ static func _test_save_v9_retired_migration(host) -> void:
 		],
 		"active_raid": {"town_id": "grubhollow", "squad": {"tart_rot": 3}},
 	}
-	var before := 3 + 2 + 3
 	var loaded := Farm.from_dict(cat, payload)
 	host.expect(loaded != null, "version 9 save with retired ids loads")
 	if loaded == null:
@@ -2103,11 +2020,14 @@ static func _test_save_v9_retired_migration(host) -> void:
 		host.expect(not bool(loaded.unlocked.get(str(id), false)), "migration strips unlock " + str(id))
 	for plot in loaded.plots:
 		host.expect(str(plot.crop_id) == "plain_potato", "migration rewrites plots to plain_potato")
-	host.expect(int(loaded.army.get("plain_potato", 0)) >= 3, "migration folds the pile into plain_potato")
+	var pay := _refund_for(cat, "plain_potato", 6)
+	host.expect_near(loaded.brains, 5.0 + pay.x, "combined fixture refunds folded pile and squad")
+	host.expect_near(loaded.coins, 3.0 + pay.y, "combined fixture refunds folded pile and squad coins")
+	host.expect(loaded.army.is_empty() and loaded.active_raid == null, "combined fixture clears raid stock")
 	var harvest = loaded.crew.get("harvest", {})
 	if typeof(harvest) == TYPE_DICTIONARY:
 		host.expect(int(harvest.get("plain_potato", 0)) == 2, "combined fixture folds crew into plain_potato")
-	host.expect(_migration_unit_total(loaded) == before, "combined fixture conserves every spud count")
+	host.expect(_migration_unit_total(loaded) == 2, "combined fixture keeps hired crew and refunds the rest")
 
 
 static func run_all(host) -> void:
@@ -2135,9 +2055,10 @@ static func run_all(host) -> void:
 	_test_pt10_collection_grid(host)
 	_test_pt10_critic_r2(host)
 	_test_retired_player_lint(host)
+	_test_raid_copy_lint_fail_then_pass(host)
 	_test_lab_list_sort_and_found_tag(host)
 	_test_collection_rarity_gap(host)
-	_test_raid_picker_available_label(host)
 	_test_v10_migration_folds_retired_crew(host)
-	_test_v10_migration_keeps_raid_squad_units(host)
+	_test_v11_migration_refunds_raid_stock(host)
+	_test_v9_migration_refunds_folded_raid_stock(host)
 	_test_save_v9_retired_migration(host)

@@ -6,7 +6,7 @@ const TutorialSpotRing = preload("res://scripts/ui/tutorial_spot_ring.gd")
 
 
 static func run_all(host) -> void:
-	_test_harvest_fills_raid_pile(host)
+	_test_harvest_counts_grown(host)
 	_test_shambler_persists_rebirth(host)
 	_test_collection_sorts_newest_find_first(host)
 	_test_tutorial_starts_on_grow(host)
@@ -19,28 +19,27 @@ static func run_all(host) -> void:
 	_test_grow_spotlight_tracks_soil(host)
 	_test_rebirth_nav_soft_lock_no_new(host)
 	_test_latest_unlock_save_roundtrip(host)
-	_test_raid_pile_badge_after_harvest(host)
+	_test_harvest_does_not_stock_a_pile(host)
 	_test_proof_pngs_not_identical(host)
 	if host.has_method("queue_ptfix_main_raid_badge"):
 		host.call("queue_ptfix_main_raid_badge")
 	if host.has_method("begin_ptfix_live_tutorial"):
 		host.call("begin_ptfix_live_tutorial")
-	_test_raid_button_exists_when_ready(host)
-	_test_empty_pile_copy(host)
+	_test_nav_is_three_tabs(host)
 
 
-static func _test_harvest_fills_raid_pile(host) -> void:
+static func _test_harvest_counts_grown(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "":
 		return
 	Tutorial.finish(Farm.new_game(cat))
 	var state := Farm.new_game(cat)
 	Tutorial.finish(state)
-	host.expect(int(state.army.get("plain_potato", 0)) == 0, "pile starts empty")
+	host.expect(state.army.is_empty(), "pile starts empty")
 	var grow := Farm.grow_duration(cat, state, "plain_potato")
 	state.plots[0].elapsed = grow
 	host.expect(bool(Farm.collect_plot(cat, state, 0).ok), "harvest pays")
-	host.expect(int(state.army.get("plain_potato", 0)) == 1, "harvest stocks the raid pile")
+	host.expect(state.army.is_empty(), "harvest does not stock a pile")
 	host.expect(state.grown == 1, "harvest still counts toward unlock")
 
 
@@ -160,7 +159,7 @@ static func _test_tutorial_nav_all_locked_step1(host) -> void:
 	view.size = Vector2(1280, 720)
 	view.setup(cat, state, GameSettings.defaults())
 	view.refresh()
-	for pair in [["RaidButton", "raid"], ["CollectionButton", "collection"], ["LabButton", "lab"], ["RebirthButton", "rebirth"]]:
+	for pair in [["CollectionButton", "collection"], ["LabButton", "lab"], ["RebirthButton", "rebirth"]]:
 		var btn := view.find_child(str(pair[0]), true, false) as Button
 		var system := str(pair[1])
 		host.expect(btn != null and btn.disabled, "tutorial step 1 keeps %s disabled" % system)
@@ -223,7 +222,6 @@ static func _test_nav_lock_glyph_only_when_locked(host) -> void:
 	state.tutorial_step = 3
 	Tutorial.sync_sim_hold(state)
 	host.expect(Tutorial.nav_unlocked(state, "collection"), "collection nav unlocks on its beat")
-	host.expect(Tutorial.nav_unlocked(state, "raid"), "raid nav unlocks before collection")
 	host.expect(not Tutorial.nav_unlocked(state, "lab"), "lab stays locked before rebirth")
 	var view := FarmView.new()
 	host.root.add_child(view)
@@ -257,7 +255,7 @@ static func _test_latest_unlock_save_roundtrip(host) -> void:
 	host.expect(rows.size() > 0 and str(rows[0].get("id", "")) == "specs", "reload keeps newest-find-first sort")
 
 
-static func _test_raid_pile_badge_after_harvest(host) -> void:
+static func _test_harvest_does_not_stock_a_pile(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "":
 		return
@@ -272,12 +270,12 @@ static func _test_raid_pile_badge_after_harvest(host) -> void:
 	view.size = Vector2(1280, 720)
 	view.setup(cat, state, GameSettings.defaults())
 	view.refresh()
-	var badge := view.find_child("RaidPileBadge", true, false) as Label
-	host.expect(badge != null and badge.visible and badge.text == "1", "raid nav shows the pile count")
+	host.expect(view.find_child("RaidPileBadge", true, false) == null, "harvest does not add a pile badge")
+	host.expect(state.grown == 1 and state.army.is_empty(), "harvest counts grown without a pile")
 	view.free()
 
 
-static func _test_raid_button_exists_when_ready(host) -> void:
+static func _test_nav_is_three_tabs(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "":
 		return
@@ -289,13 +287,10 @@ static func _test_raid_button_exists_when_ready(host) -> void:
 	view.size = Vector2(1920, 1080)
 	view.setup(cat, farm, GameSettings.defaults())
 	view.refresh()
-	var raid := view.find_child("RaidButton", true, false)
-	host.expect(raid != null, "RaidButton is on the farm nav")
+	host.expect(view.find_child("RaidButton", true, false) == null, "farm nav has no raid tab")
+	var bar := view.find_child("BottomBar", true, false) as HBoxContainer
+	host.expect(bar != null and bar.get_child_count() == 3, "farm nav is collection, lab, and rebirth")
 	view.free()
-
-
-static func _test_empty_pile_copy(host) -> void:
-	host.expect(not Raid.walk_home_tooltip(1.0).contains("Scoop"), "raid copy does not mention scooping")
 
 
 static func _test_proof_pngs_not_identical(host) -> void:

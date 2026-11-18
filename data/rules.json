@@ -6,28 +6,7 @@
   "starting_brains": 0,
   "starting_coins": 0,
   "plot_crop_pattern": ["plain_potato"],
-  "battle": {
-    "stock_cap": 24,
-    "squad_size": 6,
-    "unlock_grown": 30,
-    "tick_seconds": 0.25,
-    "max_seconds": 40,
-    "lane_length": 640,
-    "melee_range": 56,
-    "sprite_layout": 200,
-    "speeds": [1, 2, 4],
-    "rally": {
-      "name": "Spud huddle",
-      "cooldown": 8,
-      "duration": 3,
-      "atk_mult": 1.5
-    },
-    "cheer": {
-      "name": "Compost cheer",
-      "cooldown": 12,
-      "heal_fraction": 0.2
-    }
-  },
+  "crew_stock_cap": 24,
   "rebirth": {
     "brains_per_eye": 7500,
     "min_brains": 7500

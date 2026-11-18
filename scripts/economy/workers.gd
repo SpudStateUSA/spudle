@@ -119,9 +119,7 @@ static func _best_unlocked(catalog: Catalog, state: FarmState) -> String:
 
 
 static func _base_cap(catalog: Catalog) -> int:
-	if not catalog.rules.has("battle"):
-		return 0
-	return int(catalog.rules.battle.stock_cap)
+	return maxi(0, int(catalog.rules.get("crew_stock_cap", 0)))
 
 
 static func _army_total(state: FarmState) -> int:

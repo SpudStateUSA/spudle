@@ -22,7 +22,7 @@ static func job_help(job_id: String) -> String:
 		"haul":
 			return "Wheelbarrow: each hired spud adds %d pile slots (stock cap). Spuds leave the pile when hired." % Workers.HAUL_BONUS
 		"guard":
-			return "Night watch: each guard adds %.0f%% raid HP to marching spuds (stacks). Spuds leave the pile when hired." % (Workers.GUARD_STEP * 100.0)
+			return "Night watch: each guard adds %.0f%% HP (stacks)." % (Workers.GUARD_STEP * 100.0)
 		_:
 			return "Assign spuds from the pile. Plus hires one, minus returns one if there is pile room."
 
@@ -52,12 +52,7 @@ static func tally(state: FarmState, crop_id: String) -> Dictionary:
 		var row = state.crew[key]
 		if typeof(row) == TYPE_DICTIONARY:
 			assigned += int(row.get(crop_id, 0))
-	var deployed := 0
-	if state.active_raid != null and typeof(state.active_raid) == TYPE_DICTIONARY:
-		var squad = (state.active_raid as Dictionary).get("squad", {})
-		if typeof(squad) == TYPE_DICTIONARY:
-			deployed = int(squad.get(crop_id, 0))
-	return {"pile": pile, "assigned": assigned, "deployed": deployed, "total": pile + assigned + deployed}
+	return {"pile": pile, "assigned": assigned, "total": pile + assigned}
 
 
 static func collection_rows(catalog: Catalog, state: FarmState) -> Array:

@@ -6,7 +6,7 @@
     "cost": {"brains": 40, "coins": 20},
     "rarity": "uncommon",
     "trait": "steady",
-    "blurb": "Holds the line without fuss."
+    "blurb": "Stays put without fuss."
   },
   {
     "id": "brick",
@@ -24,7 +24,7 @@
     "cost": {"brains": 64, "coins": 36},
     "rarity": "uncommon",
     "trait": "heavy",
-    "blurb": "Rolls into range and stays."
+    "blurb": "Rolls in and stays."
   },
   {
     "id": "caped_russet",
@@ -42,7 +42,7 @@
     "cost": {"brains": 88, "coins": 52},
     "rarity": "uncommon",
     "trait": "alert",
-    "blurb": "Writes tickets for raiders."
+    "blurb": "Writes down who came by."
   },
   {
     "id": "diggs",
@@ -78,7 +78,7 @@
     "cost": {"brains": 136, "coins": 84},
     "rarity": "uncommon",
     "trait": "mended",
-    "blurb": "Stitches gaps in the march."
+    "blurb": "Stitches gaps in the rows."
   },
   {
     "id": "riff",
@@ -87,7 +87,7 @@
     "cost": {"brains": 148, "coins": 92},
     "rarity": "uncommon",
     "trait": "loud",
-    "blurb": "Keeps the lane on beat."
+    "blurb": "Keeps the field on beat."
   },
   {
     "id": "souffle",
@@ -123,7 +123,7 @@
     "cost": {"brains": 196, "coins": 124},
     "rarity": "uncommon",
     "trait": "swift",
-    "blurb": "Sets the raid metronome."
+    "blurb": "Sets the harvest metronome."
   },
   {
     "id": "wizzle",
@@ -132,6 +132,6 @@
     "cost": {"brains": 208, "coins": 132},
     "rarity": "rare",
     "trait": "whimsy",
-    "blurb": "Confuses the scarecrows."
+    "blurb": "Confuses the crows."
   }
 ]

@@ -152,7 +152,7 @@ func _fill() -> void:
 	_gain.text = _life_line(state.eyes, gain, state.run_brains)
 	_do.disabled = gain < 1
 	ShellTheme.paint(_do, "primary", "Rebirth now", gain < 1)
-	_note.text = "The field, the crew, the lab, and the town wins reset. Eyes and these upgrades stay."
+	_note.text = "The field, the crew, and the lab reset. Eyes and these upgrades stay."
 	for id in catalog.rebirth_order:
 		var offer := RowCopy.rebirth(catalog, state, id, false)
 		var block := HBoxContainer.new()

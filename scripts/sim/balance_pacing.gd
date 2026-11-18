@@ -2,7 +2,6 @@ extends RefCounted
 class_name BalancePacing
 
 const DATA_PATH := "res://data/balance_pacing.json"
-const BOOTSTRAP_LIMIT_SECONDS := 48 * 3600
 
 
 static func load_data() -> Dictionary:
@@ -55,67 +54,13 @@ static func research_one(cat: Catalog, state: FarmState) -> void:
 		Lab.research(cat, state, chosen)
 
 
-static func assign_surplus(cat: Catalog, state: FarmState) -> void:
-	if not cat.rules.has("battle"):
-		return
-	var keep := int(cat.rules.battle.squad_size)
-	var order: PackedStringArray = ["harvest", "replant", "guard", "haul"]
-	var guard := 0
-	while Raid.army_total(state) > keep and guard < 1000:
-		guard += 1
-		var crop_id := _surplus_crop(cat, state)
-		if crop_id == "":
-			return
-		var moved := false
-		for job_id in order:
-			if not cat.jobs.has(job_id):
-				continue
-			var job: Dictionary = cat.jobs[job_id]
-			if Workers.count(state, job_id) >= int(job.max):
-				continue
-			var result := Workers.assign(cat, state, job_id, crop_id, 1)
-			if bool(result.ok):
-				moved = true
-				break
-		if not moved:
-			return
-
-
-static func _surplus_crop(cat: Catalog, state: FarmState) -> String:
-	var chosen := ""
-	var atk := INF
-	for key in state.army.keys():
-		var id := str(key)
-		if int(state.army[id]) <= 0:
-			continue
-		var row_atk := _type_atk(cat, id)
-		if chosen == "" or row_atk < atk - 0.0001 or (is_equal_approx(row_atk, atk) and id < chosen):
-			atk = row_atk
-			chosen = id
-	return chosen
-
-
-static func _type_atk(cat: Catalog, type_id: String) -> float:
-	for row in cat.zombie_types:
-		if str(row.get("id", "")) != type_id:
-			continue
-		var combat = row.get("combat", null)
-		if typeof(combat) != TYPE_DICTIONARY:
-			return 0.0
-		return float(combat.get("atk", 0))
-	return 0.0
-
-
 static func tick_economy(cat: Catalog, state: FarmState, order: PackedStringArray, step: float) -> void:
 	tick_reasonable_player(cat, state, order, step)
 
 
 static func tick_reasonable_player(cat: Catalog, state: FarmState, order: PackedStringArray, step: float) -> void:
 	Farm.advance(cat, state, step)
-	Raid.tick_wait(state, step)
 	buy_one(cat, state, order)
-	assign_surplus(cat, state)
-	Raid.auto_raid(cat, state)
 
 
 static func tick_active(cat: Catalog, state: FarmState, order: PackedStringArray, step: float) -> void:
@@ -161,25 +106,17 @@ static func _first_non_starter_unlock(cat: Catalog, state: FarmState) -> String:
 	return ""
 
 
-static func _first_raid_win_town(state: FarmState) -> String:
-	for key in state.battle_wins.keys():
-		var town := str(key)
-		if int(state.battle_wins[town]) >= 1:
-			return town
-	return ""
-
-
 static func first_life_timeline(cat: Catalog, limit_seconds: int) -> Dictionary:
 	var data := load_data()
 	var step := float(data.get("step_seconds", 1))
 	var order := buy_order(cat)
 	var state := Farm.new_game(cat)
 	Tutorial.finish(state)
+	var stage_grown := int(data.get("stage_grown_count", 30))
 	var milestones := {
 		"collection_find_seconds": -1.0,
 		"collection_find_id": "",
-		"first_raid_seconds": -1.0,
-		"first_raid_town": "",
+		"stage_grown_seconds": -1.0,
 		"rebirth_ready_seconds": -1.0,
 		"lab_unlock_seconds": -1.0,
 	}
@@ -190,11 +127,8 @@ static func first_life_timeline(cat: Catalog, limit_seconds: int) -> Dictionary:
 			if found != "":
 				milestones.collection_find_seconds = t
 				milestones.collection_find_id = found
-		if milestones.first_raid_seconds < 0.0:
-			var town := _first_raid_win_town(state)
-			if town != "":
-				milestones.first_raid_seconds = t
-				milestones.first_raid_town = town
+		if milestones.stage_grown_seconds < 0.0 and state.grown >= stage_grown:
+			milestones.stage_grown_seconds = t
 		if Rebirth.preview(cat, state) >= 1:
 			milestones.rebirth_ready_seconds = t
 			Rebirth.perform(cat, state)
@@ -219,94 +153,6 @@ static func first_rebirth_seconds(cat: Catalog, limit_seconds: int) -> float:
 		tick_economy(cat, state, order, step)
 		t += step
 	return -1.0
-
-
-static func region_first_raid_seconds(cat: Catalog, region_id: String, limit_seconds: int) -> float:
-	var data := load_data()
-	var step := float(data.get("step_seconds", 1))
-	var order := buy_order(cat)
-	var state := Farm.new_game(cat)
-	Tutorial.finish(state)
-	if region_id == "cinder_terrace":
-		var rebirth_limit := 0.0
-		while rebirth_limit < float(limit_seconds):
-			if Rebirth.preview(cat, state) >= 1:
-				Rebirth.perform(cat, state)
-				_buy_rebirth_upgrades(cat, state)
-				break
-			tick_economy(cat, state, order, step)
-			rebirth_limit += step
-		if state.rebirths < 1:
-			return -1.0
-		Farm.apply_offline(cat, state, 7200.0)
-	elif region_id != "heartland":
-		if not _bootstrap_to_region(cat, state, order, step, region_id, BOOTSTRAP_LIMIT_SECONDS):
-			return -1.0
-	var region_row := _region(cat, region_id)
-	if region_row.is_empty():
-		return -1.0
-	var towns: Array = region_row.get("towns", [])
-	if towns.is_empty():
-		return -1.0
-	var town_id := str(towns[0])
-	var away := float(data.get("bots", {}).get("idle_away", {}).get("offline_chunk_seconds", 300))
-	var elapsed := 0.0
-	if region_id == "heartland" and away > 0.0:
-		Farm.apply_offline(cat, state, away)
-		elapsed = away
-	elif region_id == "salt_fen":
-		var warm := 480.0
-		Farm.apply_offline(cat, state, warm)
-		elapsed = warm
-	elif region_id != "heartland":
-		var warm := 300.0
-		Farm.apply_offline(cat, state, warm)
-		elapsed = warm
-	var t := 0.0
-	while t < float(limit_seconds):
-		tick_economy(cat, state, order, step)
-		t += step
-		if int(state.battle_wins.get(town_id, 0)) >= 1:
-			return elapsed + t
-	return -1.0
-
-
-static func _bootstrap_to_region(
-	cat: Catalog,
-	state: FarmState,
-	order: PackedStringArray,
-	step: float,
-	target: String,
-	limit_seconds: int,
-) -> bool:
-	var row := _region(cat, target)
-	if row.is_empty():
-		return false
-	var t := 0.0
-	if str(row.get("id", "")) != "cinder_terrace":
-		Farm.apply_offline(cat, state, 7200.0)
-	var need_rebirth := str(row.get("id", "")) == "cinder_terrace"
-	while t < float(limit_seconds):
-		if need_rebirth and state.rebirths < 1:
-			tick_economy(cat, state, order, step)
-			if Rebirth.preview(cat, state) >= 1:
-				Rebirth.perform(cat, state)
-				_buy_rebirth_upgrades(cat, state)
-		else:
-			if int(t) % 3600 == 0 and t > 0.0:
-				Farm.apply_offline(cat, state, 3600.0)
-			tick_active(cat, state, order, step)
-		t += step
-		if Regions.unlocked(cat, state, row):
-			return true
-	return false
-
-
-static func _region(cat: Catalog, region_id: String) -> Dictionary:
-	for row in cat.regions:
-		if str(row.get("id", "")) == region_id:
-			return row
-	return {}
 
 
 static func upgrade_tier_ratios(cat: Catalog, upgrade_id: String, max_level: int) -> Array:
@@ -338,10 +184,8 @@ static func check_all(cat: Catalog) -> Dictionary:
 		return {"ok": false, "error": str(data.error)}
 	var targets: Dictionary = data.get("targets", {})
 	var rebirth_range: Array = targets.get("first_rebirth_active_seconds", [2700, 3600])
-	var raid_range: Array = targets.get("region_first_raid_seconds", [480, 720])
 	var max_ratio := float(targets.get("upgrade_tier_max_ratio", 3.0))
 	var limit := 8 * 3600
-	var bootstrap_limit := 24 * 3600
 	var rebirth_s := first_rebirth_seconds(cat, limit)
 	var lines: PackedStringArray = PackedStringArray()
 	var timeline := first_life_timeline(cat, limit)
@@ -357,23 +201,18 @@ static func check_all(cat: Catalog) -> Dictionary:
 		"milestone_collection=%.0f id=%s"
 		% [float(timeline.collection_find_seconds), str(timeline.collection_find_id)]
 	)
-	lines.append(
-		"milestone_raid=%.0f town=%s" % [float(timeline.first_raid_seconds), str(timeline.first_raid_town)]
-	)
+	lines.append("milestone_stage_grown=%.0f" % float(timeline.stage_grown_seconds))
 	lines.append("milestone_rebirth=%.0f" % float(timeline.rebirth_ready_seconds))
 	lines.append("milestone_lab=%.0f" % float(timeline.lab_unlock_seconds))
 	var c := float(timeline.collection_find_seconds)
-	var r := float(timeline.first_raid_seconds)
+	var stage := float(timeline.stage_grown_seconds)
 	var reb := float(timeline.rebirth_ready_seconds)
 	var lab := float(timeline.lab_unlock_seconds)
-	if c < 0.0 or r < 0.0 or reb < 0.0 or lab < 0.0 or not (c < r and r < reb and reb <= lab):
+	if c < 0.0 or stage < 0.0 or reb < 0.0 or lab < 0.0 or not (c < stage and stage < reb and reb <= lab):
 		ok = false
 		lines.append("milestone_order=bad")
 	else:
 		lines.append("milestone_order=ok")
-	var regions: Array = data.get("regions_probe_order", [])
-	for region_id in regions:
-		lines.append("region_%s_raid=skipped_collection_loop" % str(region_id))
 	var probe_id := str(data.get("upgrade_probe_id", "extra_plot"))
 	var max_level := int(cat.upgrades.get(probe_id, {}).get("max_level", 0))
 	if max_level > 1:

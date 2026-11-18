@@ -9,18 +9,14 @@ var frames := 0
 var phase_started := 0
 var wallet_before := Vector2(-1, -1)
 var wallet_at_buy := Vector2(-1, -1)
-var wallet_at_march := Vector2(-1, -1)
 var buy_name := ""
 var dead := false
 var next_harvest_poll_ms := 0
-var next_raid_ms := 0
-var town_picked := false
 var tutorial_ids: PackedStringArray = PackedStringArray()
 var tutorial_i := 0
 var hired_crop := ""
 var wallet_at_research := Vector2(-1, -1)
 var _window_sized := false
-const RAID_UNLOCK_GROWN := 30
 
 
 func _init() -> void:
@@ -215,46 +211,19 @@ func _process(_delta: float) -> bool:
 		if shown("SettingsMenu") and _label_visible("Music") and _age() > 0.3:
 			_shot("settings-audio-%dx%d" % [size.x, size.y])
 			click(_must("SettingsClose"), "close settings")
-			go("playtest_raid_empty")
+			go("playtest_upgrades")
 			return false
 		if _age() > 4.0:
 			die("audio settings did not show the music slider")
 		return false
-	if phase == "playtest_raid_empty":
-		if not shown("SettingsMenu"):
-			main.call("pose_raid_picker", false)
-			go("playtest_raid_empty_shot")
-			return false
-		if _age() > 3.0:
-			die("settings stayed open before the raid card")
-		return false
-	if phase == "playtest_raid_empty_shot":
-		if shown("RaidPicker") and shown("MarchButton") and _age() > 0.4:
-			_shot("battle-empty-%dx%d" % [size.x, size.y])
-			main.call("pose_raid_picker", true)
-			go("playtest_raid_filled")
-			return false
-		if _age() > 4.0:
-			die("empty raid card did not open")
-		return false
-	if phase == "playtest_raid_filled":
-		if _age() > 0.4:
-			var march := _must("MarchButton")
-			if march.disabled:
-				die("filled squad left March disabled")
-			_shot("battle-filled-%dx%d" % [size.x, size.y])
-			main.call("close_raid_picker")
-			go("playtest_upgrades")
-			return false
-		return false
 	if phase == "playtest_upgrades":
-		if not shown("RaidPicker") and _age() > 0.25:
+		if not shown("SettingsMenu") and _age() > 0.25:
 			_shot("upgrades-%dx%d" % [size.x, size.y])
 			main.call("pose_crew")
 			go("playtest_crew")
 			return false
 		if _age() > 3.0:
-			die("raid card stayed open over the shop")
+			die("settings stayed open over the shop")
 		return false
 	if phase == "playtest_crew":
 		if shown("CrewCard") and _age() > 0.35:
@@ -268,20 +237,11 @@ func _process(_delta: float) -> bool:
 	if phase == "playtest_lab":
 		if shown("LabCard") and _age() > 0.35:
 			_shot("lab-%dx%d" % [size.x, size.y])
-			main.call("pose_results_card")
-			go("playtest_results")
-			return false
-		if _age() > 4.0:
-			die("lab card did not open")
-		return false
-	if phase == "playtest_results":
-		if shown("ResultsCard") and _age() > 0.35:
-			_shot("results-%dx%d" % [size.x, size.y])
 			main.call("pose_rebirth")
 			go("playtest_rebirth")
 			return false
 		if _age() > 4.0:
-			die("results card did not open")
+			die("lab card did not open")
 		return false
 	if phase == "playtest_rebirth":
 		if shown("RebirthCard") and _age() > 0.35:
@@ -499,18 +459,14 @@ func _process(_delta: float) -> bool:
 	if phase == "wait_buy":
 		_poll_auto_harvest()
 		var offer := _affordable_buy()
-		var grown_ok := _grown_count() >= RAID_UNLOCK_GROWN
-		if offer != null and grown_ok:
+		if offer != null:
 			buy_name = str(offer.name)
 			wallet_at_buy = _amounts(wallet_text())
 			click(offer, "buy")
 			go("wait_bought")
 			return false
 		if _age() > 540.0:
-			die(
-				"nothing became affordable or raid gate stuck. wallet=%s grown=%d want=%d"
-				% [wallet_text(), _grown_count(), RAID_UNLOCK_GROWN]
-			)
+			die("nothing became affordable. wallet=%s grown=%d" % [wallet_text(), _grown_count()])
 		return false
 	if phase == "wait_bought":
 		if shown("ConfirmSpend"):
@@ -543,108 +499,32 @@ func _process(_delta: float) -> bool:
 	if phase == "prove_controls":
 		if not shown("Bind_start_or_skip_battle"):
 			if _age() > 3.0:
-				die("battle bindings are not on the controls tab")
+				die("the spare bindings are not on the controls tab")
 			return false
-		if not _label_visible("Start or skip battle") or not _label_visible("Battle rally") or not _label_visible("Battle cheer"):
-			die("battle key labels are missing")
+		if not _label_visible("Skip ahead") or not _label_visible("Huddle") or not _label_visible("Cheer"):
+			die("the spare key labels are missing")
 		_shot("settings-controls-%dx%d" % [size.x, size.y])
 		click(_must("SettingsClose"), "close controls")
 		go("wait_controls_closed")
 		return false
 	if phase == "wait_controls_closed":
 		if not shown("SettingsMenu"):
-			go("open_raid")
+			go("prove_idle")
 			return false
 		if _age() > 3.0:
-			die("settings stayed open before the raid")
+			die("settings stayed open")
 		return false
-	if phase == "open_raid":
-		if shown("BattleView") and not shown("ResultsCard"):
-			go("wait_battle")
-			return false
-		if shown("RaidPicker"):
-			go("fill_squad")
-			return false
-		if shown("LaterNotice"):
-			if _dismiss_find_notice():
-				return false
-			die("raid is still a later notice. " + _notice_text())
-		_poll_auto_harvest()
-		var now_ms := Time.get_ticks_msec()
-		if now_ms >= next_raid_ms and _grown_count() >= RAID_UNLOCK_GROWN:
-			click(_must("RaidButton"), "raid")
-			next_raid_ms = now_ms + 1500
-		if _age() > 180.0:
-			die(
-				"raid picker never opened. status=%s grown=%d want=%d"
-				% [status_text(), _grown_count(), RAID_UNLOCK_GROWN]
-			)
-		return false
-	if phase == "fill_squad":
-		if not shown("RaidPicker"):
-			die("raid picker closed early. status=" + status_text())
-		if not town_picked:
-			_prove_regions()
-			click(_must("Town_grubhollow"), "grubhollow")
-			town_picked = true
-			return false
-		var plus := _next_plus()
-		if plus != null:
-			click(plus, "add spud")
-			if _age() > 10.0:
-				die("squad plus buttons did not fill")
-			return false
-		var march := _must("MarchButton")
-		if march.disabled:
-			die("squad never became marchable")
-		wallet_at_march = _amounts(wallet_text())
-		click(march, "march")
-		go("wait_battle")
-		return false
-	if phase == "wait_battle":
-		if _battle_motion():
-			if not _hero_playing("walk"):
-				die("the hero is not walking in the fight. " + _hero_debug())
-			_shot("battle-%dx%d" % [size.x, size.y])
-			go("rally")
-			return false
-		if shown("ResultsCard"):
-			die("the fight ended before a battle screenshot")
-		if _age() > 20.0:
-			die("no walker or attacker appeared")
-		return false
-	if phase == "rally":
-		var rally := _must("RallyButton")
-		if rally.disabled:
-			die("rally was disabled at the start of the fight")
-		click(rally, "rally")
-		go("skip")
-		return false
-	if phase == "skip":
-		click(_must("SkipButton"), "skip")
-		go("wait_results")
-		return false
-	if phase == "wait_results":
-		if shown("ResultsCard"):
-			if _results_blob().find("snacks") >= 0:
-				die("the raid lost. " + _results_blob())
-			if _results_blob().find("Grubhollow") < 0 or _results_blob().find("yields") < 0:
-				die("results card did not record a Grubhollow yield. " + _results_blob())
-			_shot("results-%dx%d" % [size.x, size.y])
-			var after := _amounts(wallet_text())
-			if after.x <= wallet_at_march.x or after.y <= wallet_at_march.y:
-				die("raid pay did not raise both currencies. before=%s after=%s" % [str(wallet_at_march), str(after)])
-			var wins = _save_dict().get("battle_wins", {})
-			if typeof(wins) != TYPE_DICTIONARY or int(wins.get("grubhollow", 0)) < 1:
-				die("save has no Grubhollow win")
-			_copy_save()
-			click(_must("ResultsDismiss"), "back to the dirt")
-			print("VERIFY OK milestone")
-			quit(0)
-			return true
-		if _age() > 15.0:
-			die("results card did not appear. status=" + status_text())
-		return false
+	if phase == "prove_idle":
+		if shown("RaidButton") or shown("RaidPicker") or shown("BattleView"):
+			die("the farm still shows a raid screen")
+		if not shown("CollectionButton") or not shown("LabButton") or not shown("RebirthButton"):
+			die("collection, lab, or rebirth nav is missing")
+		if _grown_count() < 1:
+			die("the idle loop has not harvested")
+		_copy_save()
+		print("VERIFY OK milestone")
+		quit(0)
+		return true
 	return false
 
 

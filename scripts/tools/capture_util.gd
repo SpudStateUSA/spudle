@@ -3,8 +3,6 @@ class_name CaptureUtil
 
 const ShellTheme = preload("res://scripts/ui/shell_theme.gd")
 const TooltipWrap = preload("res://scripts/ui/tooltip_wrap.gd")
-const WalkHomeTooltipPanel = preload("res://scripts/ui/walk_home_tooltip_panel.gd")
-const RaidNavButton = preload("res://scripts/ui/raid_nav_button.gd")
 
 
 static func hover_for_tooltip(control: Control) -> void:
@@ -101,15 +99,7 @@ static func mount_tip_for_shot(win: Window, tip: Control, anchor: Control) -> vo
 static func find_open_tooltip(root_node: Node) -> Control:
 	if root_node == null:
 		return null
-	if root_node is RaidNavButton:
-		var raid := root_node as RaidNavButton
-		var live := raid.get_walk_home_tip_panel()
-		if live != null and live.visible:
-			return live
 	var search_root: Node = root_node.get_tree().root if root_node.get_tree() != null else root_node
-	for node in search_root.find_children("*", "", true, false):
-		if node is WalkHomeTooltipPanel:
-			return node as Control
 	for node in search_root.find_children("*", "PanelContainer", true, false):
 		var panel := node as PanelContainer
 		if panel == null or not panel.visible:
@@ -137,54 +127,6 @@ static func shoot_png(root: Window, out_dir: String, name: String) -> int:
 		return ERR_CANT_CREATE
 	var path := out_dir.path_join(name + ".png")
 	return image.save_png(path)
-
-
-static func _shot_rect(control: Control) -> Rect2i:
-	var vp := control.get_viewport()
-	var r := control.get_global_rect()
-	var vis := vp.get_visible_rect().size
-	var win := vp.get_window()
-	if win == null or vis.x < 1.0 or vis.y < 1.0:
-		return Rect2i(r)
-	var scale := Vector2(float(win.size.x) / vis.x, float(win.size.y) / vis.y)
-	var pos := r.position * scale
-	var size := r.size * scale
-	return Rect2i(Vector2i(int(pos.x), int(pos.y)), Vector2i(int(size.x), int(size.y)))
-
-
-## PT8-4: require cream tooltip pixels in the live panel rect on a saved proof PNG.
-static func proof_has_walk_home_band(png_path: String, anchor: Control, min_ink_px: int = 48) -> bool:
-	if anchor == null or not FileAccess.file_exists(png_path):
-		return false
-	var img := Image.load_from_file(png_path)
-	if img == null:
-		return false
-	var band := Rect2i()
-	if anchor is WalkHomeTooltipPanel:
-		band = _shot_rect(anchor)
-	elif anchor is RaidNavButton:
-		var raid := anchor as RaidNavButton
-		if not raid.has_visible_walk_home_tip():
-			return false
-		var nav := _shot_rect(raid)
-		band = Rect2i(nav.position.x - 48, nav.position.y - 92, nav.size.x + 340, 88)
-	band = band.grow(6)
-	band = band.intersection(Rect2i(Vector2i.ZERO, img.get_size()))
-	if band.size.x < 4 or band.size.y < 4:
-		return false
-	var ink := ShellTheme.INK
-	var outline := ShellTheme.OUTLINE
-	var ink_hits := 0
-	var text_hits := 0
-	for y in range(band.position.y, band.end.y):
-		for x in range(band.position.x, band.end.x):
-			var px := img.get_pixel(x, y)
-			if px.is_equal_approx(ink):
-				ink_hits += 1
-			var lum := px.r * 0.2126 + px.g * 0.7152 + px.b * 0.0722
-			if lum < 0.35 or px.is_equal_approx(outline):
-				text_hits += 1
-	return ink_hits >= min_ink_px and text_hits >= 12
 
 
 static func copy_png(out_dir: String, store_dir: String, filename: String) -> void:

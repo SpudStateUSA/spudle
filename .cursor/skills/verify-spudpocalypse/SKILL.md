@@ -1,12 +1,12 @@
 ---
 name: verify-spudpocalypse
-description: "Drive the Spudpocalypse Godot window the way a player does. Use to prove the farm, the shop, settings, a town raid, the crew, the mutation lab, rebirth, the regions, or the hero rig, including screenshots at 1280x720 and 3840x2160."
+description: "Drive the Spudpocalypse Godot window the way a player does. Use to prove the farm, the shop, settings, the collection, the mutation lab, rebirth, or the hero rig, including screenshots at 1280x720 and 3840x2160."
 disable-model-invocation: true
 ---
 
 # Verify Spudpocalypse
 
-Spudpocalypse is a Godot 4 desktop window. The player scoops potatoes, buys improvements, opens settings, and raids a town. This skill drives that window. It does not call farm or raid functions directly.
+Spudpocalypse is a Godot 4 desktop window. The player grows potatoes, harvests into the wallet, buys improvements, and opens the collection, the lab, and rebirth. This skill drives that window. It does not call farm functions directly.
 
 The check is `.cursor/skills/verify-spudpocalypse/drive.sh`. Run it from the repo root.
 
@@ -53,22 +53,19 @@ Doctor does not click the farm and does not write a screenshot. A failed doctor 
 
 ## Drive
 
-The harness loads `res://scenes/main.tscn` and uses the buttons a player sees. Gameplay hotkeys go in as key events. The harness never calls `Farm.collect_plot`, `Farm.buy`, `Raid.begin_raid`, or `Raid.settle_raid`.
+The harness loads `res://scenes/main.tscn` and uses the buttons a player sees. Gameplay hotkeys go in as key events. The harness never calls `Farm.collect_plot` or `Farm.buy`.
 
 Stable handles:
 
-- `ScoopButton`, `RaidButton`, `SettingsButton`, `Wallet`, `Status`, `TitleWordmark`, `PauseTitle`, `BrainIcon`, `CoinIcon`, `QuitButton`
+- `SettingsButton`, `Wallet`, `Status`, `TitleWordmark`, `PauseTitle`, `BrainIcon`, `CoinIcon`, `QuitButton`
 - Plot buttons under `IsoField`. A ripe plot plays the `ready` animation on `PotatoSprite`.
 - `Buy_<upgrade id>` in the shop
 - `SettingsMenu`, `Tab_audio`, `Tab_video`, `Tab_controls`, `Tab_gameplay`, `Tab_accessibility`, `SettingsClose`, `Resolution`
 - `Bind_start_or_skip_battle`, `Bind_ability_1`, `Bind_ability_2`, `Bind_open_workers`, `Bind_open_mutation_lab`
 - `CrewButton`, `CrewCard`, `JobPlus_<job>_<crop id>`, `JobMinus_<job>_<crop id>`
 - `LabCard`, `Research_<recipe id>`
-- `RaidPicker`, `Region_heartland`, `Region_salt_fen`, `Region_cinder_terrace`, `Town_grubhollow`, `Lock_brine_dock`, `Lock_kiln_row`, `SquadPlus_<type id>`, `SquadMinus_<type id>`, `MarchButton`
 - `RebirthButton`, `RebirthCard`, `DoRebirth`, `RebirthClose`, `RebirthBuy_<id>`
-- `HeroRig` on the farm and in the fight. Idle uses `idle_front/body.png`. Walk uses `walk34/body.png`.
-- `BattleView`, `RallyButton`, `CheerButton`, `SpeedButton`, `SkipButton`
-- `ResultsCard`, `ResultsDismiss`
+- `HeroRig` on the farm. Idle uses `idle_front/body.png`.
 
 `harvest` selects the requested resolution, presses `T` for double time, clicks one ripe plot, checks that the hero is idling, and checks the wallet and the save.
 
@@ -76,7 +73,7 @@ Stable handles:
 
 `crew` does the harvest steps, assigns the scooped spud to scoop duty, opens the lab with `M`, waits until Anchor can be researched, buys it, and checks the crew key on Controls.
 
-`milestone` does the harvest steps, then keeps scooping until a `Buy_` button enables, buys it, opens Controls, checks the salt fen and cinder locks, marches a squad of up to six pile spuds at Grubhollow, screenshots the fight while the hero is walking, presses rally, skips to the results card, and checks the wallet and the save.
+`milestone` does the harvest steps, then waits until a `Buy_` button enables, buys it, opens Controls, and checks that the farm nav is collection, lab, and rebirth with no raid screen.
 
 `1280x720` and `3840x2160` are chosen in the Video tab after Play. The harness calls `apply_window_size` while the title is up so the title shot matches that size. The video tab then selects the same size.
 
@@ -96,14 +93,12 @@ Screenshots, when the journey asks for them:
 - `settings-controls-<width>x<height>.png` on the Controls tab
 - `crew-<width>x<height>.png` on the crew card
 - `lab-<width>x<height>.png` after Anchor is researched
-- `battle-<width>x<height>.png` while a fighter is walking or striking
-- `results-<width>x<height>.png` on the results card
 
 A copy of the save is `save.json`. Wallet lines are `wallet-before.txt` and `wallet-after.txt`.
 
 The screenshot's pixel size must equal the requested window size. A mismatch exits 1.
 
-Pass condition for `milestone`. The wallet changes after the scoop and after the raid. The results card names Grubhollow and says it yields. The save file records that win. A loss, a missing node, or a timeout exits 1 with `VERIFY FAIL`.
+Pass condition for `milestone`. The wallet changes after the harvest and after the buy. The farm shows collection, lab, and rebirth, and it does not show a raid button, a raid picker, or a battle view. A missing node or a timeout exits 1 with `VERIFY FAIL`.
 
 ## Cleanup
 

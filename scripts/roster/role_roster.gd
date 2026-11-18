@@ -321,8 +321,6 @@ static func _reached(state: FarmState, row: Dictionary) -> bool:
 	if kind == "upgrade":
 		var levels: Dictionary = state.upgrade_levels
 		return int(levels.get(str(row.get("upgrade", "")), 0)) >= int(row.get("level", 1))
-	if kind == "win":
-		return int(state.battle_wins.get(str(row.get("town", "")), 0)) >= 1
 	if kind == "rebirths":
 		return state.rebirths >= int(row.get("count", 1))
 	if kind == "unlock":

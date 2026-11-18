@@ -160,6 +160,7 @@ static func _test_bad_catalog(host) -> void:
 		"starting_brains": 0.0,
 		"starting_coins": 0.0,
 		"plot_crop_pattern": ["spud_a"],
+		"crew_stock_cap": 24,
 	}
 	var crops: Array = [
 		{"id": "spud_a", "name": "A", "grow_seconds": 10.0, "brains": 1.0, "coins": 1.0},
@@ -167,13 +168,13 @@ static func _test_bad_catalog(host) -> void:
 	var bad: Array = [
 		{"id": "nope", "name": "Nope", "description": "", "currency": "coins", "base_cost": 1.0, "cost_growth": 1.5, "max_level": 0, "effect": "battle_damage", "per_level": 1.0},
 	]
-	var cat := Catalog.from_parts(rules, crops, bad, [], [], [], [], [])
+	var cat := Catalog.from_parts(rules, crops, bad, [], [], [], [])
 	host.expect(cat.error.begins_with("unknown effect"), "unknown effect is rejected")
 	var dup_crops: Array = crops.duplicate(true)
 	dup_crops.append({"id": "spud_a", "name": "A2", "grow_seconds": 4.0, "brains": 1.0, "coins": 1.0})
 	var dup := Catalog.from_parts(rules, dup_crops, [
 		{"id": "ok", "name": "Ok", "description": "", "currency": "coins", "base_cost": 1.0, "cost_growth": 1.5, "max_level": 0, "effect": "coin_flat", "per_level": 1.0},
-	], [], [], [], [], [])
+	], [], [], [], [])
 	host.expect(dup.error.begins_with("duplicate crop"), "duplicate crop id is rejected")
 
 
@@ -185,7 +186,7 @@ static func _test_shipped_catalog(host) -> void:
 	host.expect(cat.crop_order.size() >= 3, "at least 3 crops")
 	host.expect(cat.upgrade_order.size() >= 6, "at least 6 upgrades")
 	host.expect(cat.buildings.size() >= 4, "buildings catalog is present")
-	host.expect(cat.towns.size() >= 1, "towns catalog is present")
+	host.expect(int(cat.rules.crew_stock_cap) == 24, "crew stock cap is 24")
 	host.expect(cat.zombie_types.size() >= 3, "zombie types catalog is present")
 	var state := Farm.new_game(cat)
 	host.expect(state.plots.size() == int(cat.rules.starting_plots), "shipped new game matches starting plots")
