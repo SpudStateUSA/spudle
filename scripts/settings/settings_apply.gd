@@ -32,6 +32,18 @@ static func apply_binds(settings: GameSettings) -> void:
 		event.keycode = int(settings.binds.get(action, GameSettings.DEFAULT_BINDS[action])) as Key
 		event.physical_keycode = event.keycode
 		InputMap.action_add_event(str(action), event)
+	for retired in _retired_input_actions():
+		if InputMap.has_action(retired):
+			InputMap.erase_action(retired)
+
+
+static func _retired_input_actions() -> PackedStringArray:
+	return PackedStringArray([
+		"open_buildings",
+		"start_or_skip_battle",
+		"ability_1",
+		"ability_2",
+	])
 
 
 static func apply_display(settings: GameSettings, window: Window) -> void:

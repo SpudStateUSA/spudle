@@ -40,11 +40,26 @@ func setup(next_settings: GameSettings, native_size: Vector2i) -> void:
 func show_tab(name: String) -> void:
 	if not TABS.has(name):
 		return
+	cancel_rebind_listen()
 	tab = name
-	listening = ""
 	_paint_tabs()
 	_fill()
 	_sync_layout()
+
+
+func rebind_action() -> String:
+	return listening
+
+
+func cancel_rebind_listen() -> void:
+	if listening == "":
+		if note != null:
+			note.visible = false
+		return
+	listening = ""
+	if note != null:
+		note.visible = false
+		note.text = ""
 
 
 func cycle_tab() -> void:
@@ -61,9 +76,7 @@ func handle_key(event: InputEventKey) -> bool:
 	if key == 0:
 		key = int(event.physical_keycode)
 	if key == KEY_ESCAPE:
-		listening = ""
-		note.text = "Rebind cancelled."
-		note.visible = false
+		cancel_rebind_listen()
 		_fill()
 		return true
 	var trial := settings.binds.duplicate()
@@ -195,7 +208,10 @@ func _build() -> void:
 	var close := Button.new()
 	close.name = "SettingsClose"
 	ShellTheme.paint(close, "primary", "Resume")
-	close.pressed.connect(func() -> void: closed.emit())
+	close.pressed.connect(func() -> void:
+		cancel_rebind_listen()
+		closed.emit()
+	)
 	footer.add_child(close)
 	_sync_layout()
 
@@ -346,12 +362,6 @@ func _fill_accessibility() -> void:
 
 func _bind_label(action: String) -> String:
 	match action:
-		"start_or_skip_battle":
-			return "Skip ahead"
-		"ability_1":
-			return "Huddle"
-		"ability_2":
-			return "Cheer"
 		"open_workers":
 			return "Open the crew"
 		"open_mutation_lab":

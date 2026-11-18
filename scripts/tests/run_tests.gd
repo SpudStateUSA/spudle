@@ -602,8 +602,10 @@ func expect(cond: bool, name: String) -> void:
 		print("FAIL ", name)
 
 
-func expect_near(actual: float, wanted: float, name: String) -> void:
-	expect(is_equal_approx(actual, wanted), name + " got " + str(actual) + " wanted " + str(wanted))
+func expect_near(actual, wanted, name: String) -> void:
+	var got := LogMoney.parse(actual).to_float()
+	var need := LogMoney.parse(wanted).to_float()
+	expect(is_equal_approx(got, need), name + " got " + str(got) + " wanted " + str(need))
 
 
 func fixture() -> Catalog:
@@ -1216,8 +1218,8 @@ func _pt8_iso_stage_plots(cat: Catalog, state: FarmState, stage: String) -> void
 	if stage == "mid":
 		while Farm.plot_count(cat, state) < 8:
 			if not Farm.can_buy(cat, state, "extra_plot"):
-				state.brains += 1.0e12
-				state.coins += 1.0e12
+				state.brains = LogMoney.parse(state.brains).add(1.0e12)
+				state.coins = LogMoney.parse(state.coins).add(1.0e12)
 			var r := Farm.buy(cat, state, "extra_plot")
 			if not bool(r.ok):
 				break
@@ -1459,7 +1461,27 @@ func _assert_no_player_raid() -> void:
 		"res://scenes",
 		"res://data",
 	]
-	var tokens := ["RaidNavButton", "RaidButton", "RaidPicker", "BattleView", "RaidPileBadge", "WalkHomeTooltip"]
+	var tokens := [
+		"RaidNavButton",
+		"RaidButton",
+		"RaidPicker",
+		"BattleView",
+		"RaidPileBadge",
+		"WalkHomeTooltip",
+		"start_or_skip_battle",
+		"open_buildings",
+		"Bind_start_or_skip_battle",
+		"Bind_ability_1",
+		"Bind_ability_2",
+		"Bind_open_buildings",
+	]
+	var copy_block := [
+		"Skip ahead",
+		"Huddle",
+		"Cheer",
+		"Open buildings",
+		"outbuildings are boarded",
+	]
 	var data_copy_re := RegEx.new()
 	data_copy_re.compile("(?i)\"[^\"\\n]*(raid|raider|march|squad|battle|town|army|walk home|deployed)[^\"\\n]*\"")
 	var script_copy_re := RegEx.new()
@@ -1469,7 +1491,7 @@ func _assert_no_player_raid() -> void:
 		if dir == null:
 			expect(false, "player raid lint can open " + root_path)
 			continue
-		_lint_player_raid_dir(dir, root_path, tokens, data_copy_re, script_copy_re)
+		_lint_player_raid_dir(dir, root_path, tokens, data_copy_re, script_copy_re, copy_block)
 
 
 func _player_raid_copy_allowed(path: String) -> bool:
@@ -1479,7 +1501,14 @@ func _player_raid_copy_allowed(path: String) -> bool:
 	return false
 
 
-func _lint_player_raid_dir(dir: DirAccess, root_path: String, tokens: Array, data_copy_re: RegEx, script_copy_re: RegEx) -> void:
+func _lint_player_raid_dir(
+	dir: DirAccess,
+	root_path: String,
+	tokens: Array,
+	data_copy_re: RegEx,
+	script_copy_re: RegEx,
+	copy_block: Array = [],
+) -> void:
 	dir.list_dir_begin()
 	var name := dir.get_next()
 	while name != "":
@@ -1491,11 +1520,13 @@ func _lint_player_raid_dir(dir: DirAccess, root_path: String, tokens: Array, dat
 			if dir.current_is_dir():
 				var nested := DirAccess.open(path)
 				if nested != null:
-					_lint_player_raid_dir(nested, path, tokens, data_copy_re, script_copy_re)
+					_lint_player_raid_dir(nested, path, tokens, data_copy_re, script_copy_re, copy_block)
 			elif name.ends_with(".gd") or name.ends_with(".tscn") or name.ends_with(".json"):
 				var text := FileAccess.get_file_as_string(path)
 				for token in tokens:
 					expect(not text.contains(str(token)), path + " has no " + str(token))
+				for phrase in copy_block:
+					expect(not text.contains(str(phrase)), path + " has no raid-era control copy")
 				var copy_re := script_copy_re if name.ends_with(".gd") or name.ends_with(".tscn") else data_copy_re
 				var hit := copy_re.search(text)
 				expect(hit == null, path + " has no player-facing raid copy")
@@ -1776,8 +1807,8 @@ func _assert_spend_confirm_cancel(main: Node) -> void:
 	SaveGame.write(state)
 	var save_bytes := FileAccess.get_file_as_string(save_abs) if FileAccess.file_exists(save_abs) else ""
 	var dict_before: Variant = Farm.to_dict(state)
-	var brains_before := state.brains
-	var coins_before := state.coins
+	var brains_before: Variant = state.brains
+	var coins_before: Variant = state.coins
 	var lv_before := Farm.level(state, "faster_rot")
 	var max_quote := Farm.quote_batch(catalog, state, "faster_rot", 0, true)
 	var max_qty := int(max_quote.quantity)
@@ -1837,7 +1868,7 @@ func _assert_spend_confirm_max_commit(main: Node) -> void:
 	var max_qty := int(max_quote.quantity)
 	expect(max_qty > 1, "max batch quotes multiple levels for spend-it confirm")
 	var lv_before := Farm.level(state, "faster_rot")
-	var brains_before := state.brains
+	var brains_before: Variant = state.brains
 	var batch := main.find_child("ShopBatchOption", true, false) as OptionButton
 	if batch != null:
 		batch.selected = 4
@@ -1853,7 +1884,7 @@ func _assert_spend_confirm_max_commit(main: Node) -> void:
 	if yes != null:
 		yes.pressed.emit()
 	expect(Farm.level(state, "faster_rot") == lv_before + max_qty, "Spend it buys the full max quote (%d)" % max_qty)
-	expect(state.brains < brains_before, "Spend it spends brains on max confirm")
+	expect(LogMoney.parse(state.brains).lt(brains_before), "Spend it spends brains on max confirm")
 
 
 func _assert_shop_batch_no_confirm_5x(main: Node) -> void:
