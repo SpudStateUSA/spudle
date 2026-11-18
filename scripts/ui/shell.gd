@@ -247,6 +247,40 @@ func pt7_farm_proof_prepare_starter() -> void:
 	_sync_tutorial()
 
 
+func crop_ladder_proof_hud_tier() -> void:
+	if state == null or view == null:
+		return
+	state.farm_tier_index = 6
+	state.unlocked[CropLadder.crop_id_for(6)] = true
+	view.setup(catalog, state, settings)
+	view.refresh()
+
+
+func crop_ladder_proof_harvest_chip() -> void:
+	if state == null or view == null:
+		return
+	Tutorial.finish(state)
+	var crop := Farm.field_crop_id(catalog, state)
+	var grow := Farm.grow_duration(catalog, state, crop)
+	if state.plots.size() > 0:
+		state.plots[0].elapsed = grow
+	view.refresh()
+	view.show_scoop(
+		[{"index": 0, "brains": 120.0, "coins": 80.0, "crop_id": crop}],
+		settings,
+	)
+
+
+func crop_ladder_proof_upgrade_sparkle() -> void:
+	if state == null or view == null:
+		return
+	state.farm_tier_index = 2
+	state.farm_value = CropLadder.upgrade_goal(3)
+	state.unlocked[CropLadder.crop_id_for(3)] = true
+	view.refresh()
+	TierFrame.play_band_cross_sparkle(view, CropLadder.crop_id_for(3), true)
+
+
 func open_settings_tab(tab_name: String) -> void:
 	if menu == null:
 		return
@@ -1101,11 +1135,15 @@ func _on_collect(index: int) -> void:
 func _on_upgrade_farm() -> void:
 	if catalog == null or state == null or view == null:
 		return
+	var from_band := CropLadder.band(CropLadder.crop_id_for(state.farm_tier_index))
 	var result := Farm.upgrade_farm(catalog, state)
 	if not bool(result.get("ok", false)):
 		view.set_status("The field is not ready for the next crop.")
 		return
+	var to_band := CropLadder.band(CropLadder.crop_id_for(state.farm_tier_index))
 	view.refresh()
+	if from_band != to_band:
+		TierFrame.play_band_cross_sparkle(view, CropLadder.crop_id_for(state.farm_tier_index), GameSettings.allows_motion(settings))
 	_stamp_and_save()
 	view.set_status("The field is now %s." % str(result.get("name", "")))
 

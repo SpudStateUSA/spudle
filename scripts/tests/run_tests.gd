@@ -1570,11 +1570,20 @@ func _assert_harvest_popup() -> void:
 		expect(popup_rect.end.y <= soil.get_global_rect().position.y + 1.0 or popup_rect.position.y < soil.get_global_rect().position.y, "harvest popup stays above the soil tile on plot %d" % plot_index)
 		if plot_index != 0:
 			continue
-		var lines := popup.get_children()
+		var lines: Array[Label] = []
+		for child in popup.get_children():
+			if child is Label:
+				lines.append(child as Label)
+			elif str(child.name) == "HarvestValueChip":
+				for inner in child.get_children():
+					if inner is VBoxContainer:
+						for label in inner.get_children():
+							if label is Label:
+								lines.append(label as Label)
 		expect(lines.size() == 2, "harvest popup splits brains and coins")
 		if lines.size() == 2:
-			var brains := lines[0] as Label
-			var coins := lines[1] as Label
+			var brains := lines[0]
+			var coins := lines[1]
 			expect(brains.get_theme_color("font_color").is_equal_approx(Color("e17d86")), "brains popup is pink")
 			expect(coins.get_theme_color("font_color").is_equal_approx(Color("ffe14d")), "coins popup is gold")
 			expect(brains.get_theme_constant("outline_size") == 4, "harvest popup outline is 4px")

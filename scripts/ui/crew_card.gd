@@ -280,7 +280,8 @@ func _fill_collection() -> void:
 			tex = RosterPortrait.texture(catalog, crop_id)
 		elif ResourceLoader.exists(RosterPortrait.SILHOUETTE_PATH):
 			tex = load(RosterPortrait.SILHOUETTE_PATH) as Texture2D
-		RosterPortrait.mount_frame(card, tex, crop_id, TILE_PX, unlocked and RoleRoster.uses_bust(crop_id), unlocked)
+		var portrait_frame := RosterPortrait.mount_frame(card, tex, crop_id, TILE_PX, unlocked and RoleRoster.uses_bust(crop_id), unlocked)
+		TierFrame.dress_shelf_frame(portrait_frame, crop_id, colorblind)
 		var rarity_row := HBoxContainer.new()
 		rarity_row.add_theme_constant_override("separation", 8)
 		rarity_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -290,8 +291,10 @@ func _fill_collection() -> void:
 		chip.custom_minimum_size = Vector2(18, 18)
 		chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.visible = false
 		chip.color = CropLadder.band_color(str(entry.get("tier_band", "grey")), colorblind)
 		rarity_row.add_child(chip)
+		TierFrame.add_pip_row(card, crop_id)
 		var word := Label.new()
 		word.name = "TierBandWord_" + crop_id
 		word.text = str(entry.get("band_word", ""))

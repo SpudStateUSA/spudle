@@ -374,6 +374,40 @@ static func _test_log_money_and_upgrade(host) -> void:
 		host.expect(is_equal_approx(float(crop.get("coins", -1)), float(row.get("coins", -2))), id + " coins match the ladder")
 
 
+static func _test_tier_band_pips(host) -> void:
+	var want := {
+		"plain_potato": {"band": "grey", "pip": 1},
+		"specs": {"band": "grey", "pip": 2},
+		"cannonball": {"band": "grey", "pip": 3},
+		"ember": {"band": "green", "pip": 1},
+		"brick": {"band": "green", "pip": 2},
+		"deputy": {"band": "green", "pip": 3},
+		"anchor": {"band": "blue", "pip": 1},
+		"diggs": {"band": "blue", "pip": 2},
+		"patch": {"band": "blue", "pip": 3},
+		"tempo": {"band": "blue", "pip": 4},
+		"riff": {"band": "purple", "pip": 1},
+		"doc": {"band": "purple", "pip": 2},
+		"souffle": {"band": "purple", "pip": 3},
+		"caped_russet": {"band": "purple", "pip": 4},
+		"spudnik": {"band": "gold", "pip": 1},
+		"wizzle": {"band": "gold", "pip": 2},
+		"shambler_russet": {"band": "gold", "pip": 3},
+	}
+	host.expect(CropLadder.count() == 17, "ladder has 17 tiers")
+	for i in CropLadder.count():
+		var id := CropLadder.crop_id_for(i)
+		host.expect(want.has(id), id + " is in the tier pip table")
+		if not want.has(id):
+			continue
+		var row: Dictionary = want[id]
+		host.expect(CropLadder.band(id) == str(row.band), id + " band id")
+		host.expect(CropLadder.pip_in_band(id) == int(row.pip), id + " pip in band")
+		var style := CropLadder.frame_style(id)
+		host.expect(str(style.get("rim", "")) != "", id + " has a data rim color")
+	host.expect(bool(CropLadder.frame_style("shambler_russet").get("stitched", false)), "shambler uses stitched frame data")
+
+
 static func run_all(host) -> void:
 	_test_format(host)
 	_test_format_shop(host)
@@ -391,3 +425,4 @@ static func run_all(host) -> void:
 	_test_rarity_no_economy_bonus(host)
 	_test_harvest_one_per_worker(host)
 	_test_log_money_and_upgrade(host)
+	_test_tier_band_pips(host)

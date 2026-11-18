@@ -76,8 +76,65 @@ static func band_word(band_name: String) -> String:
 
 
 static func band_color(band_name: String, colorblind: bool = false) -> Color:
+	var style := band_style_for_band(band_name)
+	var hex := str(style.get("rim", ""))
+	if hex != "" and not colorblind:
+		return Color(hex)
 	var key := str(BAND_RARITY.get(band_name, "common"))
 	return RarityColors.color_for(key, colorblind)
+
+
+static func frame_outline_hex() -> String:
+	if _ensure() != "":
+		return OUTLINE_FALLBACK
+	return str(_table.get("frame_outline", OUTLINE_FALLBACK))
+
+
+static func frame_well_hex() -> String:
+	if _ensure() != "":
+		return WELL_FALLBACK
+	return str(_table.get("frame_well", WELL_FALLBACK))
+
+
+const OUTLINE_FALLBACK := "#1a120b"
+const WELL_FALLBACK := "#3a2a1c"
+
+
+static func band_style_for_band(band_name: String) -> Dictionary:
+	if _ensure() != "":
+		return {}
+	var styles = _table.get("band_styles", {})
+	if typeof(styles) != TYPE_DICTIONARY:
+		return {}
+	var row = styles.get(band_name, {})
+	if typeof(row) != TYPE_DICTIONARY:
+		return {}
+	return row
+
+
+static func frame_style(crop_id: String) -> Dictionary:
+	var band_name := band(crop_id)
+	if crop_id == "shambler_russet":
+		var sham := band_style_for_band("shambler")
+		if not sham.is_empty():
+			return sham
+	return band_style_for_band(band_name)
+
+
+static func pip_in_band(crop_id: String) -> int:
+	var index := index_of(crop_id)
+	if index < 0:
+		return 0
+	var band_name := band(crop_id)
+	var count := 0
+	for i in index + 1:
+		if band(crop_id_for(i)) == band_name:
+			count += 1
+	return clampi(count, 1, 4)
+
+
+static func pip_in_band_index(tier_index: int) -> int:
+	return pip_in_band(crop_id_for(tier_index))
 
 
 static func perk(crop_id: String) -> String:
@@ -167,5 +224,13 @@ static func _ensure() -> String:
 	if str(rows[16].get("crop_id", "")) != "shambler_russet":
 		_table["_error"] = "ladder must end at shambler_russet"
 		return str(_table["_error"])
+	var styles = parsed.get("band_styles", {})
+	if typeof(styles) != TYPE_DICTIONARY:
+		_table["_error"] = "ladder needs band_styles"
+		return str(_table["_error"])
+	for band_id in ["grey", "green", "blue", "purple", "gold", "shambler"]:
+		if not styles.has(band_id):
+			_table["_error"] = "band_styles missing " + band_id
+			return str(_table["_error"])
 	_table = parsed
 	return ""

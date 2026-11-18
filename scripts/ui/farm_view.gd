@@ -209,6 +209,10 @@ func refresh() -> void:
 	brain_count.text = brains
 	coin_count.text = coins
 	eye_count.text = str(state.eyes)
+	if resource_pill != null and resource_pill.get_child_count() > 0:
+		var counts := resource_pill.get_child(0) as HBoxContainer
+		if counts != null:
+			TierFrame.ensure_hud_ring(counts, Farm.field_crop_id(catalog, state), settings.colorblind)
 	money_label.text = "Brains %s    Coins %s    Eyes %d" % [brains, coins, state.eyes]
 	var count := Farm.plot_count(catalog, state)
 	if count != _plot_sig:
@@ -731,6 +735,7 @@ func _spawn_number(index: int, gain: Gain, mode: String, motion: bool) -> void:
 		stack.add_child(_gain_label("+%s coins" % BigNumber.format(gain.coins, mode), Color("ffe14d")))
 	if stack.get_child_count() == 0:
 		return
+	TierFrame.wrap_harvest_values(stack, bust_id, settings != null and settings.colorblind)
 	var plot := plot_nodes[index] as Control
 	add_child(stack)
 	var bounds := stack.get_combined_minimum_size()
@@ -857,17 +862,9 @@ func _rebuild_shop() -> void:
 	if shop_box != null:
 		shop_box.custom_minimum_size.x = list_w
 	if Farm.can_upgrade_farm(catalog, state):
-		var next_name := Farm.next_farm_name(catalog, state)
-		var climb := Button.new()
-		climb.name = "UpgradeFarmButton"
-		climb.text = "Upgrade farm to %s" % next_name
-		climb.custom_minimum_size = Vector2(list_w, 48)
-		climb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ShellTheme.paint(climb, "primary", climb.text, false)
-		climb.pressed.connect(func() -> void:
+		TierFrame.build_upgrade_row(shop_box, catalog, state, settings, list_w, func() -> void:
 			upgrade_farm_requested.emit()
 		)
-		shop_box.add_child(climb)
 	for id in catalog.upgrade_order:
 		var upgrade: Dictionary = catalog.upgrades[id]
 		var level_n := Farm.level(state, id)

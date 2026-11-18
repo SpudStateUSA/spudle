@@ -12,6 +12,16 @@
     "purple",
     "gold"
   ],
+  "band_styles": {
+    "grey": {"rim": "#b8b2a8", "burst": false, "sparkles": 0},
+    "green": {"rim": "#6fbf4a", "burst": false, "sparkles": 0},
+    "blue": {"rim": "#4f9cf0", "burst": true, "burst_points": 8, "burst_opacity": 0.25},
+    "purple": {"rim": "#b07ae8", "burst": true, "burst_points": 8, "burst_opacity": 0.25},
+    "gold": {"rim": "#e8b830", "burst": true, "burst_points": 8, "burst_opacity": 0.25, "sparkles": 3},
+    "shambler": {"rim": "#e8b830", "burst": false, "sparkles": 0, "stitched": true}
+  },
+  "frame_outline": "#1a120b",
+  "frame_well": "#3a2a1c",
   "tiers": [
     {
       "tier": 0,

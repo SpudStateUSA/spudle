@@ -16,10 +16,13 @@ func _init() -> void:
 	for size in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
 		var tag := "%dx%d" % [size.x, size.y]
 		_plan.append({"size": size, "name": "farm-upgrade-%s" % tag, "kind": "farm"})
-		# A later frame at 1920 drops the shelf note, so the shelf shots stay at 1280.
 		if size.x <= 1280:
 			_plan.append({"size": size, "name": "shelf-bands-%s" % tag, "kind": "shelf"})
 			_plan.append({"size": size, "name": "shelf-gold-%s" % tag, "kind": "gold"})
+			_plan.append({"size": size, "name": "shelf-shambler-%s" % tag, "kind": "shambler"})
+			_plan.append({"size": size, "name": "hud-ring-%s" % tag, "kind": "hud"})
+			_plan.append({"size": size, "name": "harvest-chip-%s" % tag, "kind": "harvest"})
+			_plan.append({"size": size, "name": "upgrade-sparkle-%s" % tag, "kind": "sparkle"})
 
 
 func _process(_delta: float) -> bool:
@@ -53,7 +56,7 @@ func _process(_delta: float) -> bool:
 		_phase = "shot"
 		_step = 0
 		return false
-	if _phase == "shot" and _step >= 4:
+	if _phase == "shot" and _step >= 10:
 		var shot: Dictionary = _plan[_index]
 		if not _check(str(shot.kind)):
 			push_error("CAPTURE_LADDER missing pose " + str(shot.name))
@@ -81,8 +84,25 @@ func _process(_delta: float) -> bool:
 
 
 func _pose(shot: Dictionary) -> void:
-	if str(shot.kind) == "gold":
+	var kind := str(shot.kind)
+	if kind == "gold":
 		_scroll_to("spudnik")
+		return
+	if kind == "shambler":
+		_prepare_shelf()
+		_scroll_to("shambler_russet")
+		return
+	if kind == "hud":
+		_main.call("pt7_farm_proof_prepare_starter")
+		_main.call("crop_ladder_proof_hud_tier")
+		return
+	if kind == "harvest":
+		_main.call("pt7_farm_proof_prepare_starter")
+		_main.call("crop_ladder_proof_harvest_chip")
+		return
+	if kind == "sparkle":
+		_main.call("pt7_farm_proof_prepare_starter")
+		_main.call("crop_ladder_proof_upgrade_sparkle")
 		return
 	_main.call("pt7_farm_proof_prepare_starter")
 	var later := _main.find_child("LaterNotice", true, false) as CanvasItem
@@ -91,7 +111,6 @@ func _pose(shot: Dictionary) -> void:
 	var state: FarmState = _main.get("state")
 	if state == null:
 		return
-	var kind := str(shot.kind)
 	if kind == "farm":
 		state.farm_tier_index = 0
 		state.farm_value = CropLadder.upgrade_goal(1)
@@ -99,6 +118,13 @@ func _pose(shot: Dictionary) -> void:
 		var scroll := _main.find_child("ShopScroll", true, false) as ScrollContainer
 		if scroll != null:
 			scroll.scroll_vertical = 0
+		return
+	_prepare_shelf()
+
+
+func _prepare_shelf() -> void:
+	var state: FarmState = _main.get("state")
+	if state == null:
 		return
 	for index in CropLadder.count():
 		var id := CropLadder.crop_id_for(index)
@@ -111,6 +137,7 @@ func _pose(shot: Dictionary) -> void:
 
 
 func _scroll_to(crop_id: String) -> void:
+	_prepare_shelf()
 	var scroll := _main.find_child("CrewScroll", true, false) as ScrollContainer
 	var card := _main.find_child("CrewCollectible_" + crop_id, true, false) as Control
 	if scroll == null or card == null or card.is_queued_for_deletion():
@@ -126,7 +153,27 @@ func _check(kind: String) -> bool:
 		if button == null or not button.visible:
 			return false
 		print("CAPTURE_LADDER button ", button.text)
-		return button.text.begins_with("Upgrade farm to ")
+		return button.text.begins_with("Upgrade farm to ") and button.text.find("5×") >= 0
+	if kind == "hud":
+		var hud := _main.find_child("CropHudWrap", true, false) as Panel
+		return hud != null and hud.visible
+	if kind == "harvest":
+		return _main.find_child("HarvestValueChip", true, false) != null
+	if kind == "sparkle":
+		var portrait := _main.find_child("UpgradeFarmPortrait", true, false)
+		if portrait == null:
+			return false
+		for child in portrait.get_children():
+			if str(child.name).begins_with("BandCrossSparkle"):
+				return true
+		return _main.find_child("UpgradeFarmButton", true, false) != null
+	if kind == "gold":
+		var card := _main.find_child("CrewCollectible_spudnik", true, false) as Control
+		return card != null and card.is_visible_in_tree()
+	if kind == "shambler":
+		var sham := _main.find_child("CrewCollectible_shambler_russet", true, false) as Control
+		var stitched := _main.find_child("TierFrameStitched", true, false)
+		return sham != null and stitched != null and sham.is_visible_in_tree()
 	var note := _main.find_child("CrewCollectionShelfNote", true, false) as Label
 	if note == null or note.text != "Color marks the ladder tier.":
 		print("CAPTURE_LADDER note ", note, " text ", note.text if note != null else "")
