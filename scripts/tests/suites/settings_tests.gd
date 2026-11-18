@@ -123,7 +123,7 @@ static func _test_scale_and_palette(host) -> void:
 	host.expect(DisplayScale.font_size(2.0, "medium", 1.0) == 56, "ui scale doubles the font")
 	host.expect(DisplayScale.font_size(1.0, "medium", 2.0) == 56, "screen scale doubles the font")
 	host.expect(RarityColors.color_for("rare", false) != RarityColors.color_for("rare", true), "colorblind rare color changes")
-	host.expect(RarityColors.color_for("common", true) == Color("0072b2"), "colorblind common is blue")
+	_test_rarity_ladder(host)
 	var theme := ShellTheme.build(28)
 	var tooltip_panel := theme.get_stylebox("panel", "TooltipPanel")
 	host.expect(tooltip_panel is StyleBoxFlat, "TooltipPanel uses StyleBoxFlat not a 9-slice texture")
@@ -177,3 +177,41 @@ static func run_all(host) -> void:
 	_test_scale_and_palette(host)
 	_test_fps_cap_apply(host)
 	_test_fps_legacy_unlimited_migration(host)
+
+
+static func _luminance(c: Color) -> float:
+	var parts: Array[float] = []
+	for v in [c.r, c.g, c.b]:
+		parts.append(v / 12.92 if v <= 0.03928 else pow((v + 0.055) / 1.055, 2.4))
+	return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+
+
+static func _contrast(a: Color, b: Color) -> float:
+	var la := _luminance(a)
+	var lb := _luminance(b)
+	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+
+
+## Critic C3: standard loot ladder, grey/green/blue/purple/gold, 4.5:1 on the card fill.
+static func _test_rarity_ladder(host) -> void:
+	var want := {
+		"common": Color("b8b2a8"),
+		"uncommon": Color("6fbf4a"),
+		"rare": Color("4f9cf0"),
+		"epic": Color("b07ae8"),
+		"legendary": Color("e8b830"),
+	}
+	for rarity in want.keys():
+		host.expect(RarityColors.color_for(rarity, false).is_equal_approx(want[rarity]), "rarity ladder %s is %s" % [rarity, want[rarity].to_html(false)])
+	var common := RarityColors.color_for("common", false)
+	host.expect(common.s < 0.15, "common is a neutral grey")
+	host.expect(RarityColors.color_for("uncommon", false).g > RarityColors.color_for("uncommon", false).r, "uncommon is green")
+	host.expect(RarityColors.color_for("rare", false).b > RarityColors.color_for("rare", false).r, "rare is blue")
+	var card := Color("1a120b")
+	for blind in [false, true]:
+		var seen := {}
+		for rarity in ["common", "uncommon", "rare", "epic", "legendary"]:
+			var swatch := RarityColors.color_for(str(rarity), blind)
+			host.expect(_contrast(swatch, card) >= 4.5, "rarity %s colorblind=%s is at least 4.5:1 on #1a120b got %.2f" % [rarity, str(blind), _contrast(swatch, card)])
+			host.expect(not seen.has(swatch.to_html(false)), "rarity %s colorblind=%s has its own swatch" % [rarity, str(blind)])
+			seen[swatch.to_html(false)] = true

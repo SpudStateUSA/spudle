@@ -35,6 +35,12 @@ static func resolve(catalog: Catalog, crop_id: String) -> Dictionary:
 
 const FILL_OF_FRAME := 0.70
 const FRAME_PX := 96
+const RIM_PX := 2
+const RIM_RADIUS := 10
+## Bled busts (Critic C4/F3): the chest cut sits on the inner floor and the art covers this
+## share of the inner tile height (about 112% of the r2 0.86), leaving ~5 px over the sprout.
+## The bust lives in a rounded inner mask, so the rim clips its sides and stays intact.
+const BLEED_FILL := 0.96
 
 
 static func content_fraction(tex: Texture2D) -> float:
@@ -68,7 +74,29 @@ static func fill_scale(tex: Texture2D) -> float:
 	return clampf(FILL_OF_FRAME / fraction, FILL_OF_FRAME, 2.4)
 
 
-static func mount_frame(parent: Node, tex: Texture2D, node_id: String, px: int = FRAME_PX, bust: bool = false) -> Panel:
+static func bleeds(tex: Texture2D) -> bool:
+	if tex == null or tex.get_image() == null:
+		return false
+	var image := tex.get_image()
+	var y := image.get_height() - 1
+	var solid := 0
+	for x in image.get_width():
+		if image.get_pixel(x, y).a >= 0.5:
+			solid += 1
+	return solid >= int(image.get_width() * 0.2)
+
+
+static func opaque_top(image: Image) -> int:
+	if image == null:
+		return 0
+	for y in image.get_height():
+		for x in image.get_width():
+			if image.get_pixel(x, y).a >= 0.16:
+				return y
+	return 0
+
+
+static func mount_frame(parent: Node, tex: Texture2D, node_id: String, px: int = FRAME_PX, bust: bool = false, bleed: bool = false) -> Panel:
 	var frame := Panel.new()
 	frame.name = "PortraitFrame_" + node_id
 	frame.custom_minimum_size = Vector2(px, px)
@@ -81,8 +109,8 @@ static func mount_frame(parent: Node, tex: Texture2D, node_id: String, px: int =
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(str(RoleRoster.table().get("well", "3a2a1c")))
 	box.border_color = Color(str(RoleRoster.table().get("rim", "c4843a")))
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(10)
+	box.set_border_width_all(RIM_PX)
+	box.set_corner_radius_all(RIM_RADIUS)
 	frame.add_theme_stylebox_override("panel", box)
 	var portrait := TextureRect.new()
 	portrait.name = "Portrait_" + node_id
@@ -92,6 +120,7 @@ static func mount_frame(parent: Node, tex: Texture2D, node_id: String, px: int =
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var drawn := float(px)
 	var origin := Vector2((float(px) - drawn) * 0.5, (float(px) - drawn) * 0.5)
+	var holder: Control = frame
 	if bust and tex != null and tex.get_image() != null:
 		var image := tex.get_image()
 		var place: Dictionary = RoleRoster.portrait_place(float(image.get_width()), RoleRoster.eye_y(node_id), RoleRoster.opaque_center_x(image), float(px))
@@ -109,6 +138,24 @@ static func mount_frame(parent: Node, tex: Texture2D, node_id: String, px: int =
 			ring.size = Vector2(drawn + 2.0, drawn + 2.0)
 			ring.position = origin - Vector2.ONE
 			frame.add_child(ring)
+	elif bleed and bleeds(tex):
+		var image := tex.get_image()
+		var inner := float(px - RIM_PX * 2)
+		var content := float(image.get_height() - opaque_top(image))
+		drawn = inner * BLEED_FILL / content * float(image.get_height())
+		origin = Vector2((inner - drawn) * 0.5, inner - drawn)
+		var mask := Panel.new()
+		mask.name = "PortraitMask_" + node_id
+		mask.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mask.position = Vector2(RIM_PX, RIM_PX)
+		mask.size = Vector2(inner, inner)
+		mask.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+		var well := StyleBoxFlat.new()
+		well.bg_color = box.bg_color
+		well.set_corner_radius_all(RIM_RADIUS - RIM_PX)
+		mask.add_theme_stylebox_override("panel", well)
+		frame.add_child(mask)
+		holder = mask
 	else:
 		var zoom := fill_scale(tex)
 		drawn = float(px) * zoom
@@ -116,7 +163,7 @@ static func mount_frame(parent: Node, tex: Texture2D, node_id: String, px: int =
 	portrait.custom_minimum_size = Vector2(drawn, drawn)
 	portrait.size = Vector2(drawn, drawn)
 	portrait.position = origin
-	frame.add_child(portrait)
+	holder.add_child(portrait)
 	parent.add_child(frame)
 	return frame
 

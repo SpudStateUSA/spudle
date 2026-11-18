@@ -4,6 +4,7 @@ class_name RoleRoster
 const DATA_PATH := "res://data/role_roster.json"
 const POTATO_SPRITE := "res://assets/placeholders/potato_plain_potato.png"
 const POTATO_BUST := "res://assets/placeholders/potato_plain_potato_bust.png"
+const SHAMBLER_BUST := "res://assets/placeholders/potato_shambler_russet_bust.png"
 
 static var _table: Dictionary = {}
 static var _scale := -1.0
@@ -61,8 +62,10 @@ static func keeps_unlock(crop_id: String) -> bool:
 	return is_role(crop_id) or find_ids().has(crop_id)
 
 
-static func uses_bust(crop_id: String) -> bool:
-	return crop_id == "plain_potato" or crop_id == "shambler_russet"
+## Every roster bust (Potato, Shambler and the 15 roles) now comes out of the same
+## bust pipeline, so none of them need the old eye-line crop.
+static func uses_bust(_crop_id: String) -> bool:
+	return false
 
 
 static func pose_to_states() -> Dictionary:
@@ -88,11 +91,13 @@ static func strip_path(role_id: String, state_name: String) -> String:
 static func bust_path(role_id: String) -> String:
 	if role_id == "plain_potato":
 		return POTATO_BUST
+	if role_id == "shambler_russet":
+		return SHAMBLER_BUST
 	return "res://assets/placeholders/potato_%s_bust.png" % role_id
 
 
 static func eye_y(crop_id: String) -> float:
-	if crop_id == "plain_potato" or crop_id == "shambler_russet":
+	if crop_id == "plain_potato":
 		var starter = table().get("starter_bust", {})
 		if typeof(starter) != TYPE_DICTIONARY:
 			return 0.0
@@ -285,6 +290,8 @@ static func apply(cat: Catalog) -> String:
 		})
 	if cat.crops.has("plain_potato"):
 		cat.crops["plain_potato"]["portrait"] = POTATO_BUST
+	if cat.crops.has("shambler_russet"):
+		cat.crops["shambler_russet"]["portrait"] = SHAMBLER_BUST
 	return ""
 
 

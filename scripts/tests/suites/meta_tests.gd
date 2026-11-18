@@ -1627,7 +1627,7 @@ static func _test_pt10_collection_grid(host) -> void:
 		var note := crew.find_child("CrewCollectionRarityNote", true, false) as Label
 		host.expect(note != null and note.text == "Rarity is cosmetic.", "PT10 collection note at %s" % str(window))
 		if note != null:
-			host.expect(note.get_theme_font_size("font_size") == ShellTheme.BODY_SM, "PT10 rarity note is 18px body at %s" % str(window))
+			host.expect(note.get_theme_font_size("font_size") == CrewCard.NOTE_PX and CrewCard.NOTE_PX > ShellTheme.BODY_SM, "Critic C6 rarity note is 20px body, a step above the chip label, at %s" % str(window))
 			host.expect(_body_face(note.get_theme_font("font")), "PT10 rarity note uses the body face at %s" % str(window))
 		var grid := crew.find_child("CrewCollectionGrid", true, false) as GridContainer
 		host.expect(grid != null, "PT10 collection is a grid at %s" % str(window))
@@ -1650,9 +1650,14 @@ static func _test_pt10_collection_grid(host) -> void:
 					host.expect(_body_face(title.get_theme_font("font")), "PT10 name uses the body face at %s" % str(window))
 				var frame := card.find_child("PortraitFrame_" + crop_id, true, false) as Panel
 				host.expect(frame != null, "PT10 portrait frame exists at %s" % str(window))
+				host.expect(frame != null and frame.custom_minimum_size == Vector2(CrewCard.TILE_PX, CrewCard.TILE_PX), "Critic C2 tile is %d px at %s" % [CrewCard.TILE_PX, str(window)])
+				host.expect(is_equal_approx(card.custom_minimum_size.x, float(CrewCard.TILE_PX)), "Critic C5 card is exactly one tile wide at %s" % str(window))
+			host.expect(int(gap) == CrewCard.TILE_GUTTER, "Critic C2 gutter is %d px at %s got %.0f" % [CrewCard.TILE_GUTTER, str(window), gap])
+			host.expect(CrewCard.TILE_GUTTER < CrewCard.TILE_PX, "Critic C2 gutters are narrower than the tiles")
 			var inner := ShellLayout.big_card(28).x - 56.0
 			var width := float(grid.columns) * span + maxf(0.0, float(grid.columns - 1)) * gap
 			host.expect(grid.columns >= 2, "PT10 grid has at least two columns at %s got %d" % [str(window), grid.columns])
+			host.expect(grid.columns == 4, "Critic C2 four columns at 28px font at %s got %d" % [str(window), grid.columns])
 			host.expect(width <= inner + 1.0, "PT10 grid fits the card at %s width %.0f inner %.0f" % [str(window), width, inner])
 			var box := ShellLayout.big_card(28)
 			host.expect(box.x <= window.x and box.y <= window.y, "PT10 collection card fits %s" % str(window))
@@ -1844,6 +1849,41 @@ static func _assert_pt10_lab_frames(host, lab: LabCard) -> void:
 		host.expect(absf(frame.size.y - height) <= 1.0, "PT10 lab portrait frames share one height at 1920 got %s" % str(frame.size))
 
 
+## Critic C1/C4: an owned bust sits on the inner tile floor with headroom above (sprout not cut).
+static func _assert_bled_bust(host, crew: CrewCard, crop_id: String, window: Variant, owned: bool = true) -> void:
+	var frame := crew.find_child("PortraitFrame_" + crop_id, true, false) as Control
+	var portrait := crew.find_child("Portrait_" + crop_id, true, false) as TextureRect
+	if not owned:
+		host.expect(portrait == null or portrait.texture == null or str(portrait.texture.resource_path) == RosterPortrait.SILHOUETTE_PATH, "locked %s keeps the silhouette at %s" % [crop_id, str(window)])
+		return
+	host.expect(frame != null and portrait != null and portrait.texture != null, "%s bust is mounted at %s" % [crop_id, str(window)])
+	if frame == null or portrait == null or portrait.texture == null:
+		return
+	host.expect(not RoleRoster.uses_bust(crop_id), "%s uses the shared bust framing" % crop_id)
+	var image := portrait.texture.get_image()
+	var scale := portrait.size.y / float(image.get_height())
+	var mask := portrait.get_parent() as Control
+	host.expect(mask != null and str(mask.name) == "PortraitMask_" + crop_id and mask.clip_children == CanvasItem.CLIP_CHILDREN_AND_DRAW, "%s bust is clipped by the rounded inner mask at %s" % [crop_id, str(window)])
+	if mask == null:
+		return
+	var inner := float(CrewCard.TILE_PX - RosterPortrait.RIM_PX * 2)
+	var well := mask.get_theme_stylebox("panel") as StyleBoxFlat
+	host.expect(mask.position == Vector2(RosterPortrait.RIM_PX, RosterPortrait.RIM_PX) and mask.size == Vector2(inner, inner), "%s mask sits inside the 2px rim at %s" % [crop_id, str(window)])
+	host.expect(well != null and well.corner_radius_top_left == RosterPortrait.RIM_RADIUS - RosterPortrait.RIM_PX, "%s mask follows the rim's rounded corners" % crop_id)
+	var floor_y := portrait.position.y + portrait.size.y
+	host.expect(absf(floor_y - inner) <= 0.5, "%s bust bleeds to the inner tile floor at %s got %.1f" % [crop_id, str(window), floor_y])
+	var top := portrait.position.y + float(RosterPortrait.opaque_top(image)) * scale
+	host.expect(top >= 4.0 and top <= 8.0, "Critic F3 %s sprout sits 4-8 px under the rim at %s got %.1f" % [crop_id, str(window), top])
+	var content := inner - top
+	host.expect(content >= inner * 0.94, "Critic F3 %s bust fills the tile height at %s got %.1f of %.0f" % [crop_id, str(window), content, inner])
+
+
+static func _mirror(image: Image) -> Image:
+	var copy := image.duplicate() as Image
+	copy.flip_x()
+	return copy
+
+
 static func _assert_pt10_collection_portraits(host, crew: CrewCard) -> void:
 	var window: Variant = crew.get_meta("pt10_window", Vector2.ZERO)
 	var card := crew.find_child("CrewCollectible_plain_potato", true, false) as Control
@@ -1855,15 +1895,26 @@ static func _assert_pt10_collection_portraits(host, crew: CrewCard) -> void:
 	if card is Container:
 		(card as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
 	host.expect(absf(frame.size.x - frame.size.y) <= 1.0, "PT10 collection portrait frame is square at %s got %s" % [str(window), str(frame.size)])
-	host.expect(absf(frame.size.x - float(RosterPortrait.FRAME_PX)) <= 1.0, "PT10 collection portrait frame stays the lab size at %s got %s" % [str(window), str(frame.size)])
+	host.expect(absf(frame.size.x - float(CrewCard.TILE_PX)) <= 1.0, "Critic C2 collection portrait frame is %d px at %s got %s" % [CrewCard.TILE_PX, str(window), str(frame.size)])
 	var center := (card.size.x - frame.size.x) * 0.5
 	host.expect(absf(frame.position.x - center) <= 1.5, "PT10 collection portrait frame is centered in the card at %s got %.1f want %.1f" % [str(window), frame.position.x, center])
-	var image := portrait.texture.get_image()
-	var eye := RoleRoster.eye_y("plain_potato")
-	var scale := portrait.size.x / float(image.get_width()) if image != null and image.get_width() > 0 else 0.0
-	var eye_on_frame := portrait.position.y + eye * scale
 	host.expect(str(portrait.texture.resource_path).ends_with("potato_plain_potato_bust.png"), "PT10 Potato collection card uses the bust at %s" % str(window))
-	host.expect(absf(eye_on_frame - frame.size.y * 0.45) <= 1.0, "PT10 Potato bust eyes sit near 45 percent of the frame at %s got %.1f" % [str(window), eye_on_frame])
+	_assert_bled_bust(host, crew, "plain_potato", window)
+	_assert_bled_bust(host, crew, "anchor", window, false)
+	var header := crew.find_child("CrewHeader", true, false) as Control
+	if header != null:
+		host.expect(absf(frame.get_global_rect().position.x - header.get_global_rect().position.x) <= 1.0, "Critic C5 first tile lines up with the header at %s got %.1f vs %.1f" % [str(window), frame.get_global_rect().position.x, header.get_global_rect().position.x])
+	var panel := crew.find_child("CrewCardPanel", true, false) as Control
+	var grid := crew.find_child("CrewCollectionGrid", true, false) as GridContainer
+	if panel != null and grid != null:
+		var cols := grid.columns
+		var grid_w := float(cols * CrewCard.TILE_PX + (cols - 1) * CrewCard.TILE_GUTTER)
+		var left_gap := frame.get_global_rect().position.x - (panel.get_global_rect().position.x + 28.0)
+		var right_gap := (panel.get_global_rect().end.x - 28.0) - (frame.get_global_rect().position.x + grid_w)
+		host.expect(absf(left_gap - right_gap) <= 1.5, "Critic F2 header and grid are centred as one block at %s got %.1f / %.1f" % [str(window), left_gap, right_gap])
+		host.expect(absf(panel.size.y - (ShellLayout.big_card(28).y + float(CrewCard.EXTRA_H))) <= 1.0, "Critic F1 collection card is %d px taller at %s got %.0f" % [CrewCard.EXTRA_H, str(window), panel.size.y])
+	var back := crew.find_child("CrewClose", true, false) as Control
+	host.expect(back != null and str(back.get_parent().name) == "CrewHeaderRow", "Critic F1 Back to farm sits in the title row at %s" % str(window))
 	var name_h := -1.0
 	for node in crew.find_children("CollectibleName_*", "Label", true, false):
 		var title := node as Label
