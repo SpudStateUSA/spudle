@@ -281,8 +281,9 @@ func _fill_collection() -> void:
 		elif ResourceLoader.exists(RosterPortrait.SILHOUETTE_PATH):
 			tex = load(RosterPortrait.SILHOUETTE_PATH) as Texture2D
 		var portrait_frame := RosterPortrait.mount_frame(card, tex, crop_id, TILE_PX, unlocked and RoleRoster.uses_bust(crop_id), unlocked)
-		TierFrame.dress_shelf_frame(portrait_frame, crop_id, colorblind)
-		TierFrame.add_pip_row(card, crop_id, colorblind)
+		TierFrame.dress_shelf_frame(portrait_frame, crop_id, colorblind, unlocked, settings)
+		if unlocked:
+			TierFrame.add_pip_row(card, crop_id, colorblind)
 		var title := Label.new()
 		title.name = "CollectibleName_" + crop_id
 		title.text = str(entry.get("shown", "???"))

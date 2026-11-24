@@ -8,6 +8,7 @@ const HUD_RING_PX := 2
 const PIP_SLOTS := 4
 const PIP_SIZE := 7
 const SHELF_DRAW := preload("res://scripts/ui/tier_frame_shelf_draw.gd")
+const BAND_CROSS := preload("res://scripts/ui/tier_frame_band_cross_draw.gd")
 
 
 static func outline_color() -> Color:
@@ -35,10 +36,17 @@ static func _outer_stylebox() -> StyleBoxFlat:
 	return box
 
 
-static func dress_shelf_frame(frame: Panel, crop_id: String, colorblind: bool = false) -> void:
+static func dress_shelf_frame(
+	frame: Panel,
+	crop_id: String,
+	colorblind: bool = false,
+	unlocked: bool = true,
+	settings: GameSettings = null
+) -> void:
 	if frame == null:
 		return
-	frame.set_meta("tier_frame_band", CropLadder.band(crop_id))
+	frame.set_meta("tier_frame_band", CropLadder.band(crop_id) if unlocked else "grey")
+	frame.set_meta("tier_frame_locked", not unlocked)
 	for child in frame.get_children():
 		var tag := str(child.name)
 		if tag.begins_with("TierFrame"):
@@ -47,14 +55,11 @@ static func dress_shelf_frame(frame: Panel, crop_id: String, colorblind: bool = 
 	clear.bg_color = Color(0, 0, 0, 0)
 	clear.set_border_width_all(0)
 	frame.add_theme_stylebox_override("panel", clear)
-	var layer: Node = SHELF_DRAW.new()
+	var layer := SHELF_DRAW.new() as TierFrameShelfDraw
 	layer.name = "TierFrameShelfDraw"
-	layer.set("crop_id", crop_id)
-	layer.set("colorblind", colorblind)
-	layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	frame.add_child(layer)
 	frame.move_child(layer, 0)
-	layer.queue_redraw()
+	layer.apply(crop_id, colorblind, unlocked, settings)
 
 
 static func add_pip_row(parent: Control, crop_id: String, colorblind: bool = false) -> void:
@@ -191,7 +196,7 @@ static func build_upgrade_row(
 	holder.custom_minimum_size = Vector2(48, 48)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var mounted := RosterPortrait.mount_frame(holder, RosterPortrait.texture(catalog, next_id), next_id, 48, true, true)
-	dress_shelf_frame(mounted, next_id, settings != null and settings.colorblind)
+	dress_shelf_frame(mounted, next_id, settings != null and settings.colorblind, true, settings)
 	parent.add_child(row)
 	row.add_child(holder)
 	var climb := Button.new()
@@ -209,18 +214,23 @@ static func build_upgrade_row(
 
 
 static func play_band_cross_sparkle(host: Control, crop_id: String, motion: bool) -> void:
-	if host == null or not motion:
+	if host == null:
 		return
 	var target := host.find_child("UpgradeFarmPortrait", true, false) as Control
 	if target == null:
 		return
-	var flash := ColorRect.new()
-	flash.name = "BandCrossSparkle"
-	flash.color = rim_for_crop(crop_id, false)
-	flash.color.a = 0.55
-	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
-	target.add_child(flash)
+	var ring := rim_for_crop(crop_id, false)
+	if not motion:
+		return
+	var draw := BAND_CROSS.new()
+	draw.name = "BandCrossSparkle"
+	draw.ring = ring
+	draw.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	draw.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	draw.set_deferred("size", target.size)
+	target.add_child(draw)
 	var tween := host.create_tween()
-	tween.tween_property(flash, "modulate:a", 0.0, 0.9)
-	tween.tween_callback(flash.queue_free)
+	tween.tween_property(draw, "strength", 0.15, 0.22)
+	tween.tween_property(draw, "strength", 1.0, 0.18)
+	tween.tween_property(draw, "strength", 0.0, 0.62)
+	tween.tween_callback(draw.queue_free)

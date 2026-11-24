@@ -62,7 +62,8 @@ static func collection_rows(catalog: Catalog, state: FarmState) -> Array:
 		var perk := ""
 		if unlocked:
 			value_line = "%s brains · %s coins" % [BigNumber.format(float(crop.get("brains", 0.0))), BigNumber.format(float(crop.get("coins", 0.0)))]
-			perk = CropLadder.perk(id)
+			if not CropLadder.perk_effects(id).is_empty():
+				perk = CropLadder.perk(id)
 		var goal_line := "On the shelf"
 		if goal.gt(0.0):
 			goal_line = ("Unlocks at %s farm value" if not unlocked else "Unlocked at %s farm value") % BigNumber.format(goal)
@@ -99,7 +100,8 @@ static func shelf_help(catalog: Catalog, state: FarmState, crop_id: String) -> S
 	var perk := ""
 	if unlocked:
 		value_line = "%s brains · %s coins" % [BigNumber.format(float(crop.get("brains", 0.0))), BigNumber.format(float(crop.get("coins", 0.0)))]
-		perk = CropLadder.perk(crop_id)
+		if not CropLadder.perk_effects(crop_id).is_empty():
+			perk = CropLadder.perk(crop_id)
 	var goal_line := "On the shelf"
 	if goal.gt(0.0):
 		goal_line = ("Unlocks at %s farm value" if not unlocked else "Unlocked at %s farm value") % BigNumber.format(goal)

@@ -149,8 +149,6 @@ static func perk(crop_id: String) -> String:
 	var blurb := str(row.get("perk_blurb", ""))
 	if blurb == "":
 		return ""
-	if bool(row.get("perk_coming", false)):
-		return blurb + " (coming soon)"
 	return blurb
 
 

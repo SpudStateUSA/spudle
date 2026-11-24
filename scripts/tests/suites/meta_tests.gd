@@ -2059,6 +2059,68 @@ static func _test_v12_log_money(host) -> void:
 	host.expect(again != null and LogMoney.parse(again.farm_value).eq_approx(loaded.farm_value), "farm value survives a save round trip")
 
 
+static func _test_v12_large_grown_cap(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var loaded := Farm.from_dict(cat, {
+		"version": 11,
+		"brains": 1.0,
+		"coins": 1.0,
+		"grown": 8000,
+		"run_brains": 0.0,
+	})
+	host.expect(loaded != null, "a large v11 grown count loads into v12")
+	if loaded == null:
+		return
+	host.expect(LogMoney.parse(loaded.farm_value).le(1000.0), "legacy farm value caps inflated grow counts")
+	host.expect(bool(loaded.unlocked.get("specs", false)), "capped legacy value still finds Specs")
+	host.expect(bool(loaded.unlocked.get("ember", false)), "capped legacy value reaches Ember")
+	host.expect(not bool(loaded.unlocked.get("brick", false)), "capped legacy value does not skip to Brick")
+	host.expect(not bool(loaded.unlocked.get("anchor", false)), "capped legacy value does not skip to Anchor")
+
+
+static func _test_crop_ladder_gl_proofs(host) -> void:
+	var base := ProjectSettings.globalize_path("res://docs/proof/crop-ladder")
+	var gold_paths: PackedStringArray = PackedStringArray([
+		base.path_join("shelf-gold-1280x720.png"),
+		base.path_join("shelf-zoom-gold-1280x720.png"),
+	])
+	var gold_img: Image = null
+	for path in gold_paths:
+		if FileAccess.file_exists(path):
+			gold_img = Image.load_from_file(path)
+			if gold_img != null:
+				break
+	host.expect(gold_img != null, "crop ladder gold proof image loads")
+	if gold_img == null:
+		return
+	var gold_rim := 0
+	for y in gold_img.get_height():
+		for x in gold_img.get_width():
+			var p := gold_img.get_pixel(x, y)
+			if p.a < 0.5:
+				continue
+			if p.r > 0.75 and p.g > 0.62 and p.b < 0.45:
+				gold_rim += 1
+	host.expect(gold_rim >= 24, "gold shelf proof shows gold band rim pixels got %d" % gold_rim)
+	var sham_path := base.path_join("shelf-shambler-1280x720.png")
+	host.expect(FileAccess.file_exists(sham_path), "shambler shelf proof exists")
+	var sham_img := Image.load_from_file(sham_path)
+	host.expect(sham_img != null, "shambler proof loads")
+	if sham_img == null:
+		return
+	var stitch_hits := 0
+	for y in sham_img.get_height():
+		for x in sham_img.get_width():
+			var p := sham_img.get_pixel(x, y)
+			if p.a < 0.4:
+				continue
+			if p.r > 0.82 and p.g > 0.68 and p.b < 0.4:
+				stitch_hits += 1
+	host.expect(stitch_hits >= 40, "shambler shelf shows stitched gold frame got %d" % stitch_hits)
+
+
 static func run_all(host) -> void:
 	_test_crew_and_lab(host)
 	_test_rebirth_and_regions(host)
@@ -2090,5 +2152,7 @@ static func run_all(host) -> void:
 	_test_v10_migration_folds_retired_crew(host)
 	_test_v11_migration_refunds_raid_stock(host)
 	_test_v12_log_money(host)
+	_test_v12_large_grown_cap(host)
+	_test_crop_ladder_gl_proofs(host)
 	_test_v9_migration_refunds_folded_raid_stock(host)
 	_test_save_v9_retired_migration(host)

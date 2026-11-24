@@ -1,33 +1,103 @@
 extends Control
 class_name TierFrameShelfDraw
 
+
 var crop_id := ""
 var colorblind := false
+var locked := false
+var _settings: GameSettings = null
 
 const OUTLINE_PX := 3
 const RIM_PX := 3
+const LOCKED_RIM := "#8a8378"
+const GOLD_GLOW_ALPHA := 0.22
+const GOLD_GLOW_PX := 6.0
+
+var _motion := true
+var _gold_fx := false
+var _time := 0.0
+var _sparkle_uv: PackedVector2Array = PackedVector2Array([Vector2(0.12, 0.12), Vector2(0.88, 0.14), Vector2(0.84, 0.86)])
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	z_index = -1
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	clip_contents = false
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	resized.connect(queue_redraw)
 
 
-func _draw() -> void:
-	if size.x < 12.0 or size.y < 12.0:
+func apply(crop_id_in: String, colorblind_in: bool, unlocked: bool, settings: GameSettings) -> void:
+	crop_id = crop_id_in
+	colorblind = colorblind_in
+	locked = not unlocked
+	_settings = settings
+	_motion = unlocked and GameSettings.allows_motion(settings)
+	var style := _style_for_draw()
+	var sparkles := int(style.get("sparkles", 0))
+	_gold_fx = (
+		unlocked
+		and not locked
+		and CropLadder.band(crop_id) == "gold"
+		and sparkles > 0
+		and not bool(style.get("stitched", false))
+	)
+	set_process(_motion and _gold_fx)
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if not _gold_fx:
 		return
-	var style := CropLadder.frame_style(crop_id)
+	_time += delta
+	queue_redraw()
+
+
+func _draw_rect_size() -> Vector2:
+	if size.x >= 12.0 and size.y >= 12.0:
+		return size
+	var parent := get_parent() as Control
+	if parent != null:
+		if parent.size.x >= 12.0 and parent.size.y >= 12.0:
+			return parent.size
+		if parent.custom_minimum_size.x >= 12.0:
+			return parent.custom_minimum_size
+	return Vector2(maxi(custom_minimum_size.x, 48.0), maxi(custom_minimum_size.y, 48.0))
+
+
+func _style_for_draw() -> Dictionary:
+	if locked:
+		return CropLadder.band_style_for_band("grey")
+	return CropLadder.frame_style(crop_id)
+
+
+func _rim_color(style: Dictionary) -> Color:
+	if locked:
+		return Color(LOCKED_RIM)
+	var style_rim := str(style.get("rim", "#b8b2a8"))
+	if colorblind:
+		return CropLadder.band_color(CropLadder.band(crop_id), true)
+	return Color(style_rim)
+
+
+func _draw() -> void:
+	var draw_size := _draw_rect_size()
+	if draw_size.x < 12.0 or draw_size.y < 12.0:
+		return
+	var style := _style_for_draw()
 	var outline := Color(str(CropLadder.frame_outline_hex()))
 	var well := Color(str(CropLadder.frame_well_hex()))
-	var style_rim := str(CropLadder.frame_style(crop_id).get("rim", "#b8b2a8"))
-	var rim := CropLadder.band_color(CropLadder.band(crop_id), colorblind) if colorblind else Color(style_rim)
-	var outer := Rect2(Vector2.ZERO, size)
+	var rim := _rim_color(style)
+	if _gold_fx and _motion:
+		var pulse := 0.5 + 0.5 * sin(_time * 3.2)
+		var glow := rim
+		glow.a = GOLD_GLOW_ALPHA * pulse
+		var grow := GOLD_GLOW_PX * (0.85 + 0.15 * pulse)
+		draw_rect(Rect2(Vector2.ZERO, draw_size).grow(grow), glow, true)
+	var outer := Rect2(Vector2.ZERO, draw_size)
 	draw_rect(outer, outline, false, float(OUTLINE_PX))
 	var band_rect := Rect2(
 		Vector2(float(OUTLINE_PX), float(OUTLINE_PX)),
-		size - Vector2(float(OUTLINE_PX * 2), float(OUTLINE_PX * 2))
+		draw_size - Vector2(float(OUTLINE_PX * 2), float(OUTLINE_PX * 2))
 	)
 	draw_rect(band_rect, rim, false, float(RIM_PX))
 	var well_rect := Rect2(
@@ -35,49 +105,64 @@ func _draw() -> void:
 		band_rect.size - Vector2(float(RIM_PX * 2), float(RIM_PX * 2))
 	)
 	draw_rect(well_rect, well, true)
-	if bool(style.get("burst", false)):
+	if not locked and bool(style.get("burst", false)):
 		var alpha := float(style.get("burst_opacity", 0.25))
 		var fill := rim
 		fill.a = alpha
 		_draw_burst(well_rect, fill, int(style.get("burst_points", 8)))
 	var sparkle_n := int(style.get("sparkles", 0))
-	if sparkle_n > 0 and not bool(style.get("stitched", false)):
-		_draw_sparkles(well_rect, rim, sparkle_n)
-	if bool(style.get("stitched", false)):
+	if not locked and sparkle_n > 0 and not bool(style.get("stitched", false)):
+		if _gold_fx and _motion:
+			_draw_animated_sparkles(well_rect, rim, sparkle_n)
+		else:
+			_draw_sparkles(well_rect, rim, sparkle_n)
+	if not locked and bool(style.get("stitched", false)):
 		_draw_stitched_frame(band_rect, rim)
 
 
 func _draw_burst(area: Rect2, fill: Color, points: int) -> void:
 	var center := area.position + area.size * 0.5
-	var outer := minf(area.size.x, area.size.y) * 0.42
-	var inner := outer * 0.4
+	var outer_r := minf(area.size.x, area.size.y) * 0.42
+	var inner := outer_r * 0.4
 	var pts := PackedVector2Array()
 	var n := maxi(points, 8)
 	for i in n:
 		var ang := TAU * float(i) / float(n) - PI * 0.5
-		var radius := outer if i % 2 == 0 else inner
+		var radius := outer_r if i % 2 == 0 else inner
 		pts.append(center + Vector2(cos(ang), sin(ang)) * radius)
 	draw_colored_polygon(pts, fill)
 
 
 func _draw_sparkles(area: Rect2, color: Color, count: int) -> void:
-	var m := 7.0
 	var half := 4.0
-	var spots: Array[Vector2] = []
-	if count >= 1:
-		spots.append(area.position + Vector2(m, m))
-	if count >= 2:
-		spots.append(area.position + Vector2(area.size.x - m, m))
-	if count >= 3:
-		spots.append(area.position + Vector2(area.size.x - m, area.size.y - m))
-	for center in spots:
-		var pts := PackedVector2Array([
-			center + Vector2(0, -half),
-			center + Vector2(half, 0),
-			center + Vector2(0, half),
-			center + Vector2(-half, 0),
-		])
-		draw_colored_polygon(pts, color)
+	var n := mini(count, _sparkle_uv.size())
+	for i in n:
+		var uv := _sparkle_uv[i]
+		_draw_sparkle_at(area.position + Vector2(uv.x * area.size.x, uv.y * area.size.y), color, half, 1.0)
+
+
+func _draw_animated_sparkles(area: Rect2, color: Color, count: int) -> void:
+	var half := 4.0
+	var n := mini(count, _sparkle_uv.size())
+	for i in n:
+		var phase := _time * 5.5 + float(i) * 2.1
+		var twinkle := 0.35 + 0.65 * (0.5 + 0.5 * sin(phase))
+		var drift := Vector2(sin(phase * 0.7) * 2.0, cos(phase * 0.9) * 2.0)
+		var uv := _sparkle_uv[i]
+		var center := area.position + Vector2(uv.x * area.size.x, uv.y * area.size.y) + drift
+		_draw_sparkle_at(center, color, half * (0.85 + 0.15 * twinkle), twinkle)
+
+
+func _draw_sparkle_at(center: Vector2, color: Color, half: float, alpha: float) -> void:
+	var c := color
+	c.a *= alpha
+	var pts := PackedVector2Array([
+		center + Vector2(0, -half),
+		center + Vector2(half, 0),
+		center + Vector2(0, half),
+		center + Vector2(-half, 0),
+	])
+	draw_colored_polygon(pts, c)
 
 
 func _draw_stitched_frame(area: Rect2, rim: Color) -> void:

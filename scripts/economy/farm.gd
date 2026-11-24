@@ -754,9 +754,12 @@ static func _money_from_save(raw) -> LogMoney:
 	return LogMoney.parse(raw).max_zero()
 
 
-static func _legacy_farm_value(catalog: Catalog, grown: int) -> LogMoney:
-	if catalog == null or grown <= 0 or not catalog.crops.has("plain_potato"):
+const LEGACY_VALUE_PER_GROW := 8.25
+const LEGACY_GROW_CAP := 120
+
+
+static func _legacy_farm_value(_catalog: Catalog, grown: int) -> LogMoney:
+	if grown <= 0:
 		return LogMoney.zero()
-	var crop: Dictionary = catalog.crops["plain_potato"]
-	var each := float(crop.get("brains", 0.0)) + float(crop.get("coins", 0.0))
-	return LogMoney.from_number(float(grown) * each)
+	var capped := mini(maxi(grown, 0), LEGACY_GROW_CAP)
+	return LogMoney.from_number(float(capped) * LEGACY_VALUE_PER_GROW)

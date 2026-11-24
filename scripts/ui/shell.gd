@@ -278,7 +278,7 @@ func crop_ladder_proof_upgrade_sparkle() -> void:
 	state.farm_value = CropLadder.upgrade_goal(3)
 	state.unlocked[CropLadder.crop_id_for(3)] = true
 	view.refresh()
-	TierFrame.play_band_cross_sparkle(view, CropLadder.crop_id_for(3), true)
+	TierFrame.play_band_cross_sparkle(view, CropLadder.crop_id_for(3), GameSettings.allows_motion(settings))
 
 
 func open_settings_tab(tab_name: String) -> void:
