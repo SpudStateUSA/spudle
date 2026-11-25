@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/agent/repos/spudpocalypse/docs/proof/crop-ladder"
+const OUT := "docs/proof/crop-ladder"
 
 const GOLD_ANIM_TIMES := [0.0, 0.35, 0.7, 1.05, 1.4, 1.75, 2.1, 2.45]
 
@@ -105,7 +105,9 @@ func _process(_delta: float) -> bool:
 			return true
 		var err := OK
 		var kind := str(shot.kind)
-		if kind == "zoom" or kind == "hud_zoom" or kind == "gold_anim":
+		if kind == "gold_anim":
+			err = CaptureUtil.shoot_png(root, OUT, str(shot.name))
+		elif kind == "zoom" or kind == "hud_zoom":
 			err = _shoot_zoom(shot)
 		else:
 			err = CaptureUtil.shoot_png(root, OUT, str(shot.name))
@@ -114,6 +116,9 @@ func _process(_delta: float) -> bool:
 		print("CAPTURE_LADDER ", shot.name, " err=", err, " px=", got)
 		if err != OK:
 			push_error("CAPTURE_LADDER save failed " + str(shot.name) + " err=" + str(err))
+			quit(1)
+			return true
+		if kind == "gold_anim" and (got.x < 1280 or got.y < 720):
 			quit(1)
 			return true
 		if kind != "zoom" and kind != "hud_zoom" and kind != "gold_anim" and (got.x < 1280 or got.y < 720):
@@ -188,7 +193,11 @@ func _shoot_zoom(shot: Dictionary) -> int:
 		OS.set_environment("SPUD_GOLD_FRAME", str(anim_t / 0.45))
 		_set_gold_fx_time(anim_t)
 		RenderingServer.force_draw()
-	var crop := _live_portrait_crop(crop_id, kind != "gold_anim")
+	elif kind == "zoom" and str(shot.get("crop_id", "")) == "spudnik":
+		OS.set_environment("SPUD_GOLD_FRAME", "0")
+		_set_gold_fx_time(0.0)
+		RenderingServer.force_draw()
+	var crop := _live_portrait_crop(crop_id, kind != "gold_anim", kind == "gold_anim")
 	if crop.size.x < 8:
 		return ERR_CANT_CREATE
 	return CaptureUtil.shoot_crop(root, OUT, str(shot.name), crop, 2)
@@ -228,7 +237,7 @@ func _portrait_canvas_rect(card: Control, crop_id: String) -> Rect2:
 	return Rect2(card_g.position, Vector2(132.0, 132.0))
 
 
-func _live_portrait_crop(crop_id: String, rescroll: bool = true) -> Rect2i:
+func _live_portrait_crop(crop_id: String, rescroll: bool = true, gold_motion: bool = false) -> Rect2i:
 	var card := _main.find_child("CrewCollectible_" + crop_id, true, false) as Control
 	if card == null:
 		return Rect2i()
@@ -238,8 +247,20 @@ func _live_portrait_crop(crop_id: String, rescroll: bool = true) -> Rect2i:
 			_scroll_to(crop_id, nudge_pass == 0)
 		card.force_update_transform()
 		RenderingServer.force_draw()
-		var rect := _portrait_canvas_rect(card, crop_id)
-		var crop := _framebuffer_rect(rect.grow(4.0))
+		var rect: Rect2
+		if gold_motion:
+			var motion := card.find_child("TierFrameGoldFx", true, false) as Control
+			if motion == null:
+				motion = card.find_child("TierFrameShelfDraw", true, false) as Control
+			if motion != null:
+				motion.force_update_transform()
+				rect = motion.get_global_rect()
+			else:
+				rect = _portrait_canvas_rect(card, crop_id)
+		else:
+			rect = _portrait_canvas_rect(card, crop_id)
+		var margin := 8.0 if gold_motion else 4.0
+		var crop := _framebuffer_rect(rect.grow(margin))
 		if crop.size.x >= 8:
 			return crop
 		var center := rect.get_center()
@@ -259,6 +280,7 @@ func _set_portrait_art_visible(crop_id: String, visible: bool) -> void:
 
 
 func _set_gold_fx_time(t: float) -> void:
+	OS.set_environment("SPUD_GOLD_FRAME", str(t / 0.45))
 	for fx in _main.find_children("TierFrameGoldFx", "Control", true, false):
 		if fx.has_method("set_debug_time"):
 			fx.call("set_debug_time", t)
@@ -266,6 +288,7 @@ func _set_gold_fx_time(t: float) -> void:
 		var shelf := draw as TierFrameShelfDraw
 		if shelf != null and shelf.crop_id == "spudnik" and draw.has_method("set_debug_time"):
 			draw.call("set_debug_time", t)
+	RenderingServer.force_draw()
 
 
 func _show_farm_only() -> void:
@@ -409,10 +432,6 @@ func _scroll_to(crop_id: String, nudge_up: bool = true, still: bool = false) -> 
 		print("CAPTURE_LADDER scroll missing ", crop_id)
 		return
 	var bar := scroll.get_v_scroll_bar()
-	if crop_id == "wizzle" and bar != null:
-		scroll.scroll_vertical = int(bar.max_value)
-		RenderingServer.force_draw()
-		return
 	if crop_id in ["spudnik", "shambler_russet"]:
 		if still:
 			var idx := CropLadder.index_of(crop_id)
@@ -422,8 +441,6 @@ func _scroll_to(crop_id: String, nudge_up: bool = true, still: bool = false) -> 
 			scroll.scroll_vertical = int(maxi(0.0, card.position.y - 8.0))
 		var frame := card.find_child("PortraitFrame_" + crop_id, true, false) as Control
 		scroll.ensure_control_visible(frame if frame != null else card)
-	elif crop_id == "wizzle" and bar != null:
-		scroll.scroll_vertical = int(bar.max_value)
 	else:
 		scroll.ensure_control_visible(card)
 		if nudge_up:
@@ -475,7 +492,15 @@ func _check(shot: Dictionary) -> bool:
 		if locked == null:
 			return false
 		var name_lbl := locked.find_child("CollectibleName_shambler_russet", true, false) as Label
-		return name_lbl != null and name_lbl.text == "???" and locked.find_child("TierFramePips_shambler_russet", true, false) == null
+		var goal_lbl := locked.find_child("ShelfGoal_shambler_russet", true, false) as Label
+		return (
+			name_lbl != null
+			and name_lbl.text == "???"
+			and locked.find_child("TierFramePips_shambler_russet", true, false) == null
+			and goal_lbl != null
+			and goal_lbl.visible
+			and goal_lbl.text.begins_with("Unlocks at ")
+		)
 	var note := _main.find_child("CrewCollectionShelfNote", true, false) as Label
 	if note == null or note.text != CrewInfo.collection_rarity_blurb():
 		print("CAPTURE_LADDER note ", note, " text ", note.text if note != null else "")

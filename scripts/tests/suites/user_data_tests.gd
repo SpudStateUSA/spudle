@@ -110,9 +110,25 @@ static func _test_migrate_loads_valid_backup_only(host) -> void:
 	host.expect_near(brains, 55.0, "startup load reads valid destination bak not legacy")
 
 
+static func _test_spudle_userdata_legacy_save_filename_loads(host) -> void:
+	var base := "/tmp/spudle-active-%d" % int(Time.get_unix_time_from_system())
+	var spudle_dir := base.path_join("Spudle")
+	DirAccess.make_dir_recursive_absolute(spudle_dir)
+	var save_path := spudle_dir.path_join("spudpocalypse_save.json")
+	_write_text(save_path, "{\"version\":8,\"brains\":77.0,\"coins\":1.0}")
+	var cat := Catalog.load_dir("res://data")
+	host.expect(cat.error == "", "active Spudle folder save catalog loads")
+	var data: Variant = SaveGame.read_dict(save_path)
+	host.expect(data != null, "spudpocalypse_save.json under Spudle path reads")
+	var state := Farm.from_dict(cat, data)
+	host.expect(state != null, "Spudle-folder save deserializes")
+	host.expect_near(state.brains, 77.0, "Spudle-folder save keeps brains")
+
+
 static func run_all(host) -> void:
 	_test_legacy_paths(host)
 	_test_migrate_copy_only(host)
 	_test_migrate_skips_save_family_when_corrupt_tmp(host)
 	_test_migrate_skips_save_family_when_corrupt_bak(host)
 	_test_migrate_loads_valid_backup_only(host)
+	_test_spudle_userdata_legacy_save_filename_loads(host)

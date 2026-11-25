@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import shutil
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-UPLOAD = Path("/home/ubuntu/.cursor/projects/agent-repos-spudpocalypse/uploads")
+UPLOAD = Path(os.environ.get("SPUDLE_BRANDING_UPLOAD", str(REPO / "uploads")))
 OUT = REPO / "assets" / "branding"
 
 MAP = {

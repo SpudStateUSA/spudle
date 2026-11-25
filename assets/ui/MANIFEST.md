@@ -1,4 +1,4 @@
-# Spudpocalypse UI final parts, MANIFEST (round 3, after Critic r2)
+# Spudle UI final parts, MANIFEST (round 3, after Critic r2)
 RGBA PNGs at **2x**. Ink #150801. Strokes: 6 px outer and glyph, 4 px inner rims, 18 px logo text only. Radii: 32 buttons and pills, 24 panels, 16 inner panels and controls. Light comes from the upper right, with 3-tone cel shading. Font: Lilita One (OFL 1.1). All-caps labels use +6% tracking (`theme_override_constants/outline_size` 6; set letter spacing via FontVariation `spacing_glyph` = 0.06 × size). Smallest label size is 22 px @1x. Rebuild with `python3 build.py`, then `python3 sheet.py`. Contrast figures are in `contrast.txt`.
 
 | File | Size | Godot use / 9-slice margins (2x) |

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Drive the Spudpocalypse window. See SKILL.md in this directory.
+# Drive the Spudle window. See SKILL.md in this directory.
 set -euo pipefail
 
 if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
@@ -80,7 +80,7 @@ fi
 printf 'VERIFY evidence %s\n' "$OUT"
 set +e
 timeout "$LIMIT" "$GODOT" --path "$ROOT" --audio-driver Dummy --display-driver x11 \
-	--script "$ROOT/.cursor/skills/verify-spudpocalypse/drive.gd" \
+	--script "$ROOT/.cursor/skills/verify-spudle/drive.gd" \
 	>"$OUT/drive.log" 2>&1 &
 GODOT_PID="$!"
 wait "$GODOT_PID"

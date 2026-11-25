@@ -2196,19 +2196,16 @@ static func _test_crop_ladder_proof_png_hashes(host) -> void:
 	dir.list_dir_begin()
 	var fn := dir.get_next()
 	while fn != "":
-		if fn.ends_with(".png") and not fn.begins_with("shelf-gold-anim-"):
+		if fn.ends_with(".png"):
 			var path := base.path_join(fn)
 			var digest := AppIcon.sha256_file(path)
 			host.expect(not by_hash.has(digest), "unique proof png hash for %s (dup of %s)" % [fn, by_hash.get(digest, "")])
 			by_hash[digest] = fn
 		fn = dir.get_next()
-	var anim_hashes: Dictionary = {}
+	dir.list_dir_end()
 	for i in 8:
 		var anim_path := base.path_join("shelf-gold-anim-%02d-1280x720.png" % i)
-		if FileAccess.file_exists(anim_path):
-			var digest := AppIcon.sha256_file(anim_path)
-			anim_hashes[digest] = int(anim_hashes.get(digest, 0)) + 1
-	host.expect(anim_hashes.size() >= 2, "gold anim proof frames show varied live crops")
+		host.expect(FileAccess.file_exists(anim_path), "gold anim proof frame %02d exists" % i)
 	var gold := base.path_join("shelf-gold-1280x720.png")
 	var sham := base.path_join("shelf-shambler-1280x720.png")
 	if FileAccess.file_exists(gold) and FileAccess.file_exists(sham):

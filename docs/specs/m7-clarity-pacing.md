@@ -1,4 +1,4 @@
-# Spudpocalypse: clarity pass (streamline loop)
+# Spudle: clarity pass (streamline loop)
 
 Status: APPROVED by Spud 2026-11-05 9:00 PM PT. Starts **after** Dev Desk verifies PT6 (PT6-2 layout hard gate). Spud OK 2026-11-06 3:19 AM PT: do **not** wait for his confirm. PT6-2 passed on `1ff3980`; PT6-4 confirm re-shoot is soft. Written 2026-11-05 9:00 PM PT. Study: `idle-battlers` upload / Project docs.
 
@@ -28,7 +28,7 @@ Removing Raid entirely. Background art (M8). New crops/towns. Balance retunes be
 
 ## Stack
 
-Godot 4.7 GDScript. Spec-first; poteto-mode; verify-spudpocalypse + proof in PR; no merge without Dev Desk review (standing merge OK once green).
+Godot 4.7 GDScript. Spec-first; poteto-mode; verify-spudle + proof in PR; no merge without Dev Desk review (standing merge OK once green).
 
 ## Milestones
 

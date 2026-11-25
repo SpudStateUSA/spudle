@@ -18,14 +18,22 @@ Print live paths:
 
 On startup (`UserDataCompat.migrate_legacy_user_data` in `shell.gd`, before load): if a file exists under legacy **and** is **missing** under current `user://`, copy it across. **Never** overwrite an existing destination file (no progress wipe). Skipped when `SPUD_CAPTURE=1` or `SPUD_SAVE` is set.
 
-## Unchanged identifiers
+## Unchanged identifiers (intentional)
 
-| Identifier | Notes |
-|------------|--------|
-| Save/settings **filenames** | Still `spudpocalypse_save.json` / `settings.cfg` inside the active userdata folder |
-| `SPUD_*` env vars | Dev/capture/verify tooling |
-| GitHub repo slug | External |
-| `.cursor/skills/verify-spudpocalypse/` | Skill folder name |
+These strings stay until a coordinated save-filename or GitHub rename:
+
+| Identifier | Why it stays |
+|------------|----------------|
+| `spudpocalypse_save.json` (and `.bak` / `.tmp`) | On-disk save family name; changing it would orphan player saves |
+| `SaveGame.DEFAULT_PATH == user://spudpocalypse_save.json` | Runtime default matches filename above |
+| `UserDataCompat.LEGACY_PROJECT_DIR == "Spudpocalypse"` | Godot folder name for pre-rename installs |
+| `user_data_compat.gd` path report strings mentioning `Spudpocalypse` | Documents legacy layout for migration |
+| User-data / save-migration tests pinning those names | Contract tests for compat |
+| `verify-spudle` reading `spudpocalypse_save.json` in evidence | Same filename as production saves |
+| GitHub repository slug `spudpocalypse` | External; rename after this PR in a separate step |
+| Historical `docs/decisions.tsv` rows | Audit log; not rewritten |
+| Historical `docs/proof/**` filenames and copy (e.g. pt6-playtest6, export-smoke logs) | Point-in-time proof artifacts |
+| `run_tests.gd` assertion message "legacy Spudpocalypse raster node" | Describes removed asset, not product name |
 
 ## UI title
 

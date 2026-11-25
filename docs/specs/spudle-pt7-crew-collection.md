@@ -5,7 +5,7 @@ User: Spud playing the Windows idle game.
 Scope: PT7-1 icons throughout Crew consistent with upgrade-shop style; PT7-2 hover/focus help with real role effects, costs and assignment behavior; PT7-3 an easily found collection view listing owned potato types, quantities, rarity, and available/assigned/deployed counts where supported. Explain every rarity's actual gameplay effects using catalog/simulation rules; explicitly state cosmetic/no-effect distinctions if applicable. Combine with approved Spudle rename spec.
 Out of scope: inventing rarity bonuses, economy rebalance, changing ownership semantics, new potato art packs, publishing, or save wipe.
 Stack: current Godot project, existing UI components and catalog; deterministic collection presentation separate from UI.
-Milestones: reproduce missing discoverability with verify-spudpocalypse; implement icons/help/collection and tests; capture UI at 720p/1080p/1440p; review CI, regression proof, and blast radius; install reviewed build preserving save.
+Milestones: reproduce missing discoverability with verify-spudle; implement icons/help/collection and tests; capture UI at 720p/1080p/1440p; review CI, regression proof, and blast radius; install reviewed build preserving save.
 Done when: every Crew role has meaningful icon/help; collection accurately reflects owned and allocated potatoes and actual rarity effects; old saves work; tooltips stay readable and within viewport; no layout regressions; verification feature map and PR evidence updated; tests/CI green.
 Spec gate: Spud approves scope before build. Same existing Project workstream; no new cloud agent until approved.
 
@@ -33,7 +33,7 @@ Make deployed-team return time visible from farm without requiring the Raid scre
 - **No "Unlimited"** in settings dropdown / help / current docs — no promise of uncapped FPS remains.
 - **Normalize legacy saves:** `fps_cap = 0` (old Unlimited) migrates to **default 60** (or another existing supported cap if product defines none at 60 — use existing supported default consistently).
 - **Displayed selection** must match **applied** `Engine.max_fps` / VSync after load and after apply.
-- **Reproduce before edit:** verify-spudpocalypse or failing test — **paste failure**, then **same command passing** after fix.
+- **Reproduce before edit:** verify-spudle or failing test — **paste failure**, then **same command passing** after fix.
 - **Tests:** option list has no Unlimited; migration from old 0; `apply_display` caps + VSync; displayed vs applied.
 - **Do not** invent a 144 Hz root cause in PR copy.
 

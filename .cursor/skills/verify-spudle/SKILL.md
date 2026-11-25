@@ -1,14 +1,14 @@
 ---
-name: verify-spudpocalypse
-description: "Drive the Spudpocalypse Godot window the way a player does. Use to prove the farm, the shop, settings, the collection, the mutation lab, rebirth, or the hero rig, including screenshots at 1280x720 and 3840x2160."
+name: verify-spudle
+description: "Drive the Spudle Godot window the way a player does. Use to prove the farm, the shop, settings, the collection, the mutation lab, rebirth, or the hero rig, including screenshots at 1280x720 and 3840x2160."
 disable-model-invocation: true
 ---
 
-# Verify Spudpocalypse
+# Verify Spudle
 
-Spudpocalypse is a Godot 4 desktop window. The player grows potatoes, harvests into the wallet, buys improvements, and opens the collection, the lab, and rebirth. This skill drives that window. It does not call farm functions directly.
+Spudle is a Godot 4 desktop window. The player grows potatoes, harvests into the wallet, buys improvements, and opens the collection, the lab, and rebirth. This skill drives that window. It does not call farm functions directly.
 
-The check is `.cursor/skills/verify-spudpocalypse/drive.sh`. Run it from the repo root.
+The check is `.cursor/skills/verify-spudle/drive.sh`. Run it from the repo root.
 
 ## Launch
 
@@ -23,15 +23,15 @@ The wrapper starts Xvfb on display `:77` at 3840x2160 when `DISPLAY` is unset. T
 Commands:
 
 ```
-.cursor/skills/verify-spudpocalypse/drive.sh doctor
-.cursor/skills/verify-spudpocalypse/drive.sh harvest 1280x720
-.cursor/skills/verify-spudpocalypse/drive.sh rebirth 1280x720
-.cursor/skills/verify-spudpocalypse/drive.sh rebirth 3840x2160
-.cursor/skills/verify-spudpocalypse/drive.sh crew 1280x720
-.cursor/skills/verify-spudpocalypse/drive.sh crew 3840x2160
-.cursor/skills/verify-spudpocalypse/drive.sh milestone 1280x720
-.cursor/skills/verify-spudpocalypse/drive.sh milestone 1920x1080
-.cursor/skills/verify-spudpocalypse/drive.sh milestone 3840x2160
+.cursor/skills/verify-spudle/drive.sh doctor
+.cursor/skills/verify-spudle/drive.sh harvest 1280x720
+.cursor/skills/verify-spudle/drive.sh rebirth 1280x720
+.cursor/skills/verify-spudle/drive.sh rebirth 3840x2160
+.cursor/skills/verify-spudle/drive.sh crew 1280x720
+.cursor/skills/verify-spudle/drive.sh crew 3840x2160
+.cursor/skills/verify-spudle/drive.sh milestone 1280x720
+.cursor/skills/verify-spudle/drive.sh milestone 1920x1080
+.cursor/skills/verify-spudle/drive.sh milestone 3840x2160
 ```
 
 Ready means stdout contains `VERIFY ready`, Play is visible on the title, the farm and Wallet are not visible, and the window title is Spudle (`GameTitle.NAME`). Art kit proof prints `VERIFY art kit wired`. A process that only answers while the catalog is still failing is not ready.
@@ -111,14 +111,14 @@ Run cleanup after a failed attempt too. Leaving the lock held blocks the next dr
 `drive.sh` is the only command. It is executable. It runs `drive.gd` inside Godot with `SPUD_VERIFY_JOURNEY` and `SPUD_VERIFY_SIZE` set.
 
 ```
-.cursor/skills/verify-spudpocalypse/drive.sh doctor
-.cursor/skills/verify-spudpocalypse/drive.sh harvest 1280x720
-.cursor/skills/verify-spudpocalypse/drive.sh rebirth 1280x720
-.cursor/skills/verify-spudpocalypse/drive.sh rebirth 3840x2160
-.cursor/skills/verify-spudpocalypse/drive.sh crew 1280x720
-.cursor/skills/verify-spudpocalypse/drive.sh crew 3840x2160
-.cursor/skills/verify-spudpocalypse/drive.sh milestone 1280x720
-.cursor/skills/verify-spudpocalypse/drive.sh milestone 3840x2160
+.cursor/skills/verify-spudle/drive.sh doctor
+.cursor/skills/verify-spudle/drive.sh harvest 1280x720
+.cursor/skills/verify-spudle/drive.sh rebirth 1280x720
+.cursor/skills/verify-spudle/drive.sh rebirth 3840x2160
+.cursor/skills/verify-spudle/drive.sh crew 1280x720
+.cursor/skills/verify-spudle/drive.sh crew 3840x2160
+.cursor/skills/verify-spudle/drive.sh milestone 1280x720
+.cursor/skills/verify-spudle/drive.sh milestone 3840x2160
 ```
 
 A later pass that keeps this map honest should use `/maintain-verification-skill`.

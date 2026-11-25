@@ -8,7 +8,7 @@
 6. **UI shell** — `scripts/ui/farm_view.gd` Collection/Lab/Rebirth nav only; no farm hero rig; `scripts/ui/crew_card.gd` + `crew_info.gd` roster-only collection; `scripts/ui/shell.gd` wallet tutorial events.
 7. **Balance** — `scripts/sim/balance_pacing.gd` economy ticks without crew/raid bots.
 8. **Tests** — `run_tests.gd`, suites (`meta`, `economy`, `combat`), `tutorial_play*.gd`; nav and save expectations updated for milestone B.
-9. **Verify** — `.cursor/skills/verify-spudpocalypse/drive.gd` doctor/harvest skip the tutorial and wait on wallet auto-harvest; the tutorial journey poses `collection_open` and `rebirth_preview` instead of scoop chip.
+9. **Verify** — `.cursor/skills/verify-spudle/drive.gd` doctor/harvest skip the tutorial and wait on wallet auto-harvest; the tutorial journey poses `collection_open` and `rebirth_preview` instead of scoop chip.
 10. **Cleanup (PR #8 pass)** — removed `pose_scoop_chip`, bulk `_on_scoop`, `ScoopButton` paint paths, M7 capture scoop-chip jobs; CI export artifact `Spudle.exe` / `Spudle-unsigned-windows`; regression `_test_pre_milestone_b_save` for version 8 crew/pile/raid payloads.
 11. **PT9-5/6 (PR #8)** — `UpgradeInfo._example` reads `plot_crop_pattern`; player-facing lint for retired starter display names; `Rebirth.nav_soft_lock` keeps the rebirth nav tab clickable when `rebirths>=1` or `eyes>0`; proof `docs/proof/pt9/pt9-rebirth-tab-open-1280x720.png`.
 12. **PT9-7 (PR #8)** — `RosterPortrait` + lab row portraits/unlock names; collection-only purpose header; optional `portrait` in `crops.json`; silhouette `potato_roster_silhouette.png`.

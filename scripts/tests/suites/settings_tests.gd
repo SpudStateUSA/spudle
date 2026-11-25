@@ -3,7 +3,7 @@ extends RefCounted
 class_name SettingsTests
 
 static func _test_settings_round_trip(host) -> void:
-	var path := "/tmp/spudpocalypse-settings.cfg"
+	var path := "/tmp/spudle-settings.cfg"
 	DirAccess.remove_absolute(path)
 	var settings := GameSettings.defaults()
 	settings.master = 0.25
@@ -82,7 +82,7 @@ static func _test_settings_menu_layout(host) -> void:
 
 
 static func _test_keybinds(host) -> void:
-	var path := "/tmp/spudpocalypse-binds.cfg"
+	var path := "/tmp/spudle-binds.cfg"
 	var settings := GameSettings.defaults()
 	settings.binds["collect_all"] = KEY_G
 	settings.binds["ability_1"] = KEY_3
@@ -165,7 +165,7 @@ static func _test_fps_cap_apply(host) -> void:
 
 
 static func _test_fps_legacy_unlimited_migration(host) -> void:
-	var path := "/tmp/spudpocalypse-settings-fps-legacy.cfg"
+	var path := "/tmp/spudle-settings-fps-legacy.cfg"
 	DirAccess.remove_absolute(path)
 	var cfg := ConfigFile.new()
 	cfg.set_value("video", "fps_cap", 0)

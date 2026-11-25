@@ -351,7 +351,9 @@ func _process(_delta: float) -> bool:
 				main.call("_stamp_and_save")
 			_copy_save()
 			var saved := _save_dict()
-			if float(saved.get("brains", 0)) <= 0.0 and float(saved.get("coins", 0)) <= 0.0:
+			var brains := LogMoney.parse(saved.get("brains", 0)).to_float()
+			var coins := LogMoney.parse(saved.get("coins", 0)).to_float()
+			if brains <= 0.0 and coins <= 0.0:
 				die("save wallet is still empty")
 			print("VERIFY harvest ok ", wallet_text())
 			if journey == "harvest":

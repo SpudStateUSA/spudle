@@ -1,4 +1,4 @@
-# Spudpocalypse: guided tutorial and clarity pass (playtest 2)
+# Spudle: guided tutorial and clarity pass (playtest 2)
 
 Status: APPROVED by Spud 2026-11-04 11:06 PM PT. Ships in M7 (PR #7), my call, delegated by Spud. Written 2026-11-04 11:05 PM PT.
 

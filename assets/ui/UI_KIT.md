@@ -1,4 +1,4 @@
-# Spudpocalypse UI kit, direction A (draft, Nov 1 2026)
+# Spudle UI kit, direction A (draft, Nov 1 2026)
 Status: concept mockups only. Final cut-out assets wait for Spud's pick, then Critic review.
 
 ## Look

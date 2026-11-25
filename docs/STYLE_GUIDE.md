@@ -1,4 +1,4 @@
-# Spudpocalypse art style guide (F1c, locked)
+# Spudle art style guide (F1c, locked)
 
 Locked by Spud on Oct 31, 7:16 PM PT ("This is the art style"). Critic owns it. Every generated asset gets checked against §12.
 All measurements were taken at source size: poses 1280×720 and tile 1024×1024. Anything marked **[proposed]** is not from the art. Anything marked **[guess]** is unmeasured.

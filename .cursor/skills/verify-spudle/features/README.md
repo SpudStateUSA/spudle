@@ -1,10 +1,10 @@
-# Spudpocalypse verification map
+# Spudle verification map
 
-This directory is the maintained source for verifying what a player can do in Spudpocalypse. Read the index, then follow the feature file.
+This directory is the maintained source for verifying what a player can do in Spudle. Read the index, then follow the feature file.
 
 ## Baseline preconditions
 
-- Launch with `.cursor/skills/verify-spudpocalypse/drive.sh`.
+- Launch with `.cursor/skills/verify-spudle/drive.sh`.
 - Each run has its own `XDG_DATA_HOME` and holds `/tmp/spud-verify.lock`.
 - The virtual screen is 3840x2160 so Video can offer 1280x720 and 3840x2160.
 - `SPUD_CAPTURE` is unset.

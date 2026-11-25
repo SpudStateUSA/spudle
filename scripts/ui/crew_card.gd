@@ -316,11 +316,14 @@ func _fill_collection() -> void:
 		card.add_child(value_label)
 		var goal_label := Label.new()
 		goal_label.name = "ShelfGoal_" + crop_id
-		goal_label.text = str(entry.get("goal_line", ""))
+		var goal_text := str(entry.get("goal_line", ""))
+		goal_label.text = goal_text
 		goal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		goal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		goal_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		ShellTheme.style_body(goal_label, ShellTheme.BODY_SM, false, Color("f0e2c8"))
+		if not unlocked:
+			goal_label.visible = goal_text.begins_with("Unlocks at ")
 		card.add_child(goal_label)
 		var perk := str(entry.get("perk", ""))
 		if perk != "":

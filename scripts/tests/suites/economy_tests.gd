@@ -133,7 +133,7 @@ static func _test_save_round_trip(host) -> void:
 	state.upgrade_levels["plots"] = 1
 	Farm._ensure_plots(cat, state)
 	state.plots[0].elapsed = 4.25
-	var path := "/tmp/spudpocalypse-test-save.json"
+	var path := "/tmp/spudle-test-save.json"
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(path + ".bak")
 	DirAccess.remove_absolute(path + ".tmp")

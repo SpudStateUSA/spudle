@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/agent/repos/spudpocalypse/docs/proof/roles-v1"
+const OUT := "docs/proof/roles-v1"
 
 var _main: Node
 var _step := 0
