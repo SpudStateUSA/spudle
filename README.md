@@ -60,7 +60,7 @@ Each potato type in `data/zombie_types.json` points at a strip for idle, grow, r
 
 A ripe plot pays brains and coins into the wallet and adds one to the harvest count. That count unlocks collection finds. There is no march pile and no town fight on the farm screen.
 
-The Controls tab lists **Skip ahead**, **Huddle**, and **Cheer**. Those keys do not open a fight. Reduced flashing turns off the extra hit flash. Screen shake stays its own toggle.
+The Controls tab lists harvest, shop, collection, lab, pause, and screenshot binds. Reduced flashing turns off the extra hit flash. Screen shake stays its own toggle.
 
 ## Collection
 

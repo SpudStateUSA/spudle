@@ -172,7 +172,7 @@ func _pose(kind: String) -> void:
 			_main.call("_open_crew")
 		"rebirth_gain":
 			Tutorial.finish(state)
-			state.run_brains = 15000.0
+			state.run_brains = 20000000000.0
 			state.pending_finds = PackedStringArray()
 			_main.set("state", state)
 			_main.call("_enter_farm")
@@ -181,7 +181,7 @@ func _pose(kind: String) -> void:
 			Tutorial.finish(state)
 			state.unlocked["doc"] = true
 			state.pending_finds = PackedStringArray(["doc"])
-			state.run_brains = 20000.0
+			state.run_brains = 20000000000.0
 			_main.set("state", state)
 			_main.call("_enter_farm")
 			_main.call("_open_rebirth")

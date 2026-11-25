@@ -44,7 +44,7 @@ var offer_card: Panel
 var _offer_open := false
 var _harvest_step := ""
 var _harvest_baseline := 0
-var _wallet_baseline := -1.0
+var _wallet_baseline = null
 var _tutorial_pulse_key := ""
 var _tutorial_step_key := ""
 var _tutorial_step_frames := 0
@@ -111,6 +111,7 @@ func _ready() -> void:
 	view.setup(catalog, state, settings)
 	view.collect_plot.connect(_on_collect)
 	view.buy_upgrade.connect(_on_buy)
+	view.upgrade_farm_requested.connect(_on_upgrade_farm)
 	view.crew_requested.connect(_open_crew)
 	view.rebirth_requested.connect(_open_rebirth)
 	view.lab_requested.connect(_open_lab)
@@ -246,6 +247,40 @@ func pt7_farm_proof_prepare_starter() -> void:
 	_sync_tutorial()
 
 
+func crop_ladder_proof_hud_tier() -> void:
+	if state == null or view == null:
+		return
+	state.farm_tier_index = 6
+	state.unlocked[CropLadder.crop_id_for(6)] = true
+	view.setup(catalog, state, settings)
+	view.refresh()
+
+
+func crop_ladder_proof_harvest_chip() -> void:
+	if state == null or view == null:
+		return
+	Tutorial.finish(state)
+	var crop := Farm.field_crop_id(catalog, state)
+	var grow := Farm.grow_duration(catalog, state, crop)
+	if state.plots.size() > 0:
+		state.plots[0].elapsed = grow
+	view.refresh()
+	view.show_scoop(
+		[{"index": 0, "brains": 120.0, "coins": 80.0, "crop_id": crop}],
+		settings,
+	)
+
+
+func crop_ladder_proof_upgrade_sparkle() -> void:
+	if state == null or view == null:
+		return
+	state.farm_tier_index = 2
+	state.farm_value = CropLadder.upgrade_goal(3)
+	state.unlocked[CropLadder.crop_id_for(3)] = true
+	view.refresh()
+	TierFrame.play_band_cross_sparkle(view, CropLadder.crop_id_for(3), GameSettings.allows_motion(settings))
+
+
 func open_settings_tab(tab_name: String) -> void:
 	if menu == null:
 		return
@@ -274,7 +309,7 @@ func apply_window_size(size: Vector2i) -> void:
 
 
 func _enter_farm() -> void:
-	_wallet_baseline = -1.0 if state == null else state.brains
+	_wallet_baseline = null if state == null else LogMoney.parse(state.brains)
 	if _screen == "farm":
 		if view != null:
 			view.refresh()
@@ -372,8 +407,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("open_workers"):
 		if _tutorial_allows("collection_opened"):
 			_open_crew()
-	elif event.is_action_pressed("open_buildings"):
-		_show_notice("The outbuildings are boarded up.")
 	elif event.is_action_pressed("toggle_pause"):
 		paused = not paused
 		view.set_status("The dirt is paused." if paused else "The dirt is moving again.")
@@ -389,6 +422,7 @@ func _pause_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("settings_back"):
+		menu.cancel_rebind_listen()
 		menu.visible = false
 		get_viewport().set_input_as_handled()
 		return
@@ -406,13 +440,9 @@ func _game_hotkey(event: InputEvent) -> bool:
 		"open_upgrades",
 		"open_mutation_lab",
 		"open_workers",
-		"open_buildings",
 		"toggle_pause",
 		"toggle_speed",
-		"start_or_skip_battle",
 		"screenshot",
-		"ability_1",
-		"ability_2",
 	]:
 		if event.is_action_pressed(action):
 			return true
@@ -467,13 +497,16 @@ func pose_tutorial(step_id: String) -> void:
 			state.lab_tutorial_done = false
 			state.tutorial_mini = "lab"
 			state.tutorial_focus = "anchor"
-			state.brains = maxf(state.brains, 200.0)
-			state.coins = maxf(state.coins, 200.0)
+			state.brains = LogMoney.larger(state.brains, 200.0)
+			state.coins = LogMoney.larger(state.coins, 200.0)
 			state.tutorial_mini_step = 0 if step_id == "lab_open" else 1
 		elif step_id.begins_with("rebirth"):
 			state.rebirth_tutorial_done = false
 			state.tutorial_mini = "rebirth"
-			state.run_brains = maxf(state.run_brains, 20000.0)
+			var eye_line: float = 20000000000.0
+			if catalog != null and catalog.rules.has("rebirth"):
+				eye_line = float(catalog.rules.rebirth.get("min_brains", eye_line))
+			state.run_brains = LogMoney.larger(state.run_brains, eye_line)
 			state.tutorial_mini_step = 0 if step_id == "rebirth_open" else 1
 	state.tutorial_setup = ""
 	_apply_tutorial_setup()
@@ -568,7 +601,6 @@ func pose_gated_nav() -> void:
 	state.coins = float(catalog.rules.starting_coins)
 	state.upgrade_levels = {}
 	state.crew = {}
-	state.army = {}
 	view.set_nav_selected("")
 	view.refresh()
 	_sync_tutorial_after_pose()
@@ -811,7 +843,6 @@ func _set_nav(which: String) -> void:
 func _tutorial_ctx() -> Dictionary:
 	return {
 		"crew_open": crew_card != null and crew_card.visible,
-		"battle_open": false,
 		"results_open": false,
 		"lab_open": lab_card != null and lab_card.visible,
 		"rebirth_open": rebirth_card != null and rebirth_card.visible,
@@ -886,9 +917,6 @@ func _find_tutorial_target(target_name: String) -> Control:
 	if target_name.begins_with("JobPlus_harvest"):
 		for child in find_children("JobPlus_harvest_*", "Button", true, false):
 			return child as Control
-	if target_name.begins_with("SquadPlus_"):
-		for child in find_children("SquadPlus_*", "Button", true, false):
-			return child as Control
 	return null
 
 
@@ -946,28 +974,28 @@ func _grant_cost(id: String) -> void:
 		return
 	var upgrade: Dictionary = catalog.upgrades[id]
 	if str(upgrade.get("currency", "")) == "brains":
-		state.brains = maxf(state.brains, price)
+		state.brains = LogMoney.larger(state.brains, price)
 	else:
-		state.coins = maxf(state.coins, price)
+		state.coins = LogMoney.larger(state.coins, price)
 
 func _grant_research() -> void:
 	var recipe_id := state.tutorial_focus
 	if recipe_id == "" or not catalog.mutations.has(recipe_id):
 		return
 	var recipe: Dictionary = catalog.mutations[recipe_id]
-	state.brains = maxf(state.brains, float(recipe.get("brains", 0)))
-	state.coins = maxf(state.coins, float(recipe.get("coins", 0)))
+	state.brains = LogMoney.larger(state.brains, float(recipe.get("brains", 0)))
+	state.coins = LogMoney.larger(state.coins, float(recipe.get("coins", 0)))
 
 
 func _note_wallet_gain() -> void:
 	if state == null:
 		return
-	if _wallet_baseline < 0.0:
-		_wallet_baseline = state.brains
+	if _wallet_baseline == null:
+		_wallet_baseline = LogMoney.parse(state.brains)
 		return
-	if state.brains > _wallet_baseline + 0.0001:
+	if LogMoney.parse(state.brains).gt(LogMoney.parse(_wallet_baseline).add(0.0001)):
 		_note_tutorial("wallet_updated")
-	_wallet_baseline = maxf(_wallet_baseline, state.brains)
+	_wallet_baseline = LogMoney.larger(_wallet_baseline, state.brains)
 
 
 func _tutorial_allows(event_name: String) -> bool:
@@ -1090,6 +1118,11 @@ func _open_lab() -> void:
 func _on_collect(index: int) -> void:
 	var result := Farm.collect_plot(catalog, state, index)
 	if not bool(result.ok):
+		if Farm.tap_nudge_grow(catalog, state, index):
+			view.set_status("Cannonball tap: the mound jumps ahead.")
+			view.refresh()
+			_stamp_and_save()
+			return
 		view.set_status("Still cooking. The dirt is not rushed.")
 		return
 	view.show_scoop([{
@@ -1102,6 +1135,22 @@ func _on_collect(index: int) -> void:
 	view.set_status("Harvested a %s." % str(catalog.crops[str(result.crop_id)].name))
 	view.refresh()
 	_stamp_and_save()
+
+
+func _on_upgrade_farm() -> void:
+	if catalog == null or state == null or view == null:
+		return
+	var from_band := CropLadder.band(CropLadder.crop_id_for(state.farm_tier_index))
+	var result := Farm.upgrade_farm(catalog, state)
+	if not bool(result.get("ok", false)):
+		view.set_status("The field is not ready for the next crop.")
+		return
+	var to_band := CropLadder.band(CropLadder.crop_id_for(state.farm_tier_index))
+	view.refresh()
+	if from_band != to_band:
+		TierFrame.play_band_cross_sparkle(view, CropLadder.crop_id_for(state.farm_tier_index), GameSettings.allows_motion(settings))
+	_stamp_and_save()
+	view.set_status("The field is now %s." % str(result.get("name", "")))
 
 
 func _on_buy(id: String, quantity: int = 1, max_buy: bool = false) -> void:

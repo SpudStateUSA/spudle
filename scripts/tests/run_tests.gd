@@ -602,8 +602,10 @@ func expect(cond: bool, name: String) -> void:
 		print("FAIL ", name)
 
 
-func expect_near(actual: float, wanted: float, name: String) -> void:
-	expect(is_equal_approx(actual, wanted), name + " got " + str(actual) + " wanted " + str(wanted))
+func expect_near(actual, wanted, name: String) -> void:
+	var got := LogMoney.parse(actual).to_float()
+	var need := LogMoney.parse(wanted).to_float()
+	expect(is_equal_approx(got, need), name + " got " + str(got) + " wanted " + str(need))
 
 
 func fixture() -> Catalog:
@@ -1216,8 +1218,8 @@ func _pt8_iso_stage_plots(cat: Catalog, state: FarmState, stage: String) -> void
 	if stage == "mid":
 		while Farm.plot_count(cat, state) < 8:
 			if not Farm.can_buy(cat, state, "extra_plot"):
-				state.brains += 1.0e12
-				state.coins += 1.0e12
+				state.brains = LogMoney.parse(state.brains).add(1.0e12)
+				state.coins = LogMoney.parse(state.coins).add(1.0e12)
 			var r := Farm.buy(cat, state, "extra_plot")
 			if not bool(r.ok):
 				break
@@ -1230,35 +1232,29 @@ func _assert_pt8_iso_pitch() -> void:
 	expect(shipped.error == "", "pt8 iso pitch catalog loads")
 	if shipped.error != "":
 		return
-	for region_id in ["heartland", "salt_fen", "cinder_terrace"]:
-		for stage in ["starter", "mid", "max"]:
-			for window in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]:
-				var farm := Farm.new_game(shipped)
-				Tutorial.finish(farm)
-				if region_id == "salt_fen":
-					farm.rebirths = 0
-					state_set_town_won(farm, "bilge_orchard")
-				elif region_id == "cinder_terrace":
-					farm.rebirths = 1
-				_pt8_iso_stage_plots(shipped, farm, stage)
-				var view := FarmView.new()
-				root.add_child(view)
-				view.theme = ShellTheme.build(28)
-				view.size = window
-				view.setup(shipped, farm, GameSettings.defaults())
-				var field := view.find_child("IsoField", true, false) as Control
-				if field != null:
-					field.size = Vector2(maxf(480.0, window.x * 0.52), maxf(360.0, window.y * 0.46))
-				view.refresh()
-				var angle := view.soil_row_angle_deg()
-				expect(
-					absf(angle - ShellLayout.ISO_ROW_DEG) <= 1.0,
-					"pt8 iso row %s/%s %dx%d got %s" % [region_id, stage, window.x, window.y, str(angle)]
-				)
-				var plot0 := view.plot_nodes[0] as PlotView
-				expect(plot0.get_node_or_null("GrowthBar") == null, "pt8 plot has no growth bar %s/%s %s" % [region_id, stage, str(window)])
-				expect(plot0.get_node_or_null("GrowthTrack") == null, "pt8 plot has no growth track %s/%s %s" % [region_id, stage, str(window)])
-				view.queue_free()
+	for stage in ["starter", "mid", "max"]:
+		for window in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]:
+			var farm := Farm.new_game(shipped)
+			Tutorial.finish(farm)
+			_pt8_iso_stage_plots(shipped, farm, stage)
+			var view := FarmView.new()
+			root.add_child(view)
+			view.theme = ShellTheme.build(28)
+			view.size = window
+			view.setup(shipped, farm, GameSettings.defaults())
+			var field := view.find_child("IsoField", true, false) as Control
+			if field != null:
+				field.size = Vector2(maxf(480.0, window.x * 0.52), maxf(360.0, window.y * 0.46))
+			view.refresh()
+			var angle := view.soil_row_angle_deg()
+			expect(
+				absf(angle - ShellLayout.ISO_ROW_DEG) <= 1.0,
+				"pt8 iso row heartland/%s %dx%d got %s" % [stage, window.x, window.y, str(angle)]
+			)
+			var plot0 := view.plot_nodes[0] as PlotView
+			expect(plot0.get_node_or_null("GrowthBar") == null, "pt8 plot has no growth bar heartland/%s %s" % [stage, str(window)])
+			expect(plot0.get_node_or_null("GrowthTrack") == null, "pt8 plot has no growth track heartland/%s %s" % [stage, str(window)])
+			view.queue_free()
 
 
 func state_set_town_won(state: FarmState, town_id: String) -> void:
@@ -1459,7 +1455,27 @@ func _assert_no_player_raid() -> void:
 		"res://scenes",
 		"res://data",
 	]
-	var tokens := ["RaidNavButton", "RaidButton", "RaidPicker", "BattleView", "RaidPileBadge", "WalkHomeTooltip"]
+	var tokens := [
+		"RaidNavButton",
+		"RaidButton",
+		"RaidPicker",
+		"BattleView",
+		"RaidPileBadge",
+		"WalkHomeTooltip",
+		"start_or_skip_battle",
+		"open_buildings",
+		"Bind_start_or_skip_battle",
+		"Bind_ability_1",
+		"Bind_ability_2",
+		"Bind_open_buildings",
+	]
+	var copy_block := [
+		"Skip ahead",
+		"Huddle",
+		"Cheer",
+		"Open buildings",
+		"outbuildings are boarded",
+	]
 	var data_copy_re := RegEx.new()
 	data_copy_re.compile("(?i)\"[^\"\\n]*(raid|raider|march|squad|battle|town|army|walk home|deployed)[^\"\\n]*\"")
 	var script_copy_re := RegEx.new()
@@ -1469,7 +1485,7 @@ func _assert_no_player_raid() -> void:
 		if dir == null:
 			expect(false, "player raid lint can open " + root_path)
 			continue
-		_lint_player_raid_dir(dir, root_path, tokens, data_copy_re, script_copy_re)
+		_lint_player_raid_dir(dir, root_path, tokens, data_copy_re, script_copy_re, copy_block)
 
 
 func _player_raid_copy_allowed(path: String) -> bool:
@@ -1479,7 +1495,14 @@ func _player_raid_copy_allowed(path: String) -> bool:
 	return false
 
 
-func _lint_player_raid_dir(dir: DirAccess, root_path: String, tokens: Array, data_copy_re: RegEx, script_copy_re: RegEx) -> void:
+func _lint_player_raid_dir(
+	dir: DirAccess,
+	root_path: String,
+	tokens: Array,
+	data_copy_re: RegEx,
+	script_copy_re: RegEx,
+	copy_block: Array = [],
+) -> void:
 	dir.list_dir_begin()
 	var name := dir.get_next()
 	while name != "":
@@ -1491,11 +1514,13 @@ func _lint_player_raid_dir(dir: DirAccess, root_path: String, tokens: Array, dat
 			if dir.current_is_dir():
 				var nested := DirAccess.open(path)
 				if nested != null:
-					_lint_player_raid_dir(nested, path, tokens, data_copy_re, script_copy_re)
+					_lint_player_raid_dir(nested, path, tokens, data_copy_re, script_copy_re, copy_block)
 			elif name.ends_with(".gd") or name.ends_with(".tscn") or name.ends_with(".json"):
 				var text := FileAccess.get_file_as_string(path)
 				for token in tokens:
 					expect(not text.contains(str(token)), path + " has no " + str(token))
+				for phrase in copy_block:
+					expect(not text.contains(str(phrase)), path + " has no raid-era control copy")
 				var copy_re := script_copy_re if name.ends_with(".gd") or name.ends_with(".tscn") else data_copy_re
 				var hit := copy_re.search(text)
 				expect(hit == null, path + " has no player-facing raid copy")
@@ -1539,11 +1564,20 @@ func _assert_harvest_popup() -> void:
 		expect(popup_rect.end.y <= soil.get_global_rect().position.y + 1.0 or popup_rect.position.y < soil.get_global_rect().position.y, "harvest popup stays above the soil tile on plot %d" % plot_index)
 		if plot_index != 0:
 			continue
-		var lines := popup.get_children()
+		var lines: Array[Label] = []
+		for child in popup.get_children():
+			if child is Label:
+				lines.append(child as Label)
+			elif str(child.name) == "HarvestValueChip":
+				for inner in child.get_children():
+					if inner is VBoxContainer:
+						for label in inner.get_children():
+							if label is Label:
+								lines.append(label as Label)
 		expect(lines.size() == 2, "harvest popup splits brains and coins")
 		if lines.size() == 2:
-			var brains := lines[0] as Label
-			var coins := lines[1] as Label
+			var brains := lines[0]
+			var coins := lines[1]
 			expect(brains.get_theme_color("font_color").is_equal_approx(Color("e17d86")), "brains popup is pink")
 			expect(coins.get_theme_color("font_color").is_equal_approx(Color("ffe14d")), "coins popup is gold")
 			expect(brains.get_theme_constant("outline_size") == 4, "harvest popup outline is 4px")
@@ -1776,8 +1810,8 @@ func _assert_spend_confirm_cancel(main: Node) -> void:
 	SaveGame.write(state)
 	var save_bytes := FileAccess.get_file_as_string(save_abs) if FileAccess.file_exists(save_abs) else ""
 	var dict_before: Variant = Farm.to_dict(state)
-	var brains_before := state.brains
-	var coins_before := state.coins
+	var brains_before: Variant = state.brains
+	var coins_before: Variant = state.coins
 	var lv_before := Farm.level(state, "faster_rot")
 	var max_quote := Farm.quote_batch(catalog, state, "faster_rot", 0, true)
 	var max_qty := int(max_quote.quantity)
@@ -1837,7 +1871,7 @@ func _assert_spend_confirm_max_commit(main: Node) -> void:
 	var max_qty := int(max_quote.quantity)
 	expect(max_qty > 1, "max batch quotes multiple levels for spend-it confirm")
 	var lv_before := Farm.level(state, "faster_rot")
-	var brains_before := state.brains
+	var brains_before: Variant = state.brains
 	var batch := main.find_child("ShopBatchOption", true, false) as OptionButton
 	if batch != null:
 		batch.selected = 4
@@ -1853,7 +1887,7 @@ func _assert_spend_confirm_max_commit(main: Node) -> void:
 	if yes != null:
 		yes.pressed.emit()
 	expect(Farm.level(state, "faster_rot") == lv_before + max_qty, "Spend it buys the full max quote (%d)" % max_qty)
-	expect(state.brains < brains_before, "Spend it spends brains on max confirm")
+	expect(LogMoney.parse(state.brains).lt(brains_before), "Spend it spends brains on max confirm")
 
 
 func _assert_shop_batch_no_confirm_5x(main: Node) -> void:

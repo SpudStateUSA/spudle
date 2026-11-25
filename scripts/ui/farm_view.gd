@@ -3,6 +3,7 @@ class_name FarmView
 
 signal collect_plot(index: int)
 signal buy_upgrade(id: String, quantity: int, max_buy: bool)
+signal upgrade_farm_requested
 signal crew_requested
 signal rebirth_requested
 signal lab_requested
@@ -208,6 +209,10 @@ func refresh() -> void:
 	brain_count.text = brains
 	coin_count.text = coins
 	eye_count.text = str(state.eyes)
+	if resource_pill != null and resource_pill.get_child_count() > 0:
+		var counts := resource_pill.get_child(0) as HBoxContainer
+		if counts != null:
+			TierFrame.ensure_hud_ring(counts, Farm.field_crop_id(catalog, state), settings.colorblind)
 	money_label.text = "Brains %s    Coins %s    Eyes %d" % [brains, coins, state.eyes]
 	var count := Farm.plot_count(catalog, state)
 	if count != _plot_sig:
@@ -713,12 +718,24 @@ func _spawn_number(index: int, gain: Gain, mode: String, motion: bool) -> void:
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.z_index = 100
 	stack.add_theme_constant_override("separation", 0)
+	var bust_id := Farm.field_crop_id(catalog, state)
+	var bust_path := RoleRoster.bust_path(bust_id)
+	if bust_path != "" and ResourceLoader.exists(bust_path):
+		var bust := TextureRect.new()
+		bust.name = "HarvestBust"
+		bust.texture = load(bust_path) as Texture2D
+		bust.custom_minimum_size = Vector2(48, 48)
+		bust.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bust.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		bust.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		stack.add_child(bust)
 	if gain.brains > 0.0:
 		stack.add_child(_gain_label("+%s brains" % BigNumber.format(gain.brains, mode), Color("e17d86")))
 	if gain.coins > 0.0:
 		stack.add_child(_gain_label("+%s coins" % BigNumber.format(gain.coins, mode), Color("ffe14d")))
 	if stack.get_child_count() == 0:
 		return
+	TierFrame.wrap_harvest_values(stack, bust_id, settings != null and settings.colorblind)
 	var plot := plot_nodes[index] as Control
 	add_child(stack)
 	var bounds := stack.get_combined_minimum_size()
@@ -844,6 +861,12 @@ func _rebuild_shop() -> void:
 		child.free()
 	if shop_box != null:
 		shop_box.custom_minimum_size.x = list_w
+	if state.farm_tier_index + 1 < CropLadder.count():
+		var ready := Farm.can_upgrade_farm(catalog, state)
+		TierFrame.build_upgrade_row(shop_box, catalog, state, settings, list_w, ready, func() -> void:
+			if Farm.can_upgrade_farm(catalog, state):
+				upgrade_farm_requested.emit()
+		)
 	for id in catalog.upgrade_order:
 		var upgrade: Dictionary = catalog.upgrades[id]
 		var level_n := Farm.level(state, id)
@@ -903,8 +926,8 @@ func _rebuild_shop() -> void:
 		var ratio := 1.0
 		if price > 0.0:
 			var purse := str(upgrade.currency)
-			var have := state.brains if purse == "brains" else state.coins
-			ratio = clampf(have / price, 0.0, 1.0)
+			var have = state.brains if purse == "brains" else state.coins
+			ratio = LogMoney.parse(have).ratio_clamped(price)
 		text_col.add_child(_shop_afford_bar(ratio))
 		var button := Button.new()
 		button.name = "Buy_%s" % id
@@ -1038,7 +1061,7 @@ func _style_nav() -> void:
 		var minimum := 15000
 		if catalog != null and catalog.rules.has("rebirth"):
 			minimum = int(catalog.rules.rebirth.get("min_brains", minimum))
-		rebirth_tip = "Need %d brains this life." % minimum
+		rebirth_tip = "Need %s brains this life." % BigNumber.format(minimum)
 	_style_nav_button(rebirth, "rebirth", rebirth_tip)
 	if _nav_tip != null:
 		var fresh := "" if state == null else Tutorial.fresh_tip(state)
@@ -1300,6 +1323,9 @@ func _shop_signature() -> String:
 	parts.append(str(settings.hold_to_confirm))
 	parts.append(BigNumber.format(state.brains, settings.number_format))
 	parts.append(BigNumber.format(state.coins, settings.number_format))
+	parts.append(str(state.farm_tier_index))
+	parts.append(str(Farm.can_upgrade_farm(catalog, state)))
+	parts.append(BigNumber.format(state.farm_value, settings.number_format))
 	for id in catalog.upgrade_order:
 		parts.append(str(Farm.level(state, id)))
 		parts.append(str(Farm.can_buy(catalog, state, id)))

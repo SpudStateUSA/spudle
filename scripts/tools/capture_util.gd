@@ -129,6 +129,21 @@ static func shoot_png(root: Window, out_dir: String, name: String) -> int:
 	return image.save_png(path)
 
 
+static func shoot_crop(root: Window, out_dir: String, name: String, rect: Rect2i, scale: int = 2) -> int:
+	var tex := root.get_texture()
+	var image := tex.get_image() if tex != null else null
+	if image == null:
+		return ERR_CANT_CREATE
+	rect = rect.intersection(Rect2i(Vector2i.ZERO, image.get_size()))
+	if rect.size.x < 8 or rect.size.y < 8:
+		return ERR_CANT_CREATE
+	var slice := image.get_region(rect)
+	if scale > 1:
+		slice.resize(slice.get_width() * scale, slice.get_height() * scale, Image.INTERPOLATE_NEAREST)
+	var path := out_dir.path_join(name + ".png")
+	return slice.save_png(path)
+
+
 static func copy_png(out_dir: String, store_dir: String, filename: String) -> void:
 	if store_dir == "":
 		return

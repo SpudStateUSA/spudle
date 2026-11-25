@@ -36,7 +36,6 @@ RGBA PNGs at **2x**. Ink #150801. Strokes: 6 px outer and glyph, 4 px inner rims
 | `icons/glyph_coin.png` | 128×128 | bare glyph for counters and inline icons |
 | `icons/glyph_crew.png` | 128×128 | bare glyph for counters and inline icons |
 | `icons/glyph_fist.png` | 128×128 | bare glyph for counters and inline icons |
-| `icons/glyph_fist_battle.png` | 128×128 | bare glyph for counters and inline icons |
 | `icons/glyph_flask.png` | 128×128 | bare glyph for counters and inline icons |
 | `icons/glyph_gear.png` | 128×128 | bare glyph for counters and inline icons |
 | `icons/glyph_map_pin.png` | 128×128 | bare glyph for counters and inline icons |
@@ -69,13 +68,13 @@ RGBA PNGs at **2x**. Ink #150801. Strokes: 6 px outer and glyph, 4 px inner rims
 Total: 61 parts.
 
 ## Button roles
-- Green is the primary action and appears once per screen. Soil is secondary. Battle is soil plus the red fist. Danger is for Quit only.
+- Green is the primary action and appears once per screen. Soil is secondary. Danger is for Quit only.
 
 ## Theme plan: `res://ui/spud_theme.tres`
 ```
 default_font LilitaOne + FontVariation(spacing_glyph=+6% for caps), default_font_size 28 (min 22)
 Label: font_color #f8efda, outline #150801, outline_size 6
-Button: StyleBoxTexture btn_green_*; variations SecondaryButton(btn_soil_*), BattleButton(btn_battle_*), DangerButton(btn_danger_*)
+Button: StyleBoxTexture btn_green_*; variations SecondaryButton(btn_soil_*), DangerButton(btn_danger_*)
 Panel/PanelContainer: panel_frame (48), content_margin 40
 TooltipPanel: StyleBoxFlat cream #f8efda, border #150801 width 2, corner 16; TooltipLabel font_color #150801, outline 0
 HSlider: slider=bar_track, grabber_area=bar_fill_growth, grabber=slider_knob

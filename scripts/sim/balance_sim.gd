@@ -114,8 +114,8 @@ func _rebirth_lives(cat: Catalog, hours: int) -> void:
 			_research_one(cat, state)
 			t += step
 			if t == 3600:
-				earned_h1 = state.run_brains
-			if hit < 0.0 and state.brains + 0.001 >= threshold:
+				earned_h1 = LogMoney.parse(state.run_brains).to_float()
+			if hit < 0.0 and LogMoney.parse(state.brains).ge(threshold):
 				hit = float(t) / 3600.0
 		var gain := Rebirth.preview(cat, state)
 		print(

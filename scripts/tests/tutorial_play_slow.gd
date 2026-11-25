@@ -72,7 +72,7 @@ func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 		if str(Tutorial.current(state).get("event", "")) != "wallet_updated":
 			return
 		var cat: Catalog = shell.get("catalog")
-		if cat != null and state.brains < 0.001:
+		if cat != null and LogMoney.parse(state.brains).lt(0.001):
 			Tutorial.pulse_step_sim(cat, state)
 		shell.call("_note_wallet_gain")
 		return

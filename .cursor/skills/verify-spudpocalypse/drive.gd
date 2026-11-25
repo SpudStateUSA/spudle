@@ -765,16 +765,11 @@ func _tap(keycode: Key, why: String) -> void:
 
 
 func _prove_regions() -> void:
-	for id in ["Region_heartland", "Region_salt_fen", "Region_cinder_terrace"]:
-		if main.find_child(id, true, false) == null:
-			die("missing " + id)
-	var fen := main.find_child("Lock_brine_dock", true, false) as Label
-	var cinder := main.find_child("Lock_kiln_row", true, false) as Label
-	if fen == null or fen.text.find("Bilge") < 0:
-		die("the salt fen lock does not name Bilge")
-	if cinder == null or cinder.text.find("rebirth") < 0:
-		die("cinder does not ask for a rebirth")
-	print("VERIFY regions locked")
+	if main.find_child("Region_heartland", true, false) == null:
+		die("missing Region_heartland")
+	if main.find_child("Region_salt_fen", true, false) != null or main.find_child("Region_cinder_terrace", true, false) != null:
+		die("extra farm regions remain on the one Heartland plate")
+	print("VERIFY heartland-only farm")
 
 
 func _hero_playing(mode: String) -> bool:

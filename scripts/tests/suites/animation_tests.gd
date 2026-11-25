@@ -71,7 +71,6 @@ static func _test_animations(host) -> void:
 	host.expect(variation != null and variation.spacing_glyph == 2, "caps tracking is 6 percent of 28")
 	var green := theme.get_stylebox("normal", "Button") as StyleBoxFlat
 	var soil := theme.get_stylebox("normal", "SecondaryButton") as StyleBoxFlat
-	var battle := theme.get_stylebox("normal", "BattleButton") as StyleBoxFlat
 	var danger := theme.get_stylebox("normal", "DangerButton") as StyleBoxFlat
 	var panel := theme.get_stylebox("panel", "Panel") as StyleBoxTexture
 	host.expect(green != null and green.bg_color.is_equal_approx(Color("426e20")), "primary button is the flat green")
@@ -79,7 +78,6 @@ static func _test_animations(host) -> void:
 	host.expect(soil != null and soil.bg_color.is_equal_approx(Color("6b4424")), "secondary button is the flat soil")
 	var option := theme.get_stylebox("normal", "OptionButton") as StyleBoxFlat
 	host.expect(option != null and option.bg_color.is_equal_approx(Color("6b4424")), "option rows are flat soil")
-	host.expect(battle != null and battle is StyleBoxFlat, "battle button is flat")
 	host.expect(danger != null and danger.bg_color.is_equal_approx(Color("9b3a2e")), "quit button is the flat danger")
 	var pressed := theme.get_stylebox("pressed", "Button") as StyleBoxFlat
 	host.expect(pressed != null and pressed.shadow_offset == Vector2.ZERO, "pressed primary drops the shadow")

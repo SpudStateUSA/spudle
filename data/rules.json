@@ -8,7 +8,7 @@
   "plot_crop_pattern": ["plain_potato"],
   "crew_stock_cap": 24,
   "rebirth": {
-    "brains_per_eye": 7500,
-    "min_brains": 7500
+    "brains_per_eye": 20000000000,
+    "min_brains": 20000000000
   }
 }

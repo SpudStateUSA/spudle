@@ -14,15 +14,11 @@ const DEFAULT_BINDS := {
 	"open_upgrades": KEY_U,
 	"open_mutation_lab": KEY_M,
 	"open_workers": KEY_W,
-	"open_buildings": KEY_B,
 	"toggle_pause": KEY_P,
 	"toggle_speed": KEY_T,
-	"start_or_skip_battle": KEY_N,
 	"cycle_tabs": KEY_Q,
 	"screenshot": KEY_F12,
 	"settings_back": KEY_ESCAPE,
-	"ability_1": KEY_1,
-	"ability_2": KEY_2,
 }
 
 var master := 0.8
@@ -58,7 +54,17 @@ var hold_to_confirm := false
 static func defaults() -> GameSettings:
 	var settings := GameSettings.new()
 	settings.binds = DEFAULT_BINDS.duplicate()
+	_sanitize_binds(settings)
 	return settings
+
+
+static func _sanitize_binds(settings: GameSettings) -> void:
+	for key in settings.binds.keys():
+		if not DEFAULT_BINDS.has(str(key)):
+			settings.binds.erase(key)
+	for action in DEFAULT_BINDS.keys():
+		if not settings.binds.has(action):
+			settings.binds[action] = DEFAULT_BINDS[action]
 
 
 static func needs_confirm(settings: GameSettings, cost: float) -> bool:
@@ -155,8 +161,10 @@ static func load_from(path: String = PATH) -> GameSettings:
 	settings.ui_scale = clampf(float(cfg.get_value("video", "ui_scale", settings.ui_scale)), 0.75, 2.0)
 	settings.screen_shake = bool(cfg.get_value("video", "screen_shake", settings.screen_shake))
 	settings.reduced_flashing = bool(cfg.get_value("video", "reduced_flashing", settings.reduced_flashing))
+	settings.binds = DEFAULT_BINDS.duplicate()
 	for action in DEFAULT_BINDS.keys():
 		settings.binds[action] = int(cfg.get_value("controls", action, DEFAULT_BINDS[action]))
+	_sanitize_binds(settings)
 	var fmt := str(cfg.get_value("gameplay", "number_format", settings.number_format))
 	if FORMATS.has(fmt):
 		settings.number_format = fmt
@@ -233,6 +241,7 @@ static func duplicate_of(settings: GameSettings) -> GameSettings:
 	copy.screen_shake = settings.screen_shake
 	copy.reduced_flashing = settings.reduced_flashing
 	copy.binds = settings.binds.duplicate()
+	_sanitize_binds(copy)
 	copy.number_format = settings.number_format
 	copy.autosave_seconds = settings.autosave_seconds
 	copy.confirm_large_spend = settings.confirm_large_spend

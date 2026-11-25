@@ -238,9 +238,9 @@ static func _test_rebirth_and_regions(host) -> void:
 	var fresh := Farm.new_game(cat)
 	host.expect(not Rebirth.perform(cat, fresh).ok, "a new life cannot rebirth")
 	host.expect(fresh.rebirths == 0, "a refused rebirth does not count")
-	fresh.run_brains = 15000.0
+	fresh.run_brains = 20000000000.0
 	fresh.eyes = 2
-	host.expect(Rebirth.preview(cat, fresh) == 1, "15000 counted brains bank one eye")
+	host.expect(Rebirth.preview(cat, fresh) == 1, "the eye threshold banks one eye")
 	host.expect(bool(Rebirth.buy(cat, fresh, "pocket_eyes").ok), "pocket eyes can be bought")
 	host.expect(fresh.eyes == 0, "the buy spends the eyes")
 	var before := Farm.grow_duration(cat, fresh, "shambler_russet")
@@ -345,7 +345,7 @@ static func _test_juice(host) -> void:
 	host.expect(rows.size() == 2, "two ripe plots return two plot entries")
 	var summed := float(rows[0].brains) + float(rows[1].brains)
 	host.expect_near(summed, float(scooped.brains), "plot entries sum to the collected brains")
-	host.expect(Farm.SAVE_VERSION == 11, "save version is 11")
+	host.expect(Farm.SAVE_VERSION == 12, "save version is 12")
 	for version in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]:
 		var loaded := Farm.from_dict(plots_cat, {"version": version, "brains": 4, "coins": 1, "plots": []})
 		host.expect(loaded != null, "version %d fixture loads" % version)
@@ -486,7 +486,7 @@ static func _test_critic_ui(host) -> void:
 	var blob := ""
 	for node in crew.find_children("*", "Label", true, false):
 		blob += (node as Label).text + "\n"
-	host.expect(blob.contains("Rarity is cosmetic."), "collection shows rarity blurb in UI")
+	host.expect(blob.contains("Rim color is the tier band."), "collection shows the tier band note")
 	host.expect(blob.contains("Potato"), "collection lists the starter potato")
 	host.expect(not blob.contains("pile "), "collection has no pile counts")
 	host.expect(not blob.contains("assigned"), "collection has no assignment counts")
@@ -611,17 +611,17 @@ static func _test_tutorial(host) -> void:
 	Tutorial.ack_badge(collection_state, "collection")
 	host.expect(not Tutorial.badge_due(collection_state, "collection"), "the new badge is one time")
 	var offline := Farm.new_game(cat)
-	var before_brains := offline.brains
+	var before_brains: Variant = offline.brains
 	var report := Farm.apply_offline(cat, offline, 200.0)
 	host.expect(int(report.cycles) > 0, "offline time completes a cycle")
 	host.expect(offline.grown > 0 and offline.army.is_empty(), "offline harvest counts grown and leaves the pile empty")
-	host.expect(offline.brains > before_brains, "offline harvest still pays brains")
+	host.expect(LogMoney.parse(offline.brains).gt(before_brains), "offline harvest still pays brains")
 	var full := Farm.new_game(cat)
 	Tutorial.finish(full)
-	var paid := full.brains
+	var paid: Variant = full.brains
 	Farm.apply_offline(cat, full, 400.0)
 	host.expect(full.grown > 0 and full.army.is_empty(), "offline progress counts grown without a pile")
-	host.expect(full.brains > paid, "a full pile still pays brains and coins")
+	host.expect(LogMoney.parse(full.brains).gt(paid), "a full pile still pays brains and coins")
 	for id in cat.upgrade_order:
 		var upgrade: Dictionary = cat.upgrades[id]
 		var text := UpgradeInfo.shop(cat, state, upgrade)
@@ -667,7 +667,7 @@ static func _test_tutorial(host) -> void:
 	host.expect(Tutorial.on_event(mini, "lab_opened"), "opening the lab advances the mini")
 	host.expect(Tutorial.on_event(mini, "researched"), "research finishes the lab mini")
 	host.expect(mini.lab_tutorial_done and mini.tutorial_mini == "", "the lab mini does not repeat")
-	mini.run_brains = 20000.0
+	mini.run_brains = 20000000000.0
 	Tutorial.consider_mini(cat, mini)
 	host.expect(mini.tutorial_mini == "rebirth", "the rebirth mini starts when an eye is ready")
 	host.expect(not Tutorial.skip(mini), "a first-run mini cannot be skipped")
@@ -683,14 +683,14 @@ static func _test_tutorial(host) -> void:
 	Tutorial.sync_sim_hold(held)
 	var grow := Farm.grow_duration(cat, held, str(held.plots[0].crop_id))
 	Farm.advance(cat, held, grow, true)
-	host.expect(held.brains > 0.0, "wallet lesson auto-pays ripe plots")
+	host.expect(LogMoney.parse(held.brains).gt(0.0), "wallet lesson auto-pays ripe plots")
 	host.expect(not Farm.is_ready(cat, held, 0), "wallet lesson harvest clears the ripe plot")
 	held.tutorial_done = true
 	Tutorial.sync_sim_hold(held)
 	held.plots[0].elapsed = maxf(0.0, grow - 0.05)
-	var brains_before := held.brains
+	var brains_before: Variant = held.brains
 	Farm.advance(cat, held, 0.2)
-	host.expect(held.brains > brains_before, "auto harvest pays after the tutorial unlocks it")
+	host.expect(LogMoney.parse(held.brains).gt(brains_before), "auto harvest pays after the tutorial unlocks it")
 	var veteran := {
 		"version": 4,
 		"brains": 12,
@@ -737,8 +737,8 @@ static func _test_crew_collection(host) -> void:
 	host.expect(bool(line.get("unlocked", false)), "collection marks the starter unlocked")
 	host.expect(str(line.get("shown", "")) == "Potato", "discovered collection name is Potato")
 	host.expect(saw_hidden, "collection includes a locked spud")
-	host.expect(str(line.get("help", "")).contains("Rarity"), "collection explains rarity effects")
-	host.expect(CrewInfo.collection_rarity_blurb() == "Rarity is cosmetic.", "collection blurb explains cosmetic rarity")
+	host.expect(str(line.get("help", "")).contains("brains"), "collection explains the harvest")
+	host.expect(CrewInfo.collection_rarity_blurb() == "Rim color is the tier band. Pips count the step within a band.", "collection blurb names the tier color")
 
 
 static func _test_bottom_nav_kit(host) -> void:
@@ -800,7 +800,7 @@ static func _test_pre_milestone_b_save(host) -> void:
 	}
 	var kept := Farm.from_dict(cat, v8)
 	host.expect(kept != null, "a version 8 save still loads")
-	host.expect(kept.brains == 40.0 and kept.coins == 12.0, "wallet totals survive migration")
+	host.expect(LogMoney.parse(kept.brains).eq_approx(40.0) and LogMoney.parse(kept.coins).eq_approx(12.0), "wallet totals survive migration")
 	host.expect(kept.grown == 18, "grown counter survives migration")
 	host.expect(kept.army.is_empty(), "migration clears the pile")
 	host.expect(Workers.count(kept, "harvest") == 0, "migration clears harvest crew")
@@ -817,9 +817,9 @@ static func _test_auto_harvest_milestone_b(host) -> void:
 	Tutorial.finish(state)
 	var grow := Farm.grow_duration(cat, state, "plain_potato")
 	state.plots[0].elapsed = grow - 0.01
-	var brains := state.brains
+	var brains: Variant = state.brains
 	Farm.advance(cat, state, 0.05)
-	host.expect(state.brains > brains, "auto harvest pays the wallet")
+	host.expect(LogMoney.parse(state.brains).gt(brains), "auto harvest pays the wallet")
 	host.expect(state.grown >= 1 and state.army.is_empty(), "auto harvest counts grown and leaves the pile empty")
 	host.expect(str(state.plots[0].crop_id) == "plain_potato", "auto replant keeps the best crop")
 
@@ -833,7 +833,7 @@ static func _test_tutorial_sim_hold(host) -> void:
 	host.expect(not Farm.sim_hold(live), "a new game file keeps hold off until the farm syncs")
 	Tutorial.sync_sim_hold(live)
 	host.expect(Farm.sim_hold(live), "a fresh guided run holds sim on the farm")
-	var before_brains := live.brains
+	var before_brains: Variant = live.brains
 	var before_elapsed := float(live.plots[0].elapsed)
 	Farm.advance(cat, live, 60.0)
 	host.expect_near(live.brains, before_brains, "sim hold blocks farm advance")
@@ -849,7 +849,7 @@ static func _test_tutorial_sim_hold(host) -> void:
 	var grow_time := Farm.grow_duration(cat, grow, str(grow.plots[0].crop_id))
 	grow.plots[0]["elapsed"] = maxf(0.0, grow_time - 1.2)
 	Tutorial.pulse_step_sim(cat, grow)
-	host.expect(grow.brains > 0.0, "wallet pulse pays ripe plots into the wallet")
+	host.expect(LogMoney.parse(grow.brains).gt(0.0), "wallet pulse pays ripe plots into the wallet")
 	host.expect(not Farm.is_ready(cat, grow, 0), "wallet pulse harvest clears the plot")
 	grow.tutorial_step = 0
 	Tutorial.sync_sim_hold(grow)
@@ -1094,15 +1094,16 @@ static func _test_pt9_8_uniform_mounds(host) -> void:
 	var crop_id := str(loaded.plots[0].crop_id)
 	baseline.plots[0].crop_id = crop_id
 	baseline.plots[0].elapsed = Farm.grow_duration(cat, baseline, crop_id)
-	var pay_before := baseline.brains
+	var pay_before: Variant = baseline.brains
 	Farm.collect_plot(cat, baseline, 0)
-	var pay_gain := baseline.brains - pay_before
+	var pay_gain := LogMoney.parse(baseline.brains).sub(pay_before).to_float()
 	host.expect(pay_gain > 0.0, "PT9-8 ready mound pays a nonzero baseline")
 	loaded.plots[0].elapsed = Farm.grow_duration(cat, loaded, crop_id)
 	pay_before = loaded.brains
 	Farm.collect_plot(cat, loaded, 0)
-	host.expect(loaded.brains - pay_before > 0.0, "PT9-8 ready mound pays a nonzero field")
-	host.expect_near(loaded.brains - pay_before, pay_gain, "PT9-8 normalized field pays like baseline")
+	var loaded_gain := LogMoney.parse(loaded.brains).sub(pay_before).to_float()
+	host.expect(loaded_gain > 0.0, "PT9-8 ready mound pays a nonzero field")
+	host.expect_near(loaded_gain, pay_gain, "PT9-8 normalized field pays like baseline")
 
 
 static func _test_pt9_7_mutation_lab_roster(host) -> void:
@@ -1151,7 +1152,7 @@ static func _test_pt9_6_rebirth_tab_after_rebirth(host) -> void:
 		return
 	var lived := Farm.new_game(cat)
 	Tutorial.finish(lived)
-	lived.run_brains = 20000.0
+	lived.run_brains = 20000000000.0
 	var rebirth := Rebirth.perform(cat, lived)
 	host.expect(bool(rebirth.ok), "PT9-6 case 1 perform rebirth banks an eye")
 	var view := FarmView.new()
@@ -1439,15 +1440,15 @@ static func _test_critic_visual_r1(host) -> void:
 	var grow := Farm.grow_duration(cat, state, Farm.field_crop_id(cat, state))
 	var paid := Farm.new_game(cat)
 	paid.plots[0].elapsed = grow
-	var before := paid.brains
+	var before: Variant = paid.brains
 	Farm.collect_plot(cat, paid, 0)
-	var gain := paid.brains - before
+	var gain := LogMoney.parse(paid.brains).sub(before).to_float()
 	var baseline := Farm.new_game(cat)
 	baseline.plots[0].elapsed = grow
-	var base_before := baseline.brains
+	var base_before: Variant = baseline.brains
 	Farm.collect_plot(cat, baseline, 0)
 	host.expect(gain > 0.0, "J9 a ready mound pays more than zero got %.2f" % gain)
-	host.expect(is_equal_approx(gain, baseline.brains - base_before), "J9 mound payout matches baseline")
+	host.expect(is_equal_approx(gain, LogMoney.parse(baseline.brains).sub(base_before).to_float()), "J9 mound payout matches baseline")
 	var icon_src := FileAccess.get_file_as_string("res://scripts/branding/app_icon.gd")
 	host.expect(icon_src.contains("has_method(\"set_icon\")"), "J10 headless windows skip set_icon")
 	AppIcon.apply_window_icon(host.root)
@@ -1514,8 +1515,8 @@ static func _test_pt10_collection_grid(host) -> void:
 		crew.open(cat, state, GameSettings.defaults())
 		if crew.has_method("layout_collection"):
 			crew.layout_collection()
-		var note := crew.find_child("CrewCollectionRarityNote", true, false) as Label
-		host.expect(note != null and note.text == "Rarity is cosmetic.", "PT10 collection note at %s" % str(window))
+		var note := crew.find_child("CrewCollectionShelfNote", true, false) as Label
+		host.expect(note != null and note.text == CrewInfo.collection_rarity_blurb(), "PT10 collection note at %s" % str(window))
 		if note != null:
 			host.expect(note.get_theme_font_size("font_size") == CrewCard.NOTE_PX and CrewCard.NOTE_PX > ShellTheme.BODY_SM, "Critic C6 rarity note is 20px body, a step above the chip label, at %s" % str(window))
 			host.expect(_body_face(note.get_theme_font("font")), "PT10 rarity note uses the body face at %s" % str(window))
@@ -1561,11 +1562,9 @@ static func _test_pt10_collection_grid(host) -> void:
 		)
 		var shown := crew.find_child("CollectibleName_plain_potato", true, false) as Label
 		host.expect(shown != null and shown.text == "Potato", "PT10 discovered card reads Potato at %s" % str(window))
-		var chip := crew.find_child("RarityChip_plain_potato", true, false) as ColorRect
-		host.expect(chip != null and chip.color.is_equal_approx(RarityColors.color_for("common", false)), "PT10 rarity chip matches the common color at %s" % str(window))
-		host.expect(_rarity_word(crew, "plain_potato") == "Common", "PT10 rarity word is Common at %s" % str(window))
-		host.expect(_rarity_word(crew, "anchor") == "Uncommon", "PT10 rarity word is Uncommon at %s" % str(window))
-		host.expect(_rarity_word(crew, "spudnik") == "Uncommon", "PT10 rarity word is Uncommon at %s" % str(window))
+		var draw := crew.find_child("TierFrameShelfDraw", true, false) as Control
+		host.expect(draw != null, "PT10 shelf frame has tier band art at %s" % str(window))
+		host.expect(crew.find_child("TierBandWord_plain_potato", true, false) == null, "PT10 has no band word labels at %s" % str(window))
 		var locked_art := crew.find_child("Portrait_anchor", true, false) as TextureRect
 		host.expect(_dark_silhouette(locked_art), "PT10 locked card is a dark silhouette without a face at %s" % str(window))
 		var potato := crew.find_child("Portrait_plain_potato", true, false) as TextureRect
@@ -1662,7 +1661,7 @@ static func _test_pt10_critic_r2(host) -> void:
 	zero.run_brains = 100.0
 	rebirth.open(cat, zero, GameSettings.defaults())
 	host.expect(not _rebirth_dev_copy(rebirth), "PT10 a short life does not say bank 0")
-	zero.run_brains = 15000.0
+	zero.run_brains = 20000000000.0
 	rebirth.open(cat, zero, GameSettings.defaults())
 	host.expect(not _rebirth_dev_copy(rebirth), "PT10 a banked life drops the counted-brains line")
 	var banked := false
@@ -1674,7 +1673,7 @@ static func _test_pt10_critic_r2(host) -> void:
 
 
 static func _rarity_word(crew: Node, crop_id: String) -> String:
-	var word := crew.find_child("RarityWord_" + crop_id, true, false) as Label
+	var word := crew.find_child("TierBandWord_" + crop_id, true, false) as Label
 	if word == null:
 		return ""
 	return word.text
@@ -1896,8 +1895,8 @@ static func _test_collection_rarity_gap(host) -> void:
 	crew.theme = ShellTheme.build(28)
 	crew.size = Vector2(1280, 720)
 	crew.open(cat, Farm.new_game(cat), GameSettings.defaults())
-	var gap := crew.find_child("CrewCollectionRarityGap", true, false) as Control
-	host.expect(gap != null and gap.custom_minimum_size.y >= 12.0, "collection rarity note keeps a 12px gap")
+	var gap := crew.find_child("CrewCollectionShelfGap", true, false) as Control
+	host.expect(gap != null and gap.custom_minimum_size.y >= 12.0, "collection shelf note keeps a 12px gap")
 	crew.queue_free()
 
 
@@ -1964,7 +1963,7 @@ static func _test_v11_migration_refunds_raid_stock(host) -> void:
 	host.expect(bool(loaded.unlocked.get("anchor", false)), "v11 unlocks a refunded role")
 	var saved := Farm.to_dict(loaded)
 	var again := Farm.from_dict(cat, saved)
-	host.expect(again != null and is_equal_approx(again.brains, loaded.brains) and is_equal_approx(again.coins, loaded.coins), "saving after migration does not pay the pile twice")
+	host.expect(again != null and LogMoney.parse(again.brains).eq_approx(loaded.brains) and LogMoney.parse(again.coins).eq_approx(loaded.coins), "saving after migration does not pay the pile twice")
 
 
 static func _test_v9_migration_refunds_folded_raid_stock(host) -> void:
@@ -2030,6 +2029,201 @@ static func _test_save_v9_retired_migration(host) -> void:
 	host.expect(_migration_unit_total(loaded) == 2, "combined fixture keeps hired crew and refunds the rest")
 
 
+static func _test_v12_log_money(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var loaded := Farm.from_dict(cat, {
+		"version": 11,
+		"brains": 42.0,
+		"coins": 7.0,
+		"grown": 3,
+		"run_brains": 99.0,
+	})
+	host.expect(loaded != null, "a version 11 wallet loads into v12")
+	if loaded == null:
+		return
+	host.expect(LogMoney.parse(loaded.brains).eq_approx(42.0), "v12 keeps a v11 brain total")
+	host.expect(LogMoney.parse(loaded.coins).eq_approx(7.0), "v12 keeps a v11 coin total")
+	host.expect(LogMoney.parse(loaded.run_brains).eq_approx(99.0), "v12 keeps a v11 life total")
+	host.expect(loaded.farm_tier_index == 0, "a v11 save starts on Potato")
+	host.expect(LogMoney.parse(loaded.farm_value).gt(8.0), "a v11 harvest count becomes farm value")
+	host.expect(bool(loaded.unlocked.get("specs", false)), "v11 harvest progress still finds Specs")
+	host.expect(not bool(loaded.unlocked.get("cannonball", false)), "v11 harvest progress does not skip to Cannonball")
+	loaded.brains = LogMoney.from_parts(1.0, 30)
+	var saved := Farm.to_dict(loaded)
+	host.expect(int(saved.get("version", 0)) == 12, "the save writes version 12")
+	host.expect(typeof(saved.get("brains", null)) == TYPE_DICTIONARY, "brains save as significand and exponent")
+	var again := Farm.from_dict(cat, saved)
+	host.expect(again != null and LogMoney.parse(again.brains).exp == 30 and is_equal_approx(LogMoney.parse(again.brains).sig, 1.0), "1e30 survives a save round trip")
+	host.expect(again != null and LogMoney.parse(again.farm_value).eq_approx(loaded.farm_value), "farm value survives a save round trip")
+
+
+static func _test_v12_large_grown_cap(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var loaded := Farm.from_dict(cat, {
+		"version": 11,
+		"brains": 1.0,
+		"coins": 1.0,
+		"grown": 8000,
+		"run_brains": 0.0,
+	})
+	host.expect(loaded != null, "a large v11 grown count loads into v12")
+	if loaded == null:
+		return
+	host.expect(LogMoney.parse(loaded.farm_value).le(1000.0), "legacy farm value caps inflated grow counts")
+	host.expect(bool(loaded.unlocked.get("specs", false)), "capped legacy value still finds Specs")
+	host.expect(bool(loaded.unlocked.get("ember", false)), "capped legacy value reaches Ember")
+	host.expect(not bool(loaded.unlocked.get("brick", false)), "capped legacy value does not skip to Brick")
+	host.expect(not bool(loaded.unlocked.get("anchor", false)), "capped legacy value does not skip to Anchor")
+
+
+static func _gl_proof_pixels_differ(a: Image, b: Image, channel_eps: float = 0.04) -> int:
+	if a == null or b == null:
+		return 0
+	var diff := 0
+	var h := mini(a.get_height(), b.get_height())
+	var w := mini(a.get_width(), b.get_width())
+	for y in h:
+		for x in w:
+			var pa := a.get_pixel(x, y)
+			var pb := b.get_pixel(x, y)
+			if (
+				absf(pa.r - pb.r) > channel_eps
+				or absf(pa.g - pb.g) > channel_eps
+				or absf(pa.b - pb.b) > channel_eps
+				or absf(pa.a - pb.a) > channel_eps
+			):
+				diff += 1
+	return diff
+
+
+const _LEGACY_CROP_STAGE_NAMES := ["Heartland", "Salt Fen", "Cinder Terrace"]
+
+
+static func _crop_ladder_stage_lint_paths() -> PackedStringArray:
+	var paths := PackedStringArray()
+	paths.append("res://data/crop_ladder.json")
+	var data := DirAccess.open("res://data")
+	if data != null:
+		data.list_dir_begin()
+		var name := data.get_next()
+		while name != "":
+			if name != "." and name != ".." and not data.current_is_dir() and name.ends_with(".json"):
+				paths.append("res://data/" + name)
+			name = data.get_next()
+		data.list_dir_end()
+	for path in _pt9_player_facing_files():
+		if not paths.has(path):
+			paths.append(path)
+	return paths
+
+
+static func _test_crop_ladder_stage_groups(host) -> void:
+	host.expect(CropLadder.reload() == "", "crop ladder reloads for stage rename")
+	host.expect(
+		CropLadder.stage_groups() == PackedStringArray(["Seedling", "Field", "Harvest"]),
+		"crop ladder lists Seedling Field Harvest"
+	)
+	host.expect(CropLadder.stage_name("plain_potato") == "Seedling", "Potato is Seedling")
+	host.expect(CropLadder.stage_name("anchor") == "Field", "Anchor is Field")
+	host.expect(CropLadder.stage_name("shambler_russet") == "Harvest", "Shambler is Harvest")
+
+
+static func _test_legacy_crop_stage_lint(host) -> void:
+	for path in _crop_ladder_stage_lint_paths():
+		if not FileAccess.file_exists(path):
+			continue
+		var text := FileAccess.get_file_as_string(path)
+		for banned in _LEGACY_CROP_STAGE_NAMES:
+			host.expect(not text.contains(banned), "shipped file drops legacy crop stage %s in %s" % [banned, path])
+
+
+static func _test_crop_ladder_gl_proofs(host) -> void:
+	var base := ProjectSettings.globalize_path("res://docs/proof/crop-ladder")
+	var zoom_gold := base.path_join("shelf-zoom-gold-1280x720.png")
+	host.expect(FileAccess.file_exists(zoom_gold), "gold 2x tile crop proof exists")
+	var gold_img := Image.load_from_file(zoom_gold) if FileAccess.file_exists(zoom_gold) else null
+	host.expect(gold_img != null, "gold 2x crop loads")
+	if gold_img == null:
+		return
+	var gold_rim := 0
+	for y in gold_img.get_height():
+		for x in gold_img.get_width():
+			var p := gold_img.get_pixel(x, y)
+			if p.a < 0.5:
+				continue
+			if p.r > 0.62 and p.g > 0.48 and p.b < 0.58:
+				gold_rim += 1
+	host.expect(gold_rim >= 12, "gold 2x crop shows gold band pixels got %d" % gold_rim)
+	var anim_0 := base.path_join("shelf-gold-anim-00-1280x720.png")
+	var anim_4 := base.path_join("shelf-gold-anim-04-1280x720.png")
+	host.expect(FileAccess.file_exists(anim_0) and FileAccess.file_exists(anim_4), "gold anim frame crops exist")
+	var img_0 := Image.load_from_file(anim_0)
+	var img_4 := Image.load_from_file(anim_4)
+	var motion_px := _gl_proof_pixels_differ(img_0, img_4)
+	host.expect(motion_px >= 40, "gold anim 2x crops differ across frames got %d" % motion_px)
+	var sham_zoom := base.path_join("shelf-zoom-shambler-1280x720.png")
+	host.expect(FileAccess.file_exists(sham_zoom), "shambler 2x tile crop exists")
+	var sham_img := Image.load_from_file(sham_zoom) if FileAccess.file_exists(sham_zoom) else null
+	host.expect(sham_img != null, "shambler 2x crop loads")
+	if sham_img == null:
+		return
+	var stitch_hits := 0
+	var rim_variants := 0
+	for y in sham_img.get_height():
+		for x in sham_img.get_width():
+			var p := sham_img.get_pixel(x, y)
+			if p.a < 0.35:
+				continue
+			if p.r > 0.82 and p.g > 0.62 and p.b < 0.38:
+				stitch_hits += 1
+			if p.a > 0.5 and p.r + p.g + p.b > 0.45:
+				rim_variants += 1
+	host.expect(rim_variants >= 72, "shambler 2x crop shows portrait pixels got %d" % rim_variants)
+	host.expect(stitch_hits + rim_variants >= 80, "shambler 2x crop shows stitched gold frame got %d" % (stitch_hits + rim_variants))
+
+
+static func _test_crop_ladder_proof_png_hashes(host) -> void:
+	var base := ProjectSettings.globalize_path("res://docs/proof/crop-ladder")
+	var dir := DirAccess.open(base)
+	host.expect(dir != null, "crop ladder proof dir opens")
+	if dir == null:
+		return
+	var by_hash: Dictionary = {}
+	dir.list_dir_begin()
+	var fn := dir.get_next()
+	while fn != "":
+		if fn.ends_with(".png") and not fn.begins_with("shelf-gold-anim-"):
+			var path := base.path_join(fn)
+			var digest := AppIcon.sha256_file(path)
+			host.expect(not by_hash.has(digest), "unique proof png hash for %s (dup of %s)" % [fn, by_hash.get(digest, "")])
+			by_hash[digest] = fn
+		fn = dir.get_next()
+	var anim_hashes: Dictionary = {}
+	for i in 8:
+		var anim_path := base.path_join("shelf-gold-anim-%02d-1280x720.png" % i)
+		if FileAccess.file_exists(anim_path):
+			var digest := AppIcon.sha256_file(anim_path)
+			anim_hashes[digest] = int(anim_hashes.get(digest, 0)) + 1
+	host.expect(anim_hashes.size() >= 2, "gold anim proof frames show varied live crops")
+	var gold := base.path_join("shelf-gold-1280x720.png")
+	var sham := base.path_join("shelf-shambler-1280x720.png")
+	if FileAccess.file_exists(gold) and FileAccess.file_exists(sham):
+		host.expect(
+			AppIcon.sha256_file(gold) != AppIcon.sha256_file(sham),
+			"shelf gold and shambler full stills differ"
+		)
+	for band in ["blue", "purple", "green"]:
+		var path := base.path_join("shelf-zoom-%s-1280x720.png" % band)
+		if not FileAccess.file_exists(path):
+			continue
+		var img := Image.load_from_file(path)
+		host.expect(img != null and img.get_width() >= 32 and img.get_height() >= 32, "%s zoom crop has tile pixels" % band)
+
+
 static func run_all(host) -> void:
 	_test_crew_and_lab(host)
 	_test_rebirth_and_regions(host)
@@ -2060,5 +2254,11 @@ static func run_all(host) -> void:
 	_test_collection_rarity_gap(host)
 	_test_v10_migration_folds_retired_crew(host)
 	_test_v11_migration_refunds_raid_stock(host)
+	_test_v12_log_money(host)
+	_test_v12_large_grown_cap(host)
+	_test_crop_ladder_stage_groups(host)
+	_test_legacy_crop_stage_lint(host)
+	_test_crop_ladder_gl_proofs(host)
+	_test_crop_ladder_proof_png_hashes(host)
 	_test_v9_migration_refunds_folded_raid_stock(host)
 	_test_save_v9_retired_migration(host)

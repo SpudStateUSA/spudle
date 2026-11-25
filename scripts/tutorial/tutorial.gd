@@ -248,10 +248,10 @@ static func pulse_step_sim(catalog: Catalog, state: FarmState) -> void:
 			state.ripened_plots.clear()
 			on_event(state, "plot_ripe")
 	elif id == "wallet_gain" and event == "wallet_updated":
-		var brains_before := state.brains
+		var brains_before: Variant = state.brains
 		_pulse_plots_to_ripe(catalog, state, Farm.plot_count(catalog, state))
 		Farm.advance(catalog, state, 0.25, true)
-		if state.brains > brains_before + 0.001:
+		if LogMoney.parse(state.brains).gt(LogMoney.parse(brains_before).add(0.001)):
 			on_event(state, "wallet_updated")
 
 
@@ -276,8 +276,8 @@ static func sim_progress_snapshot(state: FarmState) -> Dictionary:
 		"tutorial_done": state.tutorial_done,
 		"tutorial_mini": state.tutorial_mini,
 		"tutorial_mini_step": state.tutorial_mini_step,
-		"brains": state.brains,
-		"coins": state.coins,
+		"brains": LogMoney.parse(state.brains).to_dict(),
+		"coins": LogMoney.parse(state.coins).to_dict(),
 		"plots": state.plots.duplicate(true),
 		"grown": state.grown,
 	}
@@ -325,8 +325,6 @@ static func skip(state: FarmState) -> bool:
 
 static func progressed(data: Dictionary) -> bool:
 	if int(data.get("grown", 0)) > 0:
-		return true
-	if _positive_counts(data.get("army", {})):
 		return true
 	if _positive_counts(data.get("upgrade_levels", {})):
 		return true

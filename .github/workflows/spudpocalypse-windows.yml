@@ -129,7 +129,7 @@ jobs:
           # Keep only the newest 3 build drafts.
           gh release list --limit 200 --json tagName,isDraft,createdAt \
             --jq '[.[] | select(.isDraft and (.tagName|startswith("build-")))] | sort_by(.createdAt) | reverse | .[3:] | .[].tagName' |
-          while read -r old; do gh release delete "$old" --yes --cleanup-tag; done
+          while read -r old; do gh release delete "$old" --yes; done
 
   tutorial-slow:
     runs-on: ubuntu-latest

@@ -5,7 +5,7 @@
     "description": "One more plot.",
     "currency": "coins",
     "base_cost": 32,
-    "cost_growth": 1.58,
+    "cost_growth": 1.18,
     "max_level": 8,
     "effect": "plot_slots",
     "per_level": 1
@@ -16,7 +16,7 @@
     "description": "Grows 15% faster.",
     "currency": "brains",
     "base_cost": 50,
-    "cost_growth": 1.55,
+    "cost_growth": 1.18,
     "max_level": 0,
     "effect": "grow_speed",
     "per_level": 0.15
@@ -27,7 +27,7 @@
     "description": "Pays 20% more.",
     "currency": "coins",
     "base_cost": 60,
-    "cost_growth": 1.6,
+    "cost_growth": 1.18,
     "max_level": 0,
     "effect": "yield_mult",
     "per_level": 0.2
@@ -37,8 +37,8 @@
     "name": "Deep nap",
     "description": "+1 hour away.",
     "currency": "brains",
-    "base_cost": 100,
-    "cost_growth": 1.75,
+    "base_cost": 90,
+    "cost_growth": 1.18,
     "max_level": 8,
     "effect": "offline_seconds",
     "per_level": 3600
@@ -49,7 +49,7 @@
     "description": "+0.5 brains per crop.",
     "currency": "brains",
     "base_cost": 30,
-    "cost_growth": 1.5,
+    "cost_growth": 1.18,
     "max_level": 0,
     "effect": "brain_flat",
     "per_level": 0.5
@@ -60,7 +60,7 @@
     "description": "+0.5 coins per crop.",
     "currency": "coins",
     "base_cost": 30,
-    "cost_growth": 1.5,
+    "cost_growth": 1.18,
     "max_level": 0,
     "effect": "coin_flat",
     "per_level": 0.5

@@ -87,13 +87,19 @@ static func _test_keybinds(host) -> void:
 	settings.binds["collect_all"] = KEY_G
 	settings.binds["ability_1"] = KEY_3
 	host.expect(GameSettings.save_to(settings, path), "keybind file writes")
+	var cfg := ConfigFile.new()
+	cfg.load(path)
+	cfg.set_value("controls", "start_or_skip_battle", KEY_N)
+	cfg.set_value("controls", "ability_2", KEY_2)
+	host.expect(cfg.save(path) == OK, "legacy raid binds write into cfg")
 	var loaded := GameSettings.load_from(path)
 	host.expect(int(loaded.binds["collect_all"]) == KEY_G, "collect bind reloads")
-	host.expect(int(loaded.binds["ability_1"]) == KEY_3, "ability bind reloads")
+	host.expect(not loaded.binds.has("ability_1"), "orphan ability bind is dropped on load")
+	host.expect(not loaded.binds.has("start_or_skip_battle"), "orphan skip-ahead bind is dropped on load")
 	host.expect(int(loaded.binds["settings_back"]) == KEY_ESCAPE, "escape bind survives")
 	SettingsApply.apply_binds(loaded)
 	host.expect(SettingsApply.bind_keycode("collect_all") == KEY_G, "collect bind reaches InputMap")
-	host.expect(SettingsApply.bind_keycode("ability_2") == KEY_2, "second ability keeps its default")
+	host.expect(not InputMap.has_action("ability_2"), "retired ability actions leave InputMap")
 	var clash := GameSettings.DEFAULT_BINDS.duplicate()
 	clash["collect_all"] = KEY_U
 	clash["open_upgrades"] = KEY_U
@@ -170,10 +176,35 @@ static func _test_fps_legacy_unlimited_migration(host) -> void:
 	DirAccess.remove_absolute(path)
 
 
+static func _test_rebind_cancel_on_tab_change(host) -> void:
+	var menu := SettingsMenu.new()
+	host.root.add_child(menu)
+	menu.setup(GameSettings.defaults(), Vector2i(1280, 720))
+	menu.show_tab("controls")
+	var bind_btn := menu.find_child("Bind_collect_all", true, false) as Button
+	host.expect(bind_btn != null, "collect bind chip exists")
+	bind_btn.pressed.emit()
+	host.expect(menu.rebind_action() == "collect_all", "rebind listens for collect")
+	var note := menu.find_child("SettingsNote", true, false) as CanvasItem
+	host.expect(note != null and note.visible, "rebind note shows while listening")
+	menu.show_tab("audio")
+	host.expect(menu.rebind_action() == "", "tab change cancels rebind")
+	host.expect(not note.visible, "rebind note hides on tab change")
+	menu.show_tab("controls")
+	bind_btn = menu.find_child("Bind_collect_all", true, false) as Button
+	host.expect(bind_btn != null and bind_btn.text != "Press a key", "bind chip leaves press mode")
+	bind_btn.pressed.emit()
+	host.expect(menu.rebind_action() == "collect_all", "rebind can start again")
+	menu.cancel_rebind_listen()
+	host.expect(menu.rebind_action() == "", "explicit cancel clears rebind")
+	menu.queue_free()
+
+
 static func run_all(host) -> void:
 	_test_settings_round_trip(host)
 	_test_settings_menu_layout(host)
 	_test_keybinds(host)
+	_test_rebind_cancel_on_tab_change(host)
 	_test_scale_and_palette(host)
 	_test_fps_cap_apply(host)
 	_test_fps_legacy_unlimited_migration(host)

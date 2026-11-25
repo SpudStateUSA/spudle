@@ -130,13 +130,13 @@ func _pose(index: int) -> void:
 			if state != null:
 				state.rebirths = 0
 				state.eyes = 0
-				state.run_brains = 20000.0
+				state.run_brains = 20000000000.0
 			_main.call("pose_rebirth")
 		4:
 			if state != null and cat != null:
 				state.rebirths = 0
 				state.eyes = 0
-				state.run_brains = 20000.0
+				state.run_brains = 20000000000.0
 				Rebirth.perform(cat, state)
 			_main.call("pose_rebirth")
 		5:

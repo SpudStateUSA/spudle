@@ -8,7 +8,7 @@ const TutorialSpotRing = preload("res://scripts/ui/tutorial_spot_ring.gd")
 static func run_all(host) -> void:
 	_test_harvest_counts_grown(host)
 	_test_shambler_persists_rebirth(host)
-	_test_collection_sorts_newest_find_first(host)
+	_test_collection_sorts_ladder_order(host)
 	_test_tutorial_starts_on_grow(host)
 	_test_find_modal_gated_before_collection(host)
 	_test_tutorial_coach_dwell(host)
@@ -50,13 +50,13 @@ static func _test_shambler_persists_rebirth(host) -> void:
 	var state := Farm.new_game(cat)
 	state.unlocked["shambler_russet"] = true
 	state.unlocked["specs"] = true
-	state.run_brains = 20000.0
+	state.run_brains = 20000000000.0
 	host.expect(bool(Rebirth.perform(cat, state).ok), "rebirth succeeds")
 	host.expect(bool(state.unlocked.get("shambler_russet", false)), "shambler stays unlocked after rebirth")
 	host.expect(bool(state.unlocked.get("specs", false)), "specs stays unlocked after rebirth")
 
 
-static func _test_collection_sorts_newest_find_first(host) -> void:
+static func _test_collection_sorts_ladder_order(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "":
 		return
@@ -66,7 +66,8 @@ static func _test_collection_sorts_newest_find_first(host) -> void:
 	state.latest_unlock = "specs"
 	var rows: Array = CrewInfo.collection_rows(cat, state)
 	host.expect(rows.size() >= 2, "collection has multiple rows")
-	host.expect(str(rows[0].get("id", "")) == "specs", "newest find sorts to the top of collection")
+	host.expect(str(rows[0].get("id", "")) == "plain_potato", "collection stays in ladder order")
+	host.expect(str(rows[1].get("id", "")) == "specs", "specs follows Potato on the shelf")
 
 
 static func _test_tutorial_starts_on_grow(host) -> void:
@@ -252,7 +253,7 @@ static func _test_latest_unlock_save_roundtrip(host) -> void:
 	host.expect(loaded != null, "save with latest_unlock reloads")
 	host.expect(str(loaded.latest_unlock) == "specs", "latest_unlock survives save/load")
 	var rows: Array = CrewInfo.collection_rows(cat, loaded)
-	host.expect(rows.size() > 0 and str(rows[0].get("id", "")) == "specs", "reload keeps newest-find-first sort")
+	host.expect(rows.size() > 0 and str(rows[0].get("id", "")) == "plain_potato", "reload keeps ladder shelf order")
 
 
 static func _test_harvest_does_not_stock_a_pile(host) -> void:

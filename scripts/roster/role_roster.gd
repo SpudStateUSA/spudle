@@ -248,17 +248,21 @@ static func apply(cat: Catalog) -> String:
 		if id == "" or id != slug:
 			return "role id must match its slug"
 		if cat.crops.has(id):
-			return "role id collides with " + id
-		cat.crops[id] = {
-			"id": id,
-			"name": str(row.get("name", id)),
-			"grow_seconds": float(crop_defaults.get("grow_seconds", 240)),
-			"brains": float(crop_defaults.get("brains", 0)),
-			"coins": float(crop_defaults.get("coins", 0)),
-			"rarity": str(crop_defaults.get("rarity", "uncommon")),
-			"portrait": bust_path(id),
-		}
-		cat.crop_order.append(id)
+			cat.crops[id]["name"] = str(row.get("name", id))
+			cat.crops[id]["portrait"] = bust_path(id)
+		else:
+			cat.crops[id] = {
+				"id": id,
+				"name": str(row.get("name", id)),
+				"grow_seconds": float(crop_defaults.get("grow_seconds", 240)),
+				"brains": float(crop_defaults.get("brains", 0)),
+				"coins": float(crop_defaults.get("coins", 0)),
+				"rarity": str(crop_defaults.get("rarity", "uncommon")),
+				"portrait": bust_path(id),
+			}
+			cat.crop_order.append(id)
+		if _has_zombie(cat, id):
+			continue
 		var states := {}
 		for state_name in AnimLibrary.STATES:
 			var spec = timing.get(state_name, {})
@@ -325,4 +329,13 @@ static func _reached(state: FarmState, row: Dictionary) -> bool:
 		return state.rebirths >= int(row.get("count", 1))
 	if kind == "unlock":
 		return bool(state.unlocked.get(str(row.get("crop", "")), false))
+	if kind == "farm_value":
+		return LogMoney.parse(state.farm_value).ge(LogMoney.parse(row.get("goal", 0)))
+	return false
+
+
+static func _has_zombie(cat: Catalog, id: String) -> bool:
+	for row in cat.zombie_types:
+		if typeof(row) == TYPE_DICTIONARY and str(row.get("id", "")) == id:
+			return true
 	return false

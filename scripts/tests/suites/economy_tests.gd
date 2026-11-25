@@ -10,6 +10,12 @@ static func _test_format(host) -> void:
 	host.expect(BigNumber.format(1000000.0) == "1.00M", "format millions")
 	host.expect(BigNumber.format(1500000000.0) == "1.50B", "format billions")
 	host.expect(BigNumber.format(-1500.0) == "-1.50K", "format negative")
+	host.expect(BigNumber.format(12345.0) == "12.3K", "format three sig figs")
+	host.expect(BigNumber.format(LogMoney.from_parts(1.0, 15)) == "1.00q", "format quadrillion suffix")
+	host.expect(BigNumber.format(LogMoney.from_parts(1.0, 18)) == "1.00Q", "format quintillion suffix")
+	host.expect(BigNumber.format(LogMoney.from_parts(1.0, 21)) == "1.00s", "format sextillion suffix")
+	host.expect(BigNumber.format(LogMoney.from_parts(1.0, 24)) == "1.00S", "format septillion suffix")
+	host.expect(BigNumber.format(LogMoney.from_parts(1.0, 30)) == "1.00e30", "format past the suffix list")
 
 
 static func _test_growth_and_collect(host) -> void:
@@ -109,8 +115,8 @@ static func _test_resume_is_stable(host) -> void:
 	state.saved_at = 1000
 	var first := Farm.resume(cat, state, 1030)
 	host.expect(int(first.cycles) > 0, "resume banks the gap")
-	var brains := state.brains
-	var coins := state.coins
+	var brains: Variant = state.brains
+	var coins: Variant = state.coins
 	var second := Farm.resume(cat, state, 1030)
 	host.expect(int(second.cycles) == 0, "resume at the same timestamp banks nothing")
 	host.expect_near(state.brains, brains, "second resume keeps brains")
@@ -196,7 +202,7 @@ static func _test_shipped_catalog(host) -> void:
 static func _test_format_shop(host) -> void:
 	host.expect(BigNumber.format_shop(12.5) == "13", "shop short rounds under 1K")
 	host.expect(BigNumber.format_shop(438050000000000.0) == "438T", "shop short drops decimals at T")
-	host.expect(BigNumber.format_shop(1630000000000000.0) == "2Qa", "shop short rounds suffix roll")
+	host.expect(BigNumber.format_shop(1630000000000000.0) == "2q", "shop short rounds suffix roll")
 	host.expect(BigNumber.format_shop(1500.0) == "2K", "shop short rounds thousands")
 	host.expect(BigNumber.format(12.5) == "12.5", "wallet short keeps one decimal")
 	host.expect(BigNumber.format_shop(1500.0, "scientific") == "2e3", "shop scientific integer mantissa")
@@ -230,7 +236,7 @@ static func _test_upgrade_batch(host) -> void:
 	for _i in 5:
 		var price := Farm.cost(cat, sim, "speed")
 		sim_cost += price
-		sim.brains -= price
+		sim.brains = LogMoney.parse(sim.brains).sub(price)
 		sim.upgrade_levels["speed"] = Farm.level(sim, "speed") + 1
 	host.expect_near(float(quote5.total_cost), sim_cost, "batch quote sums the cost curve")
 	var poor := Farm.new_game(cat)
@@ -257,7 +263,7 @@ static func _test_upgrade_batch(host) -> void:
 	var max_quote := Farm.quote_batch(cat, max_buyer, "speed", 0, true)
 	var max_qty := int(max_quote.quantity)
 	host.expect(max_qty > 5, "max quote returns many levels")
-	var brains_before := max_buyer.brains
+	var brains_before: Variant = max_buyer.brains
 	var lv_before := Farm.level(max_buyer, "speed")
 	var max_purchase := Farm.buy_batch(cat, max_buyer, "speed", max_qty, false)
 	host.expect(int(max_purchase.quantity) == max_qty, "buy uses the max quote quantity exactly")
@@ -326,6 +332,142 @@ static func _test_harvest_one_per_worker(host) -> void:
 	host.expect(n == 2, "two workers scoop two ripe plots in one tick")
 
 
+static func _test_log_money_and_upgrade(host) -> void:
+	var huge := LogMoney.from_parts(1.0, 30)
+	var back := LogMoney.parse(huge.to_dict())
+	host.expect(back.exp == 30 and is_equal_approx(back.sig, 1.0), "1e30 round trips through a save dict")
+	host.expect(huge.add(1.0).eq_approx(huge), "a small addend drops beside 1e30")
+	host.expect(huge.gt(LogMoney.from_parts(1.0, 20)), "1e30 is greater than 1e20")
+	host.expect(LogMoney.from_number(5.0).sub(3.0).eq_approx(2.0), "small money subtracts")
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		host.expect(false, "upgrade catalog loads " + cat.error)
+		return
+	var state := Farm.new_game(cat)
+	state.upgrade_levels["faster_rot"] = 2
+	state.rebirth_levels["old_soil"] = 1
+	state.farm_value = CropLadder.upgrade_goal(1)
+	host.expect(Farm.can_upgrade_farm(cat, state), "the farm can upgrade when the goal is met")
+	host.expect(not Farm.can_upgrade_farm(cat, Farm.new_game(cat)), "a fresh farm cannot upgrade")
+	var result := Farm.upgrade_farm(cat, state)
+	host.expect(bool(result.ok), "upgrade farm succeeds")
+	host.expect(state.farm_tier_index == 1, "upgrade farm bumps the tier")
+	host.expect(Farm.field_crop_id(cat, state) == "specs", "the field grows the next crop")
+	host.expect(str(state.plots[0].crop_id) == "specs", "plots replant onto the new crop")
+	host.expect(int(state.upgrade_levels.get("faster_rot", 0)) == 2, "upgrade farm keeps shop levels")
+	host.expect(int(state.rebirth_levels.get("old_soil", 0)) == 1, "upgrade farm keeps rebirth levels")
+	host.expect(LogMoney.parse(state.brains).eq_approx(0.0), "upgrade farm resets brains")
+	host.expect(LogMoney.parse(state.farm_value).eq_approx(0.0), "upgrade farm resets the shelf meter")
+	host.expect(bool(state.unlocked.get("specs", false)), "upgrade farm puts the new crop on the shelf")
+	var ladder: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/crop_ladder.json"))
+	var crops: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/crops.json"))
+	host.expect(typeof(ladder) == TYPE_DICTIONARY and typeof(crops) == TYPE_ARRAY, "ladder files parse")
+	if typeof(ladder) != TYPE_DICTIONARY or typeof(crops) != TYPE_ARRAY:
+		return
+	var by_id := {}
+	for row in crops:
+		by_id[str(row.get("id", ""))] = row
+	for row in ladder.get("tiers", []):
+		var id := str(row.get("crop_id", ""))
+		var crop: Dictionary = by_id.get(id, {})
+		host.expect(is_equal_approx(float(crop.get("brains", -1)), float(row.get("brains", -2))), id + " brains match the ladder")
+		host.expect(is_equal_approx(float(crop.get("coins", -1)), float(row.get("coins", -2))), id + " coins match the ladder")
+
+
+static func _test_tier_band_pips(host) -> void:
+	var want := {
+		"plain_potato": {"band": "grey", "pip": 1},
+		"specs": {"band": "grey", "pip": 2},
+		"cannonball": {"band": "grey", "pip": 3},
+		"ember": {"band": "green", "pip": 1},
+		"brick": {"band": "green", "pip": 2},
+		"deputy": {"band": "green", "pip": 3},
+		"anchor": {"band": "blue", "pip": 1},
+		"diggs": {"band": "blue", "pip": 2},
+		"patch": {"band": "blue", "pip": 3},
+		"tempo": {"band": "blue", "pip": 4},
+		"riff": {"band": "purple", "pip": 1},
+		"doc": {"band": "purple", "pip": 2},
+		"souffle": {"band": "purple", "pip": 3},
+		"caped_russet": {"band": "purple", "pip": 4},
+		"spudnik": {"band": "gold", "pip": 1},
+		"wizzle": {"band": "gold", "pip": 2},
+		"shambler_russet": {"band": "gold", "pip": 3},
+	}
+	host.expect(CropLadder.count() == 17, "ladder has 17 tiers")
+	for i in CropLadder.count():
+		var id := CropLadder.crop_id_for(i)
+		host.expect(want.has(id), id + " is in the tier pip table")
+		if not want.has(id):
+			continue
+		var row: Dictionary = want[id]
+		host.expect(CropLadder.band(id) == str(row.band), id + " band id")
+		host.expect(CropLadder.pip_in_band(id) == int(row.pip), id + " pip in band")
+		var style := CropLadder.frame_style(id)
+		host.expect(str(style.get("rim", "")) != "", id + " has a data rim color")
+	host.expect(bool(CropLadder.frame_style("shambler_russet").get("stitched", false)), "shambler uses stitched frame data")
+
+
+static func _test_shelf_ladder_order(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		host.expect(false, "shelf order catalog loads")
+		return
+	var state := Farm.new_game(cat)
+	state.unlocked["specs"] = true
+	state.unlocked["shambler_russet"] = true
+	var rows: Array = CrewInfo.collection_rows(cat, state)
+	host.expect(rows.size() == CropLadder.count(), "shelf lists every ladder tier")
+	for i in rows.size():
+		var row: Dictionary = rows[i]
+		host.expect(CropLadder.index_of(str(row.get("id", ""))) == i, "shelf row %d is ladder order" % i)
+	host.expect(str(rows[0].get("id", "")) == "plain_potato", "shelf starts at Potato")
+	host.expect(str(rows[16].get("id", "")) == "shambler_russet", "shelf ends at Shambler")
+
+
+static func _test_tier_perks(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	host.expect(CropLadder.tier_effect_total(state, "lab_cost_mult") == 0.0, "no lab perk before unlock")
+	state.unlocked["specs"] = true
+	host.expect(is_equal_approx(CropLadder.tier_effect_total(state, "lab_cost_mult"), -0.05), "Specs cuts lab cost")
+	host.expect(is_equal_approx(Lab.recipe_cost_mult(state), 0.95), "Specs lab mult is 0.95")
+	state.unlocked["tempo"] = true
+	host.expect(is_equal_approx(Farm.grow_multiplier(cat, state), 1.08), "Tempo speeds growth")
+	state.unlocked["spudnik"] = true
+	host.expect(is_equal_approx(Farm.offline_cap(cat, state) - float(cat.rules.base_offline_seconds), 3600.0), "Spudnik adds offline cap")
+	host.expect(not Farm.tap_nudge_grow(cat, state, 0), "tap nudge waits for Cannonball")
+	state.unlocked["cannonball"] = true
+	state.plots[0].elapsed = 0.0
+	host.expect(Farm.tap_nudge_grow(cat, state, 0), "Cannonball nudges a growing plot")
+	host.expect(float(state.plots[0].elapsed) >= 6.0, "tap nudge advances elapsed")
+
+
+static func _test_upgrade_farm_shop_button(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var settings := GameSettings.defaults()
+	var state := Farm.new_game(cat)
+	var view := FarmView.new()
+	host.root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1280, 720)
+	view.setup(cat, state, settings)
+	view.refresh()
+	var locked := view.find_child("UpgradeFarmButton", true, false) as Button
+	host.expect(locked != null, "upgrade farm button shows on tier 0")
+	host.expect(locked.disabled, "upgrade farm button is disabled when goal unmet")
+	host.expect(locked.text.find("/") > 0, "locked upgrade shows progress fraction")
+	state.farm_value = CropLadder.upgrade_goal(1)
+	view.refresh()
+	var ready := view.find_child("UpgradeFarmButton", true, false) as Button
+	host.expect(ready != null and not ready.disabled, "upgrade farm button enables at goal")
+	view.queue_free()
+
+
 static func run_all(host) -> void:
 	_test_format(host)
 	_test_format_shop(host)
@@ -342,3 +484,8 @@ static func run_all(host) -> void:
 	_test_grow_batch_preview(host)
 	_test_rarity_no_economy_bonus(host)
 	_test_harvest_one_per_worker(host)
+	_test_log_money_and_upgrade(host)
+	_test_tier_band_pips(host)
+	_test_shelf_ladder_order(host)
+	_test_tier_perks(host)
+	_test_upgrade_farm_shop_button(host)

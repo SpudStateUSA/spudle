@@ -1,8 +1,33 @@
 extends RefCounted
 class_name FarmState
 
-var brains: float = 0.0
-var coins: float = 0.0
+var _brains: LogMoney
+var _coins: LogMoney
+var _run_brains: LogMoney
+## Brains plus coins from harvests since the last farm upgrade or rebirth.
+## Spending does not reduce it, so shelf goals stay reachable after a shop purchase.
+var _farm_value: LogMoney
+var farm_tier_index: int = 0
+var brains:
+	get:
+		return _brains
+	set(value):
+		_brains = LogMoney.parse(value)
+var coins:
+	get:
+		return _coins
+	set(value):
+		_coins = LogMoney.parse(value)
+var run_brains:
+	get:
+		return _run_brains
+	set(value):
+		_run_brains = LogMoney.parse(value)
+var farm_value:
+	get:
+		return _farm_value
+	set(value):
+		_farm_value = LogMoney.parse(value)
 var upgrade_levels: Dictionary = {}
 var plots: Array = []
 var saved_at: int = 0
@@ -16,7 +41,6 @@ var unlocked: Dictionary = {}
 var eyes: int = 0
 var rebirth_levels: Dictionary = {}
 var rebirths: int = 0
-var run_brains: float = 0.0
 var tutorial_done: bool = false
 var tutorial_step: int = 0
 var tutorial_version: int = 0
@@ -41,10 +65,19 @@ var collection_focus: String = ""
 var latest_unlock: String = ""
 
 
+func _init() -> void:
+	_brains = LogMoney.zero()
+	_coins = LogMoney.zero()
+	_run_brains = LogMoney.zero()
+	_farm_value = LogMoney.zero()
+
+
 func clone() -> FarmState:
 	var copy := FarmState.new()
 	copy.brains = brains
 	copy.coins = coins
+	copy.farm_value = farm_value
+	copy.farm_tier_index = farm_tier_index
 	copy.saved_at = saved_at
 	copy.grown = grown
 	copy.raid_wait = raid_wait
