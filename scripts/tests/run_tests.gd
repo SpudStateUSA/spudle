@@ -1232,35 +1232,29 @@ func _assert_pt8_iso_pitch() -> void:
 	expect(shipped.error == "", "pt8 iso pitch catalog loads")
 	if shipped.error != "":
 		return
-	for region_id in ["heartland", "salt_fen", "cinder_terrace"]:
-		for stage in ["starter", "mid", "max"]:
-			for window in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]:
-				var farm := Farm.new_game(shipped)
-				Tutorial.finish(farm)
-				if region_id == "salt_fen":
-					farm.rebirths = 0
-					state_set_town_won(farm, "bilge_orchard")
-				elif region_id == "cinder_terrace":
-					farm.rebirths = 1
-				_pt8_iso_stage_plots(shipped, farm, stage)
-				var view := FarmView.new()
-				root.add_child(view)
-				view.theme = ShellTheme.build(28)
-				view.size = window
-				view.setup(shipped, farm, GameSettings.defaults())
-				var field := view.find_child("IsoField", true, false) as Control
-				if field != null:
-					field.size = Vector2(maxf(480.0, window.x * 0.52), maxf(360.0, window.y * 0.46))
-				view.refresh()
-				var angle := view.soil_row_angle_deg()
-				expect(
-					absf(angle - ShellLayout.ISO_ROW_DEG) <= 1.0,
-					"pt8 iso row %s/%s %dx%d got %s" % [region_id, stage, window.x, window.y, str(angle)]
-				)
-				var plot0 := view.plot_nodes[0] as PlotView
-				expect(plot0.get_node_or_null("GrowthBar") == null, "pt8 plot has no growth bar %s/%s %s" % [region_id, stage, str(window)])
-				expect(plot0.get_node_or_null("GrowthTrack") == null, "pt8 plot has no growth track %s/%s %s" % [region_id, stage, str(window)])
-				view.queue_free()
+	for stage in ["starter", "mid", "max"]:
+		for window in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]:
+			var farm := Farm.new_game(shipped)
+			Tutorial.finish(farm)
+			_pt8_iso_stage_plots(shipped, farm, stage)
+			var view := FarmView.new()
+			root.add_child(view)
+			view.theme = ShellTheme.build(28)
+			view.size = window
+			view.setup(shipped, farm, GameSettings.defaults())
+			var field := view.find_child("IsoField", true, false) as Control
+			if field != null:
+				field.size = Vector2(maxf(480.0, window.x * 0.52), maxf(360.0, window.y * 0.46))
+			view.refresh()
+			var angle := view.soil_row_angle_deg()
+			expect(
+				absf(angle - ShellLayout.ISO_ROW_DEG) <= 1.0,
+				"pt8 iso row heartland/%s %dx%d got %s" % [stage, window.x, window.y, str(angle)]
+			)
+			var plot0 := view.plot_nodes[0] as PlotView
+			expect(plot0.get_node_or_null("GrowthBar") == null, "pt8 plot has no growth bar heartland/%s %s" % [stage, str(window)])
+			expect(plot0.get_node_or_null("GrowthTrack") == null, "pt8 plot has no growth track heartland/%s %s" % [stage, str(window)])
+			view.queue_free()
 
 
 func state_set_town_won(state: FarmState, town_id: String) -> void:

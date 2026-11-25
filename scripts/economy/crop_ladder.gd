@@ -179,6 +179,18 @@ static func stage_name(crop_id: String) -> String:
 	return str(tier(index_of(crop_id)).get("stage", ""))
 
 
+static func stage_groups() -> PackedStringArray:
+	if _ensure() != "":
+		return PackedStringArray()
+	var stages = _table.get("stages", [])
+	if typeof(stages) != TYPE_ARRAY:
+		return PackedStringArray()
+	var out := PackedStringArray()
+	for s in stages:
+		out.append(str(s))
+	return out
+
+
 static func display_name(crop_id: String) -> String:
 	var name := str(tier(index_of(crop_id)).get("display_name", ""))
 	if name == "":
@@ -265,6 +277,23 @@ static func _ensure() -> String:
 	for band_id in ["grey", "green", "blue", "purple", "gold", "shambler"]:
 		if not styles.has(band_id):
 			_table["_error"] = "band_styles missing " + band_id
+			return str(_table["_error"])
+	var stages = parsed.get("stages", [])
+	if typeof(stages) != TYPE_ARRAY or stages.size() != 3:
+		_table["_error"] = "ladder needs three stage groups"
+		return str(_table["_error"])
+	var want_groups := PackedStringArray(["Seedling", "Field", "Harvest"])
+	for i in 3:
+		if str(stages[i]) != want_groups[i]:
+			_table["_error"] = "ladder stage group %d must be %s" % [i, want_groups[i]]
+			return str(_table["_error"])
+	var allowed := {}
+	for name in want_groups:
+		allowed[name] = true
+	for row in rows:
+		var stage := str(row.get("stage", ""))
+		if not allowed.has(stage):
+			_table["_error"] = "ladder tier uses unknown stage " + stage
 			return str(_table["_error"])
 	_table = parsed
 	return ""

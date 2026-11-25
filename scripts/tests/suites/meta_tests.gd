@@ -2100,6 +2100,47 @@ static func _gl_proof_pixels_differ(a: Image, b: Image, channel_eps: float = 0.0
 	return diff
 
 
+const _LEGACY_CROP_STAGE_NAMES := ["Heartland", "Salt Fen", "Cinder Terrace"]
+
+
+static func _crop_ladder_stage_lint_paths() -> PackedStringArray:
+	var paths := PackedStringArray()
+	paths.append("res://data/crop_ladder.json")
+	var data := DirAccess.open("res://data")
+	if data != null:
+		data.list_dir_begin()
+		var name := data.get_next()
+		while name != "":
+			if name != "." and name != ".." and not data.current_is_dir() and name.ends_with(".json"):
+				paths.append("res://data/" + name)
+			name = data.get_next()
+		data.list_dir_end()
+	for path in _pt9_player_facing_files():
+		if not paths.has(path):
+			paths.append(path)
+	return paths
+
+
+static func _test_crop_ladder_stage_groups(host) -> void:
+	host.expect(CropLadder.reload() == "", "crop ladder reloads for stage rename")
+	host.expect(
+		CropLadder.stage_groups() == PackedStringArray(["Seedling", "Field", "Harvest"]),
+		"crop ladder lists Seedling Field Harvest"
+	)
+	host.expect(CropLadder.stage_name("plain_potato") == "Seedling", "Potato is Seedling")
+	host.expect(CropLadder.stage_name("anchor") == "Field", "Anchor is Field")
+	host.expect(CropLadder.stage_name("shambler_russet") == "Harvest", "Shambler is Harvest")
+
+
+static func _test_legacy_crop_stage_lint(host) -> void:
+	for path in _crop_ladder_stage_lint_paths():
+		if not FileAccess.file_exists(path):
+			continue
+		var text := FileAccess.get_file_as_string(path)
+		for banned in _LEGACY_CROP_STAGE_NAMES:
+			host.expect(not text.contains(banned), "shipped file drops legacy crop stage %s in %s" % [banned, path])
+
+
 static func _test_crop_ladder_gl_proofs(host) -> void:
 	var base := ProjectSettings.globalize_path("res://docs/proof/crop-ladder")
 	var zoom_gold := base.path_join("shelf-zoom-gold-1280x720.png")
@@ -2173,6 +2214,8 @@ static func run_all(host) -> void:
 	_test_v11_migration_refunds_raid_stock(host)
 	_test_v12_log_money(host)
 	_test_v12_large_grown_cap(host)
+	_test_crop_ladder_stage_groups(host)
+	_test_legacy_crop_stage_lint(host)
 	_test_crop_ladder_gl_proofs(host)
 	_test_v9_migration_refunds_folded_raid_stock(host)
 	_test_save_v9_retired_migration(host)
