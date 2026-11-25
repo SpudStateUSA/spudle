@@ -338,7 +338,6 @@ func _fill_gameplay() -> void:
 	_slider("Autosave", (settings.autosave_seconds - 5.0) / 115.0, func(v: float) -> void:
 		settings.autosave_seconds = 5.0 + v * 115.0
 	)
-	_check("Confirm large spends", settings.confirm_large_spend, func(v: bool) -> void: settings.confirm_large_spend = v)
 	_check("Show the away summary", settings.show_offline_popup, func(v: bool) -> void: settings.show_offline_popup = v)
 	_check("Tooltips", settings.tooltips, func(v: bool) -> void: settings.tooltips = v)
 	_reset("Reset gameplay", func() -> void: GameSettings.reset_gameplay(settings))

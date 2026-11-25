@@ -283,18 +283,6 @@ static func _test_batch_max_quote_matches_mode(host) -> void:
 	host.expect(int(bought.quantity) == int(maxed.quantity), "purchase buys the full max quote")
 
 
-static func _test_grow_batch_preview(host) -> void:
-	var cat: Catalog = Catalog.load_dir("res://data")
-	if cat.error != "":
-		return
-	var state := Farm.new_game(cat)
-	state.brains = 1e12
-	var one := UpgradeConfirm.effect_delta(cat, state, "faster_rot")
-	var five := UpgradeConfirm.effect_delta_batch(cat, state, "faster_rot", 5)
-	host.expect(one != five, "batch preview differs from one level")
-	host.expect(five.contains("→"), "batch preview shows an arrow delta")
-
-
 static func _test_rarity_no_economy_bonus(host) -> void:
 	var cat: Catalog = Catalog.load_dir("res://data")
 	if cat.error != "":
@@ -481,7 +469,6 @@ static func run_all(host) -> void:
 	_test_number_modes(host)
 	_test_upgrade_batch(host)
 	_test_batch_max_quote_matches_mode(host)
-	_test_grow_batch_preview(host)
 	_test_rarity_no_economy_bonus(host)
 	_test_harvest_one_per_worker(host)
 	_test_log_money_and_upgrade(host)

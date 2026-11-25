@@ -21,6 +21,7 @@ static func _test_settings_round_trip(host) -> void:
 	settings.autosave_seconds = 40.0
 	settings.confirm_large_spend = false
 	settings.large_spend_threshold = 2500.0
+	settings.shop_batch_index = 2
 	settings.show_offline_popup = false
 	settings.tooltips = false
 	settings.text_size = "large"
@@ -44,6 +45,7 @@ static func _test_settings_round_trip(host) -> void:
 	host.expect_near(loaded.autosave_seconds, 40.0, "settings autosave")
 	host.expect(not loaded.confirm_large_spend, "settings confirm spend")
 	host.expect_near(loaded.large_spend_threshold, 2500.0, "settings spend threshold")
+	host.expect(loaded.shop_batch_index == 2, "settings shop batch index")
 	host.expect(not loaded.show_offline_popup, "settings away popup")
 	host.expect(not loaded.tooltips, "settings tooltips")
 	host.expect(loaded.text_size == "large", "settings text size")
@@ -52,6 +54,7 @@ static func _test_settings_round_trip(host) -> void:
 	host.expect(int(loaded.binds["screenshot"]) == KEY_F9, "settings keybind field")
 	host.expect(GameSettings.PATH != SaveGame.DEFAULT_PATH, "settings file is not the farm save")
 	var fresh := GameSettings.defaults()
+	host.expect(fresh.shop_batch_index == 4, "default shop batch is Max")
 	host.expect(GameSettings.needs_confirm(fresh, 1000.0), "large spend asks")
 	host.expect(not GameSettings.needs_confirm(fresh, 999.0), "small spend does not ask")
 	host.expect(not GameSettings.needs_confirm(loaded, 5000.0), "confirm can be turned off")

@@ -552,13 +552,10 @@ static func _test_playtest(host) -> void:
 			host.expect(sentence == "One more plot.", "extra plot line")
 		elif str(upgrade.effect) == "brain_flat":
 			host.expect(sentence.contains("0.5"), "brain line uses per_level")
-	var confirm_state := Farm.new_game(cat)
 	for id in cat.upgrade_order:
 		var upgrade: Dictionary = cat.upgrades[id]
-		var line := UpgradeConfirm.effect_delta(cat, confirm_state, id)
-		if line == "":
-			line = UpgradeCopy.line(upgrade)
-		host.expect(line != "", "confirm body has effect line for " + id)
+		var line := UpgradeCopy.line(upgrade)
+		host.expect(line != "", "upgrade row has effect line for " + id)
 		var icon_path := UpgradeConfirm.icon_path(id)
 		host.expect(icon_path != "", "confirm icon path for " + id)
 		host.expect(ResourceLoader.exists(icon_path), "confirm icon resource exists for " + id)
@@ -2213,12 +2210,28 @@ static func _test_crop_ladder_proof_png_hashes(host) -> void:
 			AppIcon.sha256_file(gold) != AppIcon.sha256_file(sham),
 			"shelf gold and shambler full stills differ"
 		)
-	for band in ["blue", "purple", "green"]:
+	for band in ["blue", "purple", "green", "gold", "grey", "shambler"]:
 		var path := base.path_join("shelf-zoom-%s-1280x720.png" % band)
 		if not FileAccess.file_exists(path):
 			continue
 		var img := Image.load_from_file(path)
 		host.expect(img != null and img.get_width() >= 32 and img.get_height() >= 32, "%s zoom crop has tile pixels" % band)
+	var zoom_gold_path := base.path_join("shelf-zoom-gold-1280x720.png")
+	if FileAccess.file_exists(zoom_gold_path):
+		var gold_zoom := Image.load_from_file(zoom_gold_path)
+		if gold_zoom != null:
+			host.expect(
+				gold_zoom.get_width() >= 64 and gold_zoom.get_height() >= 64,
+				"gold 2x zoom crop is at least 64px"
+			)
+			var gold_hash := AppIcon.sha256_file(zoom_gold_path)
+			for other in ["shelf-zoom-blue-1280x720.png", "shelf-gold-1280x720.png"]:
+				var other_path := base.path_join(other)
+				if FileAccess.file_exists(other_path):
+					host.expect(
+						gold_hash != AppIcon.sha256_file(other_path),
+						"gold 2x zoom hash differs from %s" % other
+					)
 
 
 static func run_all(host) -> void:

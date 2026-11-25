@@ -43,6 +43,7 @@ var number_format := "short"
 var autosave_seconds := 15.0
 var confirm_large_spend := true
 var large_spend_threshold := 1000.0
+var shop_batch_index := 4
 var show_offline_popup := true
 var tooltips := true
 
@@ -121,6 +122,7 @@ static func save_to(settings: GameSettings, path: String = PATH) -> bool:
 	cfg.set_value("gameplay", "autosave_seconds", settings.autosave_seconds)
 	cfg.set_value("gameplay", "confirm_large_spend", settings.confirm_large_spend)
 	cfg.set_value("gameplay", "large_spend_threshold", settings.large_spend_threshold)
+	cfg.set_value("gameplay", "shop_batch_index", settings.shop_batch_index)
 	cfg.set_value("gameplay", "show_offline_popup", settings.show_offline_popup)
 	cfg.set_value("gameplay", "tooltips", settings.tooltips)
 	cfg.set_value("accessibility", "text_size", settings.text_size)
@@ -171,6 +173,7 @@ static func load_from(path: String = PATH) -> GameSettings:
 	settings.autosave_seconds = clampf(float(cfg.get_value("gameplay", "autosave_seconds", settings.autosave_seconds)), 5.0, 300.0)
 	settings.confirm_large_spend = bool(cfg.get_value("gameplay", "confirm_large_spend", settings.confirm_large_spend))
 	settings.large_spend_threshold = maxf(0.0, float(cfg.get_value("gameplay", "large_spend_threshold", settings.large_spend_threshold)))
+	settings.shop_batch_index = clampi(int(cfg.get_value("gameplay", "shop_batch_index", settings.shop_batch_index)), 0, 4)
 	settings.show_offline_popup = bool(cfg.get_value("gameplay", "show_offline_popup", settings.show_offline_popup))
 	settings.tooltips = bool(cfg.get_value("gameplay", "tooltips", settings.tooltips))
 	var text := str(cfg.get_value("accessibility", "text_size", settings.text_size))
@@ -213,6 +216,7 @@ static func reset_gameplay(settings: GameSettings) -> void:
 	settings.autosave_seconds = fresh.autosave_seconds
 	settings.confirm_large_spend = fresh.confirm_large_spend
 	settings.large_spend_threshold = fresh.large_spend_threshold
+	settings.shop_batch_index = fresh.shop_batch_index
 	settings.show_offline_popup = fresh.show_offline_popup
 	settings.tooltips = fresh.tooltips
 
@@ -246,6 +250,7 @@ static func duplicate_of(settings: GameSettings) -> GameSettings:
 	copy.autosave_seconds = settings.autosave_seconds
 	copy.confirm_large_spend = settings.confirm_large_spend
 	copy.large_spend_threshold = settings.large_spend_threshold
+	copy.shop_batch_index = settings.shop_batch_index
 	copy.show_offline_popup = settings.show_offline_popup
 	copy.tooltips = settings.tooltips
 	copy.text_size = settings.text_size

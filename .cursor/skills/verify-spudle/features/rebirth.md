@@ -6,7 +6,8 @@ Rebirth banks eyes from the brains this life has counted, then resets the field.
 
 - `rebirth-open` opens the card from the farm bar.
 - `rebirth-empty` keeps `DoRebirth` disabled until this life would bank at least one eye. That takes 32000 counted brains. A fresh game is still at zero, so the button is shut.
-- `rebirth-copy` tells the player the field, the crew, and the lab reset.
+- `rebirth-copy` tells the player the field and shop levels reset to Potato; Eyes, rebirth upgrades, and your collection stay.
+- `rebirth-confirm` **Rebirth now** always opens a confirm dimmer first (cannot be disabled). Proof: `docs/proof/shop-max/`.
 
 ## How to get to it (user POV)
 

@@ -6,8 +6,10 @@ The shop lists questionable improvements. The player buys one when the wallet ca
 
 - `shop-see` shows a price on every upgrade row.
 - `shop-buy` buys the first row the wallet can afford.
+- `shop-batch` defaults to **Max**, remembers the last **1× / 5× / 20× / 100× / Max** choice in settings, and labels each buy button with **level count + total cost**.
 - `shop-persist` keeps that level in the save.
-- `shop-confirm` When **Confirm large spends** is on and the price is at or above the threshold, a dimmer asks to confirm with an icon, a one-line **current → next** effect, and the cost. Proof: `docs/proof/m7/pt6-spend-confirm-1280x720.png`, `docs/proof/m7/pt6-spend-confirm-1920x1080.png`.
+- `shop-no-confirm` shop rows never open a spend confirm, even above the old large-spend threshold.
+- `farm-upgrade-confirm` and `rebirth-confirm` always dim the field first (cannot be turned off in settings). Proof: `docs/proof/shop-max/`.
 
 ## How to get to it (user POV)
 
@@ -19,7 +21,7 @@ The shop lists questionable improvements. The player buys one when the wallet ca
 Preconditions:
 
 - A harvest has already changed the wallet in this same window.
-- No confirm dialog is expected. The first prices are under the large-spend line.
+- No shop spend confirm is expected. Destructive farm upgrade and rebirth confirms are separate.
 
 - **Wait until a price is payable.** Keep scooping ripe plots with `ScoopButton`. Stop when some `Buy_<id>` button is enabled and its text starts with `Buy`. Fail if none enable within 5 minutes.
 - **Buy it.** Click that button. Do not pause first. A pause key on the same beat replaces the status line and hides the purchase.

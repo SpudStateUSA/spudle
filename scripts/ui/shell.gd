@@ -24,8 +24,8 @@ var notice_body: Label
 var find_row: HBoxContainer
 var find_art: Control
 var find_title: Label
-var pending_buy := ""
 var pending_buy_qty := 1
+var pending_confirm_action := ""
 var _autosave_timer: Timer
 var sim_scale := 1.0
 var paused := false
@@ -167,6 +167,7 @@ func _ready() -> void:
 	)
 	rebirth_card.changed.connect(_on_crew_changed)
 	rebirth_card.reborn.connect(func(_eyes: int) -> void: _cue(SoundTable.REBIRTH))
+	rebirth_card.rebirth_now_requested.connect(_on_rebirth_now_requested)
 	guide = TutorialOverlay.new()
 	guide.name = "TutorialOverlay"
 	guide.theme = Theme.new()
@@ -383,9 +384,9 @@ func _handle_settings_back() -> void:
 	elif notice.visible:
 		notice.visible = false
 	elif confirm.visible:
-		confirm.visible = false
-		pending_buy = ""
-		pending_buy_qty = 1
+		var dismiss_action := pending_confirm_action
+		_clear_confirm_dialog()
+		_restore_shell_after_confirm_cancel(dismiss_action)
 	else:
 		_toggle_settings()
 
@@ -764,6 +765,60 @@ func pose_shop_max_confirm_off() -> void:
 		buy.pressed.emit()
 
 
+func pose_shop_max_batch_button() -> void:
+	if state == null or catalog == null or view == null or settings == null:
+		return
+	_hide_cards()
+	Tutorial.reset_shot(state)
+	state.tutorial_done = true
+	state.tutorial_mini = ""
+	if confirm != null:
+		confirm.visible = false
+	settings.shop_batch_index = 4
+	state.brains = 5000.0
+	state.coins = 5000.0
+	state.upgrade_levels.erase("faster_rot")
+	_apply_shop_batch_from_view()
+	view.refresh()
+	_sync_tutorial_after_pose()
+
+
+func pose_upgrade_farm_confirm_cancelled() -> void:
+	if state == null or catalog == null or view == null:
+		return
+	_hide_cards()
+	Tutorial.reset_shot(state)
+	state.tutorial_done = true
+	state.tutorial_mini = ""
+	state.farm_tier_index = 0
+	state.farm_value = CropLadder.upgrade_goal(1)
+	state.brains = 900.0
+	state.coins = 1100.0
+	view.refresh()
+	_sync_tutorial_after_pose()
+	_on_upgrade_farm()
+
+
+func pose_rebirth_confirm_cancelled() -> void:
+	if state == null or catalog == null or view == null or rebirth_card == null:
+		return
+	_hide_cards()
+	Tutorial.reset_shot(state)
+	state.tutorial_done = true
+	state.tutorial_mini = ""
+	state.run_brains = LogMoney.parse(2.5e10)
+	view.refresh()
+	_open_rebirth()
+	_on_rebirth_now_requested()
+
+
+func _apply_shop_batch_from_view() -> void:
+	var batch := view.find_child("ShopBatchOption", true, false) as OptionButton
+	if batch != null and settings != null:
+		batch.selected = clampi(settings.shop_batch_index, 0, 4)
+		batch.item_selected.emit(batch.selected)
+
+
 func pose_shop_mixed_price_rows() -> void:
 	if state == null or catalog == null or view == null:
 		return
@@ -1004,15 +1059,22 @@ func _tutorial_allows(event_name: String) -> bool:
 	return str(Tutorial.current(state).get("event", "")) == event_name
 
 
-func _tutorial_skips_spend_confirm(upgrade_id: String) -> bool:
+func _tutorial_skips_destructive_confirm() -> bool:
 	if state == null or state.tutorial_done:
 		return false
-	var step := Tutorial.current(state)
-	if step.is_empty():
-		return false
-	if str(step.get("id", "")) != "buy_upgrade":
-		return false
-	return str(step.get("target", "")) == "Buy_" + upgrade_id
+	return Tutorial.active(state)
+
+
+func _clear_confirm_dialog() -> void:
+	if confirm != null:
+		confirm.visible = false
+	pending_buy_qty = 1
+	pending_confirm_action = ""
+
+
+func _restore_shell_after_confirm_cancel(action: String) -> void:
+	if action == "rebirth" and rebirth_card != null:
+		rebirth_card.visible = true
 
 
 func _note_tutorial(event_name: String) -> void:
@@ -1140,6 +1202,40 @@ func _on_collect(index: int) -> void:
 func _on_upgrade_farm() -> void:
 	if catalog == null or state == null or view == null:
 		return
+	if not Farm.can_upgrade_farm(catalog, state):
+		view.set_status("The field is not ready for the next crop.")
+		return
+	if _tutorial_skips_destructive_confirm():
+		_commit_upgrade_farm()
+		return
+	_show_upgrade_farm_confirm()
+
+
+func _show_upgrade_farm_confirm() -> void:
+	var next_name := Farm.next_farm_name(catalog, state)
+	if next_name == "":
+		next_name = "the next crop"
+	pending_confirm_action = "upgrade_farm"
+	var path := UpgradeConfirm.icon_path(Farm.field_crop_id(catalog, state))
+	var tex: Texture2D = null
+	if path != "" and ResourceLoader.exists(path):
+		tex = load(path) as Texture2D
+	confirm_body.text = "Upgrade farm to %s?" % next_name
+	confirm_icon.texture = tex
+	confirm_icon.visible = tex != null
+	confirm_detail.text = (
+		"Harvests pay about 5× more. "
+		+ "Cash and the current plots reset. Shop upgrades and your collection stay."
+	)
+	confirm_cost.visible = false
+	_set_confirm_actions("Keep it", "Upgrade farm")
+	confirm.visible = true
+	_present_dialog(confirm_card)
+
+
+func _commit_upgrade_farm() -> void:
+	if catalog == null or state == null or view == null:
+		return
 	var from_band := CropLadder.band(CropLadder.crop_id_for(state.farm_tier_index))
 	var result := Farm.upgrade_farm(catalog, state)
 	if not bool(result.get("ok", false)):
@@ -1153,36 +1249,38 @@ func _on_upgrade_farm() -> void:
 	view.set_status("The field is now %s." % str(result.get("name", "")))
 
 
+func _on_rebirth_now_requested() -> void:
+	if catalog == null or state == null or rebirth_card == null:
+		return
+	if _tutorial_skips_destructive_confirm():
+		rebirth_card.perform_rebirth()
+		return
+	var gain := Rebirth.preview(catalog, state)
+	if gain < 1:
+		return
+	pending_confirm_action = "rebirth"
+	if rebirth_card != null:
+		rebirth_card.visible = false
+	var word := "eye" if gain == 1 else "eyes"
+	confirm_body.text = "Rebirth now?"
+	confirm_icon.visible = false
+	confirm_icon.texture = null
+	confirm_detail.text = (
+		"Bank %d %s into Eyes. The field and shop levels reset to Potato. "
+		+ "Eyes, rebirth upgrades, and your collection stay."
+	) % [gain, word]
+	confirm_cost.visible = false
+	_set_confirm_actions("Keep it", "Rebirth now")
+	confirm.visible = true
+	_present_dialog(confirm_card)
+
+
 func _on_buy(id: String, quantity: int = 1, max_buy: bool = false) -> void:
 	var quote := Farm.quote_batch(catalog, state, id, 0 if max_buy else maxi(1, quantity), max_buy)
 	if int(quote.get("quantity", 0)) < 1:
 		view.set_status("That costs more than the dirt has coughed up.")
 		return
 	var qty := int(quote.quantity)
-	var total := float(quote.total_cost)
-	if GameSettings.needs_confirm(settings, total) and not _tutorial_skips_spend_confirm(id):
-		pending_buy = id
-		pending_buy_qty = qty
-		var upgrade: Dictionary = catalog.upgrades[id]
-		var cur := str(upgrade.currency)
-		confirm_body.text = "Spend on %s?" % str(upgrade.name)
-		var path := UpgradeConfirm.icon_path(id)
-		var tex: Texture2D = null
-		if ResourceLoader.exists(path):
-			tex = load(path) as Texture2D
-		confirm_icon.texture = tex
-		confirm_icon.visible = tex != null
-		var effect := UpgradeConfirm.effect_delta_batch(catalog, state, id, qty) if qty > 1 else UpgradeConfirm.effect_delta(catalog, state, id)
-		if effect == "":
-			effect = UpgradeCopy.line(upgrade)
-		if qty > 1:
-			effect = "Buy %d levels. %s" % [qty, effect]
-		var cost_str := "%s %s" % [BigNumber.format_shop(total, settings.number_format), cur]
-		confirm_detail.text = "%s. %s" % [effect, cost_str]
-		confirm_cost.visible = false
-		confirm.visible = true
-		_present_dialog(confirm_card)
-		return
 	pending_buy_qty = qty
 	_commit_buy(id)
 
@@ -1311,6 +1409,7 @@ func _on_away_dismiss() -> void:
 
 func _build_confirm(overlay: CanvasLayer) -> void:
 	confirm = _dimmer("ConfirmSpend")
+	confirm.z_index = 20
 	overlay.add_child(confirm)
 	confirm_card = _dialog_card()
 	confirm.add_child(confirm_card)
@@ -1352,24 +1451,41 @@ func _build_confirm(overlay: CanvasLayer) -> void:
 	no.name = "ConfirmNo"
 	no.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ShellTheme.paint(no, "secondary", "Keep it")
-	no.pressed.connect(func() -> void:
-		pending_buy = ""
-		pending_buy_qty = 1
-		confirm.visible = false
-	)
+	no.pressed.connect(_on_confirm_no)
 	row.add_child(no)
 	var yes := Button.new()
 	yes.name = "ConfirmYes"
 	yes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ShellTheme.paint(yes, "primary", "Spend it")
-	yes.pressed.connect(func() -> void:
-		var id := pending_buy
-		pending_buy = ""
-		confirm.visible = false
-		if id != "":
-			_commit_buy(id)
-	)
+	yes.pressed.connect(_on_confirm_yes)
 	row.add_child(yes)
+
+
+func _set_confirm_actions(no_label: String, yes_label: String) -> void:
+	var no := confirm.find_child("ConfirmNo", true, false) as Button
+	var yes := confirm.find_child("ConfirmYes", true, false) as Button
+	if no != null:
+		ShellTheme.paint(no, "secondary", no_label)
+	if yes != null:
+		ShellTheme.paint(yes, "primary", yes_label)
+
+
+func _on_confirm_no() -> void:
+	var action := pending_confirm_action
+	_clear_confirm_dialog()
+	_restore_shell_after_confirm_cancel(action)
+
+
+func _on_confirm_yes() -> void:
+	var action := pending_confirm_action
+	_clear_confirm_dialog()
+	match action:
+		"upgrade_farm":
+			_commit_upgrade_farm()
+		"rebirth":
+			if rebirth_card != null:
+				rebirth_card.visible = true
+				rebirth_card.perform_rebirth()
 
 
 func _build_offer(overlay: CanvasLayer) -> void:

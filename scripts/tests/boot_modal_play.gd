@@ -20,6 +20,9 @@ func setup(host: SceneTree) -> void:
 	root.add_child(shell)
 	if shell.has_method("apply_window_size"):
 		shell.call("apply_window_size", Vector2i(1280, 720))
+	var settings: GameSettings = shell.get("settings") as GameSettings
+	if settings != null:
+		settings.hold_to_confirm = false
 
 
 func tick(delta: float) -> bool:

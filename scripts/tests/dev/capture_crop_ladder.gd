@@ -197,7 +197,9 @@ func _shoot_zoom(shot: Dictionary) -> int:
 		OS.set_environment("SPUD_GOLD_FRAME", "0")
 		_set_gold_fx_time(0.0)
 		RenderingServer.force_draw()
-	var crop := _live_portrait_crop(crop_id, kind != "gold_anim", kind == "gold_anim")
+	var rescroll := kind != "gold_anim"
+	var gold_motion := kind == "gold_anim" or (kind == "zoom" and crop_id == "spudnik")
+	var crop := _live_portrait_crop(crop_id, rescroll, gold_motion)
 	if crop.size.x < 8:
 		return ERR_CANT_CREATE
 	return CaptureUtil.shoot_crop(root, OUT, str(shot.name), crop, 2)

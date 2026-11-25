@@ -2,10 +2,18 @@ name: spudle-windows
 
 on:
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - "dev-desk/**"
   push:
-    branches: [main]
+    branches:
+      - main
+      - "dev-desk/**"
   workflow_dispatch:
+
+concurrency:
+  group: spudle-windows-${{ github.event_name }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -122,8 +130,11 @@ jobs:
           (cd build && sha256sum Spudle.exe > SHA256SUMS.txt)
           # Point refs/tags/build-<sha7> at this commit so gh does not create an untagged draft.
           if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" >/dev/null 2>&1; then
-            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${tag}" \
-              -f sha="${SHA}" -f force=true >/dev/null
+            current_sha="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" --jq .object.sha)"
+            if [ "$current_sha" != "$SHA" ]; then
+              gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${tag}" \
+                --input - <<< "$(jq -n --arg sha "$SHA" '{sha: $sha, force: true}')" >/dev/null
+            fi
           else
             gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
               -f ref="refs/tags/${tag}" -f sha="${SHA}" >/dev/null

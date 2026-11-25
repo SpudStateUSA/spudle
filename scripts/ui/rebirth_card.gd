@@ -4,6 +4,7 @@ class_name RebirthCard
 signal closed
 signal changed
 signal reborn(eyes: int)
+signal rebirth_now_requested
 
 var catalog: Catalog
 var state: FarmState
@@ -118,7 +119,7 @@ func _build() -> void:
 	_do = Button.new()
 	_do.name = "DoRebirth"
 	ShellTheme.paint(_do, "primary", "Rebirth now")
-	_do.pressed.connect(_on_rebirth)
+	_do.pressed.connect(func() -> void: rebirth_now_requested.emit())
 	row.add_child(_do)
 
 
@@ -152,7 +153,10 @@ func _fill() -> void:
 	_gain.text = _life_line(state.eyes, gain, state.run_brains)
 	_do.disabled = gain < 1
 	ShellTheme.paint(_do, "primary", "Rebirth now", gain < 1)
-	_note.text = "The field, the crew, and the lab reset. Eyes and these upgrades stay."
+	_note.text = (
+		"The field and shop levels reset to Potato. "
+		+ "Eyes, rebirth upgrades, and your collection stay."
+	)
 	for id in catalog.rebirth_order:
 		var offer := RowCopy.rebirth(catalog, state, id, false)
 		var block := HBoxContainer.new()
@@ -208,7 +212,7 @@ func _on_buy(id: String) -> void:
 	changed.emit()
 
 
-func _on_rebirth() -> void:
+func perform_rebirth() -> void:
 	var result := Rebirth.perform(catalog, state)
 	if not bool(result.ok):
 		_note.text = "This life has not earned an eye yet."

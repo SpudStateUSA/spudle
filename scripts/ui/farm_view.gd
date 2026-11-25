@@ -117,6 +117,7 @@ func setup(next_catalog: Catalog, next_state: FarmState, next_settings: GameSett
 		_ui_built = true
 	else:
 		_plot_sig = -1
+	_apply_shop_batch_from_settings()
 	refresh()
 
 
@@ -392,12 +393,9 @@ func _build() -> void:
 	_shop_batch_option.name = "ShopBatchOption"
 	for text in ["1×", "5×", "20×", "100×", "Max"]:
 		_shop_batch_option.add_item(text)
-	_shop_batch_option.selected = 0
+	_shop_batch_option.selected = 4
 	_shop_batch_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_shop_batch_option.item_selected.connect(func(_idx: int) -> void:
-		_shop_sig = ""
-		refresh()
-	)
+	_shop_batch_option.item_selected.connect(_on_shop_batch_changed)
 	batch_row.add_child(_shop_batch_option)
 	var shop_rule := ColorRect.new()
 	shop_rule.custom_minimum_size = Vector2(0, 2)
@@ -923,11 +921,14 @@ func _rebuild_shop() -> void:
 		ShellTheme.style_body(effect, 18, false, Color("b3a18c"))
 		text_col.add_child(effect)
 		var price := Farm.cost(catalog, state, id)
+		var quote := _shop_batch_quote(id)
+		var batch_qty := int(quote.get("quantity", 0))
+		var batch_total := float(quote.get("total_cost", price))
 		var ratio := 1.0
 		if price > 0.0:
 			var purse := str(upgrade.currency)
 			var have = state.brains if purse == "brains" else state.coins
-			ratio = LogMoney.parse(have).ratio_clamped(price)
+			ratio = LogMoney.parse(have).ratio_clamped(batch_total if batch_qty > 0 else price)
 		text_col.add_child(_shop_afford_bar(ratio))
 		var button := Button.new()
 		button.name = "Buy_%s" % id
@@ -940,7 +941,7 @@ func _rebuild_shop() -> void:
 			button.disabled = true
 		else:
 			var currency := str(upgrade.currency)
-			button.text = BigNumber.format_shop(price, settings.number_format)
+			button.text = _shop_buy_button_label(batch_qty, batch_total, price)
 			button.icon = _trimmed_icon(BRAIN_TEX) if currency == "brains" else coin_glyph()
 			button.expand_icon = true
 		button.disabled = price < 0.0 or not Farm.can_buy(catalog, state, id)
@@ -1271,6 +1272,39 @@ func _tip(control: Control, text: String) -> void:
 	control.tooltip_text = text if enabled else ""
 
 
+func _apply_shop_batch_from_settings() -> void:
+	if _shop_batch_option == null or settings == null:
+		return
+	var idx := clampi(settings.shop_batch_index, 0, 4)
+	if _shop_batch_option.selected != idx:
+		_shop_batch_option.selected = idx
+
+
+func _on_shop_batch_changed(idx: int) -> void:
+	if settings != null:
+		settings.shop_batch_index = clampi(idx, 0, 4)
+		if OS.get_environment("SPUD_CAPTURE") != "1":
+			GameSettings.save_to(settings)
+	_shop_sig = ""
+	refresh()
+
+
+func _shop_buy_button_label(batch_qty: int, batch_total: float, single_price: float) -> String:
+	var cost := BigNumber.format_shop(batch_total if batch_qty > 0 else single_price, settings.number_format)
+	if batch_qty > 1:
+		return "%d  %s" % [batch_qty, cost]
+	return cost
+
+
+func _tutorial_single_level_buy() -> bool:
+	if state == null or state.tutorial_done:
+		return false
+	var step := Tutorial.current(state)
+	if step.is_empty() or str(step.get("id", "")) != "buy_upgrade":
+		return false
+	return true
+
+
 func _shop_batch_quote(id: String) -> Dictionary:
 	var max_buy := false
 	var want := 1
@@ -1289,6 +1323,9 @@ func _shop_batch_quote(id: String) -> Dictionary:
 
 
 func _on_buy(id: String) -> void:
+	if _tutorial_single_level_buy():
+		buy_upgrade.emit(id, 1, false)
+		return
 	var quote := _shop_batch_quote(id)
 	var qty := int(quote.get("quantity", 0))
 	if qty < 1:
@@ -1312,8 +1349,17 @@ func _hold_cancel() -> void:
 func _on_hold_done() -> void:
 	var id := _hold_id
 	_hold_id = ""
-	if id != "":
+	if id == "":
+		return
+	if _tutorial_single_level_buy():
 		buy_upgrade.emit(id, 1, false)
+		return
+	var quote := _shop_batch_quote(id)
+	var qty := int(quote.get("quantity", 0))
+	if qty < 1:
+		return
+	var max_buy := _shop_batch_option != null and _shop_batch_option.selected == 4
+	buy_upgrade.emit(id, qty, max_buy)
 
 
 func _shop_signature() -> String:
