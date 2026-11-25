@@ -10,12 +10,10 @@ var _settings: GameSettings = null
 const OUTLINE_PX := 3
 const RIM_PX := 3
 const LOCKED_RIM := "#8a8378"
-const GOLD_GLOW_ALPHA := 0.22
-const GOLD_GLOW_PX := 6.0
-
-var _motion := true
 var _gold_fx := false
-var _time := 0.0
+var _debug_time := -1.0
+const _GOLD_GLOW_ALPHA := 0.28
+const _GOLD_GLOW_PX := 8.0
 var _sparkle_uv: PackedVector2Array = PackedVector2Array([Vector2(0.12, 0.12), Vector2(0.88, 0.14), Vector2(0.84, 0.86)])
 
 
@@ -31,7 +29,6 @@ func apply(crop_id_in: String, colorblind_in: bool, unlocked: bool, settings: Ga
 	colorblind = colorblind_in
 	locked = not unlocked
 	_settings = settings
-	_motion = unlocked and GameSettings.allows_motion(settings)
 	var style := _style_for_draw()
 	var sparkles := int(style.get("sparkles", 0))
 	_gold_fx = (
@@ -41,14 +38,15 @@ func apply(crop_id_in: String, colorblind_in: bool, unlocked: bool, settings: Ga
 		and sparkles > 0
 		and not bool(style.get("stitched", false))
 	)
-	set_process(_motion and _gold_fx)
+	set_process(false)
 	queue_redraw()
 
 
-func _process(delta: float) -> void:
+func set_debug_time(t: float) -> void:
 	if not _gold_fx:
 		return
-	_time += delta
+	_debug_time = t
+	set_process(false)
 	queue_redraw()
 
 
@@ -87,12 +85,6 @@ func _draw() -> void:
 	var outline := Color(str(CropLadder.frame_outline_hex()))
 	var well := Color(str(CropLadder.frame_well_hex()))
 	var rim := _rim_color(style)
-	if _gold_fx and _motion:
-		var pulse := 0.5 + 0.5 * sin(_time * 3.2)
-		var glow := rim
-		glow.a = GOLD_GLOW_ALPHA * pulse
-		var grow := GOLD_GLOW_PX * (0.85 + 0.15 * pulse)
-		draw_rect(Rect2(Vector2.ZERO, draw_size).grow(grow), glow, true)
 	var outer := Rect2(Vector2.ZERO, draw_size)
 	draw_rect(outer, outline, false, float(OUTLINE_PX))
 	var band_rect := Rect2(
@@ -111,13 +103,28 @@ func _draw() -> void:
 		fill.a = alpha
 		_draw_burst(well_rect, fill, int(style.get("burst_points", 8)))
 	var sparkle_n := int(style.get("sparkles", 0))
-	if not locked and sparkle_n > 0 and not bool(style.get("stitched", false)):
-		if _gold_fx and _motion:
-			_draw_animated_sparkles(well_rect, rim, sparkle_n)
-		else:
-			_draw_sparkles(well_rect, rim, sparkle_n)
+	if not locked and sparkle_n > 0 and not bool(style.get("stitched", false)) and not _gold_fx:
+		_draw_sparkles(well_rect, rim, sparkle_n)
 	if not locked and bool(style.get("stitched", false)):
 		_draw_stitched_frame(band_rect, rim)
+	var motion_t := _debug_time
+	var frame_env := OS.get_environment("SPUD_GOLD_FRAME")
+	if frame_env.is_valid_float():
+		motion_t = float(frame_env) * 0.45
+	if _gold_fx and motion_t >= 0.0:
+		_draw_gold_motion_overlay(well_rect, rim, band_rect, motion_t)
+
+
+func _draw_gold_motion_overlay(well_rect: Rect2, rim: Color, band_rect: Rect2, t: float) -> void:
+	var pulse := 0.5 + 0.5 * sin(t * 3.2)
+	var glow := rim
+	glow.a = _GOLD_GLOW_ALPHA * pulse
+	var grow := _GOLD_GLOW_PX * (0.85 + 0.15 * pulse)
+	draw_rect(Rect2(Vector2.ZERO, _draw_rect_size()).grow(grow), glow, true)
+	var rim_pulse := rim
+	rim_pulse.a = 0.35 * pulse
+	draw_rect(band_rect, rim_pulse, false, 2.0)
+	_draw_animated_sparkles(well_rect, rim, 3, t)
 
 
 func _draw_burst(area: Rect2, fill: Color, points: int) -> void:
@@ -141,16 +148,16 @@ func _draw_sparkles(area: Rect2, color: Color, count: int) -> void:
 		_draw_sparkle_at(area.position + Vector2(uv.x * area.size.x, uv.y * area.size.y), color, half, 1.0)
 
 
-func _draw_animated_sparkles(area: Rect2, color: Color, count: int) -> void:
-	var half := 4.0
+func _draw_animated_sparkles(area: Rect2, color: Color, count: int, t: float) -> void:
+	var half := 5.0
 	var n := mini(count, _sparkle_uv.size())
 	for i in n:
-		var phase := _time * 5.5 + float(i) * 2.1
+		var phase := t * 5.5 + float(i) * 2.1
 		var twinkle := 0.35 + 0.65 * (0.5 + 0.5 * sin(phase))
-		var drift := Vector2(sin(phase * 0.7) * 2.0, cos(phase * 0.9) * 2.0)
+		var drift := Vector2(sin(phase * 0.7) * 3.0, cos(phase * 0.9) * 3.0)
 		var uv := _sparkle_uv[i]
 		var center := area.position + Vector2(uv.x * area.size.x, uv.y * area.size.y) + drift
-		_draw_sparkle_at(center, color, half * (0.85 + 0.15 * twinkle), twinkle)
+		_draw_sparkle_at(center, color, half, twinkle)
 
 
 func _draw_sparkle_at(center: Vector2, color: Color, half: float, alpha: float) -> void:

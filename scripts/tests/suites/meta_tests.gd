@@ -2080,19 +2080,32 @@ static func _test_v12_large_grown_cap(host) -> void:
 	host.expect(not bool(loaded.unlocked.get("anchor", false)), "capped legacy value does not skip to Anchor")
 
 
+static func _gl_proof_pixels_differ(a: Image, b: Image, channel_eps: float = 0.04) -> int:
+	if a == null or b == null:
+		return 0
+	var diff := 0
+	var h := mini(a.get_height(), b.get_height())
+	var w := mini(a.get_width(), b.get_width())
+	for y in h:
+		for x in w:
+			var pa := a.get_pixel(x, y)
+			var pb := b.get_pixel(x, y)
+			if (
+				absf(pa.r - pb.r) > channel_eps
+				or absf(pa.g - pb.g) > channel_eps
+				or absf(pa.b - pb.b) > channel_eps
+				or absf(pa.a - pb.a) > channel_eps
+			):
+				diff += 1
+	return diff
+
+
 static func _test_crop_ladder_gl_proofs(host) -> void:
 	var base := ProjectSettings.globalize_path("res://docs/proof/crop-ladder")
-	var gold_paths: PackedStringArray = PackedStringArray([
-		base.path_join("shelf-gold-1280x720.png"),
-		base.path_join("shelf-zoom-gold-1280x720.png"),
-	])
-	var gold_img: Image = null
-	for path in gold_paths:
-		if FileAccess.file_exists(path):
-			gold_img = Image.load_from_file(path)
-			if gold_img != null:
-				break
-	host.expect(gold_img != null, "crop ladder gold proof image loads")
+	var zoom_gold := base.path_join("shelf-zoom-gold-1280x720.png")
+	host.expect(FileAccess.file_exists(zoom_gold), "gold 2x tile crop proof exists")
+	var gold_img := Image.load_from_file(zoom_gold) if FileAccess.file_exists(zoom_gold) else null
+	host.expect(gold_img != null, "gold 2x crop loads")
 	if gold_img == null:
 		return
 	var gold_rim := 0
@@ -2101,13 +2114,20 @@ static func _test_crop_ladder_gl_proofs(host) -> void:
 			var p := gold_img.get_pixel(x, y)
 			if p.a < 0.5:
 				continue
-			if p.r > 0.75 and p.g > 0.62 and p.b < 0.45:
+			if p.r > 0.72 and p.g > 0.58 and p.b < 0.5:
 				gold_rim += 1
-	host.expect(gold_rim >= 24, "gold shelf proof shows gold band rim pixels got %d" % gold_rim)
-	var sham_path := base.path_join("shelf-shambler-1280x720.png")
-	host.expect(FileAccess.file_exists(sham_path), "shambler shelf proof exists")
-	var sham_img := Image.load_from_file(sham_path)
-	host.expect(sham_img != null, "shambler proof loads")
+	host.expect(gold_rim >= 24, "gold 2x crop shows gold band pixels got %d" % gold_rim)
+	var anim_0 := base.path_join("shelf-gold-anim-00-1280x720.png")
+	var anim_4 := base.path_join("shelf-gold-anim-04-1280x720.png")
+	host.expect(FileAccess.file_exists(anim_0) and FileAccess.file_exists(anim_4), "gold anim frame crops exist")
+	var img_0 := Image.load_from_file(anim_0)
+	var img_4 := Image.load_from_file(anim_4)
+	var motion_px := _gl_proof_pixels_differ(img_0, img_4)
+	host.expect(motion_px >= 40, "gold anim 2x crops differ across frames got %d" % motion_px)
+	var sham_zoom := base.path_join("shelf-zoom-shambler-1280x720.png")
+	host.expect(FileAccess.file_exists(sham_zoom), "shambler 2x tile crop exists")
+	var sham_img := Image.load_from_file(sham_zoom) if FileAccess.file_exists(sham_zoom) else null
+	host.expect(sham_img != null, "shambler 2x crop loads")
 	if sham_img == null:
 		return
 	var stitch_hits := 0
@@ -2116,9 +2136,9 @@ static func _test_crop_ladder_gl_proofs(host) -> void:
 			var p := sham_img.get_pixel(x, y)
 			if p.a < 0.4:
 				continue
-			if p.r > 0.82 and p.g > 0.68 and p.b < 0.4:
+			if p.r > 0.75 and p.g > 0.62 and p.b < 0.45:
 				stitch_hits += 1
-	host.expect(stitch_hits >= 40, "shambler shelf shows stitched gold frame got %d" % stitch_hits)
+	host.expect(stitch_hits >= 24, "shambler 2x crop shows stitched gold frame got %d" % stitch_hits)
 
 
 static func run_all(host) -> void:

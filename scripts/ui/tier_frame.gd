@@ -9,6 +9,7 @@ const PIP_SLOTS := 4
 const PIP_SIZE := 7
 const SHELF_DRAW := preload("res://scripts/ui/tier_frame_shelf_draw.gd")
 const BAND_CROSS := preload("res://scripts/ui/tier_frame_band_cross_draw.gd")
+const GOLD_FX := preload("res://scripts/ui/tier_frame_gold_fx.gd")
 
 
 static func outline_color() -> Color:
@@ -60,6 +61,20 @@ static func dress_shelf_frame(
 	frame.add_child(layer)
 	frame.move_child(layer, 0)
 	layer.apply(crop_id, colorblind, unlocked, settings)
+	var style := CropLadder.frame_style(crop_id) if unlocked else {}
+	var use_gold_fx := (
+		unlocked
+		and CropLadder.band(crop_id) == "gold"
+		and int(style.get("sparkles", 0)) > 0
+		and not bool(style.get("stitched", false))
+	)
+	frame.clip_contents = not use_gold_fx
+	if use_gold_fx:
+		var fx: Control = GOLD_FX.new()
+		fx.name = "TierFrameGoldFx"
+		frame.add_child(fx)
+		frame.move_child(fx, frame.get_child_count() - 1)
+		fx.apply(crop_id, colorblind, settings)
 
 
 static func add_pip_row(parent: Control, crop_id: String, colorblind: bool = false) -> void:
