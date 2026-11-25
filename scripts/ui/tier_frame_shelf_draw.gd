@@ -12,8 +12,7 @@ const RIM_PX := 3
 const LOCKED_RIM := "#8a8378"
 var _gold_fx := false
 var _debug_time := -1.0
-const _GOLD_GLOW_ALPHA := 0.28
-const _GOLD_GLOW_PX := 8.0
+const _GOLD_GLOW_ALPHA := 0.15
 var _sparkle_uv: PackedVector2Array = PackedVector2Array([Vector2(0.12, 0.12), Vector2(0.88, 0.14), Vector2(0.84, 0.86)])
 
 
@@ -117,13 +116,16 @@ func _draw() -> void:
 
 func _draw_gold_motion_overlay(well_rect: Rect2, rim: Color, band_rect: Rect2, t: float) -> void:
 	var pulse := 0.5 + 0.5 * sin(t * 3.2)
-	var glow := rim
-	glow.a = _GOLD_GLOW_ALPHA * pulse
-	var grow := _GOLD_GLOW_PX * (0.85 + 0.15 * pulse)
-	draw_rect(Rect2(Vector2.ZERO, _draw_rect_size()).grow(grow), glow, true)
-	var rim_pulse := rim
-	rim_pulse.a = 0.35 * pulse
-	draw_rect(band_rect, rim_pulse, false, 2.0)
+	var peak := _GOLD_GLOW_ALPHA * pulse
+	for step in 4:
+		var frac := float(step) / 4.0
+		var inset := 6.0 + frac * 3.0
+		var ring := Rect2(band_rect.position + Vector2(inset, inset), band_rect.size - Vector2(inset * 2.0, inset * 2.0))
+		if ring.size.x < 4.0:
+			continue
+		var c := rim
+		c.a = peak * (1.0 - frac * 0.75)
+		draw_rect(ring, c, false, maxf(1.0, 2.5 - frac * 0.5))
 	_draw_animated_sparkles(well_rect, rim, 3, t)
 
 

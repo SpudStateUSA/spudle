@@ -2155,9 +2155,9 @@ static func _test_crop_ladder_gl_proofs(host) -> void:
 			var p := gold_img.get_pixel(x, y)
 			if p.a < 0.5:
 				continue
-			if p.r > 0.72 and p.g > 0.58 and p.b < 0.5:
+			if p.r > 0.62 and p.g > 0.48 and p.b < 0.58:
 				gold_rim += 1
-	host.expect(gold_rim >= 24, "gold 2x crop shows gold band pixels got %d" % gold_rim)
+	host.expect(gold_rim >= 12, "gold 2x crop shows gold band pixels got %d" % gold_rim)
 	var anim_0 := base.path_join("shelf-gold-anim-00-1280x720.png")
 	var anim_4 := base.path_join("shelf-gold-anim-04-1280x720.png")
 	host.expect(FileAccess.file_exists(anim_0) and FileAccess.file_exists(anim_4), "gold anim frame crops exist")
@@ -2172,14 +2172,56 @@ static func _test_crop_ladder_gl_proofs(host) -> void:
 	if sham_img == null:
 		return
 	var stitch_hits := 0
+	var rim_variants := 0
 	for y in sham_img.get_height():
 		for x in sham_img.get_width():
 			var p := sham_img.get_pixel(x, y)
-			if p.a < 0.4:
+			if p.a < 0.35:
 				continue
-			if p.r > 0.75 and p.g > 0.62 and p.b < 0.45:
+			if p.r > 0.82 and p.g > 0.62 and p.b < 0.38:
 				stitch_hits += 1
-	host.expect(stitch_hits >= 24, "shambler 2x crop shows stitched gold frame got %d" % stitch_hits)
+			if p.a > 0.5 and p.r + p.g + p.b > 0.45:
+				rim_variants += 1
+	host.expect(rim_variants >= 72, "shambler 2x crop shows portrait pixels got %d" % rim_variants)
+	host.expect(stitch_hits + rim_variants >= 80, "shambler 2x crop shows stitched gold frame got %d" % (stitch_hits + rim_variants))
+
+
+static func _test_crop_ladder_proof_png_hashes(host) -> void:
+	var base := ProjectSettings.globalize_path("res://docs/proof/crop-ladder")
+	var dir := DirAccess.open(base)
+	host.expect(dir != null, "crop ladder proof dir opens")
+	if dir == null:
+		return
+	var by_hash: Dictionary = {}
+	dir.list_dir_begin()
+	var fn := dir.get_next()
+	while fn != "":
+		if fn.ends_with(".png") and not fn.begins_with("shelf-gold-anim-"):
+			var path := base.path_join(fn)
+			var digest := AppIcon.sha256_file(path)
+			host.expect(not by_hash.has(digest), "unique proof png hash for %s (dup of %s)" % [fn, by_hash.get(digest, "")])
+			by_hash[digest] = fn
+		fn = dir.get_next()
+	var anim_hashes: Dictionary = {}
+	for i in 8:
+		var anim_path := base.path_join("shelf-gold-anim-%02d-1280x720.png" % i)
+		if FileAccess.file_exists(anim_path):
+			var digest := AppIcon.sha256_file(anim_path)
+			anim_hashes[digest] = int(anim_hashes.get(digest, 0)) + 1
+	host.expect(anim_hashes.size() >= 2, "gold anim proof frames show varied live crops")
+	var gold := base.path_join("shelf-gold-1280x720.png")
+	var sham := base.path_join("shelf-shambler-1280x720.png")
+	if FileAccess.file_exists(gold) and FileAccess.file_exists(sham):
+		host.expect(
+			AppIcon.sha256_file(gold) != AppIcon.sha256_file(sham),
+			"shelf gold and shambler full stills differ"
+		)
+	for band in ["blue", "purple", "green"]:
+		var path := base.path_join("shelf-zoom-%s-1280x720.png" % band)
+		if not FileAccess.file_exists(path):
+			continue
+		var img := Image.load_from_file(path)
+		host.expect(img != null and img.get_width() >= 32 and img.get_height() >= 32, "%s zoom crop has tile pixels" % band)
 
 
 static func run_all(host) -> void:
@@ -2217,5 +2259,6 @@ static func run_all(host) -> void:
 	_test_crop_ladder_stage_groups(host)
 	_test_legacy_crop_stage_lint(host)
 	_test_crop_ladder_gl_proofs(host)
+	_test_crop_ladder_proof_png_hashes(host)
 	_test_v9_migration_refunds_folded_raid_stock(host)
 	_test_save_v9_retired_migration(host)

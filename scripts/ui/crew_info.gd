@@ -58,7 +58,7 @@ static func collection_rows(catalog: Catalog, state: FarmState) -> Array:
 		var roster_name := catalog.roster_name(id)
 		var band := CropLadder.band(id)
 		var goal := CropLadder.shelf_goal(id)
-		var value_line := "???"
+		var value_line := ""
 		var perk := ""
 		if unlocked:
 			value_line = "%s brains · %s coins" % [BigNumber.format(float(crop.get("brains", 0.0))), BigNumber.format(float(crop.get("coins", 0.0)))]
@@ -96,7 +96,7 @@ static func shelf_help(catalog: Catalog, state: FarmState, crop_id: String) -> S
 	var unlocked := state != null and bool(state.unlocked.get(crop_id, false))
 	var crop: Dictionary = catalog.crops[crop_id]
 	var goal := CropLadder.shelf_goal(crop_id)
-	var value_line := "???"
+	var value_line := ""
 	var perk := ""
 	if unlocked:
 		value_line = "%s brains · %s coins" % [BigNumber.format(float(crop.get("brains", 0.0))), BigNumber.format(float(crop.get("coins", 0.0)))]
@@ -111,6 +111,8 @@ static func shelf_help(catalog: Catalog, state: FarmState, crop_id: String) -> S
 		parts.append(stage)
 	if perk != "":
 		parts.append(perk)
-	parts.append(value_line)
-	parts.append(goal_line)
+	if value_line != "":
+		parts.append(value_line)
+	if goal_line != "":
+		parts.append(goal_line)
 	return ". ".join(parts)

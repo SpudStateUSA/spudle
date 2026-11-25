@@ -309,7 +309,10 @@ func _fill_collection() -> void:
 		value_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		value_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ShellTheme.style_body(value_label, ShellTheme.BODY_SM, false, Color("b3a18c"))
+		var stats_tint := Color("948874")
+		ShellTheme.style_body(value_label, ShellTheme.BODY_SM, false, stats_tint)
+		if str(entry.get("value_line", "")) == "":
+			value_label.visible = false
 		card.add_child(value_label)
 		var goal_label := Label.new()
 		goal_label.name = "ShelfGoal_" + crop_id
@@ -327,7 +330,7 @@ func _fill_collection() -> void:
 			perk_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			perk_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			perk_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			ShellTheme.style_body(perk_label, ShellTheme.BODY_SM, false, Color("b3a18c"))
+			ShellTheme.style_body(perk_label, ShellTheme.BODY_SM, false, Color("948874"))
 			card.add_child(perk_label)
 		_grid.add_child(card)
 	layout_collection()

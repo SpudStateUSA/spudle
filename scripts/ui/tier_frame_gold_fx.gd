@@ -6,8 +6,9 @@ var colorblind := false
 var _motion := true
 var _time := 0.0
 var _rim := Color.WHITE
-const GOLD_GLOW_ALPHA := 0.28
-const GOLD_GLOW_PX := 8.0
+const GOLD_GLOW_ALPHA := 0.15
+const HALO_STEPS := 4
+const HALO_CLEARANCE_PX := 6.0
 var _sparkle_uv: PackedVector2Array = PackedVector2Array([Vector2(0.12, 0.12), Vector2(0.88, 0.14), Vector2(0.84, 0.86)])
 
 
@@ -77,6 +78,20 @@ func _draw_size() -> Vector2:
 	return Vector2(132.0, 132.0)
 
 
+func _draw_halo(band: Rect2, pulse: float) -> void:
+	var peak := GOLD_GLOW_ALPHA * pulse
+	for step in HALO_STEPS:
+		var t := float(step) / float(HALO_STEPS)
+		var inset := HALO_CLEARANCE_PX + t * 3.0
+		var ring := Rect2(band.position + Vector2(inset, inset), band.size - Vector2(inset * 2.0, inset * 2.0))
+		if ring.size.x < 4.0 or ring.size.y < 4.0:
+			continue
+		var c := _rim
+		c.a = peak * (1.0 - t * 0.75)
+		var width := maxf(1.0, 2.5 - t * 0.5)
+		draw_rect(ring, c, false, width)
+
+
 func _draw() -> void:
 	var draw_size := _draw_size()
 	if draw_size.x < 12.0:
@@ -88,15 +103,10 @@ func _draw() -> void:
 	var capture_frame := frame_env.is_valid_float()
 	var pulse := 0.5 + 0.5 * sin(time * 3.2)
 	if _motion or capture_frame:
-		var glow := _rim
-		glow.a = GOLD_GLOW_ALPHA * pulse
-		var grow := GOLD_GLOW_PX * (0.85 + 0.15 * pulse)
-		draw_rect(Rect2(Vector2.ZERO, draw_size).grow(grow), glow, true)
 		var band := Rect2(Vector2(3.0, 3.0), draw_size - Vector2(6.0, 6.0))
-		var rim := _rim
-		rim.a = 0.35 * pulse
-		draw_rect(band, rim, false, 2.0)
-		_draw_animated_sparkles(Rect2(Vector2(6.0, 6.0), draw_size - Vector2(12.0, 12.0)), _rim, 3, time)
+		_draw_halo(band, pulse)
+		var sparkle_area := Rect2(Vector2(6.0, 6.0), draw_size - Vector2(12.0, 12.0))
+		_draw_animated_sparkles(sparkle_area, _rim, 3, time)
 
 
 func _draw_animated_sparkles(area: Rect2, color: Color, count: int, t: float = -1.0) -> void:
@@ -111,7 +121,7 @@ func _draw_animated_sparkles(area: Rect2, color: Color, count: int, t: float = -
 		var uv := _sparkle_uv[i]
 		var center := area.position + Vector2(uv.x * area.size.x, uv.y * area.size.y) + drift
 		var c := color
-		c.a *= twinkle
+		c.a = minf(1.0, twinkle * 0.85)
 		var pts := PackedVector2Array([
 			center + Vector2(0, -half),
 			center + Vector2(half, 0),
