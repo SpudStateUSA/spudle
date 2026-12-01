@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+cd "$ROOT"
+GODOT="${GODOT:-godot}"
+if [ -x /tmp/godot/Godot_v4.7-stable_linux.x86_64 ]; then
+	GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64
+fi
+mkdir -p build
+LOG=build/run_tests.log
+set +e
+"$GODOT" --headless --path . --script res://scripts/tests/run_tests.gd 2>&1 | tee "$LOG"
+status=${PIPESTATUS[0]}
+set -e
+chmod +x scripts/tests/harness_log_guard.sh
+if ! scripts/tests/harness_log_guard.sh "$LOG"; then
+	echo "run_tests: Godot logged script parse/load errors" >&2
+	grep -E '^SCRIPT ERROR:|^   at: .*Parse Error|Failed to load script' "$LOG" || true
+	exit 1
+fi
+exit "$status"

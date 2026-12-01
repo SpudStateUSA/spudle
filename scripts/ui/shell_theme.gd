@@ -44,7 +44,7 @@ static func build(font_px: int) -> Theme:
 	theme.set_color("font_color", "Label", INK)
 	theme.set_color("font_outline_color", "Label", OUTLINE)
 	theme.set_constant("outline_size", "Label", 6)
-	_buttons(theme)
+	_buttons(theme, font_px)
 	_panels(theme)
 	_slider(theme)
 	_toggle(theme)
@@ -207,20 +207,25 @@ static func paint(button: Button, tier: String, label: String = "", locked: bool
 		button.text = label
 	var spec := _tier_spec(tier)
 	var px := int(spec.px)
+	if tier == "price":
+		var shell_px := maxi(px, button.get_theme_default_font_size())
+		spec.pad = float(maxi(8, int(ceil(8.0 * float(shell_px) / ShellLayout.BASE_FONT))))
+		spec.pad_right = float(maxi(8, int(ceil(12.0 * float(shell_px) / ShellLayout.BASE_FONT))))
 	var font: Font = (load(FONT_PATH) as Font) if bool(spec.lilita) else body_font(800)
 	if font != null:
 		button.add_theme_font_override("font", font)
 	button.add_theme_font_size_override("font_size", px)
 	button.add_theme_constant_override("outline_size", 0)
-	button.clip_text = false
-	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if tier != "price":
+		button.clip_text = false
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT if tier == "price" else HORIZONTAL_ALIGNMENT_CENTER
 	var text_w := 0.0
 	if font != null and button.text != "":
 		text_w = font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_CENTER, -1, px).x
 	var icon_extra := 0.0
 	if tier == "price" and button.icon != null:
-		icon_extra = 26.0
-		button.add_theme_constant_override("icon_max_width", 20)
+		icon_extra = 18.0 + 6.0 + 6.0
+		button.add_theme_constant_override("icon_max_width", 18)
 		button.add_theme_constant_override("h_separation", 6)
 	elif button.icon != null and tier != "icon" and tier != "gear" and tier != "stepper":
 		icon_extra = 32.0
@@ -229,8 +234,18 @@ static func paint(button: Button, tier: String, label: String = "", locked: bool
 		button.icon = _lock_glyph()
 		button.expand_icon = true
 		button.add_theme_constant_override("icon_max_width", 18)
+	elif tier != "price":
+		button.icon = null
+		button.expand_icon = false
 	var height := float(spec.h)
-	var width := maxf(float(spec.min_w), text_w + float(spec.pad) * 2.0 + icon_extra)
+	var hpad := float(spec.pad)
+	if tier == "price" and spec.has("pad_right"):
+		hpad += float(spec.pad_right)
+	else:
+		hpad *= 2.0
+	var width := maxf(float(spec.min_w), text_w + hpad + icon_extra)
+	if tier == "price" and button.has_meta("shop_fixed_width"):
+		width = float(button.get_meta("shop_fixed_width"))
 	if tier == "icon" or tier == "gear" or tier == "stepper":
 		width = height
 	button.custom_minimum_size = Vector2(width, height)
@@ -239,7 +254,9 @@ static func paint(button: Button, tier: String, label: String = "", locked: bool
 	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
 		button.add_theme_stylebox_override(state_name, _tier_box(spec, state_name, tier, locked))
 		var color: Color = spec.color
-		if tier != "row_locked" and (locked or state_name == "disabled"):
+		if tier == "price" and state_name == "disabled":
+			color = Color("d8cbb6")
+		elif tier != "row_locked" and (locked or state_name == "disabled"):
 			color = Color("150801")
 		elif tier == "tab" and (state_name == "hover" or state_name == "focus"):
 			color = INK
@@ -275,10 +292,10 @@ static func _tier_spec(tier: String) -> Dictionary:
 			return primary
 		"secondary":
 			return secondary
-		"danger":
-			secondary.fill = Color("9b3a2e")
-			secondary.hover = Color("b04436")
-			secondary.pressed = Color("7a2e24")
+		"danger", "destructive":
+			secondary.fill = Color("8a2f1f")
+			secondary.hover = Color("9a3a2a")
+			secondary.pressed = Color("762819")
 			return secondary
 		"small":
 			secondary.h = 36
@@ -337,7 +354,7 @@ static func _tier_spec(tier: String) -> Dictionary:
 			}
 		"price":
 			return {
-				"h": 40, "pad": 12, "min_w": 104, "px": 22, "radius": 8, "lilita": true,
+				"h": 40, "pad": 8, "min_w": 104, "px": 20, "radius": 8, "lilita": true,
 				"fill": Color("8a7f6c"), "hover": Color("9a8e78"), "pressed": Color("756c5c"),
 				"color": OUTLINE, "circle": false, "ghost": false, "indicator": "",
 			}
@@ -379,7 +396,7 @@ static func _tier_box(spec: Dictionary, state_name: String, tier: String, locked
 	box.set_corner_radius_all(radius)
 	var pad := float(spec.pad)
 	box.content_margin_left = pad
-	box.content_margin_right = pad
+	box.content_margin_right = float(spec.pad_right) if tier == "price" and spec.has("pad_right") else pad
 	var vpad := 4.0
 	if bool(spec.circle):
 		vpad = 0.0
@@ -439,7 +456,7 @@ static func face_center_y(button_height: float, pressed: bool) -> float:
 	return top + (button_height - top - bottom) * 0.5
 
 
-static func _buttons(theme: Theme) -> void:
+static func _buttons(theme: Theme, font_px: int) -> void:
 	_install_flat(theme, "Button", "primary")
 	theme.set_type_variation("SecondaryButton", "Button")
 	_install_flat(theme, "SecondaryButton", "secondary")
@@ -448,7 +465,7 @@ static func _buttons(theme: Theme) -> void:
 	_install_flat(theme, "OptionButton", "secondary")
 	_option_arrow(theme)
 	_flat_primary(theme)
-	_shop_price(theme)
+	_shop_price(theme, font_px)
 
 
 static func _install_flat(theme: Theme, type_name: String, tier: String) -> void:
@@ -628,14 +645,15 @@ static func _flat_primary(theme: Theme) -> void:
 	_install_flat(theme, "PrimaryFlat", "primary")
 
 
-static func _shop_price(theme: Theme) -> void:
+static func _shop_price(theme: Theme, font_px: int) -> void:
 	theme.set_type_variation("ShopPriceButton", "Button")
+	var side := maxi(8, int(ceil(12.0 * float(font_px) / ShellLayout.BASE_FONT)))
 	for state_name in ["normal", "hover", "pressed", "focus", "disabled"]:
 		var box := StyleBoxFlat.new()
 		box.bg_color = PRICE_FACE_LOCKED if state_name == "disabled" else PRICE_FACE
 		box.set_corner_radius_all(12)
-		box.content_margin_left = 10
-		box.content_margin_right = 10
+		box.content_margin_left = side
+		box.content_margin_right = side
 		box.content_margin_top = 4
 		box.content_margin_bottom = 4
 		theme.set_stylebox(state_name, "ShopPriceButton", box)

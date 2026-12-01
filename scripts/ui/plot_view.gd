@@ -58,6 +58,8 @@ func apply_layout(layout_scale: float = 1.0) -> void:
 	var pscale := ShellLayout.potato_scale() * ls
 	custom_minimum_size = plot
 	size = plot
+	if potato == null:
+		return
 	potato.centered = true
 	potato.scale = Vector2(pscale, pscale)
 	potato.offset = ShellLayout.diamond_offset() * ls

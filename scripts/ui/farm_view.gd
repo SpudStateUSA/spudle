@@ -23,8 +23,10 @@ const SHOP_ROW := 88.0
 const SHOP_ROW_GAP := 8.0
 const SHOP_PANEL_W := 480.0
 const SHOP_PAD := 16.0
+const SHOP_ROW_TAIL := 16.0
 const SHOP_SCROLLBAR := 16.0
-const SHOP_PRICE_W := 120.0
+const SHOP_PRICE_W := 116.0
+const SHOP_PRICE_W_EXTRA := 6.0
 const SHOP_PRICE_H := 40.0
 static var _coin_glyph: Texture2D
 const SHOP_BADGE := 48.0
@@ -40,8 +42,12 @@ static func shop_inner_width() -> float:
 	return SHOP_PANEL_W - (SHOP_PAD * 4.0) - SHOP_SCROLLBAR
 
 
-static func shop_text_width() -> float:
-	return shop_inner_width() - SHOP_BADGE - SHOP_GAP - SHOP_PRICE_W - SHOP_PAD
+static func shop_price_width(font_px: int = ShellLayout.BASE_FONT) -> float:
+	return SHOP_PRICE_W + SHOP_PRICE_W_EXTRA * float(font_px) / float(ShellLayout.BASE_FONT)
+
+
+static func shop_text_width(font_px: int = ShellLayout.BASE_FONT) -> float:
+	return shop_inner_width() - SHOP_BADGE - SHOP_GAP - shop_price_width(font_px) - SHOP_ROW_TAIL
 
 
 static func farm_plate_texture() -> Texture2D:
@@ -839,7 +845,7 @@ func _shop_list_width() -> float:
 	var view_w := _shop_scroll.size.x
 	if view_w < 32.0:
 		return fallback
-	return minf(fallback, view_w - 20.0)
+	return minf(fallback, view_w - SHOP_SCROLLBAR)
 
 
 func _rebuild_shop() -> void:
@@ -873,6 +879,7 @@ func _rebuild_shop() -> void:
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_theme_constant_override("separation", 0)
 		row.custom_minimum_size = Vector2(list_w, SHOP_ROW)
+		row.clip_contents = true
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.mouse_filter = Control.MOUSE_FILTER_STOP
 		row.tooltip_text = ""
@@ -885,7 +892,8 @@ func _rebuild_shop() -> void:
 		)
 		row.add_child(badge)
 		row.add_child(_shop_gap(SHOP_GAP))
-		var text_w := list_w - SHOP_BADGE - SHOP_GAP - SHOP_PRICE_W - SHOP_PAD
+		var price_w := shop_price_width(_font_px())
+		var text_w := list_w - SHOP_BADGE - SHOP_GAP - price_w - SHOP_ROW_TAIL
 		var text_col := VBoxContainer.new()
 		text_col.name = "ShopTextColumn"
 		text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -924,16 +932,20 @@ func _rebuild_shop() -> void:
 		var quote := _shop_batch_quote(id)
 		var batch_qty := int(quote.get("quantity", 0))
 		var batch_total := float(quote.get("total_cost", price))
+		var max_batch := _shop_batch_option != null and _shop_batch_option.selected == 4
+		var can_buy := Farm.can_buy(catalog, state, id)
 		var ratio := 1.0
 		if price > 0.0:
 			var purse := str(upgrade.currency)
 			var have = state.brains if purse == "brains" else state.coins
 			ratio = LogMoney.parse(have).ratio_clamped(batch_total if batch_qty > 0 else price)
-		text_col.add_child(_shop_afford_bar(ratio))
+		var max_empty := max_batch and batch_qty < 1 and price >= 0.0
+		var one_empty := not max_batch and not can_buy and price >= 0.0
+		text_col.add_child(_shop_afford_bar(ratio, max_empty, one_empty))
 		var button := Button.new()
 		button.name = "Buy_%s" % id
 		button.theme_type_variation = &"ShopPriceButton"
-		button.custom_minimum_size = Vector2(SHOP_PRICE_W, SHOP_PRICE_H)
+		button.custom_minimum_size = Vector2(price_w, SHOP_PRICE_H)
 		button.size_flags_horizontal = Control.SIZE_SHRINK_END
 		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if price < 0.0:
@@ -941,7 +953,8 @@ func _rebuild_shop() -> void:
 			button.disabled = true
 		else:
 			var currency := str(upgrade.currency)
-			button.text = _shop_buy_button_label(batch_qty, batch_total, price)
+			var batch_idx := 0 if _shop_batch_option == null else _shop_batch_option.selected
+			button.text = _shop_buy_button_label(batch_qty, batch_total, price, max_batch, can_buy, batch_idx)
 			button.icon = _trimmed_icon(BRAIN_TEX) if currency == "brains" else coin_glyph()
 			button.expand_icon = true
 		button.disabled = price < 0.0 or not Farm.can_buy(catalog, state, id)
@@ -952,11 +965,10 @@ func _rebuild_shop() -> void:
 		else:
 			button.pressed.connect(_on_buy.bind(id))
 		row.add_child(button)
-		row.add_child(_shop_gap(SHOP_PAD))
+		row.add_child(_shop_gap(SHOP_ROW_TAIL))
 		shop_box.add_child(row)
 		row.name = "Upgrade_%s" % str(id)
 		_fit_price_button(button)
-		button.custom_minimum_size = Vector2(SHOP_PRICE_W, SHOP_PRICE_H)
 	_rebuilding_shop = false
 
 
@@ -983,8 +995,62 @@ static func _trimmed_icon(tex: Texture2D) -> Texture2D:
 
 
 func _fit_price_button(button: Button) -> void:
+	var price_w := shop_price_width(_font_px())
+	button.set_meta("shop_fixed_width", price_w)
+	button.clip_contents = true
+	button.clip_text = false
+	button.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	ShellTheme.paint(button, "price")
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var icon_gap := 6
+	if get_viewport() != null and get_viewport().get_visible_rect().size.x >= 2550.0:
+		icon_gap = 8
+	button.add_theme_constant_override("h_separation", icon_gap)
+	button.custom_minimum_size = Vector2(price_w, SHOP_PRICE_H)
+	var font := button.get_theme_font("font")
+	var base_px := button.get_theme_font_size("font_size")
+	var budget := shop_price_text_budget(button)
+	var need_label := str(button.text).begins_with("Need ")
+	if font != null and button.text != "":
+		button.add_theme_font_size_override("font_size", base_px)
+		if not need_label and font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, base_px).x > budget:
+			var px := base_px
+			while px > 12 and font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > budget:
+				px -= 1
+			if px < base_px:
+				button.add_theme_font_size_override("font_size", px)
 	ShellTheme.keep_icon_colors(button, 0.6)
+	button.custom_minimum_size = Vector2(price_w, SHOP_PRICE_H)
+	button.size = Vector2(price_w, SHOP_PRICE_H)
+
+
+static func shop_price_text_budget(button: Button) -> float:
+	if button == null:
+		return 0.0
+	var width := button.custom_minimum_size.x
+	var box: StyleBox = button.get_theme_stylebox("normal")
+	var pad := 0.0
+	if box != null:
+		pad = box.content_margin_left + box.content_margin_right
+	var icon := 0.0
+	if button.icon != null:
+		icon = float(button.get_theme_constant("icon_max_width")) + float(button.get_theme_constant("h_separation"))
+	return maxf(0.0, width - pad - icon)
+
+
+static func shop_price_base_px() -> int:
+	return 20
+
+
+static func shop_price_label_fits(button: Button) -> bool:
+	if button == null or button.text == "":
+		return true
+	var font := button.get_theme_font("font")
+	var px := button.get_theme_font_size("font_size")
+	if font == null:
+		return true
+	var text_w := font.get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	return text_w <= shop_price_text_budget(button) + 0.5
 
 
 func _shop_gap(width: float) -> Control:
@@ -994,7 +1060,7 @@ func _shop_gap(width: float) -> Control:
 	return gap
 
 
-func _shop_afford_bar(ratio: float) -> Control:
+func _shop_afford_bar(ratio: float, max_empty: bool = false, one_empty: bool = false) -> Control:
 	var bar := Control.new()
 	bar.name = "ShopAffordBar"
 	bar.custom_minimum_size = Vector2(0, 4)
@@ -1002,11 +1068,16 @@ func _shop_afford_bar(ratio: float) -> Control:
 	var bg := ColorRect.new()
 	bg.name = "Track"
 	bg.set_anchors_preset(PRESET_FULL_RECT)
-	bg.color = Color("53381a")
+	if max_empty:
+		bg.color = Color("6b3428")
+	elif one_empty:
+		bg.color = Color("3d2818")
+	else:
+		bg.color = Color("53381a")
 	bar.add_child(bg)
 	var fg := ColorRect.new()
 	fg.name = "Fill"
-	fg.color = Color("ffe14d")
+	fg.color = Color("c46a5a") if max_empty else Color("ffe14d")
 	fg.anchor_left = 0.0
 	fg.anchor_top = 0.0
 	fg.anchor_bottom = 1.0
@@ -1289,10 +1360,25 @@ func _on_shop_batch_changed(idx: int) -> void:
 	refresh()
 
 
-func _shop_buy_button_label(batch_qty: int, batch_total: float, single_price: float) -> String:
-	var cost := BigNumber.format_shop(batch_total if batch_qty > 0 else single_price, settings.number_format)
+func _shop_buy_button_label(
+	batch_qty: int,
+	batch_total: float,
+	single_price: float,
+	max_batch: bool,
+	can_buy: bool,
+	batch_idx: int,
+) -> String:
+	var fmt := settings.number_format
+	var single := BigNumber.format_shop(single_price, fmt)
+	if max_batch and batch_qty < 1:
+		return "Need %s" % single
+	if max_batch and batch_qty > 1:
+		return "%d× %s" % [batch_qty, BigNumber.format_shop(batch_total, fmt)]
+	if batch_idx == 0 and not can_buy:
+		return "1× %s" % single
+	var cost := BigNumber.format_shop(batch_total if batch_qty > 0 else single_price, fmt)
 	if batch_qty > 1:
-		return "%d  %s" % [batch_qty, cost]
+		return "%d× %s" % [batch_qty, cost]
 	return cost
 
 

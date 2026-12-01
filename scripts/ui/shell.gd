@@ -34,6 +34,7 @@ var capture := false
 var board: SoundBoard
 var away_card: Panel
 var confirm_card: Panel
+var confirm_icon_row: HBoxContainer
 var notice_card: Panel
 var _hover: BaseButton
 var _pressed: BaseButton
@@ -50,6 +51,7 @@ var _tutorial_step_key := ""
 var _tutorial_step_frames := 0
 var _tutorial_step_entered_ms := 0
 var _deferred_finds: PackedStringArray = PackedStringArray()
+var _deferred_notice_text := ""
 
 
 func _ready() -> void:
@@ -387,6 +389,7 @@ func _handle_settings_back() -> void:
 		var dismiss_action := pending_confirm_action
 		_clear_confirm_dialog()
 		_restore_shell_after_confirm_cancel(dismiss_action)
+		_drain_deferred_modals()
 	else:
 		_toggle_settings()
 
@@ -783,6 +786,62 @@ func pose_shop_max_batch_button() -> void:
 	_sync_tutorial_after_pose()
 
 
+func pose_shop_unaffordable_max() -> void:
+	if state == null or catalog == null or view == null or settings == null:
+		return
+	_hide_cards()
+	Tutorial.reset_shot(state)
+	state.tutorial_done = true
+	state.tutorial_mini = ""
+	if confirm != null:
+		confirm.visible = false
+	settings.shop_batch_index = 4
+	settings.hold_to_confirm = false
+	state.brains = 0.5
+	state.coins = 0.0
+	state.upgrade_levels.erase("faster_rot")
+	_apply_shop_batch_from_view()
+	view.refresh()
+	_sync_tutorial_after_pose()
+
+
+func pose_shop_unaffordable_1x() -> void:
+	if state == null or catalog == null or view == null or settings == null:
+		return
+	_hide_cards()
+	Tutorial.reset_shot(state)
+	state.tutorial_done = true
+	state.tutorial_mini = ""
+	if confirm != null:
+		confirm.visible = false
+	settings.shop_batch_index = 0
+	settings.hold_to_confirm = false
+	state.brains = 0.5
+	state.coins = 0.0
+	state.upgrade_levels.erase("faster_rot")
+	_apply_shop_batch_from_view()
+	view.refresh()
+	_sync_tutorial_after_pose()
+
+
+func pose_shop_long_max_label() -> void:
+	if state == null or catalog == null or view == null or settings == null:
+		return
+	_hide_cards()
+	Tutorial.reset_shot(state)
+	state.tutorial_done = true
+	state.tutorial_mini = ""
+	if confirm != null:
+		confirm.visible = false
+	settings.shop_batch_index = 4
+	settings.hold_to_confirm = false
+	state.brains = 9.5e8
+	state.upgrade_levels.erase("faster_rot")
+	_apply_shop_batch_from_view()
+	view.refresh()
+	_sync_tutorial_after_pose()
+
+
 func pose_upgrade_farm_confirm_cancelled() -> void:
 	if state == null or catalog == null or view == null:
 		return
@@ -810,6 +869,48 @@ func pose_rebirth_confirm_cancelled() -> void:
 	view.refresh()
 	_open_rebirth()
 	_on_rebirth_now_requested()
+
+
+func pose_upgrade_farm_confirm_find_mid() -> void:
+	if state == null or catalog == null or view == null:
+		return
+	_hide_cards()
+	Tutorial.reset_shot(state)
+	state.tutorial_done = true
+	state.unlocked["specs"] = true
+	state.pending_finds = PackedStringArray(["specs"])
+	state.farm_tier_index = 0
+	state.farm_value = CropLadder.upgrade_goal(1)
+	state.brains = 900.0
+	state.coins = 1100.0
+	view.refresh()
+	_sync_tutorial_after_pose()
+	_on_upgrade_farm()
+
+
+func pose_upgrade_farm_confirm_find_open() -> void:
+	if state == null or catalog == null or view == null:
+		return
+	_hide_cards()
+	Tutorial.reset_shot(state)
+	state.tutorial_done = true
+	state.unlocked["specs"] = true
+	state.pending_finds = PackedStringArray(["specs"])
+	_present_finds()
+	state.farm_tier_index = 0
+	state.farm_value = CropLadder.upgrade_goal(1)
+	state.brains = 900.0
+	state.coins = 1100.0
+	view.refresh()
+	_sync_tutorial_after_pose()
+	_on_upgrade_farm()
+
+
+func pose_upgrade_farm_confirm_find_closed() -> void:
+	if state == null or catalog == null:
+		return
+	pose_upgrade_farm_confirm_find_open()
+	_on_confirm_no()
 
 
 func _apply_shop_batch_from_view() -> void:
@@ -1065,11 +1166,94 @@ func _tutorial_skips_destructive_confirm() -> bool:
 	return Tutorial.active(state)
 
 
+func _confirm_dialog_open() -> bool:
+	return (
+		confirm_card != null
+		and confirm_card.visible
+		and confirm != null
+		and confirm.visible
+		and pending_confirm_action != ""
+	)
+
+
 func _clear_confirm_dialog() -> void:
 	if confirm != null:
 		confirm.visible = false
+	if confirm_card != null:
+		confirm_card.visible = false
+		_reset_confirm_card_size()
 	pending_buy_qty = 1
 	pending_confirm_action = ""
+
+
+func _reset_confirm_card_size() -> void:
+	if confirm_card == null:
+		return
+	var w := confirm_card.custom_minimum_size.x
+	if w < 1.0:
+		w = ShellLayout.reading_width(_font_px())
+	confirm_card.custom_minimum_size = Vector2(w, 0.0)
+	confirm_card.size = Vector2(w, 0.0)
+	confirm_card.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	confirm_card.remove_meta("confirm_reflow_queued")
+
+
+func _set_confirm_visible(on: bool) -> void:
+	if confirm != null:
+		confirm.visible = on
+	if confirm_card != null:
+		confirm_card.visible = on
+
+
+func confirm_layout_area() -> Rect2:
+	var vp := get_viewport().get_visible_rect()
+	if view == null:
+		return vp
+	var shop := view.find_child("ShopScroll", true, false) as Control
+	if shop == null:
+		return vp
+	shop.force_update_transform()
+	var shop_left := shop.get_global_rect().position.x
+	shop_left = clampf(shop_left, vp.position.x, vp.position.x + vp.size.x)
+	var farm_w := shop_left - vp.position.x
+	if farm_w < vp.size.x * 0.45:
+		return vp
+	return Rect2(vp.position, Vector2(maxf(320.0, farm_w), vp.size.y))
+
+
+func _enqueue_deferred_find(role_id: String) -> void:
+	var id := str(role_id)
+	if id == "" or _deferred_finds.has(id):
+		return
+	_deferred_finds.append(id)
+
+
+func _park_visible_notice_for_confirm() -> void:
+	if notice == null or not notice.visible:
+		return
+	if find_row != null and find_row.visible and state != null:
+		var id := str(state.collection_focus)
+		if id == "" and state.pending_finds.size() > 0:
+			id = str(state.pending_finds[0])
+		if id != "":
+			_enqueue_deferred_find(id)
+	elif notice_body != null and notice_body.visible:
+		var line := str(notice_body.text)
+		if line != "":
+			_deferred_notice_text = line
+	notice.visible = false
+	if notice_card != null:
+		notice_card.visible = false
+		notice_card.custom_minimum_size.y = 0.0
+		notice_card.size.y = 0.0
+
+
+func _drain_deferred_modals() -> void:
+	_flush_deferred_finds()
+	if _deferred_notice_text != "":
+		var line := _deferred_notice_text
+		_deferred_notice_text = ""
+		_show_notice(line)
 
 
 func _restore_shell_after_confirm_cancel(action: String) -> void:
@@ -1223,13 +1407,18 @@ func _show_upgrade_farm_confirm() -> void:
 	confirm_body.text = "Upgrade farm to %s?" % next_name
 	confirm_icon.texture = tex
 	confirm_icon.visible = tex != null
+	if confirm_icon_row != null:
+		confirm_icon_row.visible = tex != null
+	var fmt := "short" if settings == null else settings.number_format
+	var coins_fmt := BigNumber.format_shop(LogMoney.parse(state.coins).to_float(), fmt)
 	confirm_detail.text = (
 		"Harvests pay about 5× more. "
-		+ "Cash and the current plots reset. Shop upgrades and your collection stay."
+		+ "Coins %s reset and plots clear. Shop upgrades and your collection stay." % coins_fmt
 	)
 	confirm_cost.visible = false
-	_set_confirm_actions("Keep it", "Upgrade farm")
-	confirm.visible = true
+	_set_confirm_actions("Keep it", "Upgrade farm", true)
+	_park_visible_notice_for_confirm()
+	_set_confirm_visible(true)
 	_present_dialog(confirm_card)
 
 
@@ -1262,16 +1451,28 @@ func _on_rebirth_now_requested() -> void:
 	if rebirth_card != null:
 		rebirth_card.visible = false
 	var word := "eye" if gain == 1 else "eyes"
+	var fmt := "short" if settings == null else settings.number_format
+	var run_brains_fmt := BigNumber.format(LogMoney.parse(state.run_brains).to_float(), fmt)
+	var coins_fmt := BigNumber.format_shop(LogMoney.parse(state.coins).to_float(), fmt)
+	var wallet_brains_fmt := BigNumber.format(LogMoney.parse(state.brains).to_float(), fmt)
+	var starter_brains := float(catalog.rules.starting_brains) + Rebirth.effect_total(catalog, state, "start_brains")
+	var wallet_after_fmt := BigNumber.format(maxf(0.0, starter_brains), fmt)
+	var total_eyes := state.eyes + gain
 	confirm_body.text = "Rebirth now?"
 	confirm_icon.visible = false
 	confirm_icon.texture = null
+	if confirm_icon_row != null:
+		confirm_icon_row.visible = false
+	var eye_gain := "+%d %s (you'll have %d)." % [gain, word, total_eyes]
 	confirm_detail.text = (
-		"Bank %d %s into Eyes. The field and shop levels reset to Potato. "
+		"%s You lose %s run brains, %s brains and %s coins. "
+		+ "Field and shop levels reset to Potato. "
 		+ "Eyes, rebirth upgrades, and your collection stay."
-	) % [gain, word]
+	) % [eye_gain, run_brains_fmt, wallet_brains_fmt, coins_fmt]
 	confirm_cost.visible = false
-	_set_confirm_actions("Keep it", "Rebirth now")
-	confirm.visible = true
+	_set_confirm_actions("Keep it", "Rebirth now", true)
+	_suppress_farm_modals_for_confirm()
+	_set_confirm_visible(true)
 	_present_dialog(confirm_card)
 
 
@@ -1337,7 +1538,21 @@ func _apply_theme() -> void:
 	var px := DisplayScale.font_size(settings.ui_scale, settings.text_size, DisplayServer.screen_get_scale())
 	var next := ShellTheme.build(px)
 	self.theme = next
-	for node in [title, view, menu, crew_card, lab_card, rebirth_card, away, confirm, notice]:
+	for node in [
+		title,
+		view,
+		menu,
+		crew_card,
+		lab_card,
+		rebirth_card,
+		away,
+		confirm,
+		notice,
+		confirm_card,
+		notice_card,
+		away_card,
+		offer_card,
+	]:
 		if node != null:
 			node.theme = next
 
@@ -1407,45 +1622,57 @@ func _on_away_dismiss() -> void:
 	_sync_tutorial()
 
 
+func _suppress_farm_modals_for_confirm() -> void:
+	_park_visible_notice_for_confirm()
+	if offer != null:
+		offer.visible = false
+		_offer_open = false
+
+
 func _build_confirm(overlay: CanvasLayer) -> void:
 	confirm = _dimmer("ConfirmSpend")
-	confirm.z_index = 20
+	confirm.z_index = 92
 	overlay.add_child(confirm)
 	confirm_card = _dialog_card()
-	confirm.add_child(confirm_card)
+	confirm_card.name = "ConfirmCard"
+	confirm_card.z_index = 93
+	confirm_card.visible = false
+	overlay.add_child(confirm_card)
 	var box := _dialog_box(confirm_card)
 	confirm_body = Label.new()
 	confirm_body.name = "ConfirmTitle"
 	confirm_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	confirm_body.clip_text = false
+	confirm_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ShellTheme.style_panel_header(confirm_body)
 	box.add_child(confirm_body)
-	var detail_row := HBoxContainer.new()
-	detail_row.add_theme_constant_override("separation", 16)
-	detail_row.alignment = BoxContainer.ALIGNMENT_BEGIN
-	box.add_child(detail_row)
+	confirm_icon_row = HBoxContainer.new()
+	confirm_icon_row.name = "ConfirmIconRow"
+	confirm_icon_row.visible = false
+	confirm_icon_row.add_theme_constant_override("separation", 0)
+	box.add_child(confirm_icon_row)
 	confirm_icon = TextureRect.new()
 	confirm_icon.name = "ConfirmIcon"
 	confirm_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	confirm_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	confirm_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	confirm_icon.custom_minimum_size = Vector2(48, 48)
-	detail_row.add_child(confirm_icon)
-	var detail_col := VBoxContainer.new()
-	detail_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	detail_col.add_theme_constant_override("separation", 4)
-	detail_row.add_child(detail_col)
+	confirm_icon_row.add_child(confirm_icon)
 	confirm_detail = Label.new()
 	confirm_detail.name = "ConfirmEffect"
 	confirm_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	detail_col.add_child(confirm_detail)
+	confirm_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ShellTheme.style_body(confirm_detail, ShellTheme.BODY_SM, false, Color("b3a18c"))
+	box.add_child(confirm_detail)
 	confirm_cost = Label.new()
 	confirm_cost.name = "ConfirmCost"
+	confirm_cost.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ShellTheme.style_body(confirm_cost, 20, true, Color("ffe14d"))
-	detail_col.add_child(confirm_cost)
+	box.add_child(confirm_cost)
 	var row := HBoxContainer.new()
 	row.name = "ConfirmActions"
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 16)
 	box.add_child(row)
 	var no := Button.new()
 	no.name = "ConfirmNo"
@@ -1461,24 +1688,26 @@ func _build_confirm(overlay: CanvasLayer) -> void:
 	row.add_child(yes)
 
 
-func _set_confirm_actions(no_label: String, yes_label: String) -> void:
-	var no := confirm.find_child("ConfirmNo", true, false) as Button
-	var yes := confirm.find_child("ConfirmYes", true, false) as Button
+func _set_confirm_actions(no_label: String, yes_label: String, destructive: bool = false) -> void:
+	var no := confirm_card.find_child("ConfirmNo", true, false) as Button
+	var yes := confirm_card.find_child("ConfirmYes", true, false) as Button
 	if no != null:
 		ShellTheme.paint(no, "secondary", no_label)
 	if yes != null:
-		ShellTheme.paint(yes, "primary", yes_label)
+		ShellTheme.paint(yes, "destructive" if destructive else "primary", yes_label)
 
 
 func _on_confirm_no() -> void:
 	var action := pending_confirm_action
 	_clear_confirm_dialog()
 	_restore_shell_after_confirm_cancel(action)
+	_drain_deferred_modals()
 
 
 func _on_confirm_yes() -> void:
 	var action := pending_confirm_action
 	_clear_confirm_dialog()
+	_drain_deferred_modals()
 	match action:
 		"upgrade_farm":
 			_commit_upgrade_farm()
@@ -1597,7 +1826,10 @@ func _build_notice(overlay: CanvasLayer) -> void:
 	var close := Button.new()
 	close.name = "Fine"
 	ShellTheme.paint(close, "primary", "Fine")
-	close.pressed.connect(func() -> void: notice.visible = false)
+	close.pressed.connect(func() -> void:
+		notice.visible = false
+		_present_finds()
+	)
 	box.add_child(close)
 
 
@@ -1606,7 +1838,9 @@ func _show_notice(text: String) -> void:
 		find_row.visible = false
 	notice_body.visible = true
 	notice_body.text = text
-	notice_card.custom_minimum_size = Vector2(520, 280)
+	notice_card.custom_minimum_size = Vector2(480, 0)
+	if notice_card != null:
+		notice_card.visible = true
 	notice.visible = true
 	_present_dialog(notice_card)
 
@@ -1640,6 +1874,8 @@ func _show_find(text: String, role_id: String) -> void:
 	find_row.custom_minimum_size = Vector2(row_w, 72.0)
 	find_row.size = Vector2(row_w, 72.0)
 	find_row.notification(Container.NOTIFICATION_SORT_CHILDREN)
+	if notice_card != null:
+		notice_card.visible = true
 	notice.visible = true
 	ShellLayout.center_on(notice_card, width)
 	PanelMotion.reveal(notice_card, settings)
@@ -1662,21 +1898,24 @@ func _present_finds() -> void:
 		return
 	if not Tutorial.allows_find_modal(state):
 		return
+	if _confirm_dialog_open():
+		for id in state.pending_finds:
+			_enqueue_deferred_find(str(id))
+		state.pending_finds = PackedStringArray()
+		return
 	if notice != null and notice.visible:
 		return
-	var found_ids := state.pending_finds.duplicate()
-	var names := PackedStringArray()
-	for id in found_ids:
-		var crop_id := str(id)
-		if catalog.crops.has(crop_id):
-			names.append(str(catalog.crops[crop_id].name))
-	state.pending_finds = PackedStringArray()
-	if names.is_empty():
-		return
-	var line := "You found %s." % ", ".join(names)
 	if notice == null or find_row == null:
 		return
-	_show_find(line, str(found_ids[0]))
+	var crop_id := str(state.pending_finds[0])
+	if crop_id == "" or not catalog.crops.has(crop_id):
+		state.pending_finds.remove_at(0)
+		_present_finds()
+		return
+	var name := str(catalog.crops[crop_id].name)
+	state.pending_finds.remove_at(0)
+	var line := "You found %s." % name
+	_show_find(line, crop_id)
 
 
 func _dimmer(node_name: String) -> Panel:
@@ -1692,37 +1931,139 @@ func _dimmer(node_name: String) -> Panel:
 
 func _dialog_card() -> Panel:
 	var card := Panel.new()
-	card.set_anchors_preset(Control.PRESET_CENTER)
-	card.custom_minimum_size = Vector2(520, 280)
+	card.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	card.custom_minimum_size = Vector2(480, 0)
 	return card
+
+
+func _layout_dialog_content(card: Panel, width: float, font_px: int) -> float:
+	var margin := card.find_child("DialogMargin", true, false) as MarginContainer
+	if margin == null:
+		return 0.0
+	var pad := ShellLayout.dialog_margin(font_px)
+	var wood := int(ShellLayout.PANEL_WOOD_INSET)
+	var panel_style := card.get_theme_stylebox("panel") as StyleBox
+	var inner := ShellLayout.dialog_content_width(width, font_px, panel_style)
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 0)
+	margin.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	margin.position = Vector2(wood + pad, wood + pad)
+	margin.custom_minimum_size.x = inner
+	var content_box := _confirm_content_box(card)
+	if content_box != null:
+		content_box.custom_minimum_size.x = inner
+	return inner
 
 
 func _dialog_box(card: Panel) -> VBoxContainer:
 	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-		margin.add_theme_constant_override(side, 28)
+	margin.name = "DialogMargin"
+	margin.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	card.add_child(margin)
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	box.add_theme_constant_override("separation", 8)
 	margin.add_child(box)
 	return box
 
 
+func _apply_dialog_margin(card: Control) -> int:
+	var pad := ShellLayout.dialog_margin(_font_px())
+	if card == null:
+		return pad
+	var margin := card.find_child("DialogMargin", true, false) as MarginContainer
+	if margin == null and card.get_child_count() > 0:
+		margin = card.get_child(0) as MarginContainer
+	if margin != null:
+		for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+			margin.add_theme_constant_override(side, 0)
+	return pad
+
+
 func _present_dialog(card: Control) -> void:
 	if card == null:
 		return
+	var pad := _apply_dialog_margin(card)
 	var width := ShellLayout.reading_width(_font_px())
-	var inner := maxf(0.0, width - 56.0)
+	var inner := _layout_dialog_content(card, width, _font_px())
+	card.custom_minimum_size.y = 0
 	_size_labels(card, inner)
-	ShellLayout.center_on(card, width)
+	if card == confirm_card:
+		_apply_confirm_card_height(confirm_card, width, pad)
+		ShellLayout.center_in_area(confirm_card, width, confirm_layout_area())
+		_queue_confirm_reflow()
+	else:
+		ShellLayout.center_on(card, width)
 	var actions := card.find_child("ConfirmActions", true, false) as Control
 	if actions != null:
 		actions.custom_minimum_size.x = inner
 	PanelMotion.reveal(card, settings)
 	_cue(SoundTable.PANEL)
+	var keep := card.find_child("ConfirmNo", true, false) as Button
+	if keep != null and keep.visible:
+		keep.call_deferred("grab_focus")
+
+
+func _confirm_content_box(card: Panel) -> Control:
+	var margin := card.find_child("DialogMargin", true, false) as MarginContainer
+	if margin == null or margin.get_child_count() < 1:
+		return null
+	return margin.get_child(0) as Control
+
+
+func _confirm_content_height(card: Panel, _pad: int) -> float:
+	var margin := card.find_child("DialogMargin", true, false) as MarginContainer
+	if margin == null:
+		return 120.0
+	margin.queue_sort()
+	card.force_update_transform()
+	var pad := ShellLayout.dialog_margin(_font_px())
+	var wood := ShellLayout.PANEL_WOOD_INSET
+	return maxf(120.0, wood + pad + margin.get_combined_minimum_size().y + wood + pad)
+
+
+func _apply_confirm_card_height(card: Panel, width: float, pad: int) -> void:
+	if card == null:
+		return
+	card.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	card.custom_minimum_size.x = width
+	card.custom_minimum_size.y = 0.0
+	card.size = Vector2(width, 0.0)
+	var margin := card.find_child("DialogMargin", true, false) as MarginContainer
+	if margin != null:
+		margin.queue_sort()
+	card.force_update_transform()
+	var min_h := _confirm_content_height(card, pad)
+	card.custom_minimum_size.y = minf(min_h, 720.0)
+
+
+func _queue_confirm_reflow() -> void:
+	if confirm_card == null or not confirm_card.visible:
+		return
+	var tree := get_tree()
+	if tree == null:
+		return
+	if confirm_card.has_meta("confirm_reflow_queued"):
+		return
+	confirm_card.set_meta("confirm_reflow_queued", true)
+	call_deferred("_reflow_confirm_card")
+	tree.process_frame.connect(func() -> void:
+		if confirm_card != null and confirm_card.has_meta("confirm_reflow_queued"):
+			confirm_card.remove_meta("confirm_reflow_queued")
+		_reflow_confirm_card()
+	, CONNECT_ONE_SHOT)
+
+
+func _reflow_confirm_card() -> void:
+	if confirm_card == null or not confirm_card.visible:
+		return
+	var pad := ShellLayout.dialog_margin(_font_px())
+	var width := ShellLayout.reading_width(_font_px())
+	var inner := _layout_dialog_content(confirm_card, width, _font_px())
+	_size_labels(confirm_card, inner)
+	_apply_confirm_card_height(confirm_card, width, pad)
+	ShellLayout.center_in_area(confirm_card, width, confirm_layout_area())
 
 
 func _size_labels(node: Node, width: float) -> void:

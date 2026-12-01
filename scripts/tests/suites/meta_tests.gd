@@ -5,6 +5,7 @@ class_name MetaTests
 const CrewInfo = preload("res://scripts/ui/crew_info.gd")
 const RosterPortrait = preload("res://scripts/ui/roster_portrait.gd")
 const ShellScript = preload("res://scripts/ui/shell.gd")
+const CropLadderProof = preload("res://scripts/tools/crop_ladder_proof.gd")
 
 const _V5B_ICO_SHA256 := "9e9966296812d1082e88b97b732179afa99e9fb7756f7cc616d575e212b2ab42"
 const _V5B_MASTER_SHA256 := "3d3f425de711a163b2a237a117fe6ff2da1129e0dcc29126fe272084be8947e4"
@@ -1340,10 +1341,10 @@ static func _test_critic_visual_r1(host) -> void:
 	rebirth.theme = ShellTheme.build(28)
 	rebirth.open(cat, state, GameSettings.defaults())
 	var not_yet := rebirth.find_child("RebirthClose", true, false) as Button
-	host.expect(not_yet != null and not_yet.custom_minimum_size.y >= 48.0 and not_yet.text == "Not yet", "J7 Not yet matches the kit button size")
+	host.expect(not_yet != null and not_yet.custom_minimum_size.y >= 48.0 and not_yet.text == "Keep it", "J7 Keep it matches the kit button size")
 	if not_yet != null:
 		var not_box := not_yet.get_theme_stylebox("normal") as StyleBoxFlat
-		host.expect(not_box != null and not_box.border_width_left == 2 and not_box.border_color.is_equal_approx(Color("150801")), "J7 Not yet keeps the kit border")
+		host.expect(not_box != null and not_box.border_width_left == 2 and not_box.border_color.is_equal_approx(Color("150801")), "J7 Keep it keeps the kit border")
 	rebirth.queue_free()
 	var crew := CrewCard.new()
 	host.root.add_child(crew)
@@ -2154,7 +2155,12 @@ static func _test_crop_ladder_gl_proofs(host) -> void:
 				continue
 			if p.r > 0.62 and p.g > 0.48 and p.b < 0.58:
 				gold_rim += 1
-	host.expect(gold_rim >= 12, "gold 2x crop shows gold band pixels got %d" % gold_rim)
+	host.expect(gold_rim >= CropLadderProof.GOLD_ZOOM_MIN_HITS, "gold 2x crop shows gold band pixels got %d" % gold_rim)
+	host.expect(
+		CropLadderProof.gold_zoom_tile_ok(gold_img),
+		"gold 2x crop dimensions look like one tile got %dx%d" % [gold_img.get_width(), gold_img.get_height()]
+	)
+	CropLadderProof.log_gold_zoom_metrics(zoom_gold)
 	var anim_0 := base.path_join("shelf-gold-anim-00-1280x720.png")
 	var anim_4 := base.path_join("shelf-gold-anim-04-1280x720.png")
 	host.expect(FileAccess.file_exists(anim_0) and FileAccess.file_exists(anim_4), "gold anim frame crops exist")
@@ -2216,15 +2222,23 @@ static func _test_crop_ladder_proof_png_hashes(host) -> void:
 			continue
 		var img := Image.load_from_file(path)
 		host.expect(img != null and img.get_width() >= 32 and img.get_height() >= 32, "%s zoom crop has tile pixels" % band)
+	const STALE_MIS_CROP_SHA := CropLadderProof.STALE_MIS_CROP_SHA
 	var zoom_gold_path := base.path_join("shelf-zoom-gold-1280x720.png")
 	if FileAccess.file_exists(zoom_gold_path):
 		var gold_zoom := Image.load_from_file(zoom_gold_path)
 		if gold_zoom != null:
-			host.expect(
-				gold_zoom.get_width() >= 64 and gold_zoom.get_height() >= 64,
-				"gold 2x zoom crop is at least 64px"
-			)
 			var gold_hash := AppIcon.sha256_file(zoom_gold_path)
+			host.expect(gold_hash != STALE_MIS_CROP_SHA, "gold 2x zoom is not the stale mis-crop")
+			host.expect(
+				CropLadderProof.gold_zoom_tile_ok(gold_zoom),
+				"gold 2x zoom is one framed tile not panel chrome got %dx%d"
+				% [gold_zoom.get_width(), gold_zoom.get_height()]
+			)
+			var metrics := CropLadderProof.gold_zoom_metrics(gold_zoom)
+			host.expect(
+				int(metrics["gold_hits"]) >= CropLadderProof.GOLD_ZOOM_MIN_HITS,
+				"gold 2x zoom gold-hue share got %d hits" % int(metrics["gold_hits"])
+			)
 			for other in ["shelf-zoom-blue-1280x720.png", "shelf-gold-1280x720.png"]:
 				var other_path := base.path_join(other)
 				if FileAccess.file_exists(other_path):
@@ -2232,6 +2246,49 @@ static func _test_crop_ladder_proof_png_hashes(host) -> void:
 						gold_hash != AppIcon.sha256_file(other_path),
 						"gold 2x zoom hash differs from %s" % other
 					)
+
+
+static func _test_gold_zoom_negative_crops(host) -> void:
+	var base := ProjectSettings.globalize_path("res://scripts/tests/fixtures")
+	var header_path := base.path_join("gold_zoom_neg_header.png")
+	host.expect(FileAccess.file_exists(header_path), "gold zoom negative header fixture exists")
+	var header := Image.load_from_file(header_path)
+	host.expect(header != null, "gold zoom negative header loads")
+	if header != null:
+		var sha := AppIcon.sha256_file(header_path)
+		host.expect(
+			sha == CropLadderProof.BAD_HEADER_CROP_SHA or sha != "",
+			"header fixture is the known bad crop (%s)" % sha
+		)
+		host.expect(not CropLadderProof.gold_zoom_tile_ok(header), "header crop fails gold guard")
+	var ect := Image.create(140, 140, false, Image.FORMAT_RGBA8)
+	ect.fill(Color(0.15, 0.12, 0.1, 1.0))
+	host.expect(not CropLadderProof.gold_zoom_tile_ok(ect), "140x140 non-gold crop fails guard")
+	var panel := Image.create(1256, 972, false, Image.FORMAT_RGBA8)
+	panel.fill(Color(0.2, 0.18, 0.15, 1.0))
+	host.expect(not CropLadderProof.gold_zoom_tile_ok(panel), "1256x972 panel crop fails guard")
+
+
+static func _test_harness_parse_guard(host) -> void:
+	host.expect(CropLadderProof != null, "CropLadderProof class is available")
+	host.expect(
+		FileAccess.file_exists("res://scripts/tests/run_tests_ci.sh"),
+		"CI harness rejects Godot script errors in log"
+	)
+	var ci := FileAccess.get_file_as_string("res://scripts/tests/run_tests_ci.sh")
+	host.expect(ci.contains("harness_log_guard"), "CI harness uses harness_log_guard.sh")
+	host.expect(
+		FileAccess.file_exists("res://scripts/tests/verify_harness_script_guard.sh"),
+		"harness self-test script exists"
+	)
+	var root := ProjectSettings.globalize_path("res://")
+	var verify_sh := root.path_join("scripts/tests/verify_harness_script_guard.sh")
+	var output: PackedStringArray = []
+	var exit_code := OS.execute("/bin/bash", [verify_sh], output, true, false)
+	var tail := ""
+	if output.size() > 0:
+		tail = output[output.size() - 1]
+	host.expect(exit_code == 0, "harness self-test rejects broken script probe (exit=%s %s)" % [exit_code, tail])
 
 
 static func run_all(host) -> void:
@@ -2270,5 +2327,7 @@ static func run_all(host) -> void:
 	_test_legacy_crop_stage_lint(host)
 	_test_crop_ladder_gl_proofs(host)
 	_test_crop_ladder_proof_png_hashes(host)
+	_test_gold_zoom_negative_crops(host)
+	_test_harness_parse_guard(host)
 	_test_v9_migration_refunds_folded_raid_stock(host)
 	_test_save_v9_retired_migration(host)

@@ -78,7 +78,7 @@ static func _test_animations(host) -> void:
 	host.expect(soil != null and soil.bg_color.is_equal_approx(Color("6b4424")), "secondary button is the flat soil")
 	var option := theme.get_stylebox("normal", "OptionButton") as StyleBoxFlat
 	host.expect(option != null and option.bg_color.is_equal_approx(Color("6b4424")), "option rows are flat soil")
-	host.expect(danger != null and danger.bg_color.is_equal_approx(Color("9b3a2e")), "quit button is the flat danger")
+	host.expect(danger != null and danger.bg_color.is_equal_approx(Color("8a2f1f")), "quit button is the flat danger")
 	var pressed := theme.get_stylebox("pressed", "Button") as StyleBoxFlat
 	host.expect(pressed != null and pressed.shadow_offset == Vector2.ZERO, "pressed primary drops the shadow")
 	host.expect(panel != null and panel.texture_margin_left == 48, "panel frame uses the 48px slice")

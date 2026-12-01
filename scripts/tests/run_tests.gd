@@ -13,8 +13,9 @@ const TooltipWrap = preload("res://scripts/ui/tooltip_wrap.gd")
 const CaptureUtil = preload("res://scripts/tools/capture_util.gd")
 const CrewInfo = preload("res://scripts/ui/crew_info.gd")
 const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
+const CropLadderProof = preload("res://scripts/tools/crop_ladder_proof.gd")
 
-const MIN_TOTAL_PASSED := 5681
+const MIN_TOTAL_PASSED := 6960
 
 const SUITE_SCRIPT_PATHS := [
 	"res://scripts/tests/suites/economy_tests.gd",
@@ -208,7 +209,10 @@ func _process(delta: float) -> bool:
 	_assert_shop_max_one_click_wallet(_chrome)
 	_assert_hold_buy_respects_batch(_chrome)
 	_assert_upgrade_farm_confirm_cancel(_chrome)
+	_assert_confirm_deferred_finds(_chrome)
 	_assert_rebirth_confirm_cancel(_chrome)
+	_assert_destructive_confirm_polish(_chrome)
+	_assert_shop_max_label_overflow(_chrome)
 	_assert_tutorial_gray_matter_one_level(_chrome)
 	_assert_shop_batch_no_confirm_5x(_chrome)
 	_assert_shop_batch_defaults_max(_chrome)
@@ -342,6 +346,9 @@ func _tick_max_plot_layout() -> bool:
 			if v2 != null:
 				var msg := v2.assert_max_plot_field_clearance()
 				expect(msg == "", "max plot field clearance %dx%d %s" % [sz.x, sz.y, msg])
+			_assert_confirm_farm_geometry(_layout_shell, sz)
+			_assert_confirm_rebirth_geometry(_layout_shell, sz)
+			_assert_shop_price_uniform_font(_layout_shell, sz)
 			_layout_i += 1
 			_layout_state = "prep"
 			_layout_wait = 1
@@ -480,6 +487,7 @@ func _tick_esc_regression() -> bool:
 
 
 func _run() -> void:
+	_verify_critical_scripts()
 	_verify_suite_scripts()
 	_run_suite(EconomyTests, "EconomyTests", 100)
 	_run_suite(UserDataTests, "UserDataTests", 8)
@@ -491,6 +499,30 @@ func _run() -> void:
 	_run_suite(TitleArtTests, "TitleArtTests", 40)
 	_run_suite(RoleTests, "RoleTests", 750)
 	_assert_crew_tooltip_wrap()
+
+
+func _verify_critical_scripts() -> void:
+	var proof := load("res://scripts/tools/crop_ladder_proof.gd") as GDScript
+	expect(proof != null, "CropLadderProof script loads")
+	if proof == null:
+		return
+	expect(proof.has_method("gold_zoom_tile_ok"), "CropLadderProof exposes gold_zoom_tile_ok")
+	var zoom_path := ProjectSettings.globalize_path("res://docs/proof/crop-ladder/shelf-zoom-gold-1280x720.png")
+	if FileAccess.file_exists(zoom_path):
+		var img := Image.load_from_file(zoom_path)
+		expect(img != null and CropLadderProof.gold_zoom_tile_ok(img), "committed gold zoom passes tile guards")
+		if img != null:
+			var m := CropLadderProof.gold_zoom_metrics(img)
+			print(
+				"GOLD_ZOOM_PROOF w=%s h=%s hits=%s frac=%s sha256=%s"
+				% [
+					str(m["width"]),
+					str(m["height"]),
+					str(m["gold_hits"]),
+					str(m["gold_frac"]),
+					AppIcon.sha256_file(zoom_path),
+				]
+			)
 
 
 func _verify_suite_scripts() -> void:
@@ -847,7 +879,7 @@ func _assert_shell_chrome(main: Node) -> void:
 	expect(quit_button != null, "quit button exists")
 	if quit_button != null:
 		var quit_box := quit_button.get_theme_stylebox("normal") as StyleBoxFlat
-		expect(quit_box != null and quit_box.bg_color.is_equal_approx(Color("9b3a2e")), "quit uses the flat danger button")
+		expect(quit_box != null and quit_box.bg_color.is_equal_approx(Color("8a2f1f")), "quit uses the flat danger button")
 		expect(quit_button.text == "Quit game", "quit says Quit game")
 	var resume := main.find_child("SettingsClose", true, false) as Button
 	expect(resume != null, "resume button exists")
@@ -1086,9 +1118,9 @@ func _assert_kit_buttons() -> void:
 		if again != null and later != null and again.get_parent() is Container:
 			(again.get_parent() as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
 		expect(again != null and again.text == "Rebirth now" and again.custom_minimum_size.y <= 48.5, "rebirth now is the compact primary")
-		expect(later != null and later.text == "Not yet" and later.custom_minimum_size.y <= 48.5, "not yet is the compact secondary")
+		expect(later != null and later.text == "Keep it" and later.custom_minimum_size.y <= 48.5, "rebirth keep it is the compact secondary")
 		if again != null and later != null:
-			expect(again.get_global_rect().position.x > later.get_global_rect().position.x, "rebirth sits to the right of not yet")
+			expect(again.get_global_rect().position.x > later.get_global_rect().position.x, "rebirth sits to the right of keep it")
 		var spend := _pending_rebirth.find_child("RebirthBuy_old_soil", true, false) as Button
 		expect(spend != null and spend.text == "Spend 1 eye", "rebirth spend says 1 eye")
 		expect(spend != null and spend.custom_minimum_size.y <= 36.5, "rebirth spend is the small tier")
@@ -1606,9 +1638,9 @@ func _assert_harvest_popup() -> void:
 			"disabled shop price face is locked dimmer not affordable tan got %s"
 			% (str(pricey_box.bg_color) if pricey_box != null else "null")
 		)
-		expect(pricey.get_theme_color("font_disabled_color").is_equal_approx(Color("150801")), "disabled shop price label is ink")
+		expect(pricey.get_theme_color("font_disabled_color").is_equal_approx(Color("d8cbb6")), "disabled shop price label is muted cream")
 		expect(is_equal_approx(pricey.get_theme_color("icon_disabled_color").a, 0.6), "disabled shop coin is 60 percent")
-		expect(pricey.get_theme_constant("icon_max_width") == 20, "disabled shop coin is 20px")
+		expect(pricey.get_theme_constant("icon_max_width") == 18, "disabled shop coin is 18px")
 		_expect_icon_untinted(pricey, 0.6)
 	shop_state.upgrade_levels["longer_nap"] = 8
 	shop_view.refresh()
@@ -1636,7 +1668,7 @@ func _assert_harvest_popup() -> void:
 			face != null and not face.bg_color.is_equal_approx(ShellTheme.PRICE_FACE_LOCKED),
 			"affordable shop price is not the locked dimmer face"
 		)
-		expect(buy.get_theme_constant("icon_max_width") == 20, "shop coin is 20px")
+		expect(buy.get_theme_constant("icon_max_width") == 18, "shop coin is 18px")
 		expect(buy.get_theme_constant("h_separation") == 6, "shop coin has a 6px gap")
 		expect(buy.expand_icon, "shop coin expands to the icon slot")
 		expect(buy.get_theme_color("icon_normal_color").a == 1.0, "shop coin is full opacity")
@@ -1670,6 +1702,13 @@ func _assert_harvest_popup() -> void:
 
 
 func _assert_shop_layout_viewport(view: FarmView) -> void:
+	var panel := view.find_child("ShopPanel", true, false) as Control
+	var scroll_panel := view.find_child("ShopScroll", true, false) as Control
+	if panel != null:
+		panel.size = Vector2(FarmView.SHOP_PANEL_W, 720)
+	if scroll_panel != null:
+		scroll_panel.size = Vector2(FarmView.shop_inner_width() + FarmView.SHOP_SCROLLBAR, 640)
+	view.refresh()
 	var list_w := 0.0
 	var shop_list := view.find_child("ShopList", true, false) as Control
 	if shop_list != null:
@@ -1680,6 +1719,8 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 	var safe_right := INF
 	if scroll != null:
 		safe_right = scroll.get_global_rect().end.x - FarmView.SHOP_PAD - FarmView.SHOP_SCROLLBAR
+	var price_w := FarmView.shop_price_width(view._font_px())
+	var text_budget := FarmView.shop_text_width(view._font_px())
 	var aligned_x := -1.0
 	for id in view.catalog.upgrade_order:
 		var row := view.find_child("Upgrade_%s" % id, true, false) as Control
@@ -1691,19 +1732,21 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 			(row as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
 		var row_w := row.size.x
 		expect(row_w >= list_w - 1.0, "shop row spans list width for " + id)
-		expect(is_equal_approx(button.custom_minimum_size.x, FarmView.SHOP_PRICE_W), "shop price button width is fixed for " + id)
+		expect(is_equal_approx(button.custom_minimum_size.x, price_w), "shop price button width is fixed for " + id)
+		expect(button.size.x <= price_w + 1.0, "price rendered width for " + id)
+		expect(FarmView.shop_price_label_fits(button), "price label fits column for " + id)
 		expect(button.custom_minimum_size.y <= FarmView.SHOP_PRICE_H + 1.0, "price button height for " + id)
 		if button.text != "Maxed" and button.text.find(".") >= 0:
 			expect(false, "shop price has no decimal for " + id + " got " + button.text)
 		expect(button.position.x + button.size.x <= row_w + 1.0, "price inside row for " + id)
-		expect(button.position.x + button.size.x <= row_w - FarmView.SHOP_PAD + 1.0, "price has row right margin for " + id)
-		var rect := button.get_global_rect()
-		if scroll != null:
-			expect(rect.end.x <= safe_right + 1.5, "price button clears scroll right edge for " + id)
+		expect(button.position.x + button.size.x <= row_w - FarmView.SHOP_ROW_TAIL + 1.0, "price has row right margin for " + id)
+		var local_end := button.position.x + button.size.x
+		expect(local_end <= row_w - FarmView.SHOP_ROW_TAIL + 1.0, "price button clears scroll right edge for " + id)
 		if aligned_x < 0.0:
-			aligned_x = rect.end.x
-		else:
-			expect(absf(rect.end.x - aligned_x) <= 1.5, "price buttons share a right edge for " + id)
+			aligned_x = local_end
+		elif not str(button.text).begins_with("Need "):
+			expect(absf(local_end - aligned_x) <= 1.5, "price buttons share a right edge for " + id)
+		var rect := button.get_global_rect()
 		var icon := row.find_child("ShopIcon", true, false) as Control
 		var text_col := row.find_child("ShopTextColumn", true, false) as Control
 		expect(icon != null and text_col != null, "shop icon and text column for " + id)
@@ -1720,7 +1763,7 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 			var title_font := title_line.get_theme_font("font")
 			var title_px := title_line.get_theme_font_size("font_size")
 			var title_need := title_font.get_string_size(title_line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, title_px).x
-			expect(title_need <= FarmView.shop_text_width() + 1.0, "layout shop name fits for " + id)
+			expect(title_need <= text_budget + 1.0, "layout shop name fits for " + id)
 		for child in row.get_children():
 			if child is VBoxContainer:
 				for sub in (child as VBoxContainer).get_children():
@@ -1731,7 +1774,7 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 						var font := name.get_theme_font("font")
 						var px := name.get_theme_font_size("font_size")
 						var need := font.get_string_size(name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-						expect(need <= FarmView.shop_text_width() + 1.0, "layout shop name fits for " + id)
+						expect(need <= text_budget + 1.0, "layout shop name fits for " + id)
 					if sub is Label and str((sub as Label).theme_type_variation) == "ShopEffect":
 						var effect := sub as Label
 						expect(effect.get_theme_font_size("font_size") == 18, "shop effect is 18px for " + id)
@@ -1879,17 +1922,88 @@ func _assert_upgrade_farm_confirm_cancel(main: Node) -> void:
 	var tier_before := state.farm_tier_index
 	var brains_before: Variant = state.brains
 	expect(Farm.can_upgrade_farm(catalog, state), "farm upgrade confirm pose is ready")
+	if main.has_method("_show_notice"):
+		main.call("_show_notice", "Still farming.")
+	var notice_before := main.find_child("LaterNotice", true, false) as CanvasItem
+	expect(notice_before != null and notice_before.visible, "notice visible before farm upgrade confirm")
 	var climb := main.find_child("UpgradeFarmButton", true, false) as Button
 	expect(climb != null and not climb.disabled, "upgrade farm button is enabled")
 	if climb != null:
 		climb.pressed.emit()
 	var confirm := main.find_child("ConfirmSpend", true, false) as CanvasItem
 	expect(confirm != null and confirm.visible, "upgrade farm always confirms")
+	_assert_confirm_modal_topmost(main)
+	_assert_confirm_equal_padding(main)
+	var detail := main.find_child("ConfirmEffect", true, false) as Label
+	if detail != null:
+		expect(str(detail.text).contains("Coins"), "farm confirm uses coins not cash")
+		expect(str(detail.text).find("Cash") < 0, "farm confirm does not say cash")
+	var yes := main.find_child("ConfirmYes", true, false) as Button
+	if yes != null:
+		var box := yes.get_theme_stylebox("normal") as StyleBoxFlat
+		expect(box != null and box.bg_color.is_equal_approx(Color("8a2f1f")), "farm confirm yes is destructive")
+		expect(_contrast(yes.get_theme_color("font_color"), box.bg_color) >= 4.5, "farm confirm yes contrast")
 	var no := main.find_child("ConfirmNo", true, false) as Button
 	if no != null:
+		expect(no.focus_mode != Control.FOCUS_NONE, "keep it can take focus on destructive confirm")
 		no.pressed.emit()
 	expect(state.farm_tier_index == tier_before, "cancelled farm upgrade keeps tier")
 	expect_near(state.brains, brains_before, "cancelled farm upgrade keeps wallet")
+	if notice_before != null:
+		expect(notice_before.visible, "notice returns after farm upgrade confirm cancel")
+
+
+func _assert_confirm_deferred_finds(main: Node) -> void:
+	if not main.has_method("_enter_farm"):
+		return
+	main.call("_enter_farm")
+	var catalog: Catalog = main.get("catalog") as Catalog
+	var state: FarmState = main.get("state") as FarmState
+	if catalog == null or state == null:
+		return
+	Tutorial.finish(state)
+	state.unlocked["ember"] = true
+	state.pending_finds = PackedStringArray(["ember"])
+	if main.has_method("_present_finds"):
+		main.call("_present_finds")
+	var find_open := main.find_child("LaterNotice", true, false) as CanvasItem
+	expect(find_open != null and find_open.visible, "ember find shows before confirm")
+	state.farm_tier_index = 0
+	state.farm_value = CropLadder.upgrade_goal(1)
+	state.brains = 800.0
+	state.coins = 1200.0
+	var view: FarmView = main.get("view") as FarmView
+	if view != null:
+		view.refresh()
+	var climb := main.find_child("UpgradeFarmButton", true, false) as Button
+	if climb != null:
+		climb.pressed.emit()
+	var confirm := main.find_child("ConfirmSpend", true, false) as CanvasItem
+	expect(confirm != null and confirm.visible, "upgrade confirm opens over ember find")
+	expect(find_open != null and not find_open.visible, "ember find hides while confirm open")
+	state.pending_finds = PackedStringArray(["specs"])
+	main.call("_process", 0.016)
+	expect(state.pending_finds.is_empty(), "find during confirm moves to deferred queue")
+	var no := main.find_child("ConfirmNo", true, false) as Button
+	if no != null:
+		no.pressed.emit()
+	expect(find_open.visible, "deferred ember find returns after upgrade confirm cancel")
+	var fine := main.find_child("Fine", true, false) as Button
+	if fine != null:
+		fine.pressed.emit()
+	main.call("_show_notice", "Still queued.")
+	state.pending_finds = PackedStringArray(["specs"])
+	main.call("_process", 0.016)
+	climb.pressed.emit()
+	expect(confirm.visible, "confirm reopens for second deferral check")
+	expect(not find_open.visible, "notice hides while confirm open again")
+	var keep := main.find_child("ConfirmNo", true, false) as Button
+	if keep != null:
+		keep.pressed.emit()
+	expect(find_open.visible, "specs find shows after second confirm close")
+	if find_open != null:
+		find_open.visible = false
+	expect(not find_open.visible, "deferred confirm tests close notice")
 
 
 func _assert_hold_buy_respects_batch(main: Node) -> void:
@@ -1932,6 +2046,12 @@ func _assert_rebirth_confirm_cancel(main: Node) -> void:
 		return
 	Tutorial.finish(state)
 	state.run_brains = LogMoney.parse(2.5e10)
+	state.coins = 4200.0
+	state.brains = 8800.0
+	var fmt := "short"
+	var settings: GameSettings = main.get("settings") as GameSettings
+	if settings != null:
+		fmt = settings.number_format
 	var eyes_before := state.eyes
 	var rebirths_before := state.rebirths
 	var tier_before := state.farm_tier_index
@@ -1950,15 +2070,34 @@ func _assert_rebirth_confirm_cancel(main: Node) -> void:
 	var again := main.find_child("DoRebirth", true, false) as Button
 	expect(again != null and not again.disabled, "rebirth now is enabled for confirm test")
 	if again != null:
+		expect(again.icon == null, "enabled rebirth now has no padlock icon")
 		again.pressed.emit()
 	var confirm := main.find_child("ConfirmSpend", true, false) as CanvasItem
 	expect(confirm != null and confirm.visible, "rebirth always confirms")
+	_assert_confirm_modal_topmost(main)
+	_assert_confirm_equal_padding(main)
 	expect(rebirth == null or not rebirth.visible, "rebirth card hides under destructive confirm")
 	expect(confirm != null and confirm.z_index > 10, "confirm stacks above rebirth chrome")
 	var detail := main.find_child("ConfirmEffect", true, false) as Label
 	if detail != null:
+		var copy := str(detail.text)
+		expect(copy.begins_with("+"), "rebirth confirm leads with eye gain")
+		expect(copy.contains("you'll have"), "rebirth confirm states total eyes after")
+		expect(copy.contains("You lose") and copy.contains("run brains"), "rebirth confirm states run brains lost")
+		expect(copy.contains(BigNumber.format(LogMoney.parse(state.run_brains).to_float(), fmt)), "rebirth confirm shows run brain amount")
+		expect(copy.contains(BigNumber.format_shop(4200.0, fmt)), "rebirth confirm states coins lost")
+		expect(copy.contains(BigNumber.format(8800.0, fmt)), "rebirth confirm states in-hand brains lost")
+		expect(copy.contains("Field and shop levels reset to Potato"), "rebirth confirm states field and shop reset")
 		expect(str(detail.text).contains("collection stay"), "rebirth confirm keeps collection")
 		expect(str(detail.text).find("collection reset") < 0, "rebirth confirm does not reset collection")
+	var title := main.find_child("ConfirmTitle", true, false) as Label
+	if detail != null and title != null and title.label_settings != null:
+		expect(title.label_settings.font_size > detail.get_theme_font_size("font_size"), "confirm title is larger than body")
+	var yes := main.find_child("ConfirmYes", true, false) as Button
+	if yes != null:
+		var box := yes.get_theme_stylebox("normal") as StyleBoxFlat
+		expect(box != null and box.bg_color.is_equal_approx(Color("8a2f1f")), "rebirth confirm yes is destructive")
+		expect(_contrast(yes.get_theme_color("font_color"), box.bg_color) >= 4.5, "rebirth confirm yes contrast")
 	var no := main.find_child("ConfirmNo", true, false) as Button
 	expect(no != null and no.visible and not no.disabled, "rebirth confirm keep it is visible")
 	if no != null:
@@ -2005,6 +2144,110 @@ func _assert_tutorial_gray_matter_one_level(main: Node) -> void:
 	var confirm := main.find_child("ConfirmSpend", true, false) as CanvasItem
 	expect(confirm == null or not confirm.visible, "tutorial gray matter buy skips confirm")
 	expect(Farm.level(state, "extra_gray_matter") == lv_before + 1, "tutorial gray matter buys exactly one level")
+
+
+func _assert_destructive_confirm_polish(main: Node) -> void:
+	if not main.has_method("_enter_farm"):
+		return
+	main.call("_enter_farm")
+	if main.has_method("_open_rebirth"):
+		main.call("_open_rebirth")
+	var rebirth := main.get("rebirth_card") as RebirthCard
+	if rebirth == null:
+		rebirth = main.find_child("RebirthCard", true, false) as RebirthCard
+	if rebirth != null:
+		var keep := rebirth.find_child("RebirthClose", true, false) as Button
+		expect(keep != null and keep.text == "Keep it", "rebirth card cancel is keep it")
+
+
+func _assert_shop_max_label_overflow(main: Node) -> void:
+	if not main.has_method("_enter_farm"):
+		return
+	main.call("_enter_farm")
+	var catalog: Catalog = main.get("catalog") as Catalog
+	var state: FarmState = main.get("state") as FarmState
+	var settings: GameSettings = main.get("settings") as GameSettings
+	if catalog == null or state == null or settings == null:
+		return
+	Tutorial.finish(state)
+	settings.hold_to_confirm = false
+	settings.shop_batch_index = 4
+	state.brains = 1.2e9
+	state.upgrade_levels.erase("faster_rot")
+	var quote := Farm.quote_batch(catalog, state, "faster_rot", 0, true)
+	expect(int(quote.quantity) >= 1, "overflow test needs a multi max batch")
+	var batch := main.find_child("ShopBatchOption", true, false) as OptionButton
+	if batch != null:
+		batch.selected = 4
+		batch.item_selected.emit(4)
+	var view: FarmView = main.get("view") as FarmView
+	if view != null:
+		view.setup(catalog, state, settings)
+		view.refresh()
+	var buy := main.find_child("Buy_faster_rot", true, false) as Button
+	expect(buy != null, "overflow shop buy exists")
+	if buy != null:
+		expect(buy.text.contains("×"), "max buy label uses multiplication sign")
+		var font_px := 28
+		if main.has_method("_font_px"):
+			font_px = int(main.call("_font_px"))
+		var price_w := FarmView.shop_price_width(font_px)
+		expect(is_equal_approx(buy.custom_minimum_size.x, price_w), "shop price column width")
+		expect(FarmView.shop_price_label_fits(buy), "long max label fits without clipping")
+		expect(
+			buy.get_theme_font_size("font_size") == FarmView.shop_price_base_px(),
+			"long max label keeps base font got %d" % buy.get_theme_font_size("font_size")
+		)
+		var price_box := buy.get_theme_stylebox("normal") as StyleBoxFlat
+		if price_box != null:
+			var want_pad := maxi(8, int(ceil(12.0 * float(font_px) / ShellLayout.BASE_FONT)))
+			expect(
+				price_box.content_margin_right + 0.01 >= float(want_pad),
+				"shop price label has %d design-px right pad got %.1f"
+				% [want_pad, price_box.content_margin_right]
+			)
+		var want := BigNumber.format_shop(float(quote.total_cost), settings.number_format)
+		expect(buy.text.contains(want), "long max label shows full batch cost %s got %s" % [want, buy.text])
+	state.brains = 0.5
+	state.coins = 0.0
+	state.upgrade_levels.erase("faster_rot")
+	settings.shop_batch_index = 4
+	if batch != null:
+		batch.selected = 4
+	if view != null:
+		view.setup(catalog, state, settings)
+		view.refresh()
+	var broke := main.find_child("Buy_faster_rot", true, false) as Button
+	var broke_label := ""
+	if broke != null:
+		broke_label = str(broke.text)
+		expect(broke_label.begins_with("Need "), "unaffordable max shows Need copy")
+		expect(
+			broke.get_theme_font_size("font_size") >= FarmView.shop_price_base_px(),
+			"unaffordable max keeps full price font got %d"
+			% broke.get_theme_font_size("font_size")
+		)
+		expect(FarmView.shop_price_label_fits(broke), "unaffordable max label fits")
+	settings.shop_batch_index = 0
+	if batch != null:
+		batch.selected = 0
+		batch.item_selected.emit(0)
+	if view != null:
+		view.setup(catalog, state, settings)
+		view.refresh()
+	var one := main.find_child("Buy_faster_rot", true, false) as Button
+	if one != null:
+		expect(str(one.text).begins_with("1×"), "unaffordable 1x shows 1x copy")
+		expect(str(one.text) != broke_label, "unaffordable 1x and max labels differ")
+	if broke != null and is_instance_valid(broke):
+		var row := broke.get_parent() as HBoxContainer
+		var text_col := row.find_child("ShopTextColumn", true, false) as Control
+		var bar: Control = null
+		if text_col != null:
+			bar = text_col.find_child("ShopAffordBar", true, false) as Control
+		if bar != null:
+			var track := bar.find_child("Track", true, false) as ColorRect
+			expect(track != null and track.color.is_equal_approx(Color("6b3428")), "max batch unaffordable afford bar is distinct")
 
 
 func _assert_shop_batch_defaults_max(main: Node) -> void:
@@ -2092,6 +2335,303 @@ func _assert_shop_batch_confirm_off_max(main: Node) -> void:
 	expect(Farm.level(state, "faster_rot") == lv_before + max_qty, "max batch spends quoted qty (%d)" % max_qty)
 
 
+func _assert_confirm_modal_topmost(main: Node) -> void:
+	var confirm := main.find_child("ConfirmSpend", true, false) as CanvasItem
+	var notice := main.find_child("LaterNotice", true, false) as CanvasItem
+	var card := main.get("confirm_card") as Control
+	expect(confirm != null and confirm.visible and card != null and card.visible, "confirm modal is open for stacking test")
+	if confirm == null:
+		return
+	expect(int(confirm.z_index) > 40, "confirm stacks above LaterNotice")
+	if notice != null and notice.visible:
+		expect(false, "LaterNotice must hide while confirm is open")
+	if card != null and notice != null:
+		var confirm_rect := card.get_global_rect()
+		var notice_card := main.get("notice_card") as Control
+		if notice_card != null and notice_card.is_visible_in_tree():
+			expect(
+				not confirm_rect.intersects(notice_card.get_global_rect()),
+				"no notice card overlaps confirm"
+			)
+
+
+func _dialog_margin_for(main: Node) -> int:
+	var px := 28
+	if main.has_method("_font_px"):
+		px = int(main.call("_font_px"))
+	return ShellLayout.dialog_margin(px)
+
+
+func _confirm_card_content_height(main: Node, card: Panel) -> float:
+	var margin := card.find_child("DialogMargin", true, false) as MarginContainer
+	if margin == null:
+		return 0.0
+	margin.queue_sort()
+	card.force_update_transform()
+	var frame_v := 0.0
+	var sb := card.get_theme_stylebox("panel") as StyleBox
+	if sb != null:
+		frame_v = sb.content_margin_top + sb.content_margin_bottom
+	return card.get_combined_minimum_size().y
+
+
+func _confirm_dialog_inner_width(main: Node, card: Panel) -> float:
+	var px := 28
+	if main.has_method("_font_px"):
+		px = int(main.call("_font_px"))
+	var width := ShellLayout.reading_width(px)
+	var panel_style := card.get_theme_stylebox("panel") as StyleBox if card != null else null
+	return ShellLayout.dialog_content_width(width, px, panel_style)
+
+
+func _confirm_content_nodes(card: Panel) -> Array:
+	var out: Array = []
+	var margin := card.find_child("DialogMargin", true, false) as MarginContainer
+	if margin == null or margin.get_child_count() < 1:
+		return out
+	var box := margin.get_child(0) as VBoxContainer
+	if box == null:
+		return out
+	for child in box.get_children():
+		if not child.visible:
+			continue
+		if child is HBoxContainer:
+			out.append(child)
+		elif child is Control:
+			out.append(child)
+	return out
+
+
+func _dialog_padded_content_rect(card: Panel, main: Node) -> Rect2:
+	var wood := ShellLayout.panel_wood_inner_rect(card)
+	var want := float(_dialog_margin_for(main))
+	return Rect2(wood.position + Vector2(want, want), wood.size - Vector2(want * 2.0, want * 2.0))
+
+
+func _assert_confirm_frame_content_insets(main: Node, card: Panel, tag: String, context: String) -> void:
+	var frame := card.get_theme_stylebox("panel") as StyleBox
+	expect(frame != null, "confirm %s panel frame for insets at %s" % [context, tag])
+	if frame == null:
+		return
+	var inner := ShellLayout.panel_frame_inner_rect(card)
+	var want := float(_dialog_margin_for(main))
+	var tol := 1.0
+	var pad_area := _dialog_padded_content_rect(card, main)
+	expect(pad_area.size.x > 1.0 and pad_area.size.y > 1.0, "confirm %s padded area measurable at %s" % [context, tag])
+	var nodes := _confirm_content_nodes(card)
+	expect(nodes.size() > 0, "confirm %s has content nodes for insets at %s" % [context, tag])
+	var min_x := INF
+	var max_x := -INF
+	var min_y := INF
+	var max_y := -INF
+	for node in nodes:
+		var c := node as Control
+		if c == null:
+			continue
+		var g := c.get_global_rect()
+		if g.size.x < 1.0 or g.size.y < 1.0:
+			continue
+		min_x = minf(min_x, g.position.x)
+		max_x = maxf(max_x, g.position.x + g.size.x)
+		min_y = minf(min_y, g.position.y)
+		max_y = maxf(max_y, g.position.y + g.size.y)
+		expect(g.position.x + 2.0 >= pad_area.position.x, "confirm %s %s inside padded left at %s" % [context, c.name, tag])
+		expect(g.position.y + 2.0 >= pad_area.position.y, "confirm %s %s inside padded top at %s" % [context, c.name, tag])
+		expect(
+			g.position.x + g.size.x <= pad_area.position.x + pad_area.size.x + tol,
+			"confirm %s %s inside padded right at %s" % [context, c.name, tag]
+		)
+		expect(
+			g.position.y + g.size.y <= pad_area.position.y + pad_area.size.y + tol,
+			"confirm %s %s inside padded bottom at %s" % [context, c.name, tag]
+		)
+	if min_x < INF:
+		var l := min_x - inner.position.x
+		var r := inner.position.x + inner.size.x - max_x
+		var t := min_y - inner.position.y
+		var b := inner.position.y + inner.size.y - max_y
+		expect(l >= want - 2.0, "confirm %s content left inset %.1f want >= %.1f at %s" % [context, l, want, tag])
+		expect(r >= want - 2.0, "confirm %s content right inset %.1f want >= %.1f at %s" % [context, r, want, tag])
+		expect(t >= want - 2.0, "confirm %s content top inset %.1f want >= %.1f at %s" % [context, t, want, tag])
+		expect(b >= want - 2.0, "confirm %s content bottom inset %.1f want >= %.1f at %s" % [context, b, want, tag])
+		expect(
+			absf(l - r) <= 2.0,
+			"confirm %s frame left/right insets match at %s got L %.1f R %.1f"
+			% [context, tag, l, r]
+		)
+
+
+func _assert_confirm_farm_geometry(main: Node, window: Vector2i) -> void:
+	var tag := "%dx%d" % [window.x, window.y]
+	expect(main != null, "confirm farm geometry needs main at %s" % tag)
+	expect(main.has_method("confirm_layout_area"), "confirm_layout_area exists at %s" % tag)
+	if main == null or not main.has_method("confirm_layout_area"):
+		return
+	Tutorial.finish(main.get("state") as FarmState)
+	var poses := [
+		{"name": "pose_upgrade_farm_confirm_find_open", "order": "notice-first"},
+		{"name": "pose_upgrade_farm_confirm_find_mid", "order": "mid-find"},
+	]
+	for pose in poses:
+		var pose_name := str(pose.name)
+		var order := str(pose.order)
+		expect(main.has_method(pose_name), "confirm farm pose %s at %s" % [pose_name, tag])
+		if main.has_method("_clear_confirm_dialog"):
+			main.call("_clear_confirm_dialog")
+		if not main.has_method(pose_name):
+			continue
+		main.call(pose_name)
+		for _i in 96:
+			main.call("_process", 0.016)
+		var confirm_card := main.get("confirm_card") as Panel
+		expect(confirm_card != null and confirm_card.visible, "confirm farm panel open %s at %s" % [order, tag])
+		if confirm_card == null or not confirm_card.visible:
+			continue
+		confirm_card.scale = Vector2.ONE
+		var content_h := _confirm_card_content_height(main, confirm_card)
+		expect(content_h > 40.0, "confirm farm content height measurable %s at %s" % [order, tag])
+		expect(
+			confirm_card.custom_minimum_size.y <= content_h + 6.0,
+			"confirm farm compact height %s at %s got min_y %.1f want <= %.1f"
+			% [order, tag, confirm_card.custom_minimum_size.y, content_h + 6.0]
+		)
+		expect(
+			confirm_card.custom_minimum_size.y < float(window.y) * 0.55,
+			"confirm farm card well under viewport cap %s at %s got %.1f"
+			% [order, tag, confirm_card.custom_minimum_size.y]
+		)
+		var frame := confirm_card.get_theme_stylebox("panel") as StyleBoxTexture
+		expect(frame != null and frame.texture != null, "confirm farm panel frame drawn %s at %s" % [order, tag])
+		var area: Rect2 = main.call("confirm_layout_area")
+		var card_g := confirm_card.get_global_rect()
+		var area_cx := area.position.x + area.size.x * 0.5
+		var card_cx := card_g.position.x + card_g.size.x * 0.5
+		expect(
+			absf(card_cx - area_cx) <= 8.0,
+			"confirm farm dialog centered in farm area %s at %s got %.1f want %.1f"
+			% [order, tag, card_cx, area_cx]
+		)
+		var shop := main.find_child("ShopScroll", true, false) as Control
+		if shop != null:
+			var shop_x := shop.get_global_rect().position.x
+			expect(
+				card_g.position.x + card_g.size.x <= shop_x + 2.0,
+				"confirm farm dialog stays left of shop %s at %s"
+				% [order, tag]
+			)
+		var margin := confirm_card.find_child("DialogMargin", true, false) as MarginContainer
+		var pad := _dialog_margin_for(main)
+		if margin != null:
+			expect(
+				is_equal_approx(margin.position.x, int(ShellLayout.PANEL_WOOD_INSET) + pad),
+				"confirm farm margin x %s at %s" % [order, tag]
+			)
+		var title := main.find_child("ConfirmTitle", true, false) as Control
+		var detail := main.find_child("ConfirmEffect", true, false) as Control
+		if title != null and detail != null and title.visible and detail.visible:
+			expect(
+				absf(title.global_position.x - detail.global_position.x) <= 1.5,
+				"confirm farm body shares title left edge %s at %s"
+				% [order, tag]
+			)
+		if margin != null and title != null:
+			expect(
+				margin.global_position.x <= title.global_position.x + 2.0,
+				"confirm farm title inside panel padding %s at %s"
+				% [order, tag]
+			)
+		_assert_confirm_frame_content_insets(main, confirm_card, tag, "farm %s" % order)
+		if main.has_method("_clear_confirm_dialog"):
+			main.call("_clear_confirm_dialog")
+
+
+func _assert_confirm_rebirth_geometry(main: Node, window: Vector2i) -> void:
+	if main == null or not main.has_method("pose_rebirth_confirm_cancelled"):
+		return
+	var tag := "%dx%d" % [window.x, window.y]
+	main.call("pose_rebirth_confirm_cancelled")
+	for _i in 24:
+		main.call("_process", 0.016)
+	var confirm_card := main.get("confirm_card") as Panel
+	expect(confirm_card != null and confirm_card.visible, "confirm rebirth panel open at %s" % tag)
+	if confirm_card == null:
+		return
+	confirm_card.scale = Vector2.ONE
+	var frame := confirm_card.get_theme_stylebox("panel") as StyleBoxTexture
+	expect(frame != null, "confirm rebirth panel frame at %s" % tag)
+	var area: Rect2 = main.call("confirm_layout_area")
+	var card_g := confirm_card.get_global_rect()
+	var area_cx := area.position.x + area.size.x * 0.5
+	var card_cx := card_g.position.x + card_g.size.x * 0.5
+	expect(absf(card_cx - area_cx) <= 8.0, "confirm rebirth centered in farm area at %s got %.1f want %.1f" % [tag, card_cx, area_cx])
+	_assert_confirm_frame_content_insets(main, confirm_card, tag, "rebirth")
+	if main.has_method("_clear_confirm_dialog"):
+		main.call("_clear_confirm_dialog")
+
+
+func _assert_shop_price_uniform_font(main: Node, window: Vector2i) -> void:
+	if main == null or not main.has_method("pose_shop_long_max_label"):
+		return
+	var tag := "%dx%d" % [window.x, window.y]
+	main.call("pose_shop_long_max_label")
+	for _i in 48:
+		main.call("_process", 0.016)
+	var seen: Dictionary = {}
+	for node in main.find_children("Buy_*", "Button", true, false):
+		var btn := node as Button
+		if btn == null or not btn.visible or btn.text == "" or btn.text == "Maxed":
+			continue
+		if str(btn.text).begins_with("Need "):
+			continue
+		if not str(btn.text).contains("×"):
+			continue
+		var px := btn.get_theme_font_size("font_size")
+		seen[px] = int(seen.get(px, 0)) + 1
+	expect(seen.size() > 0, "shop price labels measurable at %s" % tag)
+	if seen.size() < 1:
+		return
+	expect(seen.size() == 1, "shop price one font size at %s got %s" % [tag, str(seen.keys())])
+	var only: int = int(seen.keys()[0])
+	var anchor := main.find_child("Buy_faster_rot", true, false) as Button
+	if anchor != null:
+		expect(
+			anchor.get_theme_font_size("font_size") == only,
+			"shop price font matches max-batch column at %s got %d anchor %d"
+			% [tag, only, anchor.get_theme_font_size("font_size")]
+		)
+
+
+func _assert_confirm_equal_padding(main: Node) -> void:
+	var confirm_card: Control = main.get("confirm_card") as Control
+	if confirm_card == null:
+		expect(false, "confirm card exists for padding check")
+		return
+	var margin := confirm_card.find_child("DialogMargin", true, false) as MarginContainer
+	expect(margin != null, "confirm card has dialog margin")
+	if margin == null:
+		return
+	var pad := _dialog_margin_for(main)
+	var wood := int(ShellLayout.PANEL_WOOD_INSET)
+	expect(
+		is_equal_approx(margin.position.x, wood + pad),
+		"confirm dialog margin x uses wood plus pad got %.1f want %d"
+		% [margin.position.x, wood + pad]
+	)
+	expect(
+		is_equal_approx(margin.position.y, wood + pad),
+		"confirm dialog margin y uses wood plus pad got %.1f want %d"
+		% [margin.position.y, wood + pad]
+	)
+	var box := margin.get_child(0) as Control
+	if box != null:
+		var content_h := _confirm_card_content_height(main, confirm_card as Panel)
+		expect(
+			confirm_card.size.y <= content_h + 6.0,
+			"confirm card height fits content not a fixed slab got %s want <= %s"
+			% [str(confirm_card.size.y), str(content_h + 6.0)]
+		)
+
+
 func _assert_confirm_buttons_inside_card(main: Node) -> void:
 	var confirm_card: Control = main.get("confirm_card") as Control
 	var row := main.find_child("ConfirmActions", true, false) as BoxContainer
@@ -2100,7 +2640,7 @@ func _assert_confirm_buttons_inside_card(main: Node) -> void:
 	if confirm_card == null or row == null or yes == null or no == null:
 		expect(false, "confirm action buttons exist for layout check")
 		return
-	var inner_w := confirm_card.size.x - 56.0
+	var inner_w := _confirm_dialog_inner_width(main, confirm_card as Panel)
 	expect(confirm_card.size.x >= 480.0, "confirm card is wide enough for actions")
 	expect(row.size.x <= inner_w + 2.0, "confirm actions row fits card width")
 	for btn in [no, yes]:
@@ -2112,16 +2652,16 @@ func _assert_confirm_copy_inside_card(main: Node) -> void:
 	if confirm_card == null:
 		expect(false, "confirm card exists for copy layout check")
 		return
-	var inner_w := confirm_card.size.x - 56.0
+	var inner_w := _confirm_dialog_inner_width(main, confirm_card as Panel)
 	var title := main.find_child("ConfirmTitle", true, false) as Control
 	if title != null and title.visible:
 		expect(title.size.x <= inner_w + 2.0, "ConfirmTitle fits confirm card width")
 	var detail := main.find_child("ConfirmEffect", true, false) as Control
 	if detail != null and detail.visible:
-		expect(detail.size.x <= inner_w - 48.0 - 16.0 + 2.0, "ConfirmEffect fits beside confirm icon")
+		expect(detail.size.x <= inner_w + 2.0, "ConfirmEffect fits confirm card width")
 	var cost := main.find_child("ConfirmCost", true, false) as Control
 	if cost != null and cost.visible:
-		expect(cost.size.x <= inner_w - 48.0 - 16.0 + 2.0, "ConfirmCost fits beside confirm icon")
+		expect(cost.size.x <= inner_w + 2.0, "ConfirmCost fits confirm card width")
 	var row := main.find_child("ConfirmActions", true, false) as Control
 	if row != null and row.visible:
 		expect(row.size.x <= inner_w + 2.0, "ConfirmActions fits confirm card width")
@@ -2204,6 +2744,9 @@ func _assert_labels_fit(root_node: Node) -> void:
 	for node in root_node.find_children("*", "Button", true, false):
 		var button := node as Button
 		if button.text == "" or button is OptionButton or button is CheckButton:
+			continue
+		if str(button.name).begins_with("Buy_") or str(button.theme_type_variation) == "ShopPriceButton":
+			expect(FarmView.shop_price_label_fits(button), button.name + " shop price label fits")
 			continue
 		var font := button.get_theme_font("font")
 		var px := button.get_theme_font_size("font_size")

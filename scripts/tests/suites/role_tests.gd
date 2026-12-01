@@ -501,7 +501,10 @@ static func _test_find_notice(host) -> void:
 	host.expect(body != null and body.visible and body.text == "Nothing is attacking. Yet.", "other notices keep their own copy")
 	host.expect(find_row == null or not find_row.visible, "other notices do not show the find bust")
 	if card != null:
-		host.expect(card.custom_minimum_size.y >= 270.0, "other notices keep the generic box")
+		var notice_h := card.size.y
+		if notice_h < 1.0:
+			notice_h = card.get_combined_minimum_size().y
+		host.expect(notice_h >= 80.0 and notice_h < 270.0, "other notices size to content got %.0f" % notice_h)
 	layer.queue_free()
 	shell.free()
 

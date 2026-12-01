@@ -93,6 +93,65 @@ static func reading_width(font_px: int) -> float:
 	return clampf(float(font_px) * 18.0, 480.0, 760.0)
 
 
+static func dialog_margin(font_px: int) -> int:
+	return maxi(11, int(round(16.0 * float(font_px) / BASE_FONT)))
+
+
+const PANEL_WOOD_INSET := 40.0
+
+
+static func panel_wood_inner_rect(panel: Panel) -> Rect2:
+	if panel == null:
+		return Rect2()
+	var g := panel.get_global_rect()
+	return Rect2(
+		g.position + Vector2(PANEL_WOOD_INSET, PANEL_WOOD_INSET),
+		g.size - Vector2(PANEL_WOOD_INSET * 2.0, PANEL_WOOD_INSET * 2.0)
+	)
+
+
+static func panel_frame_inner_rect(panel: Panel) -> Rect2:
+	return panel_wood_inner_rect(panel)
+
+
+static func dialog_content_width(outer_width: float, font_px: int, panel_style: StyleBox) -> float:
+	var pad := dialog_margin(font_px)
+	var inset := 0.0
+	if panel_style != null:
+		inset = panel_style.content_margin_left + panel_style.content_margin_right
+	return maxf(0.0, outer_width - inset - float(pad) * 2.0)
+
+
+static func center_in_area(card: Control, width: float, area: Rect2) -> void:
+	if card == null:
+		return
+	card.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	card.custom_minimum_size.x = width
+	var h := card.get_combined_minimum_size().y
+	if h < 1.0:
+		if not card.has_meta("center_wait"):
+			var tree := card.get_tree()
+			if tree == null:
+				return
+			card.set_meta("center_wait", true)
+			var card_id := card.get_instance_id()
+			tree.process_frame.connect(func() -> void:
+				var waiting := instance_from_id(card_id) as Control
+				if waiting == null:
+					return
+				if waiting.has_meta("center_wait"):
+					waiting.remove_meta("center_wait")
+				center_in_area(waiting, width, area)
+			, CONNECT_ONE_SHOT)
+		return
+	card.size = Vector2(width, h)
+	var pos := Vector2(
+		area.position.x + (area.size.x - width) * 0.5,
+		area.position.y + (area.size.y - h) * 0.5
+	)
+	card.global_position = pos
+
+
 static func center_on(card: Control, width: float) -> void:
 	if card == null:
 		return

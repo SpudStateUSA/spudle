@@ -41,7 +41,32 @@ jobs:
         run: |
           GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64
           $GODOT --headless --path . --import --quit
-          $GODOT --headless --path . --script res://scripts/tests/run_tests.gd
+          chmod +x scripts/tests/run_tests_ci.sh
+          GODOT="$GODOT" scripts/tests/run_tests_ci.sh
+
+      - name: Gold zoom proof artifact
+        if: always()
+        run: |
+          GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64
+          $GODOT --headless --path . --quit-after 1 2>/dev/null || true
+          python3 - <<'PY' || true
+          import struct, sys
+          p="docs/proof/crop-ladder/shelf-zoom-gold-1280x720.png"
+          with open(p,"rb") as f:
+              f.read(16); w,h=struct.unpack(">II", f.read(8))
+          import hashlib
+          sha=hashlib.sha256(open(p,'rb').read()).hexdigest()
+          print(f"GOLD_ZOOM_ARTIFACT w={w} h={h} bytes={__import__('os').path.getsize(p)} sha256={sha}")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: shelf-zoom-gold-1280x720
+          path: docs/proof/crop-ladder/shelf-zoom-gold-1280x720.png
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Export Windows desktop (unsigned)
         run: |

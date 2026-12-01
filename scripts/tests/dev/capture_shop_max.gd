@@ -1,6 +1,6 @@
 extends SceneTree
 
-const OUT := "/agent/repos/spudpocalypse/docs/proof/shop-max"
+const OUT := "docs/proof/shop-max"
 
 var _main: Node
 var _step := 0
@@ -16,7 +16,12 @@ func _init() -> void:
 	for size in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440)]:
 		var tag := "%dx%d" % [size.x, size.y]
 		_plan.append({"size": size, "name": "shop-max-batch-%s" % tag, "pose": "pose_shop_max_batch_button"})
+		_plan.append({"size": size, "name": "shop-unaffordable-max-%s" % tag, "pose": "pose_shop_unaffordable_max"})
+		_plan.append({"size": size, "name": "shop-unaffordable-1x-%s" % tag, "pose": "pose_shop_unaffordable_1x"})
+		_plan.append({"size": size, "name": "shop-long-max-label-%s" % tag, "pose": "pose_shop_long_max_label"})
 		_plan.append({"size": size, "name": "farm-upgrade-confirm-cancelled-%s" % tag, "pose": "pose_upgrade_farm_confirm_cancelled"})
+		_plan.append({"size": size, "name": "farm-upgrade-confirm-find-open-%s" % tag, "pose": "pose_upgrade_farm_confirm_find_open"})
+		_plan.append({"size": size, "name": "farm-upgrade-confirm-find-closed-%s" % tag, "pose": "pose_upgrade_farm_confirm_find_closed"})
 		_plan.append({"size": size, "name": "rebirth-confirm-cancelled-%s" % tag, "pose": "pose_rebirth_confirm_cancelled"})
 
 

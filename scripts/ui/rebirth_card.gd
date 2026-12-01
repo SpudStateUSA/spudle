@@ -110,7 +110,7 @@ func _build() -> void:
 	column.add_child(row)
 	var back := Button.new()
 	back.name = "RebirthClose"
-	ShellTheme.paint(back, "secondary", "Not yet")
+	ShellTheme.paint(back, "secondary", "Keep it")
 	back.pressed.connect(func() -> void:
 		visible = false
 		closed.emit()
