@@ -51,4 +51,4 @@ Each feature file starts with an H1 and one paragraph. Then four H2 sections, in
 
 The player nav is Collection, Lab, and Rebirth. The tutorial is the idle loop. Esc opens settings when no farm card is open. See [Farm](./farm.md), [Battles](./battle.md), [Crew](./workers.md), and [Settings](./settings.md).
 
-Regenerate batch proofs (X11 / `CaptureUtil`): `bash scripts/tests/dev/run_with_xvfb.sh res://scripts/tests/dev/capture_m7_proofs.gd`. Spend confirm modal: `bash scripts/tests/dev/run_with_xvfb.sh res://scripts/tests/dev/pt6_confirm_screenshots.gd`.
+Manual UI proofs use `bash scripts/tests/dev/run_with_xvfb.sh` with a scene script, or `drive.sh` journeys for regression checks. One-off capture scripts under `scripts/tests/dev/` were removed except `max_upgrades_bot.gd` and the harness probe.

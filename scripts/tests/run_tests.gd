@@ -10,7 +10,6 @@ const SaveGameTests = preload("res://scripts/tests/suites/save_game_tests.gd")
 const PlaythroughFixesTests = preload("res://scripts/tests/suites/playthrough_fixes_tests.gd")
 const TitleArtTests = preload("res://scripts/tests/suites/title_art_tests.gd")
 const TooltipWrap = preload("res://scripts/ui/tooltip_wrap.gd")
-const CaptureUtil = preload("res://scripts/tools/capture_util.gd")
 const CrewInfo = preload("res://scripts/ui/crew_info.gd")
 const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 const CropLadderProof = preload("res://scripts/tools/crop_ladder_proof.gd")
@@ -173,8 +172,7 @@ func _process(delta: float) -> bool:
 				quit(1)
 				return true
 			if not _ptfix_pending():
-				print("OK %d tests" % passed)
-				quit(0)
+				_try_finish_run()
 				return true
 			return false
 		return false

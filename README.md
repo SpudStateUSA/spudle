@@ -76,4 +76,4 @@ Crop times, yields, and upgrade costs live in `data/`. The economy scripts read 
 
 ## Vendored skills
 
-`.cursor/skills` vendors these pstack skills from the Cursor plugins repo: `poteto-mode`, `principle-*`, `create-verification-skill`, `maintain-verification-skill`, `show-me-your-work`, and `blast-radius`. `verify-spudle` is this game's checker. It is not from that plugin. `.cursor/agents/poteto-agent.md` is the vendored delegate.
+`.cursor/skills` keeps `poteto-mode` (trimmed playbooks), all `principle-*` leaf skills, `verify-spudle`, and `.cursor/agents/poteto-agent.md`. Other vendored pstack skills (how, architect, blast-radius, etc.) were removed in the delete-half pass.

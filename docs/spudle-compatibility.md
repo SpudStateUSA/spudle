@@ -11,8 +11,7 @@ Player-facing title and export product name are **Spudle** (`GameTitle.NAME`, `p
 
 Same **filenames** inside each folder: `spudpocalypse_save.json`, `settings.cfg` (`SaveGame.DEFAULT_PATH`, `GameSettings.PATH`).
 
-Print live paths:  
-`godot --headless --path . --script res://scripts/tests/dev/print_user_data_paths.gd`
+Print live paths from a running game: `OS.get_user_data_dir()` in the debugger, or read `UserDataCompat.path_report()` via the shell after load.
 
 ## One-time migration (P0)
 
