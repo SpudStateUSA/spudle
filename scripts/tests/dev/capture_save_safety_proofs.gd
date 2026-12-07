@@ -3,7 +3,13 @@ extends SceneTree
 static func _out_dir() -> String:
 	var custom := OS.get_environment("SPUD_CAPTURE_OUT")
 	return custom if custom != "" else "/tmp/spud-save-safety-captures"
-const SIZES := [Vector2i(1280, 720), Vector2i(2560, 1440)]
+
+
+const SIZES := [
+	Vector2i(1280, 720),
+	Vector2i(1024, 576),
+	Vector2i(2560, 1440),
+]
 
 var main: Node
 var phase := "boot"
@@ -22,72 +28,107 @@ func _process(_delta: float) -> bool:
 		return false
 	match phase:
 		"boot":
-			var save_path := "user://save_safety_proof.json"
-			var abs := ProjectSettings.globalize_path(save_path)
-			if FileAccess.file_exists(abs):
-				DirAccess.remove_absolute(abs)
-			OS.set_environment("SPUD_SAVE", save_path)
-			var packed := load("res://scenes/main.tscn") as PackedScene
-			main = packed.instantiate()
+			_write_save()
+			OS.set_environment("SPUD_SAVE", "user://save_safety_proof.json")
+			main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 			root.add_child(main)
+			var settings: GameSettings = main.get("settings") as GameSettings
+			if settings != null:
+				settings.show_offline_popup = true
 			_set_phase("title")
 		"title":
 			if _visible("PlayButton"):
+				if not _visible("SettingsMenu"):
+					_click("SettingsButton")
+					return false
 				_click("PlayButton")
-				_set_phase("farm", 4)
+				_set_phase("farm", 6)
 			else:
 				_bump_timeout("title")
 		"farm":
-			if _visible("FarmView"):
-				main.call("apply_window_size", SIZES[size_i])
-				_click("CoachSkip")
-				_set_phase("away_setup", 24)
-			else:
+			if str(main.get("_screen")) != "farm":
 				_bump_timeout("farm")
-		"away_setup":
-			var cat: Catalog = main.get("catalog")
-			var state: FarmState = main.get("state")
-			if cat == null or state == null:
-				_fail("missing catalog or state")
-			var now := int(Time.get_unix_time_from_system())
-			state.saved_at = now - 8000
-			var report := Farm.resume(cat, state, now)
-			main.call("_present_away_report", report)
-			_set_phase("away_shot", 10)
+				return false
+			root.size = SIZES[size_i]
+			main.call("apply_window_size", SIZES[size_i])
+			_set_phase("close_specs", 20)
+		"close_specs":
+			if _visible("LaterNotice"):
+				_click("Fine")
+				return false
+			if _visible("SettingsMenu"):
+				main.call("_toggle_settings")
+				_set_phase("away_shot", 16)
+			else:
+				main.call("_try_show_pending_away")
+				_set_phase("away_shot", 16)
 		"away_shot":
 			if _visible("AwayPopup") and _visible("AwayCard"):
+				var card := main.find_child("AwayCard", true, false) as Control
+				if card != null and card.get_global_rect().size.y < 80.0:
+					return false
 				var sz: Vector2i = SIZES[size_i]
 				_shot("save-safety-welcome-back-%dx%d.png" % [sz.x, sz.y])
-				_click("AwayDismiss")
-				_set_phase("save_open", 16)
+				main.call("_on_away_dismiss")
+				_set_phase("save_open", 12)
 			else:
+				if _wait > 30:
+					main.call("_try_show_pending_away")
 				_bump_timeout("away popup")
 		"save_open":
-			if _tutorial_blocking():
-				_set_phase("save_open", 8)
-				return false
-			_click("SaveDataButton")
-			_set_phase("save_shot", 12)
+			main.call("_toggle_save_transfer")
+			_set_phase("save_shot", 14)
 		"save_shot":
 			if _visible("SaveTransferPanel") and _visible("SaveTransferCard"):
+				var card := main.find_child("SaveTransferCard", true, false) as Control
+				if card != null and card.get_global_rect().size.y < 80.0:
+					return false
 				var sz: Vector2i = SIZES[size_i]
 				_shot("save-safety-export-import-%dx%d.png" % [sz.x, sz.y])
-				_click("SaveTransferClose")
+				main.call("_toggle_save_transfer")
 				size_i += 1
 				if size_i >= SIZES.size():
 					print("SAVE_SAFETY_CAPTURE_DONE")
 					quit(0)
 					return true
-				main.call("apply_window_size", SIZES[size_i])
-				_set_phase("farm", 8)
+				main.queue_free()
+				main = null
+				phase = "boot"
+				_wait = 0
+				_hold = 4
 			else:
 				_bump_timeout("save panel")
 	return false
 
 
-func _tutorial_blocking() -> bool:
-	var tut := main.find_child("TutorialCard", true, false) as CanvasItem
-	return tut != null and tut.is_visible_in_tree()
+func _write_save() -> void:
+	var path := "user://save_safety_proof.json"
+	var abs := ProjectSettings.globalize_path(path)
+	if FileAccess.file_exists(abs):
+		DirAccess.remove_absolute(abs)
+	var now := int(Time.get_unix_time_from_system())
+	var payload := {
+		"version": Farm.SAVE_VERSION,
+		"saved_at": now - 7200,
+		"brains": 24.0,
+		"coins": 16.0,
+		"grown": 4,
+		"tutorial_done": true,
+		"tutorial_step": 0,
+		"tutorial_version": Tutorial.VERSION,
+		"tutorial_offer": false,
+		"upgrade_levels": {},
+		"plots": [
+			{"crop_id": "plain_potato", "elapsed": 0.5},
+			{"crop_id": "plain_potato", "elapsed": 0.2},
+			{"crop_id": "plain_potato", "elapsed": 0.0},
+			{"crop_id": "plain_potato", "elapsed": 0.0},
+		],
+		"unlocked": {"plain_potato": true},
+	}
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(payload, "\t"))
+	file.close()
 
 
 func _set_phase(next: String, hold_frames: int = 0) -> void:
@@ -103,6 +144,8 @@ func _bump_timeout(label: String) -> void:
 
 
 func _visible(name: String) -> bool:
+	if main == null:
+		return false
 	var n := main.find_child(name, true, false)
 	return n != null and n.visible
 
@@ -115,7 +158,10 @@ func _click(name: String) -> void:
 
 
 func _shot(file_name: String) -> void:
-	var img := root.get_viewport().get_texture().get_image()
+	var tex := root.get_viewport().get_texture()
+	if tex == null:
+		_fail("viewport texture missing for %s" % file_name)
+	var img := tex.get_image()
 	var path := "%s/%s" % [_out_dir(), file_name]
 	var err := img.save_png(path)
 	if err != OK:

@@ -40,6 +40,7 @@ var _chrome_frames := -1
 var _play = null
 var _play_started := false
 var _boot_modal = null
+var _away_layout_play = null
 var _pending_shop: FarmView = null
 var _pending_crew: CrewCard = null
 var _pending_collection: Array = []
@@ -172,6 +173,11 @@ func _process(delta: float) -> bool:
 	if _boot_modal != null:
 		if _boot_modal.tick(delta):
 			_boot_modal = null
+			_start_away_save_modal_layout_play()
+		return false
+	if _away_layout_play != null:
+		if _away_layout_play.tick(delta):
+			_away_layout_play = null
 			_start_tutorial_play()
 		return false
 	if _play != null:
@@ -277,10 +283,20 @@ func _start_boot_modal_play() -> void:
 	var script: GDScript = load("res://scripts/tests/boot_modal_play.gd")
 	if script == null:
 		expect(false, "boot modal play script loads")
-		_start_tutorial_play()
+		_start_away_save_modal_layout_play()
 		return
 	_boot_modal = script.new()
 	_boot_modal.setup(self)
+
+
+func _start_away_save_modal_layout_play() -> void:
+	var script: GDScript = load("res://scripts/tests/away_save_modal_layout_play.gd")
+	if script == null:
+		expect(false, "away save modal layout play script loads")
+		_start_tutorial_play()
+		return
+	_away_layout_play = script.new()
+	_away_layout_play.setup(self)
 
 
 func _start_tutorial_play() -> void:

@@ -84,8 +84,12 @@ func tick(delta: float) -> bool:
 		expect.call(not coach_visible, "coach stays hidden while away is open")
 		var away_card := shell.find_child("AwayCard", true, false) as Control
 		if away_card != null:
+			away_card.force_update_transform()
 			var card_rect := away_card.get_global_rect()
 			expect.call(card_rect.size.x >= 320.0, "away card uses framed dialog width")
+			expect.call(card_rect.size.y >= 120.0, "away card has measurable height")
+			var frame := away_card.get_theme_stylebox("panel") as StyleBox
+			expect.call(frame != null, "away card panel frame present")
 		expect.call(guide == null or not guide.visible, "tutorial overlay hidden while away is open")
 		if failed:
 			return true

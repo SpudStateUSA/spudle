@@ -139,7 +139,11 @@ func _ready() -> void:
 	menu.set_anchors_preset(PRESET_FULL_RECT)
 	overlay.add_child(menu)
 	menu.setup(settings, DisplayServer.screen_get_size())
-	menu.closed.connect(func() -> void: menu.visible = false)
+	menu.closed.connect(func() -> void:
+		menu.visible = false
+		call_deferred("_try_show_pending_away")
+		call_deferred("_sync_tutorial")
+	)
 	menu.quit_requested.connect(func() -> void:
 		_stamp_and_save()
 		get_tree().quit()
@@ -1048,6 +1052,7 @@ func _sync_tutorial_impl(run_tutorial_automation: bool) -> void:
 			guide.hide_mark()
 			return
 	var step_peek := Tutorial.current(state)
+	# tutorial_play rebirth_preview: collection leaves CrewCard open and blocks coach until nav target is uncovered.
 	if not step_peek.is_empty():
 		var peek_target_name := Tutorial.target_for(state, _tutorial_ctx())
 		_uncover(_find_tutorial_target(peek_target_name))
@@ -1627,6 +1632,9 @@ func _toggle_settings() -> void:
 		menu.show_tab(menu.tab)
 		_raise_pause()
 		_reveal_settings()
+	else:
+		call_deferred("_try_show_pending_away")
+		call_deferred("_sync_tutorial")
 
 
 func _apply_theme() -> void:
@@ -1713,14 +1721,6 @@ func _present_away_report(report: Dictionary) -> void:
 	away.visible = true
 	away_card.visible = true
 	_present_dialog(away_card)
-	call_deferred("_recenter_away_card")
-
-
-func _recenter_away_card() -> void:
-	if away_card == null:
-		return
-	var width := ShellLayout.reading_width(_font_px())
-	ShellLayout.center_in_area(away_card, width, get_viewport().get_visible_rect())
 
 
 func _build_away(overlay: CanvasLayer) -> void:
@@ -2258,11 +2258,14 @@ func _present_dialog(card: Control) -> void:
 	card.custom_minimum_size.y = 0
 	_size_labels(card, inner)
 	if card == confirm_card:
-		_apply_confirm_card_height(confirm_card, width, pad)
+		_apply_dialog_card_height(confirm_card, width, pad)
 		ShellLayout.center_in_area(confirm_card, width, confirm_layout_area())
 		_queue_confirm_reflow()
 	elif card == away_card or card == save_transfer_card:
-		ShellLayout.center_in_area(card, width, get_viewport().get_visible_rect())
+		_apply_dialog_card_height(card, width, pad)
+		var viewport_area := get_viewport().get_visible_rect()
+		ShellLayout.center_in_area(card, width, viewport_area)
+		_queue_dialog_card_reflow(card as Panel, viewport_area)
 	else:
 		ShellLayout.center_on(card, width)
 	var actions := card.find_child("ConfirmActions", true, false) as Control
@@ -2282,7 +2285,7 @@ func _confirm_content_box(card: Panel) -> Control:
 	return margin.get_child(0) as Control
 
 
-func _confirm_content_height(card: Panel, _pad: int) -> float:
+func _dialog_card_content_height(card: Panel, _pad: int) -> float:
 	var margin := card.find_child("DialogMargin", true, false) as MarginContainer
 	if margin == null:
 		return 120.0
@@ -2293,7 +2296,7 @@ func _confirm_content_height(card: Panel, _pad: int) -> float:
 	return maxf(120.0, wood + pad + margin.get_combined_minimum_size().y + wood + pad)
 
 
-func _apply_confirm_card_height(card: Panel, width: float, pad: int) -> void:
+func _apply_dialog_card_height(card: Panel, width: float, pad: int, max_h: float = 720.0) -> void:
 	if card == null:
 		return
 	card.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -2304,36 +2307,61 @@ func _apply_confirm_card_height(card: Panel, width: float, pad: int) -> void:
 	if margin != null:
 		margin.queue_sort()
 	card.force_update_transform()
-	var min_h := _confirm_content_height(card, pad)
-	card.custom_minimum_size.y = minf(min_h, 720.0)
+	var min_h := _dialog_card_content_height(card, pad)
+	card.custom_minimum_size.y = minf(min_h, max_h)
 
 
-func _queue_confirm_reflow() -> void:
-	if confirm_card == null or not confirm_card.visible:
+func _apply_confirm_card_height(card: Panel, width: float, pad: int) -> void:
+	_apply_dialog_card_height(card, width, pad)
+
+
+func _confirm_content_height(card: Panel, pad: int) -> float:
+	return _dialog_card_content_height(card, pad)
+
+
+func _queue_dialog_card_reflow(card: Panel, area: Rect2) -> void:
+	if card == null or not card.visible:
 		return
 	var tree := get_tree()
 	if tree == null:
 		return
-	if confirm_card.has_meta("confirm_reflow_queued"):
+	var meta_key := "dialog_reflow_queued_%d" % area.get_area()
+	if card.has_meta(meta_key):
 		return
-	confirm_card.set_meta("confirm_reflow_queued", true)
-	call_deferred("_reflow_confirm_card")
+	card.set_meta(meta_key, true)
+	var card_id := card.get_instance_id()
+	var area_copy := area
+	call_deferred("_reflow_dialog_card_by_id", card_id, area_copy)
 	tree.process_frame.connect(func() -> void:
-		if confirm_card != null and confirm_card.has_meta("confirm_reflow_queued"):
-			confirm_card.remove_meta("confirm_reflow_queued")
-		_reflow_confirm_card()
+		var waiting := instance_from_id(card_id) as Panel
+		if waiting != null and waiting.has_meta(meta_key):
+			waiting.remove_meta(meta_key)
+		_reflow_dialog_card_by_id(card_id, area_copy)
 	, CONNECT_ONE_SHOT)
 
 
-func _reflow_confirm_card() -> void:
-	if confirm_card == null or not confirm_card.visible:
+func _reflow_dialog_card_by_id(card_id: int, area: Rect2) -> void:
+	var card := instance_from_id(card_id) as Panel
+	_reflow_dialog_card(card, area)
+
+
+func _reflow_dialog_card(card: Panel, area: Rect2) -> void:
+	if card == null or not card.visible:
 		return
 	var pad := ShellLayout.dialog_margin(_font_px())
 	var width := ShellLayout.reading_width(_font_px())
-	var inner := _layout_dialog_content(confirm_card, width, _font_px())
-	_size_labels(confirm_card, inner)
-	_apply_confirm_card_height(confirm_card, width, pad)
-	ShellLayout.center_in_area(confirm_card, width, confirm_layout_area())
+	var inner := _layout_dialog_content(card, width, _font_px())
+	_size_labels(card, inner)
+	_apply_dialog_card_height(card, width, pad)
+	ShellLayout.center_in_area(card, width, area)
+
+
+func _queue_confirm_reflow() -> void:
+	_queue_dialog_card_reflow(confirm_card, confirm_layout_area())
+
+
+func _reflow_confirm_card() -> void:
+	_reflow_dialog_card(confirm_card, confirm_layout_area())
 
 
 func _size_labels(node: Node, width: float) -> void:

@@ -128,6 +128,8 @@ static func center_in_area(card: Control, width: float, area: Rect2) -> void:
 	card.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	card.custom_minimum_size.x = width
 	var h := card.get_combined_minimum_size().y
+	if h < 1.0 and card.custom_minimum_size.y >= 1.0:
+		h = card.custom_minimum_size.y
 	if h < 1.0:
 		if not card.has_meta("center_wait"):
 			var tree := card.get_tree()
