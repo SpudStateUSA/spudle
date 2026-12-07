@@ -150,21 +150,81 @@ static func _test_fps_cap_apply(host) -> void:
 		for vsync_on in [true, false]:
 			settings.fps_cap = cap
 			settings.vsync = vsync_on
-			SettingsApply.apply_display(settings, host.root)
+			var probe := Window.new()
+			probe.visible = false
+			host.root.add_child(probe)
+			SettingsApply.apply_display(settings, probe)
 			host.expect(Engine.max_fps == cap, "fps cap %d sets Engine.max_fps when vsync=%s" % [cap, str(vsync_on)])
+			host.root.remove_child(probe)
+			probe.free()
 	# window_set_vsync_mode is not reliable in headless CI; check modes only on real displays.
 	if refresh > 60.5:
 		settings.vsync = true
 		settings.fps_cap = 30
-		SettingsApply.apply_display(settings, host.root)
+		var probe := Window.new()
+		probe.visible = false
+		host.root.add_child(probe)
+		SettingsApply.apply_display(settings, probe)
 		host.expect(
 			DisplayServer.window_get_vsync_mode() == DisplayServer.VSYNC_DISABLED,
 			"vsync turns off when cap is below monitor refresh"
 		)
+		host.root.remove_child(probe)
+		probe.free()
 	settings.fps_cap = 0
 	settings.vsync = true
-	SettingsApply.apply_display(settings, host.root)
+	var probe_legacy := Window.new()
+	probe_legacy.visible = false
+	host.root.add_child(probe_legacy)
+	SettingsApply.apply_display(settings, probe_legacy)
 	host.expect(Engine.max_fps == 60, "legacy fps_cap 0 applies as 60")
+	host.root.remove_child(probe_legacy)
+	probe_legacy.free()
+
+
+static func _test_resolution_keeps_window_mode(host) -> void:
+	var settings := GameSettings.defaults()
+	settings.window_mode = "borderless"
+	settings.resolution = Vector2i(1920, 1080)
+	settings.resolution = Vector2i(2560, 1440)
+	host.expect(settings.window_mode == "borderless", "resolution change keeps borderless mode in settings")
+	settings.window_mode = "fullscreen"
+	settings.resolution = Vector2i(1280, 720)
+	host.expect(settings.window_mode == "fullscreen", "resolution change keeps exclusive fullscreen mode")
+	for mode in GameSettings.WINDOW_MODES:
+		for res in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440)]:
+			var trial := GameSettings.defaults()
+			trial.window_mode = mode
+			trial.resolution = res
+			var probe := Window.new()
+			probe.visible = false
+			host.root.add_child(probe)
+			SettingsApply.apply_display(trial, probe)
+			host.expect(trial.window_mode == mode, "apply keeps mode %s at %s" % [mode, str(res)])
+			host.expect(trial.resolution == res, "apply keeps resolution %s in mode %s" % [str(res), mode])
+			var want_scale: Vector2i = DisplayScale.BASE if mode == "windowed" else res
+			host.expect(probe.content_scale_size == want_scale, "content scale for mode %s at %s" % [mode, str(res)])
+			host.root.remove_child(probe)
+			probe.free()
+
+
+static func _test_display_log_writes(host) -> void:
+	var path := ProjectSettings.globalize_path(DisplayLog.PATH)
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	var settings := GameSettings.defaults()
+	settings.window_mode = "borderless"
+	settings.resolution = Vector2i(1920, 1080)
+	var window := Window.new()
+	window.visible = false
+	host.root.add_child(window)
+	DisplayLog.log_apply(settings, window)
+	host.root.remove_child(window)
+	window.free()
+	host.expect(FileAccess.file_exists(path), "display.log is created on apply")
+	var text := FileAccess.get_file_as_string(path)
+	host.expect(text.contains("req_mode=borderless"), "display log records requested mode")
+	host.expect(text.contains("req_res=(1920, 1080)"), "display log records requested resolution")
 
 
 static func _test_fps_legacy_unlimited_migration(host) -> void:
@@ -210,6 +270,8 @@ static func run_all(host) -> void:
 	_test_rebind_cancel_on_tab_change(host)
 	_test_scale_and_palette(host)
 	_test_fps_cap_apply(host)
+	_test_resolution_keeps_window_mode(host)
+	_test_display_log_writes(host)
 	_test_fps_legacy_unlimited_migration(host)
 
 

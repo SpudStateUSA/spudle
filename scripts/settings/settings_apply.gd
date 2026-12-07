@@ -47,17 +47,41 @@ static func _retired_input_actions() -> PackedStringArray:
 
 
 static func apply_display(settings: GameSettings, window: Window) -> void:
-	var mode := DisplayServer.WINDOW_MODE_WINDOWED
-	if settings.window_mode == "borderless":
-		mode = DisplayServer.WINDOW_MODE_FULLSCREEN
-	elif settings.window_mode == "fullscreen":
-		mode = DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
-	DisplayServer.window_set_mode(mode)
-	if settings.window_mode == "windowed":
-		window.size = settings.resolution
-		DisplayServer.window_set_size(settings.resolution)
+	if window == null or settings == null:
+		return
+	var res := settings.resolution
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+	match settings.window_mode:
+		"borderless":
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
+			var screen_size := DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())
+			DisplayServer.window_set_size(screen_size)
+			window.size = screen_size
+		"fullscreen":
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+		_:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+			DisplayServer.window_set_size(res)
+			window.size = res
+	_apply_content_scale(window, settings)
 	apply_fps_cap(settings)
-	window.content_scale_size = DisplayScale.BASE
+	DisplayLog.log_apply(settings, window)
+
+
+static func borderless_active() -> bool:
+	return (
+		DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED
+		and DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_BORDERLESS)
+	)
+
+
+static func _apply_content_scale(window: Window, settings: GameSettings) -> void:
+	var res := settings.resolution
+	if settings.window_mode == "windowed":
+		window.content_scale_size = DisplayScale.BASE
+	else:
+		window.content_scale_size = res
 	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	window.content_scale_factor = 1.0

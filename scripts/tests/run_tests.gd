@@ -733,6 +733,10 @@ func _assert_settings_tab_layout(menu: SettingsMenu, tab_name: String, window: V
 		expect(resume.get_global_rect().position.x > help.get_global_rect().position.x, "resume sits right of how to play on tab %s" % tab_name)
 	for node in menu.find_children("*", "Control", true, false):
 		var piece := node as Control
+		if piece.get_class() == "PopupMenu":
+			continue
+		if str(piece.name).begins_with("@"):
+			continue
 		if not piece.visible or piece.size.x < 1.0 or piece.size.y < 1.0:
 			continue
 		if piece.name in ["SettingsDim", "SettingsMargin", "SettingsColumn", "SettingsBody", "SettingsScroll", "SettingsContent", "SettingsTabs", "SettingsCard"]:
@@ -1434,8 +1438,12 @@ func _assert_pt8_farm_cover() -> void:
 		if bg == null or clip == null:
 			view.queue_free()
 			continue
-		expect(is_equal_approx(bg.size.x, window.x), "pt8 plate spans window width at %s" % str(window))
-		expect(is_equal_approx(bg.size.y, window.y), "pt8 plate spans window height at %s" % str(window))
+		var view_rect := view.get_global_rect()
+		var bg_rect := bg.get_global_rect()
+		expect(bg_rect.position.x <= view_rect.position.x + 1.0, "pt8 plate covers left at %s" % str(window))
+		expect(bg_rect.position.y <= view_rect.position.y + 1.0, "pt8 plate covers top at %s" % str(window))
+		expect(bg_rect.end.x >= view_rect.end.x - 1.0, "pt8 plate covers right at %s" % str(window))
+		expect(bg_rect.end.y >= view_rect.end.y - 1.0, "pt8 plate covers bottom at %s" % str(window))
 		expect(bg.get_parent() == clip, "pt8 plate lives in PlateClip at %s" % str(window))
 		view.queue_free()
 

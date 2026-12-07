@@ -21,6 +21,8 @@ func _ready() -> void:
 	pressed.connect(func() -> void: pressed_plot.emit())
 	texture_filter = TEXTURE_FILTER_LINEAR
 	soil.visible = false
+	soil.z_index = 0
+	potato.z_index = 2
 	potato.texture_filter = TEXTURE_FILTER_LINEAR
 	potato.sprite_frames = PlotSheets.build()
 	potato.animation_finished.connect(_on_anim_finished)
@@ -48,7 +50,19 @@ func _ready() -> void:
 	set_process(false)
 
 
+func _sync_sprite_layers() -> void:
+	if soil == null:
+		soil = get_node_or_null("SoilPatch") as TextureRect
+	if potato == null:
+		potato = get_node_or_null("PotatoSprite") as AnimatedSprite2D
+	if soil != null:
+		soil.z_index = 0
+	if potato != null:
+		potato.z_index = 2
+
+
 func apply_layout(layout_scale: float = 1.0) -> void:
+	_sync_sprite_layers()
 	var ls := maxf(0.16, layout_scale)
 	var plot := ShellLayout.mound_size() * ls
 	var center := ShellLayout.mound_anchor() * ls
@@ -58,8 +72,11 @@ func apply_layout(layout_scale: float = 1.0) -> void:
 	var pscale := ShellLayout.potato_scale() * ls
 	custom_minimum_size = plot
 	size = plot
+	if soil != null:
+		soil.z_index = 0
 	if potato == null:
 		return
+	potato.z_index = 2
 	potato.centered = true
 	potato.scale = Vector2(pscale, pscale)
 	potato.offset = ShellLayout.diamond_offset() * ls
@@ -87,6 +104,7 @@ func spotlight_global_rect() -> Rect2:
 
 
 func show_mound(elapsed: float, grow: float, ready: bool, motion: bool) -> void:
+	_sync_sprite_layers()
 	if potato.sprite_frames != PlotSheets.build():
 		potato.sprite_frames = PlotSheets.build()
 		_mode = ""
