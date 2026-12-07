@@ -32,6 +32,7 @@ static func run_all(host) -> void:
 	_assert_sha_pins(host)
 	_assert_feet_anchors(host)
 	_assert_plot_clip_spots(host)
+	_assert_max_plot_clearance_tiers(host)
 	_assert_shambler_untouched(host)
 	_assert_verify_feature_map(host)
 
@@ -116,13 +117,38 @@ static func _assert_plot_clip_spots(host) -> void:
 		host.expect(soil != null and potato != null, "plot n=%d has soil and sprite" % n)
 		if soil == null or potato == null:
 			continue
-		host.expect(soil.get_rect().size.x >= 176.0, "plot n=%d soil wide enough for r3 potato" % n)
+		var min_soil := 176.0 + 6.0 * ShellLayout.potato_scale()
+		host.expect(soil.get_rect().size.x >= min_soil - 0.6, "plot n=%d soil wide enough for r3 potato arms" % n)
 		var point := potato.global_position
 		var local: Vector2 = plot.get_global_transform().affine_inverse() * point
 		host.expect(bool(plot.call("_has_point", local)), "plot n=%d potato center on its tile" % n)
-	var clearance := view.assert_max_plot_field_clearance()
-	host.expect(clearance == "", "max plots clear nav at 1920 %s" % clearance)
 	view.queue_free()
+
+
+static func _assert_max_plot_clearance_tiers(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	MaxUpgradesBot.max_all_catalog(cat, state)
+	for window in [Vector2(1024, 576), Vector2(1280, 720), Vector2(2560, 1440)]:
+		var view := FarmView.new()
+		host.root.add_child(view)
+		view.theme = ShellTheme.build(28)
+		view.size = window
+		view.setup(cat, state, GameSettings.defaults())
+		view.refresh()
+		for plot in view.plot_nodes:
+			if plot is PlotView:
+				(plot as PlotView).show_mound(999.0, 120.0, true, false)
+		var clearance := view.assert_max_plot_field_clearance()
+		host.expect(clearance == "", "max plots clear nav at %s %s" % [str(window), clearance])
+		var step := ShellLayout.pitch(ShellLayout.mound_box())
+		var spots := ShellLayout.iso_spots(12, step)
+		for i in spots.size():
+			for j in range(i + 1, spots.size()):
+				host.expect(spots[i].distance_to(spots[j]) >= step.x * 0.4, "iso spot gap at %s plots %d/%d" % [str(window), i, j])
+		view.queue_free()
 
 
 static func _assert_shambler_untouched(host) -> void:
