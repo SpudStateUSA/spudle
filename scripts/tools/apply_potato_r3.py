@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Apply approved Potato R3 PNGs: icons, farm pose, bust, coin, and plot sheet character swap."""
+"""Apply approved Potato R3 PNGs: icons, farm pose, bust, and archived master."""
 from __future__ import annotations
 
 import hashlib
 import shutil
-import struct
 import sys
 from pathlib import Path
 
@@ -12,10 +11,8 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-PLOTS = ROOT / "assets" / "plots"
 POSES = ROOT / "assets" / "poses"
 PH = ROOT / "assets" / "placeholders"
-COIN = ROOT / "assets" / "ui" / "coin"
 
 R3_435_SHA = "62376a59152138be733fca5b9431029c09ed64b7c13f2619cf499d8c4649c4fb"
 R3_512_SHA = "e11fd8c7f8f31bd2d36e56503052b7044d655df36d796fddee627f32d04b11ed"
@@ -85,96 +82,6 @@ def make_bust(src512: np.ndarray, out: Path) -> None:
     save_rgba(out, bust)
 
 
-def downscale_coin(src435: np.ndarray, coin_path: Path) -> None:
-    old = load_rgba(coin_path)
-    target = 256
-    im = Image.fromarray(src435, "RGBA")
-    scale = (target - 24) / max(im.width, im.height)
-    nw = max(1, int(round(im.width * scale)))
-    nh = max(1, int(round(im.height * scale)))
-    scaled = im.resize((nw, nh), Image.LANCZOS)
-    canvas = Image.new("RGBA", (target, target), (0, 0, 0, 0))
-    ox = (target - nw) // 2
-    oy = target - nh - 8
-    canvas.paste(scaled, (ox, oy), scaled)
-    arr = np.array(canvas)
-    # bleed alpha edge like import fix_alpha_border
-    alpha = arr[:, :, 3]
-    solid = alpha >= 200
-    from scipy import ndimage
-
-    _, (iy, ix) = ndimage.distance_transform_edt(~solid, return_indices=True)
-    t = alpha == 0
-    arr[t, :3] = arr[iy, ix, :3][t]
-    save_rgba(coin_path, arr)
-
-
-def char_mask(frame: np.ndarray, planted: np.ndarray) -> np.ndarray:
-    diff = np.abs(frame.astype(np.int16) - planted.astype(np.int16))
-    mask = (diff[:, :, 3] > 24) | (diff[:, :, :3].sum(axis=2) > 90)
-    return mask
-
-
-def replace_character(
-    frame: np.ndarray,
-    planted: np.ndarray,
-    new_src: np.ndarray,
-    old_src: np.ndarray,
-) -> np.ndarray:
-    mask = char_mask(frame, planted)
-    if not mask.any():
-        return frame
-    ys, xs = np.where(mask)
-    y0, y1 = ys.min(), ys.max()
-    x0, x1 = xs.min(), xs.max()
-    bh, bw = y1 - y0 + 1, x1 - x0 + 1
-
-    old_feet, old_cx = feet_mid(old_src)
-    new_feet, new_cx = feet_mid(new_src)
-    scale = bh / max(1, (old_feet - ys.min() + 8))
-    im = Image.fromarray(new_src, "RGBA")
-    nw = max(1, int(round(im.width * scale)))
-    nh = max(1, int(round(im.height * scale)))
-    scaled = np.array(im.resize((nw, nh), Image.LANCZOS).convert("RGBA"))
-    s_feet, s_cx = feet_mid(scaled)
-
-    out = frame.copy()
-    out[mask] = planted[mask]
-
-    paste_x = int(round(x0 + (old_cx - x0) - (s_cx)))
-    paste_y = int(round(y1 - s_feet))
-
-    x_start = max(0, paste_x)
-    y_start = max(0, paste_y)
-    x_end = min(256, paste_x + nw)
-    y_end = min(256, paste_y + nh)
-    sx0 = x_start - paste_x
-    sy0 = y_start - paste_y
-    sx1 = sx0 + (x_end - x_start)
-    sy1 = sy0 + (y_end - y_start)
-    patch = scaled[sy0:sy1, sx0:sx1]
-    region = out[y_start:y_end, x_start:x_end].astype(np.float64)
-    a = patch[:, :, 3:4] / 255.0
-    rgb = patch[:, :, :3] * a + region[:, :, :3] * (1.0 - a)
-    out[y_start:y_end, x_start:x_end, :3] = rgb.astype(np.uint8)
-    out[y_start:y_end, x_start:x_end, 3] = np.maximum(
-        out[y_start:y_end, x_start:x_end, 3], patch[:, :, 3]
-    )
-    return out
-
-
-def bake_plot_sheets(new512: np.ndarray, old512: np.ndarray) -> None:
-    planted = load_rgba(PLOTS / "plot_planted.png")
-    for sheet_name in ("plot_grow.png", "plot_ready.png", "plot_harvest.png"):
-        path = PLOTS / sheet_name
-        strip = load_rgba(path)
-        frames = []
-        for i in range(strip.shape[1] // 256):
-            fr = strip[:, i * 256 : (i + 1) * 256]
-            frames.append(replace_character(fr, planted, new512, old512))
-        save_rgba(path, np.concatenate(frames, axis=1))
-
-
 def main() -> None:
     r3_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else None
     if r3_dir is None:
@@ -185,7 +92,6 @@ def main() -> None:
     src512 = r3_dir / "potato-fresh-r3-512.png"
     src_master = r3_dir / "potato-fresh-r3-1024.png"
 
-    old512 = load_rgba(POSES / "F1c_pose_512_1.png")
     new512 = load_rgba(src512)
 
     shutil.copy2(src435, PH / "potato_plain_potato.png")
@@ -193,8 +99,6 @@ def main() -> None:
     shutil.copy2(src_master, PH / "potato_plain_potato_master_r3.png")
 
     make_bust(new512, PH / "potato_plain_potato_bust.png")
-    downscale_coin(load_rgba(src435), COIN / "coin_potato.png")
-    bake_plot_sheets(new512, old512)
 
     for path, feet_y, mid_x in [
         (PH / "potato_plain_potato.png", FEET_435_Y, MID_435_X),

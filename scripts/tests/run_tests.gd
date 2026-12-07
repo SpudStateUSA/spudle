@@ -501,7 +501,7 @@ func _run() -> void:
 	_run_suite(TitleArtTests, "TitleArtTests", 40)
 	_run_suite(FarmArtR4Tests, "FarmArtR4Tests", 50)
 	_run_suite(RoleTests, "RoleTests", 750)
-	_run_suite(PotatoSpriteR3Tests, "PotatoSpriteR3Tests", 25)
+	_run_suite(PotatoSpriteR3Tests, "PotatoSpriteR3Tests", 27)
 	_assert_crew_tooltip_wrap()
 
 

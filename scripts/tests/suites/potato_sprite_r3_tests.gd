@@ -7,14 +7,18 @@ const SPRITE_435 := "res://assets/placeholders/potato_plain_potato.png"
 const SPRITE_512 := "res://assets/poses/F1c_pose_512_1.png"
 const BUST := "res://assets/placeholders/potato_plain_potato_bust.png"
 const MASTER := "res://assets/placeholders/potato_plain_potato_master_r3.png"
-const COIN := "res://assets/ui/coin/coin_potato.png"
+const PLOT_GROW := "res://assets/plots/plot_grow.png"
+const PLOT_READY := "res://assets/plots/plot_ready.png"
+const PLOT_HARVEST := "res://assets/plots/plot_harvest.png"
 const SHAMBLER_SPRITE := "res://assets/placeholders/potato_shambler_russet.png"
 
 const SHA_435 := "62376a59152138be733fca5b9431029c09ed64b7c13f2619cf499d8c4649c4fb"
 const SHA_512 := "e11fd8c7f8f31bd2d36e56503052b7044d655df36d796fddee627f32d04b11ed"
 const SHA_MASTER := "340f0e3244a8dcb9d2877126c360e3f3eaf8851a98ac5d3b175b29d15598db99"
 const SHA_BUST := "4256efd09a352e6e5d7e9c86fe1b7ee74afa05813948995b3906788023d84a64"
-const SHA_COIN := "e1bcc436cfd2ec31385bec0ee552b449def4f824d4bb968e9a35938c1717f2fc"
+const SHA_PLOT_GROW_MAIN := "744835f2d37bd755f1a04a367f093f2733b60cb03da2d6fb925782571d56d73d"
+const SHA_PLOT_READY_MAIN := "4cd10978aa7fede42a42b1c29c64a470186097bf636673076c461be3a6d81127"
+const SHA_PLOT_HARVEST_MAIN := "a702f27d1ab3058ba30416a0d0a4a60a47c2dd928b066e3fdf7f22b389b62e54"
 
 const FEET_512_Y := 495
 const MID_512_X := 255
@@ -37,7 +41,9 @@ static func _assert_sha_pins(host) -> void:
 	host.expect(AppIcon.sha256_file(SPRITE_512) == SHA_512, "farm potato 512 sha256")
 	host.expect(AppIcon.sha256_file(MASTER) == SHA_MASTER, "potato r3 master sha256")
 	host.expect(AppIcon.sha256_file(BUST) == SHA_BUST, "plain potato bust sha256")
-	host.expect(AppIcon.sha256_file(COIN) == SHA_COIN, "coin potato sha256")
+	host.expect(AppIcon.sha256_file(PLOT_GROW) == SHA_PLOT_GROW_MAIN, "plot_grow matches main")
+	host.expect(AppIcon.sha256_file(PLOT_READY) == SHA_PLOT_READY_MAIN, "plot_ready matches main")
+	host.expect(AppIcon.sha256_file(PLOT_HARVEST) == SHA_PLOT_HARVEST_MAIN, "plot_harvest matches main")
 
 
 static func _measure_feet(tex: Texture2D) -> Vector2:

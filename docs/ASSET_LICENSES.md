@@ -22,7 +22,7 @@ The 15 role collectibles (Anchor, Brick, Cannonball, Caped Russet, Deputy, Diggs
 
 ## Starter Potato (plain_potato)
 
-The farm idle pose (`assets/poses/F1c_pose_512_1.png`), collection icon (`assets/placeholders/potato_plain_potato.png`), bust (`assets/placeholders/potato_plain_potato_bust.png`), shop coin (`assets/ui/coin/coin_potato.png`), and archived master (`assets/placeholders/potato_plain_potato_master_r3.png`) are original art generated with Grok for this project (Potato sprite R3, approved December 2026).
+The farm idle pose (`assets/poses/F1c_pose_512_1.png`), collection icon (`assets/placeholders/potato_plain_potato.png`), bust (`assets/placeholders/potato_plain_potato_bust.png`), and archived master (`assets/placeholders/potato_plain_potato_master_r3.png`) are original art generated with Grok for this project (Potato sprite R3, approved December 2026).
 
 ## Title screen
 
