@@ -99,7 +99,7 @@ static func _test_default_corrupt_never_reads_legacy(host) -> void:
 	var tmp_snap := FileAccess.get_file_as_string(tmp_abs) if FileAccess.file_exists(tmp_abs) else ""
 	var legacy := UserDataCompat.legacy_save_absolute()
 	var legacy_snap := FileAccess.get_file_as_string(legacy) if FileAccess.file_exists(legacy) else ""
-	for path in [tmp_abs, bak_abs, dest_abs]:
+	for path in SaveGame.save_family_paths(dest_abs):
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
 	_write_text(dest_abs, "corrupt{{{")
