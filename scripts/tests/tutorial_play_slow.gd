@@ -21,6 +21,22 @@ func setup(host: SceneTree) -> void:
 	super.setup(host)
 
 
+func _finish_phase(state: FarmState) -> bool:
+	if phase == "fresh":
+		_expect_seen(Tutorial.STEPS)
+		var limit_ms := int((step_idle + 15.0) * 1000.0)
+		expect.call(grow_ms >= 0 and grow_ms < limit_ms, "step 2 completes after idle dwell on a fresh save (%d ms)" % grow_ms)
+		if failed:
+			return true
+		_drop_shell()
+		phase = "progress"
+		switching = true
+		return false
+	expect.call(not state.tutorial_offer, "the progressed run answers the tutorial offer")
+	_drop_shell()
+	return true
+
+
 func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 	var id := str(step.get("id", ""))
 	var event_name := str(step.get("event", ""))
