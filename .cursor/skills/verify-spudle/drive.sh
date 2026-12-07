@@ -88,6 +88,9 @@ status=$?
 GODOT_PID=""
 set -e
 cat "$OUT/drive.log"
+if grep -q '^VERIFY FAIL ' "$OUT/drive.log"; then
+	status=1
+fi
 if [ "$status" -eq 124 ]; then
 	printf 'VERIFY FAIL timed out after %ss\n' "$LIMIT"
 	exit 1

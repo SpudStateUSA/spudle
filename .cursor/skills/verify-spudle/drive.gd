@@ -56,11 +56,19 @@ func _process(_delta: float) -> bool:
 	if phase == "wait_ready":
 		if _wallet() != null and str((root as Window).title) == GameTitle.NAME and shown("PlayButton") and not shown("FarmView"):
 			print("VERIFY ready")
+			if OS.get_environment("SPUD_VERIFY_PROBE_FAIL") == "1":
+				die("probe fail")
+			if dead:
+				return false
 			_prove_art()
+			if dead:
+				return false
 			_write_doctor()
+			if dead:
+				return false
 			if journey == "doctor":
 				print("VERIFY doctor OK")
-				quit(0)
+				_quit_success()
 				return true
 			go("fit_title")
 			return false
@@ -173,7 +181,7 @@ func _process(_delta: float) -> bool:
 			if lab != null and rebirth != null and lab.disabled and rebirth.disabled:
 				_shot("nav-gated-%dx%d" % [size.x, size.y])
 				print("VERIFY OK tutorial")
-				quit(0)
+				_quit_success()
 				return true
 		if _age() > 4.0:
 			die("bottom nav did not appear")
@@ -247,7 +255,7 @@ func _process(_delta: float) -> bool:
 		if shown("RebirthCard") and _age() > 0.35:
 			_shot("rebirth-%dx%d" % [size.x, size.y])
 			print("VERIFY OK playtest")
-			quit(0)
+			_quit_success()
 			return true
 		if _age() > 4.0:
 			die("rebirth card did not open")
@@ -323,7 +331,7 @@ func _process(_delta: float) -> bool:
 			_shot("rebirth-%dx%d" % [size.x, size.y])
 			click(_must("RebirthClose"), "close rebirth")
 			print("VERIFY OK rebirth")
-			quit(0)
+			_quit_success()
 			return true
 		if _age() > 3.0:
 			die("rebirth card did not open")
@@ -358,7 +366,7 @@ func _process(_delta: float) -> bool:
 			print("VERIFY harvest ok ", wallet_text())
 			if journey == "harvest":
 				print("VERIFY OK harvest")
-				quit(0)
+				_quit_success()
 				return true
 			if journey == "crew":
 				go("open_crew")
@@ -453,7 +461,7 @@ func _process(_delta: float) -> bool:
 			_shot("settings-controls-%dx%d" % [size.x, size.y])
 			click(_must("SettingsClose"), "close settings")
 			print("VERIFY OK crew")
-			quit(0)
+			_quit_success()
 			return true
 		if _age() > 3.0:
 			die("crew key is missing from controls")
@@ -525,7 +533,7 @@ func _process(_delta: float) -> bool:
 			die("the idle loop has not harvested")
 		_copy_save()
 		print("VERIFY OK milestone")
-		quit(0)
+		_quit_success()
 		return true
 	return false
 
@@ -590,9 +598,10 @@ func _prove_art() -> void:
 		die("settings card is not the kit panel")
 	var quit_button := main.find_child("QuitButton", true, false) as Button
 	var quit_box := quit_button.get_theme_stylebox("normal") as StyleBoxFlat if quit_button != null else null
-	if quit_box == null or not quit_box.bg_color.is_equal_approx(Color("9b3a2e")):
+	if quit_box == null or not quit_box.bg_color.is_equal_approx(Color("8a2f1f")):
 		die("Quit is not the danger button")
-	print("VERIFY art kit wired")
+	if not dead:
+		print("VERIFY art kit wired")
 
 
 func _write_doctor() -> void:
@@ -932,6 +941,13 @@ func _copy_save() -> void:
 func _write_text(name: String, text: String) -> void:
 	var file := FileAccess.open(out.path_join(name), FileAccess.WRITE)
 	file.store_string(text)
+
+
+func _quit_success() -> void:
+	if dead:
+		quit(1)
+		return
+	quit(0)
 
 
 func die(reason: String) -> void:

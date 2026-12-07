@@ -2295,6 +2295,24 @@ static func _test_harness_parse_guard(host) -> void:
 	host.expect(exit_code == 0, "harness self-test rejects broken script probe (exit=%s %s)" % [exit_code, tail])
 
 
+static func _test_verify_spudle_drive_tooling(host) -> void:
+	host.expect(
+		FileAccess.file_exists("res://scripts/tests/verify_spudle_drive_tooling.sh"),
+		"verify-spudle drive tooling self-test exists"
+	)
+	var root := ProjectSettings.globalize_path("res://")
+	var tooling_sh := root.path_join("scripts/tests/verify_spudle_drive_tooling.sh")
+	var output: PackedStringArray = []
+	var exit_code := OS.execute("/bin/bash", [tooling_sh], output, true, false)
+	var tail := ""
+	if output.size() > 0:
+		tail = output[output.size() - 1]
+	host.expect(
+		exit_code == 0,
+		"verify-spudle drive tooling self-test (exit=%s %s)" % [exit_code, tail]
+	)
+
+
 static func run_all(host) -> void:
 	_test_crew_and_lab(host)
 	_test_rebirth_and_regions(host)
@@ -2333,5 +2351,6 @@ static func run_all(host) -> void:
 	_test_crop_ladder_proof_png_hashes(host)
 	_test_gold_zoom_negative_crops(host)
 	_test_harness_parse_guard(host)
+	_test_verify_spudle_drive_tooling(host)
 	_test_v9_migration_refunds_folded_raid_stock(host)
 	_test_save_v9_retired_migration(host)
