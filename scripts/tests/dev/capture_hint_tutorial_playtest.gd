@@ -12,6 +12,7 @@ var phase := "boot"
 var size_i := 0
 var out_dir := ""
 var _wait_frames := 0
+var _skipped := false
 
 
 func _init() -> void:
@@ -36,16 +37,29 @@ func _process(_delta: float) -> bool:
 			phase = "play"
 		"play":
 			if _shown("FarmView"):
-				main.call("apply_window_size", SIZES[size_i])
-				_pose_shot()
-				phase = "wait_shot"
-				_wait_frames = 0
+				if not _skipped:
+					phase = "skip"
+					_wait_frames = 0
+				else:
+					main.call("apply_window_size", SIZES[size_i])
+					_phase_wait_shot()
 			elif _shown("PlayButton"):
 				_click(_must("PlayButton"))
 			else:
 				_wait_frames += 1
 				if _wait_frames > 400:
 					_fail("title did not reach farm")
+		"skip":
+			var skip_btn := main.find_child("CoachSkip", true, false) as Button
+			if skip_btn != null and skip_btn.visible:
+				_click(skip_btn)
+				_skipped = true
+				phase = "play"
+				_wait_frames = 0
+			else:
+				_wait_frames += 1
+				if _wait_frames > 120:
+					_fail("CoachSkip did not appear on fresh farm")
 		"wait_shot":
 			_wait_frames += 1
 			if _wait_frames < 12:
@@ -57,36 +71,22 @@ func _process(_delta: float) -> bool:
 				quit(0)
 				return true
 			main.call("apply_window_size", SIZES[size_i])
-			_pose_shot()
-			_wait_frames = 0
+			var view: FarmView = main.get("view")
+			if view != null:
+				view.refresh()
+			_phase_wait_shot()
 	return false
 
 
-func _pose_shot() -> void:
-	main.call("pose_tutorial", "grow")
-	var state: FarmState = main.get("state")
-	if state != null:
-		state.tutorial_badges = {"collection": true, "lab": true}
-		Tutorial.sync_sim_hold(state)
-	if main.has_method("_sync_tutorial"):
-		main.call("_sync_tutorial")
-	var guide := main.find_child("TutorialOverlay", true, false)
-	if guide != null and guide.has_method("hide_mark"):
-		guide.call("hide_mark")
-	var view: FarmView = main.get("view")
-	if view != null:
-		view.refresh()
-		var tip := view.find_child("NavTip", true, false) as Label
-		if tip != null:
-			tip.text = Tutorial.tip("rebirth")
-			tip.visible = true
-		view.call("_layout_nav")
+func _phase_wait_shot() -> void:
+	phase = "wait_shot"
+	_wait_frames = 0
 
 
 func _save_png() -> void:
 	var sz: Vector2i = SIZES[size_i]
 	var img := root.get_viewport().get_texture().get_image()
-	var path := "%s/fresh-save-tutorial-step1-hint-%dx%d.png" % [out_dir, sz.x, sz.y]
+	var path := "%s/fresh-save-collection-tip-skip-%dx%d.png" % [out_dir, sz.x, sz.y]
 	var err := img.save_png(path)
 	if err != OK:
 		_fail("save_png failed %s err %d" % [path, err])

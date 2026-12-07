@@ -463,6 +463,8 @@ func skip_tutorial() -> void:
 	if state == null:
 		return
 	Tutorial.finish(state)
+	if view != null:
+		view.refresh()
 	_sync_tutorial()
 	_stamp_and_save()
 
@@ -1278,6 +1280,9 @@ func _on_tutorial_skip() -> void:
 	if state == null:
 		return
 	if Tutorial.skip(state):
+		if view != null:
+			view.refresh()
+		_sync_tutorial()
 		_stamp_and_save()
 
 

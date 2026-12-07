@@ -24,6 +24,8 @@ static func run_all(host) -> void:
 	_test_tutorial_idle_stays_on_step_one(host)
 	_test_tutorial_player_step_order(host)
 	_test_nav_tip_clear_of_bottom_bar(host)
+	_test_nav_tip_after_skip(host)
+	_test_nav_tip_after_tutorial_done(host)
 	if host.has_method("queue_ptfix_main_raid_badge"):
 		host.call("queue_ptfix_main_raid_badge")
 	if host.has_method("begin_ptfix_live_tutorial"):
@@ -356,11 +358,80 @@ static func _test_nav_tip_clear_of_bottom_bar(host) -> void:
 		view.size = size
 		view.setup(cat, state, GameSettings.defaults())
 		view.refresh()
-		var tip := view.nav_tip_rect()
-		var bar := view.bottom_bar_rect()
-		host.expect(tip.size.y > 0.0, "nav tip band has height at %s" % size)
-		host.expect(not tip.intersects(bar, false), "nav tip does not overlap bottom bar at %s" % size)
-		host.expect(tip.position.y >= 0.0 and bar.end.y <= size.y + 0.5, "nav tip and bar stay in viewport at %s" % size)
+		_expect_nav_collection_tip_in_viewport(host, view, size)
+		view.free()
+
+
+static func _expect_nav_collection_tip_in_viewport(host, view: FarmView, size: Vector2) -> void:
+	host.expect(Tutorial.fresh_tip(view.state) != "", "collection nav tip is due at %s" % size)
+	var tip := view.nav_tip_rect()
+	var bar := view.bottom_bar_rect()
+	var line_h := float(view.call("_font_px")) + 4.0
+	host.expect(tip.size.y > 0.0, "nav tip band has height at %s" % size)
+	host.expect(tip.size.y <= line_h * 2.0 + 0.5, "nav tip stays within two lines at %s" % size)
+	host.expect(not tip.intersects(bar, false), "nav tip does not overlap bottom bar at %s" % size)
+	host.expect(tip.position.y >= 0.0 and bar.end.y <= size.y + 0.5, "nav tip and bar stay in viewport at %s" % size)
+	host.expect(str(view.find_child("NavTip", true, false).text).find("\n") < 0, "collection nav tip is one line at %s" % size)
+
+
+static func _advance_main_tutorial_through_shop(cat: Catalog, state: FarmState) -> void:
+	var grow_time := Farm.grow_duration(cat, state, str(state.plots[0].crop_id))
+	state.plots[0]["elapsed"] = grow_time
+	Tutorial.on_event(state, "plot_ripe")
+	state.tutorial_setup = ""
+	Tutorial.take_setup(state)
+	state.plots[0]["elapsed"] = grow_time
+	Farm.collect_plot(cat, state, 0)
+	Tutorial.on_event(state, "wallet_updated")
+	state.tutorial_setup = ""
+	Tutorial.take_setup(state)
+	var price := Farm.cost(cat, state, "extra_gray_matter")
+	if price >= 0.0:
+		state.brains = LogMoney.larger(state.brains, price)
+	Farm.buy(cat, state, "extra_gray_matter")
+	Tutorial.on_event(state, "bought_upgrade")
+
+
+static func _finish_main_tutorial(cat: Catalog, state: FarmState) -> void:
+	_advance_main_tutorial_through_shop(cat, state)
+	Tutorial.on_event(state, "collection_opened")
+	Tutorial.on_event(state, "acknowledge")
+
+
+static func _test_nav_tip_after_skip(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	for size in [Vector2(1024, 576), Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]:
+		var state := Farm.new_game(cat)
+		host.expect(not bool(state.tutorial_badges.get("collection", false)), "fresh save collection badge not pre-acked")
+		host.expect(Tutorial.skip(state), "skip ends the main tutorial")
+		var view := FarmView.new()
+		host.root.add_child(view)
+		view.theme = ShellTheme.build(28)
+		view.size = size
+		view.setup(cat, state, GameSettings.defaults())
+		view.refresh()
+		_expect_nav_collection_tip_in_viewport(host, view, size)
+		view.free()
+
+
+static func _test_nav_tip_after_tutorial_done(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	for size in [Vector2(1024, 576), Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]:
+		var state := Farm.new_game(cat)
+		host.expect(not bool(state.tutorial_badges.get("collection", false)), "player path collection badge not pre-acked")
+		_finish_main_tutorial(cat, state)
+		host.expect(state.tutorial_done, "all five tutorial beats complete")
+		var view := FarmView.new()
+		host.root.add_child(view)
+		view.theme = ShellTheme.build(28)
+		view.size = size
+		view.setup(cat, state, GameSettings.defaults())
+		view.refresh()
+		_expect_nav_collection_tip_in_viewport(host, view, size)
 		view.free()
 
 

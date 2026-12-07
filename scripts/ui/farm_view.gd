@@ -1238,26 +1238,25 @@ func set_nav_selected(which: String) -> void:
 
 func _style_nav() -> void:
 	var sig := _nav_signature(false)
-	if sig == _nav_sig and _nav_sig != "":
-		return
-	_nav_sig = sig
-	var collection := find_child("CollectionButton", true, false) as Button
-	var lab := find_child("LabButton", true, false) as Button
-	var rebirth := find_child("RebirthButton", true, false) as Button
-	var rebirth_locked := catalog == null or state == null or Rebirth.nav_soft_lock(catalog, state)
-	_style_nav_button(collection, "collection", "Spuds you have unlocked.")
-	_style_nav_button(lab, "lab", "Breed a new crop.")
-	var rebirth_tip := "Start over and keep a few bonuses."
-	if rebirth_locked:
-		var minimum := 15000
-		if catalog != null and catalog.rules.has("rebirth"):
-			minimum = int(catalog.rules.rebirth.get("min_brains", minimum))
-		rebirth_tip = "Need %s brains this life." % BigNumber.format(minimum)
-	_style_nav_button(rebirth, "rebirth", rebirth_tip)
-	if _nav_tip != null:
-		var fresh := "" if state == null else Tutorial.fresh_tip(state)
-		_nav_tip.text = fresh
-		_nav_tip.visible = fresh != ""
+	if sig != _nav_sig or _nav_sig == "":
+		_nav_sig = sig
+		var collection := find_child("CollectionButton", true, false) as Button
+		var lab := find_child("LabButton", true, false) as Button
+		var rebirth := find_child("RebirthButton", true, false) as Button
+		var rebirth_locked := catalog == null or state == null or Rebirth.nav_soft_lock(catalog, state)
+		_style_nav_button(collection, "collection", "Spuds you have unlocked.")
+		_style_nav_button(lab, "lab", "Breed a new crop.")
+		var rebirth_tip := "Start over and keep a few bonuses."
+		if rebirth_locked:
+			var minimum := 15000
+			if catalog != null and catalog.rules.has("rebirth"):
+				minimum = int(catalog.rules.rebirth.get("min_brains", minimum))
+			rebirth_tip = "Need %s brains this life." % BigNumber.format(minimum)
+		_style_nav_button(rebirth, "rebirth", rebirth_tip)
+		if _nav_tip != null:
+			var fresh := "" if state == null else Tutorial.fresh_tip(state)
+			_nav_tip.text = fresh
+			_nav_tip.visible = fresh != ""
 	_layout_nav()
 
 
@@ -1352,10 +1351,7 @@ func _layout_nav() -> void:
 	var bar_h := NAV_BAR_H
 	var tip_h := 0.0
 	if _nav_tip != null and _nav_tip.visible:
-		_nav_tip.custom_minimum_size = Vector2(width, 0.0)
-		tip_h = _nav_tip.get_minimum_size().y
-		if tip_h < 1.0:
-			tip_h = float(_font_px()) + 4.0
+		tip_h = _nav_tip_band_height(width)
 	_bar.position = Vector2(local.x + maxf(0.0, (field_rect.size.x - width) * 0.5), size.y - NAV_BOTTOM - bar_h)
 	_bar.size = Vector2(width, bar_h)
 	if _nav_plate != null:
@@ -1372,6 +1368,21 @@ func nav_tip_rect() -> Rect2:
 	if _nav_tip == null or not _nav_tip.visible:
 		return Rect2()
 	return Rect2(_nav_tip.position, _nav_tip.size)
+
+
+func _nav_tip_band_height(width: float) -> float:
+	if _nav_tip == null or _nav_tip.text == "" or width < 1.0:
+		return 0.0
+	var line_h := float(_font_px()) + 4.0
+	var font := _nav_tip.get_theme_font("font")
+	var font_size := _nav_tip.get_theme_font_size("font_size")
+	if font == null:
+		return line_h
+	var inner := maxf(1.0, width)
+	var text_size := font.get_multiline_string_size(
+		_nav_tip.text, HORIZONTAL_ALIGNMENT_CENTER, inner, font_size
+	)
+	return maxf(text_size.y, line_h)
 
 
 func bottom_bar_rect() -> Rect2:
