@@ -5,8 +5,7 @@
 Reference SHA256 (sanity, not a mandate to restore rejected ChatGPT bytes):  
 `1b34182a3933f3bf09302c2b302ee3968b4be0893a858c4ca99b31723c7bc78c`
 
-Supersedes smooth base `fecb162…`. Agent Store:  
-`<store>/media/m7/farm-grok-textured.png`
+Supersedes smooth base `fecb162…`. Handoff reference image is archived outside this repo (see proof shots under `docs/proof/pt7-farm-starter-*`).
 
 After replacing the file, run:
 

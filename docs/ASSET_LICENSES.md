@@ -1,5 +1,7 @@
 # Asset licenses
 
+Creative assets in `assets/` (and `icon.svg`) are **not** under the MIT License in the root `LICENSE`. All rights reserved by Jeremy Peterson unless noted below.
+
 ## Music
 
 `assets/audio/music.ogg` is [Happy Clappy Loop](https://opengameart.org/content/happy-clappy-loop) by [OwlishMedia](https://opengameart.org/users/owlishmedia), lossless source **17.44 s** (see `assets/audio/README.md`).

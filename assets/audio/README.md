@@ -6,7 +6,7 @@
 - **Author:** OwlishMedia
 - **License:** [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - **Source page:** https://opengameart.org/content/happy-clappy-loop
-- **Lossless source used:** `<store>/media/m7/pt8-music-candidates/HappyClappyLoop.wav` (44.1 kHz float32 stereo, **17.44 s**; not the 48 kHz preview derivative).
+- **Lossless source used:** OwlishMedia’s Happy Clappy Loop WAV from OpenGameArt (44.1 kHz float32 stereo, **17.44 s**; encode recipe below; not the 48 kHz preview derivative).
 
 **Ship encode:** `ffmpeg -i HappyClappyLoop.wav -af volume=-8.12dB -c:a libvorbis -q:a 6 -ar 44100 music.ogg` (~**221 kb/s** Vorbis; **no** EQ beyond gain matching).
 

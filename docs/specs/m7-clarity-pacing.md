@@ -2,7 +2,6 @@
 
 Status: APPROVED by Spud 2026-11-05 9:00 PM PT. Starts **after** Dev Desk verifies PT6 (PT6-2 layout hard gate). Spud OK 2026-11-06 3:19 AM PT: do **not** wait for his confirm. PT6-2 passed on `1ff3980`; PT6-4 confirm re-shoot is soft. Written 2026-11-05 9:00 PM PT. Study: `idle-battlers` upload / Project docs.
 
-This file is kept in sync with the coordinator copy at `<store>/docs/specs/m7-clarity-pacing.md`.
 
 ## Goal
 
