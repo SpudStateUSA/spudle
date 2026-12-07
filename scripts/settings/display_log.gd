@@ -97,7 +97,7 @@ static func _attach_settle(settings: GameSettings, window: Window, margin_px: in
 	runner.settings = settings
 	runner.window = window
 	runner.margin_px = margin_px
-	window.add_child(runner)
+	window.call_deferred("add_child", runner)
 
 
 static func _record_line(line: String) -> void:
