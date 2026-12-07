@@ -34,6 +34,8 @@ const SHOP_GAP := 8.0
 const TAB_W := 160.0
 const NAV_GAP := 16.0
 const NAV_BOTTOM := 48.0
+const NAV_TIP_GAP := 8.0
+const NAV_BAR_H := 48.0
 const FARM_FRAME_MARGIN := 28
 const FARM_SOIL_PAD_DESIGN := 21.0
 
@@ -400,7 +402,7 @@ func _build() -> void:
 	_shop_batch_option.name = "ShopBatchOption"
 	for text in ["1×", "5×", "20×", "100×", "Max"]:
 		_shop_batch_option.add_item(text)
-	_shop_batch_option.selected = 4
+	_shop_batch_option.selected = 0
 	_shop_batch_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_shop_batch_option.item_selected.connect(_on_shop_batch_changed)
 	batch_row.add_child(_shop_batch_option)
@@ -471,8 +473,11 @@ func _build() -> void:
 	_nav_tip.name = "NavTip"
 	_nav_tip.visible = false
 	_nav_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_nav_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_nav_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ShellTheme.style_body(_nav_tip, ShellTheme.BODY_SM, false, Color("ffe14d"))
 	add_child(_nav_tip)
+	resized.connect(_layout_nav)
 	_style_nav()
 	var settings_button := Button.new()
 	settings_button.name = "SettingsButton"
@@ -1344,7 +1349,13 @@ func _layout_nav() -> void:
 	var field_rect := field.get_global_rect()
 	var local := get_global_transform().affine_inverse() * field_rect.position
 	var width := _bar.get_combined_minimum_size().x
-	var bar_h := 48.0
+	var bar_h := NAV_BAR_H
+	var tip_h := 0.0
+	if _nav_tip != null and _nav_tip.visible:
+		_nav_tip.custom_minimum_size = Vector2(width, 0.0)
+		tip_h = _nav_tip.get_minimum_size().y
+		if tip_h < 1.0:
+			tip_h = float(_font_px()) + 4.0
 	_bar.position = Vector2(local.x + maxf(0.0, (field_rect.size.x - width) * 0.5), size.y - NAV_BOTTOM - bar_h)
 	_bar.size = Vector2(width, bar_h)
 	if _nav_plate != null:
@@ -1352,8 +1363,21 @@ func _layout_nav() -> void:
 		_nav_plate.position = _bar.position - Vector2(pad, pad)
 		_nav_plate.size = Vector2(width + pad * 2.0, bar_h + pad * 2.0)
 	if _nav_tip != null and _nav_tip.visible:
-		_nav_tip.position = Vector2(_bar.position.x, _bar.position.y - 24.0)
-		_nav_tip.size = Vector2(width, 20.0)
+		var tip_y := _bar.position.y - NAV_TIP_GAP - tip_h
+		_nav_tip.position = Vector2(_bar.position.x, tip_y)
+		_nav_tip.size = Vector2(width, tip_h)
+
+
+func nav_tip_rect() -> Rect2:
+	if _nav_tip == null or not _nav_tip.visible:
+		return Rect2()
+	return Rect2(_nav_tip.position, _nav_tip.size)
+
+
+func bottom_bar_rect() -> Rect2:
+	if _bar == null:
+		return Rect2()
+	return Rect2(_bar.position, _bar.size)
 
 
 func dismiss_upgrade_info() -> void:
@@ -1467,16 +1491,28 @@ func _tip(control: Control, text: String) -> void:
 
 
 func _apply_shop_batch_from_settings() -> void:
-	if _shop_batch_option == null or settings == null:
+	if _shop_batch_option == null:
 		return
-	var idx := clampi(settings.shop_batch_index, 0, 4)
+	var idx := _resolved_shop_batch_index()
 	if _shop_batch_option.selected != idx:
 		_shop_batch_option.selected = idx
 
 
-func _on_shop_batch_changed(idx: int) -> void:
+func _resolved_shop_batch_index() -> int:
+	var idx := 0
 	if settings != null:
-		settings.shop_batch_index = clampi(idx, 0, 4)
+		idx = clampi(settings.shop_batch_index, 0, 4)
+	if state != null and state.shop_batch_index >= 0:
+		idx = clampi(state.shop_batch_index, 0, 4)
+	return idx
+
+
+func _on_shop_batch_changed(idx: int) -> void:
+	var clamped := clampi(idx, 0, 4)
+	if settings != null:
+		settings.shop_batch_index = clamped
+	if state != null:
+		state.shop_batch_index = clamped
 		if OS.get_environment("SPUD_CAPTURE") != "1":
 			GameSettings.save_to(settings)
 	_shop_sig = ""

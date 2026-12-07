@@ -346,7 +346,7 @@ static func _test_juice(host) -> void:
 	host.expect(rows.size() == 2, "two ripe plots return two plot entries")
 	var summed := float(rows[0].brains) + float(rows[1].brains)
 	host.expect_near(summed, float(scooped.brains), "plot entries sum to the collected brains")
-	host.expect(Farm.SAVE_VERSION == 12, "save version is 12")
+	host.expect(Farm.SAVE_VERSION >= 12, "save version is current")
 	for version in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]:
 		var loaded := Farm.from_dict(plots_cat, {"version": version, "brains": 4, "coins": 1, "plots": []})
 		host.expect(loaded != null, "version %d fixture loads" % version)
@@ -680,8 +680,10 @@ static func _test_tutorial(host) -> void:
 	held.tutorial_step = 1
 	Tutorial.sync_sim_hold(held)
 	var grow := Farm.grow_duration(cat, held, str(held.plots[0].crop_id))
-	Farm.advance(cat, held, grow, true)
-	host.expect(LogMoney.parse(held.brains).gt(0.0), "wallet lesson auto-pays ripe plots")
+	held.plots[0]["elapsed"] = grow
+	var pay_before: Variant = held.brains
+	Farm.collect_plot(cat, held, 0)
+	host.expect(LogMoney.parse(held.brains).gt(LogMoney.parse(pay_before)), "wallet lesson pays when the player harvests")
 	host.expect(not Farm.is_ready(cat, held, 0), "wallet lesson harvest clears the ripe plot")
 	held.tutorial_done = true
 	Tutorial.sync_sim_hold(held)
@@ -845,13 +847,15 @@ static func _test_tutorial_sim_hold(host) -> void:
 	Tutorial.sync_sim_hold(grow)
 	host.expect(Farm.sim_hold(grow), "wallet lesson keeps sim hold until the tutorial ends")
 	var grow_time := Farm.grow_duration(cat, grow, str(grow.plots[0].crop_id))
-	grow.plots[0]["elapsed"] = maxf(0.0, grow_time - 1.2)
+	grow.plots[0]["elapsed"] = grow_time
+	var brains_before: Variant = grow.brains
 	Tutorial.pulse_step_sim(cat, grow)
-	host.expect(LogMoney.parse(grow.brains).gt(0.0), "wallet pulse pays ripe plots into the wallet")
-	host.expect(not Farm.is_ready(cat, grow, 0), "wallet pulse harvest clears the plot")
-	grow.tutorial_step = 0
-	Tutorial.sync_sim_hold(grow)
-	var saved := Farm.to_dict(grow)
+	host.expect(LogMoney.parse(grow.brains).eq_approx(LogMoney.parse(brains_before)), "wallet pulse is gated during the tutorial")
+	var mid := Farm.new_game(cat)
+	mid.tutorial_step = 0
+	mid.tutorial_done = false
+	Tutorial.sync_sim_hold(mid)
+	var saved := Farm.to_dict(mid)
 	host.expect(bool(saved.get("tutorial_sim_hold", false)), "mid-tutorial saves record sim hold")
 	var loaded := Farm.from_dict(cat, saved)
 	host.expect(loaded != null and loaded.tutorial_sim_hold, "a mid-tutorial save reloads on hold")
@@ -2050,7 +2054,7 @@ static func _test_v12_log_money(host) -> void:
 	host.expect(not bool(loaded.unlocked.get("cannonball", false)), "v11 harvest progress does not skip to Cannonball")
 	loaded.brains = LogMoney.from_parts(1.0, 30)
 	var saved := Farm.to_dict(loaded)
-	host.expect(int(saved.get("version", 0)) == 12, "the save writes version 12")
+	host.expect(int(saved.get("version", 0)) == Farm.SAVE_VERSION, "the save writes the current version")
 	host.expect(typeof(saved.get("brains", null)) == TYPE_DICTIONARY, "brains save as significand and exponent")
 	var again := Farm.from_dict(cat, saved)
 	host.expect(again != null and LogMoney.parse(again.brains).exp == 30 and is_equal_approx(LogMoney.parse(again.brains).sig, 1.0), "1e30 survives a save round trip")

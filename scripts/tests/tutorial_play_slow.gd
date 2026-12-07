@@ -67,13 +67,26 @@ func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 		_fail("step %s stalled %.0fs after a %.0fs wait (%s on %s)" % [id, act_age, step_idle, target_name, event_name])
 		return
 	if event_name == "plot_ripe":
+		if shell.has_method("_sync_tutorial"):
+			shell.call("_sync_tutorial")
+		var cat: Catalog = shell.get("catalog")
+		if cat != null:
+			var grow_time := Farm.grow_duration(cat, state, str(state.plots[0].crop_id))
+			state.plots[0]["elapsed"] = grow_time
+		if shell.has_method("_on_collect"):
+			shell.call("_on_collect", 0)
 		return
 	if event_name == "wallet_updated":
 		if str(Tutorial.current(state).get("event", "")) != "wallet_updated":
 			return
+		if shell.has_method("_sync_tutorial"):
+			shell.call("_sync_tutorial")
 		var cat: Catalog = shell.get("catalog")
-		if cat != null and LogMoney.parse(state.brains).lt(0.001):
-			Tutorial.pulse_step_sim(cat, state)
+		if cat != null:
+			var grow_time := Farm.grow_duration(cat, state, str(state.plots[0].crop_id))
+			state.plots[0]["elapsed"] = grow_time
+		if shell.has_method("_on_collect"):
+			shell.call("_on_collect", 0)
 		shell.call("_note_wallet_gain")
 		return
 	var target := _click_target(state, event_name)

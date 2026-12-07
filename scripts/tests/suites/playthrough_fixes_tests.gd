@@ -21,6 +21,9 @@ static func run_all(host) -> void:
 	_test_latest_unlock_save_roundtrip(host)
 	_test_harvest_does_not_stock_a_pile(host)
 	_test_proof_pngs_not_identical(host)
+	_test_tutorial_idle_stays_on_step_one(host)
+	_test_tutorial_player_step_order(host)
+	_test_nav_tip_clear_of_bottom_bar(host)
 	if host.has_method("queue_ptfix_main_raid_badge"):
 		host.call("queue_ptfix_main_raid_badge")
 	if host.has_method("begin_ptfix_live_tutorial"):
@@ -292,6 +295,73 @@ static func _test_nav_is_three_tabs(host) -> void:
 	var bar := view.find_child("BottomBar", true, false) as HBoxContainer
 	host.expect(bar != null and bar.get_child_count() == 3, "farm nav is collection, lab, and rebirth")
 	view.free()
+
+
+static func _test_tutorial_idle_stays_on_step_one(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	Tutorial.sync_sim_hold(state)
+	host.expect(state.tutorial_step == 0, "idle fresh save stays on tutorial step 0")
+	var brains_before: Variant = state.brains
+	for _i in 120:
+		Farm.advance(cat, state, 0.25)
+	host.expect(state.tutorial_step == 0, "sim idle does not advance the tutorial beat")
+	host.expect(state.upgrade_levels.is_empty(), "idle fresh save buys no upgrades")
+	host.expect(LogMoney.parse(state.brains).eq_approx(LogMoney.parse(brains_before)), "idle fresh save wallet unchanged")
+	Tutorial.pulse_step_sim(cat, state)
+	host.expect(state.tutorial_step == 0, "pulse sim is gated while the tutorial runs")
+
+
+static func _test_tutorial_player_step_order(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	Tutorial.sync_sim_hold(state)
+	host.expect(str(Tutorial.current(state).get("id", "")) == "grow", "order starts at grow")
+	var grow_time := Farm.grow_duration(cat, state, str(state.plots[0].crop_id))
+	state.plots[0]["elapsed"] = grow_time
+	host.expect(Tutorial.on_event(state, "plot_ripe"), "player plot_ripe advances grow")
+	host.expect(str(Tutorial.current(state).get("id", "")) == "wallet_gain", "wallet_gain follows grow")
+	state.tutorial_setup = ""
+	Tutorial.take_setup(state)
+	state.plots[0]["elapsed"] = grow_time
+	var pay_before: Variant = state.brains
+	Farm.collect_plot(cat, state, 0)
+	host.expect(LogMoney.parse(state.brains).gt(LogMoney.parse(pay_before)), "harvest pays during wallet beat")
+	host.expect(Tutorial.on_event(state, "wallet_updated"), "wallet_updated advances the wallet beat")
+	host.expect(str(Tutorial.current(state).get("id", "")) == "buy_upgrade", "buy_upgrade follows wallet_gain")
+	state.tutorial_setup = ""
+	Tutorial.take_setup(state)
+	var price := Farm.cost(cat, state, "extra_gray_matter")
+	if price >= 0.0:
+		state.brains = LogMoney.larger(state.brains, price)
+	host.expect(bool(Farm.buy(cat, state, "extra_gray_matter").get("ok", false)), "buy_upgrade spends a brain")
+	host.expect(Tutorial.on_event(state, "bought_upgrade"), "bought_upgrade advances the shop beat")
+
+
+static func _test_nav_tip_clear_of_bottom_bar(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	for size in [Vector2(1024, 576), Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]:
+		var state := Farm.new_game(cat)
+		Tutorial.finish(state)
+		state.tutorial_badges = {"collection": true, "lab": true}
+		var view := FarmView.new()
+		host.root.add_child(view)
+		view.theme = ShellTheme.build(28)
+		view.size = size
+		view.setup(cat, state, GameSettings.defaults())
+		view.refresh()
+		var tip := view.nav_tip_rect()
+		var bar := view.bottom_bar_rect()
+		host.expect(tip.size.y > 0.0, "nav tip band has height at %s" % size)
+		host.expect(not tip.intersects(bar, false), "nav tip does not overlap bottom bar at %s" % size)
+		host.expect(tip.position.y >= 0.0 and bar.end.y <= size.y + 0.5, "nav tip and bar stay in viewport at %s" % size)
+		view.free()
 
 
 static func _test_proof_pngs_not_identical(host) -> void:

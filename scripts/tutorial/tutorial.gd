@@ -234,7 +234,13 @@ static func pulse_key(state: FarmState) -> String:
 	return ""
 
 
+static func automation_allowed(state: FarmState) -> bool:
+	return state == null or state.tutorial_done
+
+
 static func pulse_step_sim(catalog: Catalog, state: FarmState) -> void:
+	if not automation_allowed(state):
+		return
 	if catalog == null or state == null:
 		return
 	var step := current(state)

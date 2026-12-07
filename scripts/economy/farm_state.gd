@@ -57,6 +57,8 @@ var tutorial_sim_hold: bool = false
 ## When true (proof / dev only), bottom nav stays locked like an early tutorial beat
 ## even if `tutorial_done` is true — no coach card because there is no active step.
 var nav_force_locked: bool = false
+## When >= 0, overrides GameSettings.shop_batch_index for this save (-1 = use settings only).
+var shop_batch_index: int = -1
 var ripened_plots: Array[int] = []
 ## Finds earned this frame. Not saved. Loading clears it so an old save does not replay the moment.
 var pending_finds: PackedStringArray = PackedStringArray()
@@ -104,6 +106,7 @@ func clone() -> FarmState:
 	copy.tutorial_offer = tutorial_offer
 	copy.tutorial_sim_hold = tutorial_sim_hold
 	copy.nav_force_locked = nav_force_locked
+	copy.shop_batch_index = shop_batch_index
 	copy.latest_unlock = latest_unlock
 	copy.collection_focus = collection_focus
 	copy.ripened_plots = ripened_plots.duplicate()

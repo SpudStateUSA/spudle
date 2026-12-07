@@ -1030,18 +1030,7 @@ func _sync_tutorial_impl(run_tutorial_automation: bool) -> void:
 	if not step.is_empty() and str(step.get("id", "")) == "buy_upgrade":
 		if not Farm.can_buy(catalog, state, "extra_gray_matter"):
 			_grant_cost("extra_gray_matter")
-	if run_tutorial_automation:
-		var step_id := str(step.get("id", "")) if not step.is_empty() else ""
-		if step_id != _tutorial_step_key:
-			_tutorial_step_key = step_id
-			_tutorial_step_frames = 0
-			_tutorial_step_entered_ms = Time.get_ticks_msec()
-		else:
-			_tutorial_step_frames += 1
-		var dwell_ms := Tutorial.coach_dwell_ms(state)
-		var elapsed_ms := Time.get_ticks_msec() - _tutorial_step_entered_ms
-		if _tutorial_step_frames >= 2 and elapsed_ms >= dwell_ms:
-			_tutorial_pulse_step_sim()
+	if run_tutorial_automation and Tutorial.automation_allowed(state):
 		Tutorial.consider_mini(catalog, state)
 	if step.is_empty():
 		guide.hide_mark()
@@ -1100,9 +1089,9 @@ func _apply_tutorial_setup() -> void:
 		return
 	match setup:
 		"speed_crop":
-			_speed_plots(false)
+			_ripen_plots(false)
 		"speed_all":
-			_speed_plots(true)
+			_ripen_plots(true)
 		"grant_upgrade":
 			_grant_cost("extra_gray_matter")
 		"grant_plot":
@@ -1119,6 +1108,17 @@ func _speed_plots(all_plots: bool) -> void:
 		var plot: Dictionary = state.plots[i]
 		var grow := Farm.grow_duration(catalog, state, str(plot.get("crop_id", "")))
 		plot["elapsed"] = maxf(0.0, grow - 1.2)
+		state.plots[i] = plot
+
+
+func _ripen_plots(all_plots: bool) -> void:
+	if state.plots.is_empty():
+		return
+	var last := state.plots.size() if all_plots else 1
+	for i in last:
+		var plot: Dictionary = state.plots[i]
+		var grow := Farm.grow_duration(catalog, state, str(plot.get("crop_id", "")))
+		plot["elapsed"] = grow
 		state.plots[i] = plot
 
 
@@ -1148,7 +1148,8 @@ func _note_wallet_gain() -> void:
 		_wallet_baseline = LogMoney.parse(state.brains)
 		return
 	if LogMoney.parse(state.brains).gt(LogMoney.parse(_wallet_baseline).add(0.0001)):
-		_note_tutorial("wallet_updated")
+		if Tutorial.automation_allowed(state) or str(Tutorial.current(state).get("event", "")) == "wallet_updated":
+			_note_tutorial("wallet_updated")
 	_wallet_baseline = LogMoney.larger(_wallet_baseline, state.brains)
 
 
@@ -1360,6 +1361,19 @@ func _open_lab() -> void:
 	_note_tutorial("lab_opened")
 
 func _on_collect(index: int) -> void:
+	if not Farm.is_ready(catalog, state, index):
+		if Farm.tap_nudge_grow(catalog, state, index):
+			view.set_status("Cannonball tap: the mound jumps ahead.")
+			view.refresh()
+			_stamp_and_save()
+			return
+		view.set_status("Still cooking. The dirt is not rushed.")
+		return
+	if str(Tutorial.current(state).get("event", "")) == "plot_ripe":
+		_note_tutorial_plot_ripe()
+		view.refresh()
+		_stamp_and_save()
+		return
 	var result := Farm.collect_plot(catalog, state, index)
 	if not bool(result.ok):
 		if Farm.tap_nudge_grow(catalog, state, index):
@@ -1378,7 +1392,12 @@ func _on_collect(index: int) -> void:
 	_cue(SoundTable.HARVEST)
 	view.set_status("Harvested a %s." % str(catalog.crops[str(result.crop_id)].name))
 	view.refresh()
+	_note_wallet_gain()
 	_stamp_and_save()
+
+
+func _note_tutorial_plot_ripe() -> void:
+	_note_tutorial("plot_ripe")
 
 
 func _on_upgrade_farm() -> void:
