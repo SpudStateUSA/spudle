@@ -5,6 +5,7 @@ const SettingsTests = preload("res://scripts/tests/suites/settings_tests.gd")
 const AnimationTests = preload("res://scripts/tests/suites/animation_tests.gd")
 const MetaTests = preload("res://scripts/tests/suites/meta_tests.gd")
 const RoleTests = preload("res://scripts/tests/suites/role_tests.gd")
+const PotatoSpriteR3Tests = preload("res://scripts/tests/suites/potato_sprite_r3_tests.gd")
 const UserDataTests = preload("res://scripts/tests/suites/user_data_tests.gd")
 const SaveGameTests = preload("res://scripts/tests/suites/save_game_tests.gd")
 const PlaythroughFixesTests = preload("res://scripts/tests/suites/playthrough_fixes_tests.gd")
@@ -28,6 +29,7 @@ const SUITE_SCRIPT_PATHS := [
 	"res://scripts/tests/suites/title_art_tests.gd",
 	"res://scripts/tests/suites/role_tests.gd",
 	"res://scripts/tests/suites/farm_art_r4_tests.gd",
+	"res://scripts/tests/suites/potato_sprite_r3_tests.gd",
 ]
 
 var passed := 0
@@ -499,6 +501,7 @@ func _run() -> void:
 	_run_suite(TitleArtTests, "TitleArtTests", 40)
 	_run_suite(FarmArtR4Tests, "FarmArtR4Tests", 50)
 	_run_suite(RoleTests, "RoleTests", 750)
+	_run_suite(PotatoSpriteR3Tests, "PotatoSpriteR3Tests", 25)
 	_assert_crew_tooltip_wrap()
 
 

@@ -7,7 +7,7 @@ Every driven screen uses the shared Theme from `ShellTheme.build`. The title sho
 - Shared Theme with Lilita One and kit StyleBoxTexture buttons/panels.
 - Tooltip popups use a flat cream TooltipPanel (no `tooltip.png` 9-slice seam).
 - Title logo and pause title textures from the UI kit.
-- Farm plot strips empty/planted/grow/ready/harvest from `assets/plots/`.
+- Farm plot strips empty/planted/grow/ready/harvest from `assets/plots/` (starter spud art pinned to approved R3: `assets/poses/F1c_pose_512_1.png` feet anchor, collection/shop icon `assets/placeholders/potato_plain_potato.png`).
 - Hero cutout bodies from `assets/hero_rig/` via `rig.json`.
 
 ## How to get to it (user POV)
