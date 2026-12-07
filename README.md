@@ -6,11 +6,26 @@ This repository is the idle farm. Grow a crop, harvest into the wallet, buy impr
 
 The code is fully AI-coded. Many in-game pictures are art created with Grok; others are project placeholders. See `docs/ASSET_LICENSES.md` and `docs/CREDITS.md` for third-party and attribution details.
 
+**Built with Grok.**
+
 Source code is under the MIT License (Copyright 2026 Jeremy Peterson). Art, logos, title art, audio, and other creative assets are **not** under MIT; see `LICENSE`.
 
 The playable name is `GameTitle.NAME` in `scripts/game_title.gd`. The Godot project name and the Windows export product name use the same word. Change those together if the title changes.
 
 There is no Steamworks dependency. The Windows export preset is a normal desktop build, so a later Steam release can wrap it.
+
+## Gameplay
+
+Screenshots and the loop below are captured from the Godot build with the README media harness (`scripts/tests/dev/capture_readme_gameplay.gd`), not mockups.
+
+| | |
+| --- | --- |
+| ![Idle farm with ripe plots](docs/media/readme-farm.png) | ![Shop upgrades with mixed affordability](docs/media/readme-upgrades.png) |
+| ![Mutation lab recipes](docs/media/readme-research.png) | ![Collection roster](docs/media/readme-collection.png) |
+
+![Rebirth (prestige) screen](docs/media/readme-prestige.png)
+
+![Gameplay loop: grow and harvest](docs/media/readme-gameplay.gif)
 
 ## Run the game
 
