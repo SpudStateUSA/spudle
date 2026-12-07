@@ -499,7 +499,7 @@ func _run() -> void:
 	_verify_suite_scripts()
 	_run_suite(EconomyTests, "EconomyTests", 100)
 	_run_suite(UserDataTests, "UserDataTests", 8)
-	_run_suite(SaveGameTests, "SaveGameTests", 8)
+	_run_suite(SaveGameTests, "SaveGameTests", 22)
 	_run_suite(SettingsTests, "SettingsTests", 40)
 	_run_suite(AnimationTests, "AnimationTests", 20)
 	_run_suite(MetaTests, "MetaTests", 400)

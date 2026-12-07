@@ -3,6 +3,8 @@ extends RefCounted
 class_name SaveGameTests
 
 const SaveGame = preload("res://scripts/economy/save_game.gd")
+const SaveCodec = preload("res://scripts/economy/save_codec.gd")
+const SaveFlush = preload("res://scripts/economy/save_flush.gd")
 const UserDataCompat = preload("res://scripts/economy/user_data_compat.gd")
 
 
@@ -16,6 +18,19 @@ static func _write_text(path: String, text: String) -> void:
 	if f != null:
 		f.store_string(text)
 		f.close()
+
+
+static func _mini_catalog(host) -> Catalog:
+	var cat: Catalog = Catalog.load_dir("res://data")
+	host.expect(cat != null, "catalog loads for save tests")
+	return cat
+
+
+static func _sample_state(cat: Catalog) -> FarmState:
+	var state := Farm.new_game(cat)
+	state.brains = LogMoney.from_number(99.0)
+	state.coins = LogMoney.from_number(7.0)
+	return state
 
 
 static func _test_corrupt_dest_never_reads_legacy(host) -> void:
@@ -109,8 +124,91 @@ static func _test_default_corrupt_never_reads_legacy(host) -> void:
 		OS.set_environment("SPUD_SAVE", "")
 
 
+static func _test_corrupt_main_recovers_from_backup(host) -> void:
+	var root := _tmp_root("recover")
+	var dest := root.path_join("spudpocalypse_save.json")
+	var cat := _mini_catalog(host)
+	var good := _sample_state(cat)
+	host.expect(SaveGame.write(good, dest), "seed good save")
+	SaveGame.write(good, dest)
+	host.expect(FileAccess.file_exists(dest + ".bak"), "second write keeps a .bak backup")
+	_write_text(dest, "not-json")
+	var loaded := SaveGame.load_or_new(cat, dest)
+	host.expect(loaded != null, "backup recovery returns a state")
+	host.expect_near(LogMoney.parse(loaded.brains).to_float(), 99.0, "backup recovery keeps brains")
+	host.expect(SaveGame.last_recovery_path.ends_with(".bak"), "recovery path recorded")
+
+
+static func _test_export_import_round_trip(host) -> void:
+	var cat := _mini_catalog(host)
+	var state := _sample_state(cat)
+	state.grown = 4
+	var exported := SaveCodec.export_string(state)
+	var imported: Dictionary = SaveCodec.import_string(cat, exported)
+	host.expect(bool(imported.ok), "export import accepts valid string")
+	var round: FarmState = imported.state
+	host.expect(round != null, "import yields state")
+	host.expect(round.grown == 4, "round trip keeps grown")
+
+
+static func _test_bad_import_rejected(host) -> void:
+	var cat := _mini_catalog(host)
+	var state := _sample_state(cat)
+	var exported := SaveCodec.export_string(state)
+	var tampered := exported.substr(0, exported.length() - 2) + "ZZ"
+	var bad: Dictionary = SaveCodec.import_string(cat, tampered)
+	host.expect(not bool(bad.ok), "tampered import fails")
+	host.expect(str(bad.error) == SaveCodec.ERR_CHECKSUM, "tampered import names checksum error")
+	var nonsense: Dictionary = SaveCodec.import_string(cat, "definitely-not-a-save")
+	host.expect(not bool(nonsense.ok), "garbage import fails")
+
+
+static func _test_migration_from_old_export_string(host) -> void:
+	var cat := _mini_catalog(host)
+	var fixture := FileAccess.get_file_as_string("res://data/fixtures/save_v2_snapshot.json")
+	host.expect(fixture != "", "v2 fixture readable")
+	var parsed = JSON.parse_string(fixture)
+	host.expect(typeof(parsed) == TYPE_DICTIONARY, "v2 fixture parses")
+	var exported := SaveCodec.export_dict(parsed)
+	var imported: Dictionary = SaveCodec.import_string(cat, exported)
+	host.expect(bool(imported.ok), "old snapshot exports and imports")
+	host.expect(imported.state != null, "migrated import state exists")
+
+
+static func _test_focus_out_debounce_flushes_once(host) -> void:
+	var flush := SaveFlush.new()
+	flush.arm()
+	flush.poll(0.1)
+	host.expect(flush.flush_count == 0, "debounce does not flush early")
+	flush.poll(0.26)
+	host.expect(flush.flush_count == 1, "debounce flushes after quiet window")
+	flush.arm()
+	flush.poll(0.1)
+	flush.arm()
+	flush.poll(0.2)
+	host.expect(flush.flush_count == 1, "re-arm extends debounce")
+	flush.poll(0.2)
+	host.expect(flush.flush_count == 2, "debounce eventually flushes re-armed request")
+
+
+static func _test_offline_cap_label_matches_constant(host) -> void:
+	var cat := _mini_catalog(host)
+	var state := Farm.new_game(cat)
+	var expected_hours := Farm.offline_cap(cat, state) / 3600.0
+	var label := Farm.offline_cap_label(cat, state)
+	host.expect(label.contains("2"), "default away cap label shows 2h base")
+	host.expect_near(expected_hours, 2.0, "catalog base_offline_seconds is two hours")
+	host.expect(label == "Offline gains capped at 2h.", "welcome copy uses offline_cap helper")
+
+
 static func run_all(host) -> void:
 	_test_corrupt_dest_never_reads_legacy(host)
 	_test_absent_dest_can_read_migrated_legacy(host)
 	_test_valid_dest_beats_legacy(host)
 	_test_default_corrupt_never_reads_legacy(host)
+	_test_corrupt_main_recovers_from_backup(host)
+	_test_export_import_round_trip(host)
+	_test_bad_import_rejected(host)
+	_test_migration_from_old_export_string(host)
+	_test_focus_out_debounce_flushes_once(host)
+	_test_offline_cap_label_matches_constant(host)

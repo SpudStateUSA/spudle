@@ -8,6 +8,7 @@ signal crew_requested
 signal rebirth_requested
 signal lab_requested
 signal settings_requested
+signal save_transfer_requested
 
 const PLOT_SCENE := preload("res://scenes/plot.tscn")
 const BRAIN_TEX := preload("res://assets/ui/icons/glyph_brain.png")
@@ -499,6 +500,17 @@ func _build() -> void:
 		settings_button.add_theme_stylebox_override(state_name, StyleBoxEmpty.new())
 	settings_button.pressed.connect(func() -> void: settings_requested.emit())
 	add_child(settings_button)
+	var save_data := Button.new()
+	save_data.name = "SaveDataButton"
+	save_data.text = "Save data"
+	ShellTheme.paint(save_data, "secondary", "Save data")
+	save_data.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	save_data.offset_left = -180
+	save_data.offset_top = 24
+	save_data.offset_right = -80
+	save_data.offset_bottom = 72
+	save_data.pressed.connect(func() -> void: save_transfer_requested.emit())
+	add_child(save_data)
 	_hold = Timer.new()
 	_hold.one_shot = true
 	_hold.timeout.connect(_on_hold_done)

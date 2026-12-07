@@ -27,6 +27,8 @@ var find_title: Label
 var pending_buy_qty := 1
 var pending_confirm_action := ""
 var _autosave_timer: Timer
+var _blur_save_timer: Timer
+var save_transfer: SaveTransferPanel
 var sim_scale := 1.0
 var paused := false
 var focused := true
@@ -118,6 +120,7 @@ func _ready() -> void:
 	view.rebirth_requested.connect(_open_rebirth)
 	view.lab_requested.connect(_open_lab)
 	view.settings_requested.connect(_toggle_settings)
+	view.save_transfer_requested.connect(_toggle_save_transfer)
 	var overlay := CanvasLayer.new()
 	overlay.name = "Overlay"
 	overlay.layer = 20
@@ -125,6 +128,14 @@ func _ready() -> void:
 	_build_away(overlay)
 	_build_confirm(overlay)
 	_build_notice(overlay)
+	save_transfer = SaveTransferPanel.new()
+	save_transfer.name = "SaveTransferPanel"
+	save_transfer.visible = false
+	save_transfer.z_index = 82
+	save_transfer.set_anchors_preset(PRESET_FULL_RECT)
+	overlay.add_child(save_transfer)
+	save_transfer.setup(catalog, state, Callable(), Callable(self, "_apply_imported_save"))
+	save_transfer.closed.connect(func() -> void: save_transfer.visible = false)
 	menu = SettingsMenu.new()
 	menu.name = "SettingsMenu"
 	menu.visible = false
@@ -190,6 +201,12 @@ func _ready() -> void:
 	_autosave_timer.name = "AutosaveTimer"
 	_autosave_timer.timeout.connect(_stamp_and_save)
 	add_child(_autosave_timer)
+	_blur_save_timer = Timer.new()
+	_blur_save_timer.name = "BlurSaveTimer"
+	_blur_save_timer.one_shot = true
+	_blur_save_timer.wait_time = 0.35
+	_blur_save_timer.timeout.connect(_stamp_and_save)
+	add_child(_blur_save_timer)
 	_sync_autosave_timer()
 	_pending_away = report if settings.show_offline_popup and int(report.cycles) > 0 else {}
 	var pt7_ui_proof := OS.get_environment("SPUD_PT7_UI_PROOF") == "1"
@@ -360,12 +377,16 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		if board != null:
 			board.silence()
+		if _blur_save_timer != null:
+			_blur_save_timer.stop()
 		_stamp_and_save()
 		get_tree().quit()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		focused = false
 		if settings != null:
 			SettingsApply.apply_audio(settings, false)
+		if _blur_save_timer != null and not capture:
+			_blur_save_timer.start()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		focused = true
 		if settings != null:
@@ -1550,8 +1571,33 @@ func _on_settings_changed() -> void:
 	view.refresh()
 
 
+func _toggle_save_transfer() -> void:
+	if save_transfer == null:
+		return
+	if save_transfer.visible:
+		save_transfer.visible = false
+		return
+	save_transfer.setup(catalog, state, Callable(), Callable(self, "_apply_imported_save"))
+	save_transfer.show_panel()
+	_raise_pause()
+
+
+func _apply_imported_save(imported: FarmState) -> void:
+	if imported == null or state == null:
+		return
+	SaveGame.write(state)
+	state = imported
+	state.saved_at = int(Time.get_unix_time_from_system())
+	SaveGame.write(state)
+	save_transfer.setup(catalog, state, Callable(), Callable(self, "_apply_imported_save"))
+	if view != null:
+		view.refresh()
+
+
 func _toggle_settings() -> void:
 	menu.visible = not menu.visible
+	if save_transfer != null:
+		save_transfer.visible = false
 	if menu.visible:
 		menu.show_tab(menu.tab)
 		_raise_pause()
@@ -1590,24 +1636,28 @@ static func away_time_label(applied_seconds: float) -> String:
 	return "Counted %d min." % minutes
 
 
-static func away_body_text(report: Dictionary, number_format: String) -> String:
+static func away_body_text(report: Dictionary, number_format: String, offline_cap_label: String = "") -> String:
+	var lines: PackedStringArray = []
+	if offline_cap_label != "":
+		lines.append(offline_cap_label)
 	var cap_note := ""
 	if bool(report.get("capped", false)):
 		cap_note = " The nap hit its cap."
-	return "%s%s\nBrains +%s\nCoins +%s\nHarvests %s" % [
-		away_time_label(float(report.get("applied_seconds", 0.0))),
-		cap_note,
-		BigNumber.format(float(report.get("brains", 0.0)), number_format),
-		BigNumber.format(float(report.get("coins", 0.0)), number_format),
-		str(report.get("cycles", 0)),
-	]
+	lines.append("%s%s" % [away_time_label(float(report.get("applied_seconds", 0.0))), cap_note])
+	lines.append("Brains +%s" % BigNumber.format(float(report.get("brains", 0.0)), number_format))
+	lines.append("Coins +%s" % BigNumber.format(float(report.get("coins", 0.0)), number_format))
+	lines.append("Harvests %s" % str(report.get("cycles", 0)))
+	return "\n".join(lines)
 
 
 func _show_away(report: Dictionary) -> void:
 	if capture or OS.get_environment("SPUD_PROOF") == "1":
 		return
 	var format_name := "short" if settings == null else settings.number_format
-	away_body.text = away_body_text(report, format_name)
+	var cap_copy := ""
+	if catalog != null and state != null:
+		cap_copy = Farm.offline_cap_label(catalog, state)
+	away_body.text = away_body_text(report, format_name, cap_copy)
 	if guide != null:
 		guide.hide_mark()
 	away.visible = true

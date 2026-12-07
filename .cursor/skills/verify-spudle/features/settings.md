@@ -9,6 +9,7 @@ Settings is a full-window card with five tabs. Video changes the window size. Co
 - `settings-fps-cap` sets **30 / 60 / 120 / 144** only. Legacy `fps_cap` **0** (old Unlimited) in `settings.cfg` is migrated to **60** on load. Finite caps set `Engine.max_fps` to the chosen value (when the cap is below monitor refresh, VSync is turned off so the cap can stick on GL Compatibility). FPS caps are covered in `settings_tests.gd` and the settings tab chrome in `run_tests.gd`.
 - `settings-controls` shows Skip ahead, Huddle, and Cheer.
 - `settings-close` returns to the farm.
+- `save-transfer` opens from the farm **Save data** button (not the Video tab). Copy exports a checksummed base64 string; Import pastes a string after backing up the on-disk save. Away welcome copy uses `Farm.offline_cap_label` (same cap as offline sim).
 - `settings-esc-farm` On the farm with no other overlay open, **Esc** toggles this menu open and closed (second Esc or **Resume** returns to play; Quit is only from the title or explicit Quit control). Dismiss an open card first. Otherwise Esc closes that card instead.
 
 ## How to get to it (user POV)
