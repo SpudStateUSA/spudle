@@ -28,7 +28,10 @@ var pending_buy_qty := 1
 var pending_confirm_action := ""
 var _autosave_timer: Timer
 var _blur_save_timer: Timer
-var save_transfer: SaveTransferPanel
+var save_transfer_popup: Panel
+var save_transfer_card: Panel
+var save_export_field: LineEdit
+var save_transfer_status: Label
 var sim_scale := 1.0
 var paused := false
 var focused := true
@@ -128,14 +131,7 @@ func _ready() -> void:
 	_build_away(overlay)
 	_build_confirm(overlay)
 	_build_notice(overlay)
-	save_transfer = SaveTransferPanel.new()
-	save_transfer.name = "SaveTransferPanel"
-	save_transfer.visible = false
-	save_transfer.z_index = 82
-	save_transfer.set_anchors_preset(PRESET_FULL_RECT)
-	overlay.add_child(save_transfer)
-	save_transfer.setup(catalog, state, Callable(), Callable(self, "_apply_imported_save"))
-	save_transfer.closed.connect(func() -> void: save_transfer.visible = false)
+	_build_save_transfer(overlay)
 	menu = SettingsMenu.new()
 	menu.name = "SettingsMenu"
 	menu.visible = false
@@ -338,9 +334,8 @@ func _enter_farm() -> void:
 	if view != null:
 		view.visible = true
 		view.refresh()
-	if not _pending_away.is_empty() and not capture:
-		_show_away(_pending_away)
-		_pending_away = {}
+	if not capture:
+		_try_show_pending_away()
 	Tutorial.sync_sim_hold(state)
 	if _autosave_timer != null:
 		_autosave_timer.start()
@@ -1036,13 +1031,29 @@ func _sync_tutorial() -> void:
 
 func _sync_tutorial_impl(run_tutorial_automation: bool) -> void:
 	if guide == null or state == null or catalog == null:
+		_try_show_pending_away()
+		return
+	if away != null and away.visible:
+		guide.hide_mark()
+		guide.visible = false
 		return
 	_sync_offer()
-	if _screen != "farm" or _farm_modal_open():
+	if _screen != "farm":
 		guide.hide_mark()
+		_try_show_pending_away()
+		return
+	if not _pending_away.is_empty():
+		_try_show_pending_away()
+		if away != null and away.visible:
+			guide.hide_mark()
+			return
+	if _farm_modal_open():
+		guide.hide_mark()
+		_try_show_pending_away()
 		return
 	if state.tutorial_offer:
 		guide.hide_mark()
+		_try_show_pending_away()
 		return
 	Tutorial.sync_sim_hold(state)
 	if not Farm.sim_hold(state):
@@ -1057,6 +1068,7 @@ func _sync_tutorial_impl(run_tutorial_automation: bool) -> void:
 		Tutorial.consider_mini(catalog, state)
 	if step.is_empty():
 		guide.hide_mark()
+		_try_show_pending_away()
 		return
 	var target_name := Tutorial.target_for(state, _tutorial_ctx())
 	var target := _find_tutorial_target(target_name)
@@ -1065,6 +1077,7 @@ func _sync_tutorial_impl(run_tutorial_automation: bool) -> void:
 	if view != null:
 		guide.set_nav_dock_rect(view.get_nav_dock_global_rect())
 	guide.follow(step, where.x, where.y, Tutorial.skip_allowed(state), target)
+	_try_show_pending_away()
 
 
 func _uncover(target: Control) -> void:
@@ -1572,13 +1585,21 @@ func _on_settings_changed() -> void:
 
 
 func _toggle_save_transfer() -> void:
-	if save_transfer == null:
+	if save_transfer_popup == null:
 		return
-	if save_transfer.visible:
-		save_transfer.visible = false
+	if save_transfer_popup.visible:
+		save_transfer_popup.visible = false
+		if save_transfer_card != null:
+			save_transfer_card.visible = false
 		return
-	save_transfer.setup(catalog, state, Callable(), Callable(self, "_apply_imported_save"))
-	save_transfer.show_panel()
+	if _blocks_away_queue() and away != null and away.visible:
+		return
+	_refresh_save_transfer_export()
+	if save_transfer_status != null:
+		save_transfer_status.text = ""
+	save_transfer_popup.visible = true
+	save_transfer_card.visible = true
+	_present_dialog(save_transfer_card)
 	_raise_pause()
 
 
@@ -1589,15 +1610,15 @@ func _apply_imported_save(imported: FarmState) -> void:
 	state = imported
 	state.saved_at = int(Time.get_unix_time_from_system())
 	SaveGame.write(state)
-	save_transfer.setup(catalog, state, Callable(), Callable(self, "_apply_imported_save"))
+	_refresh_save_transfer_export()
 	if view != null:
 		view.refresh()
 
 
 func _toggle_settings() -> void:
 	menu.visible = not menu.visible
-	if save_transfer != null:
-		save_transfer.visible = false
+	if save_transfer_popup != null:
+		save_transfer_popup.visible = false
 	if menu.visible:
 		menu.show_tab(menu.tab)
 		_raise_pause()
@@ -1622,6 +1643,8 @@ func _apply_theme() -> void:
 		notice_card,
 		away_card,
 		offer_card,
+		save_transfer_popup,
+		save_transfer_card,
 	]:
 		if node != null:
 			node.theme = next
@@ -1653,6 +1676,28 @@ static func away_body_text(report: Dictionary, number_format: String, offline_ca
 func _show_away(report: Dictionary) -> void:
 	if capture or OS.get_environment("SPUD_PROOF") == "1":
 		return
+	if _screen != "farm":
+		_pending_away = report
+		return
+	if _blocks_away_queue():
+		_pending_away = report
+		return
+	_present_away_report(report)
+
+
+func _try_show_pending_away() -> void:
+	if _pending_away.is_empty() or capture or OS.get_environment("SPUD_PROOF") == "1":
+		return
+	if _screen != "farm" or _blocks_away_queue():
+		return
+	var report := _pending_away
+	_pending_away = {}
+	_present_away_report(report)
+
+
+func _present_away_report(report: Dictionary) -> void:
+	if away == null or away_body == null or away_card == null:
+		return
 	var format_name := "short" if settings == null else settings.number_format
 	var cap_copy := ""
 	if catalog != null and state != null:
@@ -1660,28 +1705,42 @@ func _show_away(report: Dictionary) -> void:
 	away_body.text = away_body_text(report, format_name, cap_copy)
 	if guide != null:
 		guide.hide_mark()
+		guide.visible = false
 	away.visible = true
-	away.z_index = 85
+	away_card.visible = true
 	_present_dialog(away_card)
+	call_deferred("_recenter_away_card")
+
+
+func _recenter_away_card() -> void:
+	if away_card == null:
+		return
+	var width := ShellLayout.reading_width(_font_px())
+	ShellLayout.center_in_area(away_card, width, get_viewport().get_visible_rect())
 
 
 func _build_away(overlay: CanvasLayer) -> void:
 	away = _dimmer("AwayPopup")
+	away.z_index = 84
 	overlay.add_child(away)
 	away_card = _dialog_card()
 	away_card.name = "AwayCard"
-	away.add_child(away_card)
+	away_card.z_index = 85
+	away_card.visible = false
+	overlay.add_child(away_card)
 	var box := _dialog_box(away_card)
 	var title := Label.new()
 	title.name = "AwayTitle"
 	title.text = "While you were away"
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.clip_text = false
+	ShellTheme.style_panel_header(title)
 	box.add_child(title)
 	away_body = Label.new()
 	away_body.name = "AwayBody"
 	away_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	away_body.clip_text = false
+	ShellTheme.style_body(away_body, 16, false)
 	box.add_child(away_body)
 	var dismiss := Button.new()
 	dismiss.name = "AwayDismiss"
@@ -1690,10 +1749,100 @@ func _build_away(overlay: CanvasLayer) -> void:
 	box.add_child(dismiss)
 
 
+func _build_save_transfer(overlay: CanvasLayer) -> void:
+	save_transfer_popup = _dimmer("SaveTransferPanel")
+	save_transfer_popup.z_index = 82
+	overlay.add_child(save_transfer_popup)
+	save_transfer_card = _dialog_card()
+	save_transfer_card.name = "SaveTransferCard"
+	save_transfer_card.z_index = 83
+	save_transfer_card.visible = false
+	overlay.add_child(save_transfer_card)
+	var box := _dialog_box(save_transfer_card)
+	var title := Label.new()
+	title.name = "SaveTransferTitle"
+	title.text = "Copy or restore save"
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ShellTheme.style_panel_header(title)
+	box.add_child(title)
+	var hint := Label.new()
+	hint.name = "SaveTransferHint"
+	hint.text = "Export copies a checksummed string. Import replaces this save after backing up the current file."
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(hint)
+	save_export_field = LineEdit.new()
+	save_export_field.name = "SaveExportField"
+	save_export_field.placeholder_text = "Paste save string to import"
+	save_export_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(save_export_field)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	box.add_child(row)
+	var copy_btn := Button.new()
+	copy_btn.name = "SaveCopyButton"
+	ShellTheme.paint(copy_btn, "primary", "Copy export")
+	copy_btn.pressed.connect(_on_save_transfer_copy)
+	row.add_child(copy_btn)
+	var import_btn := Button.new()
+	import_btn.name = "SaveImportButton"
+	ShellTheme.paint(import_btn, "secondary", "Import paste")
+	import_btn.pressed.connect(_on_save_transfer_import)
+	row.add_child(import_btn)
+	var close := Button.new()
+	close.name = "SaveTransferClose"
+	ShellTheme.paint(close, "secondary", "Close")
+	close.pressed.connect(_on_save_transfer_close)
+	box.add_child(close)
+	save_transfer_status = Label.new()
+	save_transfer_status.name = "SaveTransferStatus"
+	save_transfer_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(save_transfer_status)
+
+
+func _refresh_save_transfer_export() -> void:
+	if save_export_field == null or state == null:
+		return
+	save_export_field.text = SaveCodec.export_string(state)
+
+
+func _on_save_transfer_copy() -> void:
+	_refresh_save_transfer_export()
+	if save_export_field != null:
+		DisplayServer.clipboard_set(save_export_field.text)
+	if save_transfer_status != null:
+		save_transfer_status.text = "Export copied to clipboard."
+
+
+func _on_save_transfer_import() -> void:
+	if catalog == null or save_export_field == null:
+		return
+	var result := SaveCodec.import_string(catalog, save_export_field.text)
+	if not bool(result.ok):
+		if save_transfer_status != null:
+			save_transfer_status.text = str(result.error)
+		return
+	_apply_imported_save(result.state)
+	if save_transfer_status != null:
+		save_transfer_status.text = "Import applied."
+
+
+func _on_save_transfer_close() -> void:
+	if save_transfer_popup != null:
+		save_transfer_popup.visible = false
+	if save_transfer_card != null:
+		save_transfer_card.visible = false
+	_try_show_pending_away()
+
+
 func _on_away_dismiss() -> void:
 	if away != null:
 		away.visible = false
+	if away_card != null:
+		away_card.visible = false
+	if guide != null:
+		guide.visible = true
 	_sync_tutorial()
+	_try_show_pending_away()
 
 
 func _suppress_farm_modals_for_confirm() -> void:
@@ -1821,6 +1970,10 @@ func _build_offer(overlay: CanvasLayer) -> void:
 
 
 func _farm_modal_open() -> bool:
+	return _overlay_modal_open()
+
+
+func _overlay_modal_open() -> bool:
 	if menu != null and menu.visible:
 		return true
 	if away != null and away.visible:
@@ -1830,6 +1983,43 @@ func _farm_modal_open() -> bool:
 	if notice != null and notice.visible:
 		return true
 	if offer != null and offer.visible:
+		return true
+	if save_transfer_popup != null and save_transfer_popup.visible:
+		return true
+	if crew_card != null and crew_card.visible:
+		return true
+	if lab_card != null and lab_card.visible:
+		return true
+	if rebirth_card != null and rebirth_card.visible:
+		return true
+	return false
+
+
+func _tutorial_modal_open() -> bool:
+	if guide == null:
+		return false
+	var tut_card := guide.find_child("TutorialCard", true, false) as CanvasItem
+	return tut_card != null and tut_card.is_visible_in_tree()
+
+
+func _blocks_away_queue() -> bool:
+	if menu != null and menu.visible:
+		return true
+	if confirm != null and confirm.visible:
+		return true
+	if notice != null and notice.visible:
+		return true
+	if offer != null and offer.visible:
+		return true
+	if save_transfer_popup != null and save_transfer_popup.visible:
+		return true
+	if crew_card != null and crew_card.visible:
+		return true
+	if lab_card != null and lab_card.visible:
+		return true
+	if rebirth_card != null and rebirth_card.visible:
+		return true
+	if away != null and away.visible:
 		return true
 	return false
 
@@ -2067,6 +2257,8 @@ func _present_dialog(card: Control) -> void:
 		_apply_confirm_card_height(confirm_card, width, pad)
 		ShellLayout.center_in_area(confirm_card, width, confirm_layout_area())
 		_queue_confirm_reflow()
+	elif card == away_card or card == save_transfer_card:
+		ShellLayout.center_in_area(card, width, get_viewport().get_visible_rect())
 	else:
 		ShellLayout.center_on(card, width)
 	var actions := card.find_child("ConfirmActions", true, false) as Control

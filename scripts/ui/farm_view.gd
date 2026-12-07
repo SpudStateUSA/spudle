@@ -472,6 +472,12 @@ func _build() -> void:
 	rebirth.text = "Rebirth"
 	rebirth.pressed.connect(func() -> void: rebirth_requested.emit())
 	_bar.add_child(rebirth)
+	var save_data := Button.new()
+	save_data.name = "SaveDataButton"
+	save_data.text = "Save data"
+	save_data.custom_minimum_size = Vector2(TAB_W, 48)
+	save_data.pressed.connect(func() -> void: save_transfer_requested.emit())
+	_bar.add_child(save_data)
 	_nav_tip = Label.new()
 	_nav_tip.name = "NavTip"
 	_nav_tip.visible = false
@@ -500,17 +506,6 @@ func _build() -> void:
 		settings_button.add_theme_stylebox_override(state_name, StyleBoxEmpty.new())
 	settings_button.pressed.connect(func() -> void: settings_requested.emit())
 	add_child(settings_button)
-	var save_data := Button.new()
-	save_data.name = "SaveDataButton"
-	save_data.text = "Save data"
-	ShellTheme.paint(save_data, "secondary", "Save data")
-	save_data.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	save_data.offset_left = -180
-	save_data.offset_top = 24
-	save_data.offset_right = -80
-	save_data.offset_bottom = 72
-	save_data.pressed.connect(func() -> void: save_transfer_requested.emit())
-	add_child(save_data)
 	_hold = Timer.new()
 	_hold.one_shot = true
 	_hold.timeout.connect(_on_hold_done)
@@ -1286,6 +1281,10 @@ func _style_nav() -> void:
 				minimum = int(catalog.rules.rebirth.get("min_brains", minimum))
 			rebirth_tip = "Need %s brains this life." % BigNumber.format(minimum)
 		_style_nav_button(rebirth, "rebirth", rebirth_tip)
+		var save_data := find_child("SaveDataButton", true, false) as Button
+		if save_data != null:
+			ShellTheme.paint(save_data, "nav", "Save data", false)
+			save_data.custom_minimum_size = Vector2(TAB_W, 48)
 		if _nav_tip != null:
 			var fresh := "" if state == null else Tutorial.fresh_tip(state)
 			_nav_tip.text = fresh

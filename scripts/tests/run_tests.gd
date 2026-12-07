@@ -499,7 +499,7 @@ func _run() -> void:
 	_verify_suite_scripts()
 	_run_suite(EconomyTests, "EconomyTests", 100)
 	_run_suite(UserDataTests, "UserDataTests", 8)
-	_run_suite(SaveGameTests, "SaveGameTests", 22)
+	_run_suite(SaveGameTests, "SaveGameTests", 38)
 	_run_suite(SettingsTests, "SettingsTests", 40)
 	_run_suite(AnimationTests, "AnimationTests", 20)
 	_run_suite(MetaTests, "MetaTests", 400)
@@ -1504,9 +1504,9 @@ func _assert_idle_nav() -> void:
 	view.setup(shipped, farm, GameSettings.defaults())
 	expect(view.find_child("RaidButton", true, false) == null, "farm nav has no raid button")
 	expect(view.find_child("ScoopButton", true, false) == null, "farm nav has no scoop button")
-	var names := ["CollectionButton", "LabButton", "RebirthButton"]
+	var names := ["CollectionButton", "LabButton", "RebirthButton", "SaveDataButton"]
 	var bar := view.find_child("BottomBar", true, false) as HBoxContainer
-	expect(bar != null and bar.get_child_count() == names.size(), "farm nav is collection, lab, and rebirth")
+	expect(bar != null and bar.get_child_count() == names.size(), "farm nav is collection, lab, rebirth, and save data")
 	for node_name in names:
 		var button := view.find_child(node_name, true, false) as Button
 		expect(button != null and button.custom_minimum_size.x >= 120.0, node_name + " is a nav tab")

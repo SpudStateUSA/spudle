@@ -354,7 +354,7 @@ static func _test_nav_is_three_tabs(host) -> void:
 	view.refresh()
 	host.expect(view.find_child("RaidButton", true, false) == null, "farm nav has no raid tab")
 	var bar := view.find_child("BottomBar", true, false) as HBoxContainer
-	host.expect(bar != null and bar.get_child_count() == 3, "farm nav is collection, lab, and rebirth")
+	host.expect(bar != null and bar.get_child_count() == 4, "farm nav is collection, lab, rebirth, and save data")
 	view.free()
 
 

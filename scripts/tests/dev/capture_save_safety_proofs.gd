@@ -1,12 +1,17 @@
 extends SceneTree
 
 const OUT_DIR := "/cursor/stores/bc-6201118e-8554-43cb-a5c4-c1c91f579a6a/media"
-const SIZE := Vector2i(1280, 720)
+const SIZES := [Vector2i(1280, 720), Vector2i(2560, 1440)]
 
 var main: Node
 var phase := "boot"
+var size_i := 0
 var _wait := 0
 var _hold := 0
+
+
+func _init() -> void:
+	DirAccess.make_dir_recursive_absolute(OUT_DIR)
 
 
 func _process(_delta: float) -> bool:
@@ -27,14 +32,14 @@ func _process(_delta: float) -> bool:
 		"title":
 			if _visible("PlayButton"):
 				_click("PlayButton")
-				_set_phase("farm")
+				_set_phase("farm", 4)
 			else:
 				_bump_timeout("title")
 		"farm":
 			if _visible("FarmView"):
-				main.call("apply_window_size", SIZE)
+				main.call("apply_window_size", SIZES[size_i])
 				_click("CoachSkip")
-				_set_phase("away_setup", 20)
+				_set_phase("away_setup", 24)
 			else:
 				_bump_timeout("farm")
 		"away_setup":
@@ -45,26 +50,42 @@ func _process(_delta: float) -> bool:
 			var now := int(Time.get_unix_time_from_system())
 			state.saved_at = now - 8000
 			var report := Farm.resume(cat, state, now)
-			main.call("_show_away", report)
-			_set_phase("away_shot", 8)
+			main.call("_present_away_report", report)
+			_set_phase("away_shot", 10)
 		"away_shot":
-			if _visible("AwayPopup"):
-				_shot("save-safety-welcome-back-1280x720.png")
+			if _visible("AwayPopup") and _visible("AwayCard"):
+				var sz: Vector2i = SIZES[size_i]
+				_shot("save-safety-welcome-back-%dx%d.png" % [sz.x, sz.y])
 				_click("AwayDismiss")
-				_set_phase("save_open", 10)
+				_set_phase("save_open", 16)
 			else:
 				_bump_timeout("away popup")
 		"save_open":
+			if _tutorial_blocking():
+				_set_phase("save_open", 8)
+				return false
 			_click("SaveDataButton")
 			_set_phase("save_shot", 12)
 		"save_shot":
-			if _visible("SaveTransferPanel"):
-				_shot("save-safety-export-import-1280x720.png")
-				print("SAVE_SAFETY_CAPTURE_DONE")
-				quit(0)
-				return true
-			_bump_timeout("save panel")
+			if _visible("SaveTransferPanel") and _visible("SaveTransferCard"):
+				var sz: Vector2i = SIZES[size_i]
+				_shot("save-safety-export-import-%dx%d.png" % [sz.x, sz.y])
+				_click("SaveTransferClose")
+				size_i += 1
+				if size_i >= SIZES.size():
+					print("SAVE_SAFETY_CAPTURE_DONE")
+					quit(0)
+					return true
+				main.call("apply_window_size", SIZES[size_i])
+				_set_phase("farm", 8)
+			else:
+				_bump_timeout("save panel")
 	return false
+
+
+func _tutorial_blocking() -> bool:
+	var tut := main.find_child("TutorialCard", true, false) as CanvasItem
+	return tut != null and tut.is_visible_in_tree()
 
 
 func _set_phase(next: String, hold_frames: int = 0) -> void:
@@ -75,7 +96,7 @@ func _set_phase(next: String, hold_frames: int = 0) -> void:
 
 func _bump_timeout(label: String) -> void:
 	_wait += 1
-	if _wait > 300:
+	if _wait > 360:
 		_fail("%s timed out" % label)
 
 

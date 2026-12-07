@@ -191,6 +191,51 @@ static func _test_focus_out_debounce_flushes_once(host) -> void:
 	host.expect(flush.flush_count == 2, "debounce eventually flushes re-armed request")
 
 
+static func _rects_intersect(a: Rect2, b: Rect2) -> bool:
+	return a.intersects(b)
+
+
+static func _test_save_data_clear_of_gear(host) -> void:
+	var cat: Catalog = Catalog.load_dir("res://data")
+	var state := Farm.new_game(cat)
+	var settings := GameSettings.defaults()
+	for size in [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440)]:
+		var view := FarmView.new()
+		view.name = "SaveLayoutFarm"
+		host.root.add_child(view)
+		view.set_anchors_preset(Control.PRESET_FULL_RECT)
+		view.size = size
+		view.setup(cat, state, settings)
+		view.theme = ShellTheme.build(28)
+		view.force_update_transform()
+		var save_btn := view.find_child("SaveDataButton", true, false) as Control
+		var gear := view.find_child("SettingsButton", true, false) as Control
+		host.expect(save_btn != null, "save data button exists at %s" % str(size))
+		host.expect(gear != null, "gear button exists at %s" % str(size))
+		host.expect(
+			not _rects_intersect(save_btn.get_global_rect(), gear.get_global_rect()),
+			"save data does not overlap gear at %s" % str(size)
+		)
+		view.queue_free()
+
+
+static func _test_away_body_cap_line(host) -> void:
+	const ShellScript := preload("res://scripts/ui/shell.gd")
+	var text: String = ShellScript.away_body_text(
+		{
+			"applied_seconds": 120.0,
+			"capped": true,
+			"brains": 3.0,
+			"coins": 2.0,
+			"cycles": 2,
+		},
+		"short",
+		"Offline gains capped at 2h."
+	)
+	host.expect(text.begins_with("Offline gains capped at 2h."), "away welcome copy leads with cap line")
+	host.expect(text.contains("Brains +"), "away welcome copy keeps reward lines")
+
+
 static func _test_offline_cap_label_matches_constant(host) -> void:
 	var cat := _mini_catalog(host)
 	var state := Farm.new_game(cat)
@@ -211,4 +256,6 @@ static func run_all(host) -> void:
 	_test_bad_import_rejected(host)
 	_test_migration_from_old_export_string(host)
 	_test_focus_out_debounce_flushes_once(host)
+	_test_save_data_clear_of_gear(host)
+	_test_away_body_cap_line(host)
 	_test_offline_cap_label_matches_constant(host)
