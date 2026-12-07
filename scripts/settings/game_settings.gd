@@ -9,6 +9,16 @@ const TEXT_SIZES: PackedStringArray = ["small", "medium", "large"]
 const WINDOW_MODES: PackedStringArray = ["windowed", "borderless", "fullscreen"]
 const FPS_CAPS: Array[int] = [30, 60, 120, 144]
 
+
+static func window_mode_label(mode: String) -> String:
+	match mode:
+		"borderless":
+			return "Borderless fullscreen"
+		"fullscreen":
+			return "Exclusive fullscreen"
+		_:
+			return "Windowed"
+
 const DEFAULT_BINDS := {
 	"collect_all": KEY_C,
 	"open_upgrades": KEY_U,

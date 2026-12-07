@@ -227,6 +227,7 @@ func refresh() -> void:
 	var count := Farm.plot_count(catalog, state)
 	if count != _plot_sig:
 		_rebuild_plots()
+	_sync_frame_margin()
 	_rebuild_shop()
 	_style_nav()
 	_layout_logo()
@@ -368,6 +369,7 @@ func _build() -> void:
 	shake_inner.add_child(field)
 	_soil_bed = SoilBed.new()
 	_soil_bed.name = "SoilBed"
+	_soil_bed.z_index = SoilBed.STACK_Z
 	_soil_bed.set_anchors_preset(PRESET_FULL_RECT)
 	field.add_child(_soil_bed)
 
@@ -746,12 +748,31 @@ func _rebuild_plots() -> void:
 		field.move_child(_soil_bed, 0)
 
 
+func _frame_margin_px() -> int:
+	if settings != null and settings.window_mode != "windowed":
+		return 0
+	return FARM_FRAME_MARGIN
+
+
+func _sync_frame_margin() -> void:
+	var frame := find_child("Frame", true, false) as MarginContainer
+	if frame == null:
+		return
+	var margin := _frame_margin_px()
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		frame.add_theme_constant_override(side, margin)
+	_place_farm_plate()
+
+
 func _place_farm_plate() -> void:
 	if _farm_bg == null or _plate_clip == null or not is_instance_valid(_farm_bg):
 		return
-	var inset := float(FARM_FRAME_MARGIN)
-	_farm_bg.position = Vector2(-inset, -inset)
-	_farm_bg.size = size
+	var inset := float(_frame_margin_px())
+	_farm_bg.set_anchors_preset(PRESET_FULL_RECT)
+	_farm_bg.offset_left = -inset
+	_farm_bg.offset_top = -inset
+	_farm_bg.offset_right = inset
+	_farm_bg.offset_bottom = inset
 	_farm_bg.visible = _farm_bg.texture != null
 
 
@@ -1389,6 +1410,12 @@ func bottom_bar_rect() -> Rect2:
 	if _bar == null:
 		return Rect2()
 	return Rect2(_bar.position, _bar.size)
+
+
+func get_nav_dock_global_rect() -> Rect2:
+	if _bar == null:
+		return Rect2()
+	return _bar.get_global_rect()
 
 
 func dismiss_upgrade_info() -> void:

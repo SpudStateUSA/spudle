@@ -1,14 +1,19 @@
 extends Control
 class_name SoilBed
 
+const STACK_Z := -10
 const BED_COLOR := Color("5f3c19")
 const SHADOW_COLOR := Color(0.28, 0.18, 0.08, 0.35)
 const EDGE_SOFT_PX := 2.5
 
 
+func _init() -> void:
+	z_index = STACK_Z
+
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	z_index = 2
+	z_index = STACK_Z
 
 
 func _draw() -> void:

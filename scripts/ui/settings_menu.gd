@@ -248,7 +248,7 @@ func _fill_video() -> void:
 	var mode := OptionButton.new()
 	mode.name = "WindowMode"
 	for window_mode in GameSettings.WINDOW_MODES:
-		mode.add_item(window_mode)
+		mode.add_item(GameSettings.window_mode_label(window_mode))
 	mode.select(GameSettings.WINDOW_MODES.find(settings.window_mode))
 	mode.item_selected.connect(func(idx: int) -> void:
 		settings.window_mode = GameSettings.WINDOW_MODES[idx]
@@ -267,7 +267,6 @@ func _fill_video() -> void:
 	resolution.select(selected)
 	resolution.item_selected.connect(func(idx: int) -> void:
 		settings.resolution = resolutions[idx]
-		settings.window_mode = "windowed"
 		changed.emit()
 	)
 	_labeled("Resolution", resolution)

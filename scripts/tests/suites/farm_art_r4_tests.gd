@@ -168,7 +168,8 @@ static func _assert_frame_margin(host) -> void:
 	if frame != null:
 		host.expect(frame.get_theme_constant("margin_left") == FRAME_MARGIN, "frame margin left")
 		host.expect(frame.get_theme_constant("margin_top") == FRAME_MARGIN, "frame margin top")
-	var tex: ViewportTexture = host.root.get_viewport().get_texture()
+	var vp := view.get_viewport() if view.is_inside_tree() else null
+	var tex: ViewportTexture = vp.get_texture() if vp != null else null
 	if tex != null:
 		var img: Image = tex.get_image()
 		if img != null and img.get_width() > FRAME_MARGIN and img.get_height() > FRAME_MARGIN:

@@ -27,6 +27,9 @@ var _index := 1
 var _total := 1
 var _missing := false
 var _logged_missing := {}
+var _dim_nav_l: ColorRect
+var _dim_nav_r: ColorRect
+var _nav_dock_local := Rect2()
 
 
 func _ready() -> void:
@@ -38,6 +41,8 @@ func _ready() -> void:
 	_dim_bottom = _dim()
 	_dim_left = _dim()
 	_dim_right = _dim()
+	_dim_nav_l = _dim()
+	_dim_nav_r = _dim()
 	_ring = TutorialSpotRing.new()
 	_ring.name = "TutorialSpotRing"
 	_ring.visible = false
@@ -119,6 +124,25 @@ func hide_mark() -> void:
 	visible = false
 
 
+func set_nav_dock_rect(global_rect: Rect2) -> void:
+	var origin := get_global_rect().position
+	_nav_dock_local = Rect2(global_rect.position - origin, global_rect.size)
+
+
+func _uses_nav_dock_clear() -> bool:
+	return _step_id in [
+		"grow",
+		"wallet_gain",
+		"buy_upgrade",
+		"collection_open",
+		"rebirth_preview",
+		"lab_open",
+		"lab_research",
+		"rebirth_open",
+		"rebirth_stay",
+	]
+
+
 func follow(step: Dictionary, index: int, total: int, allow_skip: bool, target: Control) -> void:
 	visible = true
 	_step_id = str(step.get("id", ""))
@@ -188,6 +212,8 @@ func _place(target: Control) -> void:
 		_dim_bottom.size = Vector2.ZERO
 		_dim_left.size = Vector2.ZERO
 		_dim_right.size = Vector2.ZERO
+		_dim_nav_l.size = Vector2.ZERO
+		_dim_nav_r.size = Vector2.ZERO
 		_ring.visible = false
 		_hole.visible = false
 		_arrow.visible = false
@@ -209,10 +235,30 @@ func _place(target: Control) -> void:
 	x1 = clampi(x1, x0, width)
 	y0 = clampi(y0, 0, height)
 	y1 = clampi(y1, y0, height)
+	var bottom_end := height
+	_dim_nav_l.size = Vector2.ZERO
+	_dim_nav_r.size = Vector2.ZERO
+	if _uses_nav_dock_clear():
+		var nav := _nav_dock_local.intersection(Rect2(Vector2.ZERO, bounds.size))
+		if nav.size.x > 4.0 and nav.size.y > 4.0:
+			var nav_top := int(floor(nav.position.y))
+			nav_top = clampi(nav_top, y1, height)
+			bottom_end = nav_top
+			var nav_y := int(ceil(nav.position.y))
+			var nav_end_y := int(floor(nav.end.y))
+			nav_end_y = mini(nav_end_y, height)
+			var nav_x0 := int(floor(nav.position.x))
+			var nav_x1 := int(ceil(nav.end.x))
+			if nav_end_y > nav_y and nav_x0 > 0:
+				_dim_nav_l.position = Vector2(0, nav_y)
+				_dim_nav_l.size = Vector2(nav_x0, nav_end_y - nav_y)
+			if nav_end_y > nav_y and nav_x1 < width:
+				_dim_nav_r.position = Vector2(nav_x1, nav_y)
+				_dim_nav_r.size = Vector2(width - nav_x1, nav_end_y - nav_y)
 	_dim_top.position = Vector2.ZERO
 	_dim_top.size = Vector2(width, y0)
 	_dim_bottom.position = Vector2(0, y1)
-	_dim_bottom.size = Vector2(width, maxi(0, height - y1))
+	_dim_bottom.size = Vector2(width, maxi(0, bottom_end - y1))
 	_dim_left.position = Vector2(0, y0)
 	_dim_left.size = Vector2(x0, y1 - y0)
 	_dim_right.position = Vector2(x1, y0)

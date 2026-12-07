@@ -17,11 +17,15 @@ static func run_all(host) -> void:
 	_test_nav_lock_glyph_only_when_locked(host)
 	_test_tutorial_nav_all_locked_step1(host)
 	_test_grow_spotlight_tracks_soil(host)
+	_test_plot_draw_order_matches_with_coach(host)
 	_test_rebirth_nav_soft_lock_no_new(host)
 	_test_latest_unlock_save_roundtrip(host)
 	_test_harvest_does_not_stock_a_pile(host)
 	_test_proof_pngs_not_identical(host)
 	_test_tutorial_idle_stays_on_step_one(host)
+	_test_tutorial_sim_no_auto_events_on_hold(host)
+	_test_shell_wallet_gain_gated_on_sim_hold(host)
+	_test_tutorial_coach_clear_of_bottom_bar(host)
 	_test_tutorial_player_step_order(host)
 	_test_nav_tip_clear_of_bottom_bar(host)
 	_test_nav_tip_after_skip(host)
@@ -200,6 +204,61 @@ static func _test_grow_spotlight_tracks_soil(host) -> void:
 	overlay.free()
 
 
+static func _assert_field_plot_stack(host, view: FarmView, label: String) -> void:
+	var field := view.find_child("IsoField", true, false) as Control
+	host.expect(field != null, "%s iso field exists" % label)
+	if field == null:
+		return
+	var soil_bed := field.get_node_or_null("SoilBed") as CanvasItem
+	host.expect(soil_bed != null, "%s soil bed exists" % label)
+	if soil_bed == null:
+		return
+	host.expect(int(soil_bed.z_index) < 0, "%s soil bed sits under plot sprites" % label)
+	for plot_node in view.plot_nodes:
+		var plot := plot_node as PlotView
+		if plot == null:
+			continue
+		host.expect(int(soil_bed.z_index) < int(plot.z_index), "%s soil bed under plot %s" % [label, plot.name])
+		var potato := plot.get_node_or_null("PotatoSprite") as CanvasItem
+		var soil := plot.get_node_or_null("SoilPatch") as CanvasItem
+		if potato != null and soil != null:
+			host.expect(int(soil.z_index) < int(potato.z_index), "%s mound above soil tile on %s" % [label, plot.name])
+
+
+static func _test_plot_draw_order_matches_with_coach(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var view := FarmView.new()
+	host.root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1920, 1080)
+	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
+	view.setup(cat, state, GameSettings.defaults())
+	var field := view.find_child("IsoField", true, false) as Control
+	if field != null:
+		field.size = Vector2(1100, 760)
+	view.refresh()
+	_assert_field_plot_stack(host, view, "tutorial off")
+	var coach := Farm.new_game(cat)
+	coach.tutorial_done = false
+	coach.tutorial_step = 0
+	Tutorial.sync_sim_hold(coach)
+	view.setup(cat, coach, GameSettings.defaults())
+	view.refresh()
+	_assert_field_plot_stack(host, view, "coach step grow")
+	for step_index in range(Tutorial.STEPS.size()):
+		var trial := Farm.new_game(cat)
+		trial.tutorial_done = false
+		trial.tutorial_step = step_index
+		Tutorial.sync_sim_hold(trial)
+		view.setup(cat, trial, GameSettings.defaults())
+		view.refresh()
+		_assert_field_plot_stack(host, view, "coach step %d" % (step_index + 1))
+	view.free()
+
+
 static func _test_rebirth_nav_soft_lock_no_new(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "":
@@ -314,6 +373,93 @@ static func _test_tutorial_idle_stays_on_step_one(host) -> void:
 	host.expect(LogMoney.parse(state.brains).eq_approx(LogMoney.parse(brains_before)), "idle fresh save wallet unchanged")
 	Tutorial.pulse_step_sim(cat, state)
 	host.expect(state.tutorial_step == 0, "pulse sim is gated while the tutorial runs")
+
+
+static func _test_tutorial_sim_no_auto_events_on_hold(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var grow := Farm.new_game(cat)
+	Tutorial.sync_sim_hold(grow)
+	host.expect(not Tutorial.automation_allowed(grow), "sim hold keeps automation off")
+	var grow_time := Farm.grow_duration(cat, grow, str(grow.plots[0].crop_id))
+	grow.plots[0]["elapsed"] = grow_time * 0.5
+	var step_before := grow.tutorial_step
+	Tutorial.pulse_step_sim(cat, grow)
+	host.expect(grow.tutorial_step == step_before, "pulse sim does not plot_ripe-advance on sim_hold")
+	host.expect(not Tutorial.on_event(grow, "wallet_updated"), "wallet_updated does not skip the grow beat")
+	grow.plots[0]["elapsed"] = grow_time
+	host.expect(not Tutorial.on_event(grow, "wallet_updated"), "wallet_updated stays blocked before wallet beat")
+	var wallet := Farm.new_game(cat)
+	wallet.tutorial_step = 1
+	Tutorial.sync_sim_hold(wallet)
+	var brains_before: Variant = wallet.brains
+	Tutorial.pulse_step_sim(cat, wallet)
+	host.expect(wallet.tutorial_step == 1, "pulse sim does not wallet_updated-advance on sim_hold")
+	host.expect(
+		LogMoney.parse(wallet.brains).eq_approx(LogMoney.parse(brains_before)),
+		"pulse sim does not auto-pay the wallet lesson"
+	)
+	var settings := GameSettings.defaults()
+	settings.window_mode = "borderless"
+	var view := FarmView.new()
+	host.root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1920, 1080)
+	view.setup(cat, grow, settings)
+	view.refresh()
+	var frame := view.find_child("Frame", true, false) as MarginContainer
+	host.expect(frame != null and frame.get_theme_constant("margin_left") == 0, "borderless drops the farm frame margin")
+	view.free()
+
+
+static func _test_shell_wallet_gain_gated_on_sim_hold(host) -> void:
+	host.queue_shell_wallet_hold_test()
+
+
+static func _test_tutorial_coach_clear_of_bottom_bar(host) -> void:
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	for size in [Vector2(1024, 576), Vector2(1280, 720), Vector2(2560, 1440)]:
+		for step_index in [0, 1]:
+			_assert_coach_clear_at_size(host, cat, size, step_index)
+
+
+static func _assert_coach_clear_at_size(host, cat: Catalog, size: Vector2, step_index: int = 1) -> void:
+	var state := Farm.new_game(cat)
+	state.tutorial_step = step_index
+	var view := FarmView.new()
+	host.root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = size
+	view.setup(cat, state, GameSettings.defaults())
+	view.refresh()
+	var overlay := TutorialOverlay.new()
+	view.add_child(overlay)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.size = view.size
+	overlay._ready()
+	overlay.set_nav_dock_rect(view.get_nav_dock_global_rect())
+	var target := view.find_child("ResourcePill", true, false) as Control
+	if step_index == 0:
+		target = view.find_child("Plot0", true, false) as Control
+	if target == null:
+		target = view
+	var step := Tutorial.STEPS[step_index]
+	overlay.follow(step, step_index + 1, 7, true, target)
+	var card := overlay.find_child("TutorialCard", true, false) as Control
+	var bar := view.bottom_bar_rect()
+	host.expect(card != null and not card.get_global_rect().intersects(bar, false), "coach card clears bottom bar at %s step %d" % [str(size), step_index])
+	var nav := view.find_child("CollectionButton", true, false) as Control
+	if nav != null:
+		var nav_rect := nav.get_global_rect()
+		for child in overlay.get_children():
+			var dim := child as ColorRect
+			if dim == null or dim.size.x < 1.0 or dim.size.y < 1.0:
+				continue
+			host.expect(not dim.get_global_rect().intersects(nav_rect, false), "tutorial dim avoids nav dock at %s step %d" % [str(size), step_index])
+	view.free()
 
 
 static func _test_tutorial_player_step_order(host) -> void:

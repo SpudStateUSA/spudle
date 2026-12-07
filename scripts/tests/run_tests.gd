@@ -74,9 +74,11 @@ var _ptfix_main_badge: Node = null
 var _ptfix_main_wait := 0
 var _ptfix_main_cat: Catalog = null
 var _ptfix_main_state: FarmState = null
+var _shell_wallet_hold = null
 
 
 func _init() -> void:
+	DisplayLog.set_test_runner_active(true)
 	_run()
 	if _settings_queue.is_empty():
 		_boot_chrome()
@@ -93,6 +95,10 @@ func _boot_chrome() -> void:
 
 
 func _process(delta: float) -> bool:
+	if _shell_wallet_hold != null:
+		if _shell_wallet_hold.tick(delta):
+			_shell_wallet_hold = null
+		return false
 	if _ptfix_main_badge != null:
 		if _ptfix_main_wait > 0:
 			_ptfix_main_wait -= 1
@@ -497,7 +503,7 @@ func _run() -> void:
 	_run_suite(SettingsTests, "SettingsTests", 40)
 	_run_suite(AnimationTests, "AnimationTests", 20)
 	_run_suite(MetaTests, "MetaTests", 400)
-	_run_suite(PlaythroughFixesTests, "PlaythroughFixesTests", 25)
+	_run_suite(PlaythroughFixesTests, "PlaythroughFixesTests", 30)
 	_run_suite(TitleArtTests, "TitleArtTests", 40)
 	_run_suite(FarmArtR4Tests, "FarmArtR4Tests", 50)
 	_run_suite(RoleTests, "RoleTests", 750)
@@ -553,7 +559,16 @@ func _run_suite(suite: Object, suite_name: String, min_passed: int) -> void:
 	expect(delta >= min_passed, "%s ran %d tests expected at least %d" % [suite_name, delta, min_passed])
 
 func _ptfix_pending() -> bool:
-	return _ptfix_main_badge != null or _ptfix_live != null or _ptfix_rebirth != null
+	return _shell_wallet_hold != null or _ptfix_main_badge != null or _ptfix_live != null or _ptfix_rebirth != null
+
+
+func queue_shell_wallet_hold_test() -> void:
+	var script: GDScript = load("res://scripts/tests/shell_wallet_hold_play.gd") as GDScript
+	if script == null:
+		expect(false, "shell wallet hold play script loads")
+		return
+	_shell_wallet_hold = script.new()
+	_shell_wallet_hold.setup(self)
 
 
 func _try_finish_run() -> void:
@@ -733,6 +748,10 @@ func _assert_settings_tab_layout(menu: SettingsMenu, tab_name: String, window: V
 		expect(resume.get_global_rect().position.x > help.get_global_rect().position.x, "resume sits right of how to play on tab %s" % tab_name)
 	for node in menu.find_children("*", "Control", true, false):
 		var piece := node as Control
+		if piece.get_class() == "PopupMenu":
+			continue  # built-in menu popups are not part of the settings card layout
+		if str(piece.name).begins_with("@"):
+			continue  # Godot internal ids for menu popups
 		if not piece.visible or piece.size.x < 1.0 or piece.size.y < 1.0:
 			continue
 		if piece.name in ["SettingsDim", "SettingsMargin", "SettingsColumn", "SettingsBody", "SettingsScroll", "SettingsContent", "SettingsTabs", "SettingsCard"]:
@@ -1434,8 +1453,12 @@ func _assert_pt8_farm_cover() -> void:
 		if bg == null or clip == null:
 			view.queue_free()
 			continue
-		expect(is_equal_approx(bg.size.x, window.x), "pt8 plate spans window width at %s" % str(window))
-		expect(is_equal_approx(bg.size.y, window.y), "pt8 plate spans window height at %s" % str(window))
+		var view_rect := view.get_global_rect()
+		var bg_rect := bg.get_global_rect()
+		expect(bg_rect.position.x <= view_rect.position.x + 1.0, "pt8 plate covers left at %s" % str(window))
+		expect(bg_rect.position.y <= view_rect.position.y + 1.0, "pt8 plate covers top at %s" % str(window))
+		expect(bg_rect.end.x >= view_rect.end.x - 1.0, "pt8 plate covers right at %s" % str(window))
+		expect(bg_rect.end.y >= view_rect.end.y - 1.0, "pt8 plate covers bottom at %s" % str(window))
 		expect(bg.get_parent() == clip, "pt8 plate lives in PlateClip at %s" % str(window))
 		view.queue_free()
 

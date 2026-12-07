@@ -1041,6 +1041,8 @@ func _sync_tutorial_impl(run_tutorial_automation: bool) -> void:
 	var target := _find_tutorial_target(target_name)
 	_uncover(target)
 	var where := Tutorial.progress(state)
+	if view != null:
+		guide.set_nav_dock_rect(view.get_nav_dock_global_rect())
 	guide.follow(step, where.x, where.y, Tutorial.skip_allowed(state), target)
 
 
