@@ -19,6 +19,7 @@ static func run_all(host) -> void:
 	_assert_plate_and_logo_assets(host)
 	_assert_verify_farm_feature_map(host)
 	_assert_logo_motion(host)
+	_assert_tier_plate_and_blink(host)
 
 
 static func _assert_iso_patterns(host) -> void:
@@ -57,7 +58,7 @@ static func _assert_plot_anchor(host) -> void:
 	var plate_size := Vector2(2560.0, 1440.0)
 	if plate != null:
 		plate_size = Vector2(float(plate.get_width()), float(plate.get_height()))
-	for window in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]:
+	for window in [Vector2(1024, 576), Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]:
 		var farm := Farm.new_game(shipped)
 		var view := FarmView.new()
 		host.root.add_child(view)
@@ -122,7 +123,7 @@ static func _assert_logo_placement(host) -> void:
 	if shipped.error != "":
 		return
 	var farm := Farm.new_game(shipped)
-	for window in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]:
+	for window in [Vector2(1024, 576), Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]:
 		var view := FarmView.new()
 		host.root.add_child(view)
 		view.theme = ShellTheme.build(28)
@@ -251,3 +252,30 @@ static func _assert_logo_motion(host) -> void:
 	logo.simulate_click()
 	host.expect(potato.scale.is_equal_approx(Vector2.ONE), "no squash when motion off")
 	logo.queue_free()
+
+
+static func _assert_tier_plate_and_blink(host) -> void:
+	var shipped := Catalog.load_dir("res://data")
+	if shipped.error != "":
+		return
+	var farm := Farm.new_game(shipped)
+	for window in [Vector2(1024, 576), Vector2(1280, 720), Vector2(2560, 1440)]:
+		var view := FarmView.new()
+		host.root.add_child(view)
+		view.theme = ShellTheme.build(28)
+		view.size = window
+		view.setup(shipped, farm, GameSettings.defaults())
+		_layout_probe(view, window, host)
+		var bg := view.find_child("FarmBackground", true, false) as TextureRect
+		host.expect(bg != null and bg.texture != null, "plate bound at %s" % str(window))
+		if bg != null and bg.texture != null:
+			host.expect(bg.texture.get_width() == 2560 and bg.texture.get_height() == 1440, "same 2560 plate at %s" % str(window))
+		var logo := view.find_child("LogoMark", true, false) as LogoMark
+		if logo != null:
+			logo.set_motion_allowed(true)
+			logo._begin_blink_close()
+			var potato := logo.find_child("Potato", true, false) as TextureRect
+			host.expect(str(potato.texture.resource_path).ends_with("potato_blink.png"), "blink at %s" % str(window))
+			logo._on_blink_close_done()
+			host.expect(str(potato.texture.resource_path).ends_with("potato_open.png"), "open restored at %s" % str(window))
+		view.queue_free()
