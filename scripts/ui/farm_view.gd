@@ -88,6 +88,7 @@ var _plate_clip: Control
 var _farm_bg: TextureRect
 var _soil_bed: SoilBed
 var _logo_mark: LogoMark
+var _top_brand_spacer: Control
 var shake_inner: Control
 var _bar: HBoxContainer
 var _nav_plate: Panel
@@ -282,9 +283,10 @@ func _build() -> void:
 	var top := HBoxContainer.new()
 	top.name = "TopBar"
 	column.add_child(top)
-	_logo_mark = LogoMark.new()
-	_logo_mark.name = "LogoMark"
-	top.add_child(_logo_mark)
+	_top_brand_spacer = Control.new()
+	_top_brand_spacer.name = "TopBarBrandSpacer"
+	_top_brand_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(_top_brand_spacer)
 	var brand_spacer := Control.new()
 	brand_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(brand_spacer)
@@ -494,6 +496,12 @@ func _build() -> void:
 	_hold.one_shot = true
 	_hold.timeout.connect(_on_hold_done)
 	add_child(_hold)
+	_logo_mark = LogoMark.new()
+	_logo_mark.name = "LogoMark"
+	_logo_mark.z_index = 8
+	_logo_mark.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(_logo_mark)
+	resized.connect(_layout_logo)
 
 
 func _layout_iso() -> void:
@@ -1310,15 +1318,24 @@ func _mute_nav(button: Button) -> void:
 		)
 
 
+static func logo_layout_rect(window_size: Vector2) -> Rect2:
+	var design := ShellLayout.DESIGN
+	var sx := window_size.x / design.x if design.x > 0.0 else 1.0
+	var sy := window_size.y / design.y if design.y > 0.0 else 1.0
+	return Rect2(Vector2(33.0 * sx, 30.0 * sy), Vector2(LogoMark.MARK_W * sx, LogoMark.MARK_H * sy))
+
+
 func _layout_logo() -> void:
 	if _logo_mark == null:
 		return
 	var design := ShellLayout.DESIGN
 	var sx := size.x / design.x if design.x > 0.0 else 1.0
 	var sy := size.y / design.y if design.y > 0.0 else 1.0
-	var s := (sx + sy) * 0.5
-	_logo_mark.position = Vector2(33.0, 30.0) * s
-	_logo_mark.scale = Vector2(s, s)
+	var layout := logo_layout_rect(size)
+	_logo_mark.position = layout.position
+	_logo_mark.scale = Vector2(sx, sy)
+	if _top_brand_spacer != null:
+		_top_brand_spacer.custom_minimum_size = Vector2(layout.size.x, maxf(56.0, layout.size.y))
 
 
 func _layout_nav() -> void:

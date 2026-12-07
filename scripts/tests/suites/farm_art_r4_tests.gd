@@ -4,12 +4,20 @@ class_name FarmArtR4Tests
 const OPEN_PATH := "res://assets/ui/logo/potato_open.png"
 const BLINK_PATH := "res://assets/ui/logo/potato_blink.png"
 const WORDMARK_PATH := "res://assets/ui/logo/potato_wordmark.png"
+const VERIFY_FARM_DOC := "res://.cursor/skills/verify-spudle/features/farm.md"
+const FARM_PLATE_SHA := "b79ba30d271c86b2c06c66e7eb9defe06d14b0527806c4214338c959061711c3"
+const FRAME_MARGIN := 28
+const FRAME_INK := Color("1c1814")
 
 
 static func run_all(host) -> void:
 	_assert_iso_patterns(host)
 	_assert_plot_anchor(host)
+	_assert_shared_soil_centers(host)
+	_assert_logo_placement(host)
+	_assert_frame_margin(host)
 	_assert_plate_and_logo_assets(host)
+	_assert_verify_farm_feature_map(host)
 	_assert_logo_motion(host)
 
 
@@ -40,7 +48,6 @@ static func _assert_iso_patterns(host) -> void:
 			for j in range(i + 1, spots.size()):
 				host.expect(spots[i].distance_to(spots[j]) >= step.x * 0.4, "iso plots %d/%d gap n=%d" % [i, j, n])
 
-
 static func _assert_plot_anchor(host) -> void:
 	var shipped := Catalog.load_dir("res://data")
 	host.expect(shipped.error == "", "farm r4 catalog loads")
@@ -59,8 +66,8 @@ static func _assert_plot_anchor(host) -> void:
 		view.setup(shipped, farm, GameSettings.defaults())
 		_layout_probe(view, window, host)
 		var center := view.soil_cluster_center_global()
-		host.expect(absf(center.x - ShellLayout.FARM_PLATE_ANCHOR_UV.x * window.x) <= 4.0, "anchor x at %s got %s" % [str(window), str(center)])
-		host.expect(absf(center.y - ShellLayout.FARM_PLATE_ANCHOR_UV.y * window.y) <= 4.0, "anchor y at %s got %s" % [str(window), str(center)])
+		host.expect(absf(center.x - ShellLayout.FARM_PLATE_ANCHOR_UV.x * window.x) <= 1.0, "anchor x at %s got %s" % [str(window), str(center)])
+		host.expect(absf(center.y - ShellLayout.FARM_PLATE_ANCHOR_UV.y * window.y) <= 1.0, "anchor y at %s got %s" % [str(window), str(center)])
 		view.queue_free()
 	for window in [Vector2(1920, 1200), Vector2(3440, 1440)]:
 		var farm := Farm.new_game(shipped)
@@ -72,8 +79,102 @@ static func _assert_plot_anchor(host) -> void:
 		_layout_probe(view, window, host)
 		var center := view.soil_cluster_center_global()
 		var expected := ShellLayout.farm_plate_anchor_in_window(window, plate_size)
-		host.expect(center.distance_to(expected) <= 4.0, "cover anchor at %s" % str(window))
+		host.expect(absf(center.x - expected.x) <= 1.0 and absf(center.y - expected.y) <= 1.0, "cover anchor at %s" % str(window))
 		view.queue_free()
+
+
+static func _assert_shared_soil_centers(host) -> void:
+	var shipped := Catalog.load_dir("res://data")
+	if shipped.error != "":
+		return
+	var window := Vector2(1280, 720)
+	var centers: Array[Vector2] = []
+	for n in [4, 7, 12]:
+		var farm := Farm.new_game(shipped)
+		_stage_plot_count(shipped, farm, n)
+		var view := FarmView.new()
+		host.root.add_child(view)
+		view.theme = ShellTheme.build(28)
+		view.size = window
+		view.setup(shipped, farm, GameSettings.defaults())
+		_layout_probe(view, window, host)
+		centers.append(view.soil_cluster_center_global())
+		view.queue_free()
+	for i in centers.size():
+		for j in range(i + 1, centers.size()):
+			var counts := [4, 7, 12]
+			host.expect(centers[i].distance_to(centers[j]) <= 0.5, "runtime soil center %d vs %d plots" % [counts[i], counts[j]])
+
+
+static func _stage_plot_count(cat: Catalog, state: FarmState, target: int) -> void:
+	state.tutorial_done = true
+	while Farm.plot_count(cat, state) < target:
+		if not Farm.can_buy(cat, state, "extra_plot"):
+			state.brains = LogMoney.parse(state.brains).add(1.0e15)
+			state.coins = LogMoney.parse(state.coins).add(1.0e15)
+		var r := Farm.buy(cat, state, "extra_plot")
+		if not bool(r.ok):
+			break
+
+
+static func _assert_logo_placement(host) -> void:
+	var shipped := Catalog.load_dir("res://data")
+	if shipped.error != "":
+		return
+	var farm := Farm.new_game(shipped)
+	for window in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]:
+		var view := FarmView.new()
+		host.root.add_child(view)
+		view.theme = ShellTheme.build(28)
+		view.position = Vector2.ZERO
+		view.size = window
+		view.setup(shipped, farm, GameSettings.defaults())
+		_layout_probe(view, window, host)
+		var logo := view.find_child("LogoMark", true, false) as Control
+		host.expect(logo != null, "LogoMark exists at %s" % str(window))
+		if logo == null:
+			view.queue_free()
+			continue
+		var top := view.find_child("TopBar", true, false)
+		host.expect(logo.get_parent() == view, "LogoMark is window-rooted at %s" % str(window))
+		host.expect(top != null and logo.get_parent() != top, "LogoMark not in TopBar at %s" % str(window))
+		var expected := FarmView.logo_layout_rect(window)
+		var global_pos := logo.get_global_rect().position
+		var want_global := view.get_global_rect().position + expected.position
+		host.expect(absf(global_pos.x - want_global.x) <= 1.0, "logo global x at %s got %.2f want %.2f" % [str(window), global_pos.x, want_global.x])
+		host.expect(absf(global_pos.y - want_global.y) <= 1.0, "logo global y at %s got %.2f want %.2f" % [str(window), global_pos.y, want_global.y])
+		var got_size := logo.get_global_rect().size
+		host.expect(absf(got_size.x - expected.size.x) <= 1.0, "logo width at %s" % str(window))
+		host.expect(absf(got_size.y - expected.size.y) <= 1.0, "logo height at %s" % str(window))
+		view.queue_free()
+
+
+static func _assert_frame_margin(host) -> void:
+	var shipped := Catalog.load_dir("res://data")
+	if shipped.error != "":
+		return
+	var farm := Farm.new_game(shipped)
+	var view := FarmView.new()
+	host.root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1280, 720)
+	view.setup(shipped, farm, GameSettings.defaults())
+	_layout_probe(view, Vector2(1280, 720), host)
+	var bg := view.find_child("Background", true, false) as ColorRect
+	var frame := view.find_child("Frame", true, false) as MarginContainer
+	host.expect(bg != null and frame != null, "farm frame nodes exist")
+	if bg != null:
+		host.expect(bg.color.is_equal_approx(FRAME_INK), "scene fill is frame ink")
+	if frame != null:
+		host.expect(frame.get_theme_constant("margin_left") == FRAME_MARGIN, "frame margin left")
+		host.expect(frame.get_theme_constant("margin_top") == FRAME_MARGIN, "frame margin top")
+	var tex: ViewportTexture = host.root.get_viewport().get_texture()
+	if tex != null:
+		var img: Image = tex.get_image()
+		if img != null and img.get_width() > FRAME_MARGIN and img.get_height() > FRAME_MARGIN:
+			var sample := Color(img.get_pixel(int(FRAME_MARGIN * 0.5), int(FRAME_MARGIN * 0.5)))
+			host.expect(sample.is_equal_approx(FRAME_INK), "viewport margin sample is #1c1814")
+	view.queue_free()
 
 
 static func _assert_plate_and_logo_assets(host) -> void:
@@ -107,7 +208,17 @@ static func _assert_plate_and_logo_assets(host) -> void:
 		host.expect(tex != null and tex.get_width() == 423 and tex.get_height() == 186, "logo size %s" % path)
 
 
-static func _layout_probe(view: FarmView, window: Vector2, host) -> void:
+static func _assert_verify_farm_feature_map(host) -> void:
+	var path := ProjectSettings.globalize_path(VERIFY_FARM_DOC)
+	host.expect(FileAccess.file_exists(path), "verify-spudle farm feature map exists")
+	if not FileAccess.file_exists(path):
+		return
+	var text := FileAccess.get_file_as_string(path)
+	for needle in ["2560", "PlateClip", "LogoMark", "iso_row_pattern", "b79ba30d", "centered"]:
+		host.expect(text.find(needle) >= 0, "farm.md mentions " + needle)
+
+
+static func _layout_probe(view: FarmView, window: Vector2, _host) -> void:
 	view.size = window
 	var field := view.find_child("IsoField", true, false) as Control
 	if field != null:

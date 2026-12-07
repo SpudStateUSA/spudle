@@ -15,7 +15,7 @@ const CrewInfo = preload("res://scripts/ui/crew_info.gd")
 const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 const CropLadderProof = preload("res://scripts/tools/crop_ladder_proof.gd")
 
-const MIN_TOTAL_PASSED := 7000
+const MIN_TOTAL_PASSED := 7020
 
 const SUITE_SCRIPT_PATHS := [
 	"res://scripts/tests/suites/economy_tests.gd",
@@ -497,7 +497,7 @@ func _run() -> void:
 	_run_suite(MetaTests, "MetaTests", 400)
 	_run_suite(PlaythroughFixesTests, "PlaythroughFixesTests", 25)
 	_run_suite(TitleArtTests, "TitleArtTests", 40)
-	_run_suite(FarmArtR4Tests, "FarmArtR4Tests", 35)
+	_run_suite(FarmArtR4Tests, "FarmArtR4Tests", 50)
 	_run_suite(RoleTests, "RoleTests", 750)
 	_assert_crew_tooltip_wrap()
 
