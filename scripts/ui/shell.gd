@@ -1047,6 +1047,10 @@ func _sync_tutorial_impl(run_tutorial_automation: bool) -> void:
 		if away != null and away.visible:
 			guide.hide_mark()
 			return
+	var step_peek := Tutorial.current(state)
+	if not step_peek.is_empty():
+		var peek_target_name := Tutorial.target_for(state, _tutorial_ctx())
+		_uncover(_find_tutorial_target(peek_target_name))
 	if _farm_modal_open():
 		guide.hide_mark()
 		_try_show_pending_away()
