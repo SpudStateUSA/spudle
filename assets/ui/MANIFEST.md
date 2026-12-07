@@ -24,7 +24,6 @@ RGBA PNGs at **2x**. Ink #150801. Strokes: 6 px outer and glyph, 4 px inner rims
 | `buttons/btn_soil_hover.png` | 480×128 | Secondary Button (PLANT, SETTINGS) |
 | `buttons/btn_soil_normal.png` | 480×128 | Secondary Button (PLANT, SETTINGS) |
 | `buttons/btn_soil_pressed.png` | 480×128 | Secondary Button (PLANT, SETTINGS) |
-| `coin/coin_potato.png` | 256×256 | Currency coin, large |
 | `controls/arrow_left.png` | 96×96 | UI Scale selector Button icon |
 | `controls/arrow_right.png` | 96×96 | UI Scale selector Button icon |
 | `controls/cooldown_overlay.png` | 128×128 | ability slot cooldown (TextureProgressBar radial) |

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://balc3ouj2qbu"
-path="res://.godot/imported/coin_potato.png-88bf0faf276a9ce2086d55ac7f12efd8.ctex"
+uid="uid://cjpv1r0ujt37u"
+path="res://.godot/imported/potato_plain_potato_master_r3.png-9e846ed64ddc5051e129b63c38c5c13c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/coin/coin_potato.png"
-dest_files=["res://.godot/imported/coin_potato.png-88bf0faf276a9ce2086d55ac7f12efd8.ctex"]
+source_file="res://assets/placeholders/potato_plain_potato_master_r3.png"
+dest_files=["res://.godot/imported/potato_plain_potato_master_r3.png-9e846ed64ddc5051e129b63c38c5c13c.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
