@@ -208,22 +208,20 @@ func _finish_export_check() -> void:
 		push_error("export_smoke: FarmView missing")
 		failed = true
 	else:
-		var field := view.find_child("IsoField", true, false) as Control
-		if field == null:
+		var bg := view.find_child("FarmBackground", true, false) as TextureRect
+		if bg == null:
+			push_error("export_smoke: FarmBackground missing")
+			failed = true
+		elif ResourceLoader.exists("res://assets/farm/farm_background.png") and bg.texture == null:
+			push_error("export_smoke: farm_background.png is in the project but FarmBackground texture is null")
+			failed = true
+		elif bg.texture != null:
+			print("export_smoke: FarmBackground ok ", bg.texture.get_width(), "x", bg.texture.get_height())
+		else:
+			print("export_smoke: FarmBackground node ok (no plate file yet)")
+		if view.find_child("IsoField", true, false) == null:
 			push_error("export_smoke: IsoField missing")
 			failed = true
-		else:
-			var bg := field.find_child("FarmBackground", true, false) as TextureRect
-			if bg == null:
-				push_error("export_smoke: FarmBackground missing")
-				failed = true
-			elif ResourceLoader.exists("res://assets/farm/farm_background.png") and bg.texture == null:
-				push_error("export_smoke: farm_background.png is in the project but FarmBackground texture is null")
-				failed = true
-			elif bg.texture != null:
-				print("export_smoke: FarmBackground ok ", bg.texture.get_width(), "x", bg.texture.get_height())
-			else:
-				print("export_smoke: FarmBackground node ok (no plate file yet)")
 	if board != null:
 		board.silence()
 		board.table = null

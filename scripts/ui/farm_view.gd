@@ -34,7 +34,8 @@ const SHOP_GAP := 8.0
 const TAB_W := 160.0
 const NAV_GAP := 16.0
 const NAV_BOTTOM := 48.0
-const FARM_PLATE_BLEED := 6.0
+const FARM_FRAME_MARGIN := 28
+const FARM_SOIL_PAD_DESIGN := 21.0
 
 
 static func shop_inner_width() -> float:
@@ -83,7 +84,10 @@ var _shop_host: Control
 var _shop_scroll: ScrollContainer
 var _shop_fade: TextureRect
 var field: Control
+var _plate_clip: Control
 var _farm_bg: TextureRect
+var _soil_bed: SoilBed
+var _logo_mark: LogoMark
 var shake_inner: Control
 var _bar: HBoxContainer
 var _nav_plate: Panel
@@ -93,7 +97,6 @@ var coin_icon: TextureRect
 var _numbers: Array[Control] = []
 var _flights := 0
 
-const COLS := 4
 var _shop_sig := ""
 var _nav_sig := ""
 var _plot_sig := -1
@@ -105,12 +108,9 @@ var _shop_batch_option: OptionButton
 const SHOP_BATCH_WANTS := [1, 5, 20, 100]
 
 
-## Background: when present, `res://assets/farm/farm_background.png` is drawn in
-## `FarmBackground` (TextureRect) filling `IsoField` with `TextureRect.STRETCH_KEEP_ASPECT_COVERED` +
-## `TextureRect.EXPAND_IGNORE_SIZE`: uniform scale so the **whole field is covered**; excess is **cropped**
-## at the `IsoField` edges (`clip_contents` is on) — not letterboxed. (Godot: `STRETCH_KEEP_ASPECT_CENTERED`
-## is **fit inside** / letterbox, not cover — do not confuse the two.)
-## This is **not** native 2560×1440 art — detail is whatever the source provides.
+## Background: when present, `res://assets/farm/farm_background.png` is drawn in `FarmBackground`
+## under the frame margin with `STRETCH_KEEP_ASPECT_COVERED` across the full window (clipped to the
+## frame content rect). The 2560×1440 file is model-upscaled from the painted 1280×720 plate.
 func setup(next_catalog: Catalog, next_state: FarmState, next_settings: GameSettings) -> void:
 	catalog = next_catalog
 	state = next_state
@@ -226,8 +226,10 @@ func refresh() -> void:
 		_rebuild_plots()
 	_rebuild_shop()
 	_style_nav()
-	_layout_title_brand()
+	_layout_logo()
 	_layout_iso()
+	if _logo_mark != null:
+		_logo_mark.set_motion_allowed(GameSettings.allows_motion(settings))
 	if _pinned_upgrade != "":
 		_present_upgrade_info(_pinned_upgrade)
 
@@ -247,34 +249,45 @@ func _build() -> void:
 	margin.name = "Frame"
 	margin.set_anchors_preset(PRESET_FULL_RECT)
 	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-		margin.add_theme_constant_override(side, 28)
+		margin.add_theme_constant_override(side, FARM_FRAME_MARGIN)
 	add_child(margin)
 
+	_plate_clip = Control.new()
+	_plate_clip.name = "PlateClip"
+	_plate_clip.clip_contents = true
+	_plate_clip.set_anchors_preset(PRESET_FULL_RECT)
+	_plate_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(_plate_clip)
+	_farm_bg = TextureRect.new()
+	_farm_bg.name = "FarmBackground"
+	var plate := farm_plate_texture()
+	_farm_bg.texture = plate
+	_farm_bg.visible = plate != null
+	_farm_bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_farm_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_farm_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_farm_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_farm_bg.z_index = 0
+	_plate_clip.add_child(_farm_bg)
+	resized.connect(_place_farm_plate)
+
 	var column := VBoxContainer.new()
+	column.name = "FarmColumn"
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 6)
+	column.z_index = 1
 	margin.add_child(column)
 
 	var top := HBoxContainer.new()
 	top.name = "TopBar"
 	column.add_child(top)
-	var titles := VBoxContainer.new()
-	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(titles)
-	var title := Label.new()
-	title.name = "Title"
-	title.text = GameTitle.NAME
-	title.clip_text = false
-	ShellTheme.style_panel_header(title)
-	title.custom_minimum_size = Vector2(320, 72)
-	title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	titles.add_child(title)
-	var flavor := Label.new()
-	flavor.name = "Flavor"
-	flavor.text = "The soil kept the potatoes. It did not keep them still."
-	ShellTheme.style_body(flavor, ShellTheme.BODY_SM, false, Color("b3a18c"))
-	titles.add_child(flavor)
+	_logo_mark = LogoMark.new()
+	_logo_mark.name = "LogoMark"
+	top.add_child(_logo_mark)
+	var brand_spacer := Control.new()
+	brand_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(brand_spacer)
 	resource_pill = PanelContainer.new()
 	resource_pill.name = "ResourcePill"
 	resource_pill.custom_minimum_size = Vector2(300, 56)
@@ -349,24 +362,10 @@ func _build() -> void:
 	field.resized.connect(_layout_iso)
 	field.resized.connect(_layout_nav)
 	shake_inner.add_child(field)
-	_farm_bg = TextureRect.new()
-	_farm_bg.name = "FarmBackground"
-	var plate := farm_plate_texture()
-	_farm_bg.texture = plate
-	_farm_bg.visible = plate != null
-	_farm_bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_farm_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_farm_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_farm_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_farm_bg.offset_left = 0.0
-	_farm_bg.offset_top = 0.0
-	_farm_bg.offset_right = 0.0
-	_farm_bg.offset_bottom = 0.0
-	_farm_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# z_index < 0 draws behind the parent and the farm ColorRect, so the plate never shows.
-	_farm_bg.z_index = 0
-	_farm_bg.show_behind_parent = false
-	field.add_child(_farm_bg)
+	_soil_bed = SoilBed.new()
+	_soil_bed.name = "SoilBed"
+	_soil_bed.set_anchors_preset(PRESET_FULL_RECT)
+	field.add_child(_soil_bed)
 
 	var shop_panel := Panel.new()
 	shop_panel.name = "ShopPanel"
@@ -507,21 +506,20 @@ func _layout_iso() -> void:
 	var step := ShellLayout.pitch(box)
 	var plot_size := ShellLayout.mound_size()
 	var foot := ShellLayout.mound_anchor()
+	var slots := ShellLayout.iso_layout_slots(plot_nodes.size(), step)
+	if slots.is_empty():
+		return
 	var min_p := Vector2(INF, INF)
 	var max_p := Vector2(-INF, -INF)
-	var spots: Array[Vector2] = []
-	for i in plot_nodes.size():
-		var col := i % COLS
-		var row := int(float(i) / float(COLS))
-		var spot := Vector2((col - row) * step.x * 0.5, (col + row) * step.y * 0.5)
-		spots.append(spot)
+	for slot in slots:
+		var spot: Vector2 = slot.spot
 		min_p.x = minf(min_p.x, spot.x)
 		min_p.y = minf(min_p.y, spot.y)
 		max_p.x = maxf(max_p.x, spot.x)
 		max_p.y = maxf(max_p.y, spot.y)
 	var span := max_p - min_p
-	# PT7-5: keep the iso cluster over the open ground (tuned with approved 1672×941 background).
-	var origin_y := 248.0
+	var cluster_center := ShellLayout.iso_cluster_center(plot_nodes.size(), step)
+	var origin_y := 120.0
 	var field_rect := field.get_global_rect()
 	var bar_rect := _bar.get_global_rect() if _bar != null else Rect2()
 	var field_top_global := field_rect.position.y
@@ -543,7 +541,7 @@ func _layout_iso() -> void:
 		var oy := origin_y
 		if oy + bottom > safe_h:
 			oy = maxf(foot.y * scale, safe_h - bottom)
-		_apply_iso_positions(scale, oy, spots, min_p, foot, plot_size, span)
+		_apply_iso_positions(scale, oy, slots, min_p, foot, plot_size, span, cluster_center)
 		_sync_plot_visuals(scale)
 		if _iso_clear_of_nav_and_labels():
 			_iso_layout_scale = scale
@@ -553,20 +551,85 @@ func _layout_iso() -> void:
 		scale = maxf(scale, 0.16)
 	if not settled:
 		_iso_layout_scale = scale
+		_apply_iso_positions(
+			_iso_layout_scale,
+			origin_y,
+			slots,
+			min_p,
+			foot,
+			plot_size,
+			span,
+			cluster_center
+		)
 	_sync_plot_visuals(_iso_layout_scale)
+	_update_soil_bed(_iso_layout_scale, min_p, foot)
 
 
-func _apply_iso_positions(scale: float, origin_y: float, spots: Array, min_p: Vector2, foot: Vector2, plot_size: Vector2, span: Vector2) -> void:
+func _apply_iso_positions(
+	scale: float,
+	origin_y: float,
+	slots: Array,
+	min_p: Vector2,
+	foot: Vector2,
+	plot_size: Vector2,
+	span: Vector2,
+	cluster_center: Vector2
+) -> void:
 	var origin := Vector2(24.0, origin_y)
-	if field.size.x > span.x + 80.0:
-		origin.x = (field.size.x - span.x) * 0.5
+	if field.size.x > span.x * scale + 80.0:
+		origin.x = (field.size.x - span.x * scale) * 0.5
+	var plate_tex := farm_plate_texture()
+	var window_size := size
+	if window_size.x < 1.0:
+		window_size = ShellLayout.DESIGN
+	var plate_size := Vector2(2560.0, 1440.0)
+	if plate_tex != null:
+		plate_size = Vector2(float(plate_tex.get_width()), float(plate_tex.get_height()))
+	var anchor_window := ShellLayout.farm_plate_anchor_in_window(window_size, plate_size)
+	var anchor_global := get_global_transform() * anchor_window
+	var anchor_field := field.get_global_transform().affine_inverse() * anchor_global
 	for i in plot_nodes.size():
-		var node := plot_nodes[i] as Control
-		var scaled_foot := foot * scale
-		var col := i % COLS
-		var row := int(float(i) / float(COLS))
-		node.position = (spots[i] - min_p) * scale + origin - scaled_foot
-		node.z_index = row * 10 + col
+		_apply_iso_slot(i, slots[i], min_p, scale, origin, foot)
+	_sync_plot_visuals(scale)
+	var measured := _measure_soil_center_field_local()
+	origin += anchor_field - measured
+	for i in plot_nodes.size():
+		_apply_iso_slot(i, slots[i], min_p, scale, origin, foot)
+
+
+func _apply_iso_slot(index: int, slot: Dictionary, min_p: Vector2, scale: float, origin: Vector2, foot: Vector2) -> void:
+	var node := plot_nodes[index] as Control
+	var scaled_foot := foot * scale
+	var spot: Vector2 = slot.spot
+	var row := int(slot.row)
+	var col := float(slot.col)
+	node.position = (spot - min_p) * scale + origin - scaled_foot
+	node.z_index = row * 10 + int(col)
+
+
+func _measure_soil_center_field_local() -> Vector2:
+	if plot_nodes.is_empty():
+		return Vector2.ZERO
+	var first := true
+	var bounds := Rect2()
+	for node in plot_nodes:
+		var plot := node as Control
+		if plot == null:
+			continue
+		var soil := plot.find_child("SoilPatch", true, false) as Control
+		if soil == null:
+			continue
+		var center := plot.position + soil.position + soil.size * 0.5
+		var half := soil.size * 0.5
+		var r := Rect2(center - half, soil.size)
+		if first:
+			bounds = r
+			first = false
+		else:
+			bounds = bounds.merge(r)
+	if first:
+		return Vector2.ZERO
+	return bounds.get_center()
 
 
 func _plot_world_bounds(node: PlotView) -> Rect2:
@@ -652,7 +715,7 @@ func assert_max_plot_field_clearance() -> String:
 func _rebuild_plots() -> void:
 	var doomed: Array = field.get_children()
 	for child in doomed:
-		if str(child.name) == "FarmBackground":
+		if str(child.name) == "SoilBed":
 			continue
 		field.remove_child(child)
 		child.free()
@@ -666,19 +729,62 @@ func _rebuild_plots() -> void:
 		node.pressed_plot.connect(_on_plot.bind(i))
 		field.add_child(node)
 		plot_nodes.append(node)
-	if _farm_bg != null and is_instance_valid(_farm_bg):
-		field.move_child(_farm_bg, 0)
+	if _soil_bed != null and is_instance_valid(_soil_bed):
+		field.move_child(_soil_bed, 0)
 
 
 func _place_farm_plate() -> void:
-	if _farm_bg == null or field == null or not is_instance_valid(_farm_bg):
+	if _farm_bg == null or _plate_clip == null or not is_instance_valid(_farm_bg):
 		return
-	_farm_bg.z_index = 1
-	_farm_bg.show_behind_parent = false
-	var bleed := FARM_PLATE_BLEED
-	_farm_bg.position = Vector2(-bleed, -bleed)
-	_farm_bg.size = field.size + Vector2(bleed * 2.0, bleed * 2.0)
+	var inset := float(FARM_FRAME_MARGIN)
+	_farm_bg.position = Vector2(-inset, -inset)
+	_farm_bg.size = size
 	_farm_bg.visible = _farm_bg.texture != null
+
+
+func _update_soil_bed(scale: float, min_p: Vector2, foot: Vector2) -> void:
+	if _soil_bed == null:
+		return
+	var pad := FARM_SOIL_PAD_DESIGN * scale
+	var diamonds: Array[PackedVector2Array] = []
+	for node in plot_nodes:
+		var plot := node as Control
+		if plot == null:
+			continue
+		var soil := plot.find_child("SoilPatch", true, false) as Control
+		var center := plot.position + (soil.position if soil != null else plot.size * 0.5)
+		if soil != null:
+			center = plot.position + soil.position + soil.size * 0.5
+		diamonds.append(ShellLayout.plot_diamond_polygon(center, scale))
+		if pad > 0.5:
+			diamonds.append(ShellLayout.plot_diamond_polygon(center, scale + pad / ShellLayout.diamond_size().x))
+	_soil_bed.set_plot_diamonds(diamonds)
+
+
+func soil_cluster_center_global() -> Vector2:
+	if field == null or plot_nodes.is_empty():
+		return Vector2.ZERO
+	var first := true
+	var bounds := Rect2()
+	for node in plot_nodes:
+		var plot := node as Control
+		if plot == null:
+			continue
+		var soil := plot.find_child("SoilPatch", true, false) as Control
+		var center := plot.position
+		if soil != null:
+			center += soil.position + soil.size * 0.5
+		else:
+			center += plot.size * 0.5
+		var r := Rect2(center, Vector2.ZERO)
+		if first:
+			bounds = r
+			first = false
+		else:
+			bounds = bounds.merge(r)
+	if first:
+		return Vector2.ZERO
+	return field.get_global_transform() * bounds.get_center()
 
 
 func _sync_plot_visuals(scale: float) -> void:
@@ -1204,15 +1310,15 @@ func _mute_nav(button: Button) -> void:
 		)
 
 
-func _layout_title_brand() -> void:
-	var title := find_child("Title", true, false) as Label
-	if title == null:
+func _layout_logo() -> void:
+	if _logo_mark == null:
 		return
-	var cap := clampi(int(round(size.y * 56.0 / 720.0)), 48, 64)
-	if title.label_settings != null:
-		title.label_settings.font_size = cap
-	title.add_theme_font_size_override("font_size", cap)
-	title.custom_minimum_size = Vector2(clampf(float(cap) * 4.5, 200.0, 480.0), float(cap))
+	var design := ShellLayout.DESIGN
+	var sx := size.x / design.x if design.x > 0.0 else 1.0
+	var sy := size.y / design.y if design.y > 0.0 else 1.0
+	var s := (sx + sy) * 0.5
+	_logo_mark.position = Vector2(33.0, 30.0) * s
+	_logo_mark.scale = Vector2(s, s)
 
 
 func _layout_nav() -> void:
