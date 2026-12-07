@@ -19,7 +19,7 @@ On startup (`UserDataCompat.migrate_legacy_user_data` in `shell.gd`, before load
 
 ## Unchanged identifiers (intentional)
 
-These strings stay until a coordinated save-filename change (repository is **`jeremyp15/spudle`** on GitHub):
+These strings stay until a coordinated save-filename change (repository is **`SpudStateUSA/spudle`** on GitHub):
 
 | Identifier | Why it stays |
 |------------|----------------|
@@ -29,7 +29,7 @@ These strings stay until a coordinated save-filename change (repository is **`je
 | `user_data_compat.gd` path report strings mentioning `Spudpocalypse` | Documents legacy layout for migration |
 | User-data / save-migration tests pinning those names | Contract tests for compat |
 | `verify-spudle` reading `spudpocalypse_save.json` in evidence | Same filename as production saves |
-| GitHub repository slug | Canonical remote is **`jeremyp15/spudle`** (`https://github.com/jeremyp15/spudle`) |
+| GitHub repository slug | Canonical remote is **`SpudStateUSA/spudle`** (`https://github.com/SpudStateUSA/spudle`) |
 | Historical `docs/decisions.tsv` rows | Audit log; not rewritten |
 | Historical `docs/proof/**` filenames and copy (e.g. pt6-playtest6, export-smoke logs) | Point-in-time proof artifacts |
 | `run_tests.gd` assertion message "legacy Spudpocalypse raster node" | Describes removed asset, not product name |
