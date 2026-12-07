@@ -1,6 +1,8 @@
 extends SceneTree
 
-const OUT_DIR := "/cursor/stores/bc-6201118e-8554-43cb-a5c4-c1c91f579a6a/media"
+static func _out_dir() -> String:
+	var custom := OS.get_environment("SPUD_CAPTURE_OUT")
+	return custom if custom != "" else "/tmp/spud-save-safety-captures"
 const SIZES := [Vector2i(1280, 720), Vector2i(2560, 1440)]
 
 var main: Node
@@ -11,7 +13,7 @@ var _hold := 0
 
 
 func _init() -> void:
-	DirAccess.make_dir_recursive_absolute(OUT_DIR)
+	DirAccess.make_dir_recursive_absolute(_out_dir())
 
 
 func _process(_delta: float) -> bool:
@@ -114,7 +116,7 @@ func _click(name: String) -> void:
 
 func _shot(file_name: String) -> void:
 	var img := root.get_viewport().get_texture().get_image()
-	var path := "%s/%s" % [OUT_DIR, file_name]
+	var path := "%s/%s" % [_out_dir(), file_name]
 	var err := img.save_png(path)
 	if err != OK:
 		_fail("png write failed %s" % path)
