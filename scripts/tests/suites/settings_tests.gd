@@ -255,15 +255,56 @@ static func _test_borderless_from_centered_window(host) -> void:
 	settings.window_mode = "borderless"
 	settings.resolution = Vector2i(2560, 1440)
 	SettingsApply.apply_display(settings, host.root)
-	var screen_idx := DisplayServer.window_get_current_screen()
-	var want_pos := DisplayServer.screen_get_position(screen_idx)
-	var want_size := DisplayServer.screen_get_size(screen_idx)
-	host.expect(DisplayServer.window_get_position() == want_pos, "borderless snaps position to screen origin")
-	host.expect(DisplayServer.window_get_size() == want_size, "borderless snaps size to screen")
+	host.expect(
+		DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN,
+		"borderless apply must not use exclusive fullscreen"
+	)
 	host.expect(settings.window_mode == "borderless", "borderless apply keeps mode")
 	settings.window_mode = "windowed"
 	settings.resolution = Vector2i(1280, 720)
 	SettingsApply.apply_display(settings, host.root)
+
+
+static func _test_windows_display_mode_mapping(host) -> void:
+	host.expect(
+		DisplayLayout.display_server_mode("borderless") == DisplayServer.WINDOW_MODE_FULLSCREEN,
+		"borderless maps to WINDOW_MODE_FULLSCREEN"
+	)
+	host.expect(
+		DisplayLayout.display_server_mode("fullscreen") == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN,
+		"fullscreen maps to exclusive fullscreen"
+	)
+	host.expect(
+		not DisplayLayout.mode_satisfied("borderless", DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN, false),
+		"exclusive fullscreen is a MISMATCH for borderless request"
+	)
+
+
+static func _test_windows_windowed_clamp_mixed_dpi(host) -> void:
+	var usable := Rect2i(2400, 0, 2560, 1380)
+	var presets: Array = []
+	for p in DisplayScale.PRESETS:
+		presets.append(p)
+	var placement := DisplayLayout.windowed_placement(Vector2i(2560, 1440), usable, presets)
+	var outer: Vector2i = placement["outer_size"]
+	var pos: Vector2i = placement["outer_pos"]
+	host.expect(outer.x <= usable.size.x and outer.y <= usable.size.y, "windowed outer fits mixed-dpi usable rect")
+	host.expect(pos.x >= usable.position.x, "windowed x stays inside screen usable origin")
+	host.expect(pos.y >= usable.position.y, "windowed y stays inside screen usable origin")
+	host.expect(
+		pos.x + outer.x <= usable.position.x + usable.size.x,
+		"windowed outer right edge stays on primary screen"
+	)
+	host.expect(
+		placement["client_size"] == Vector2i(1920, 1200),
+		"2560x1440 request falls back to largest preset that fits usable"
+	)
+
+
+static func _test_windows_screen_index_selection(host) -> void:
+	host.expect(DisplayLayout.pick_screen_index(0, 2) == 0, "current screen index is kept when valid")
+	host.expect(DisplayLayout.pick_screen_index(1, 2) == 1, "secondary index is kept when valid")
+	host.expect(DisplayLayout.pick_screen_index(9, 2, 0) == 0, "invalid index falls back to primary")
 
 
 static func _test_resolution_ui_keeps_borderless(host) -> void:
@@ -338,6 +379,9 @@ static func run_all(host) -> void:
 	_test_fps_cap_apply(host)
 	_test_resolution_keeps_window_mode(host)
 	_test_borderless_from_centered_window(host)
+	_test_windows_display_mode_mapping(host)
+	_test_windows_windowed_clamp_mixed_dpi(host)
+	_test_windows_screen_index_selection(host)
 	_test_resolution_ui_keeps_borderless(host)
 	_test_display_log_writes(host)
 	_test_display_log_dedupes_identical_apply(host)

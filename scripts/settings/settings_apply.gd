@@ -50,32 +50,48 @@ static func apply_display(settings: GameSettings, window: Window) -> void:
 	if window == null or settings == null:
 		return
 	var res := settings.resolution
+	var screen_idx := DisplayLayout.pick_screen_index(
+		DisplayServer.window_get_current_screen(),
+		DisplayServer.get_screen_count()
+	)
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
 	match settings.window_mode:
 		"borderless":
-			var screen_idx := DisplayServer.window_get_current_screen()
-			var screen_pos := DisplayServer.screen_get_position(screen_idx)
-			var screen_size := DisplayServer.screen_get_size(screen_idx)
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
-			DisplayServer.window_set_position(screen_pos)
-			DisplayServer.window_set_size(screen_size)
-			window.position = screen_pos
-			window.size = screen_size
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 		"fullscreen":
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
 		_:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-			DisplayServer.window_set_size(res)
-			window.size = res
+			var usable := DisplayServer.screen_get_usable_rect(screen_idx)
+			var outer := DisplayLayout.outer_size(res)
+			if usable.size.x < 1 or usable.size.y < 1:
+				DisplayServer.window_set_size(res)
+				window.size = res
+			elif outer.x > usable.size.x or outer.y > usable.size.y:
+				var presets: Array = []
+				for p in DisplayScale.resolutions_for(DisplayServer.screen_get_size(screen_idx)):
+					presets.append(p)
+				var placement := DisplayLayout.windowed_placement(res, usable, presets)
+				var outer_pos: Vector2i = placement["outer_pos"]
+				var client_size: Vector2i = placement["client_size"]
+				DisplayServer.window_set_position(outer_pos)
+				DisplayServer.window_set_size(client_size)
+				window.position = outer_pos
+				window.size = client_size
+			else:
+				DisplayServer.window_set_size(res)
+				window.size = res
 	_apply_content_scale(window, settings)
 	apply_fps_cap(settings)
 	DisplayLog.log_apply(settings, window)
 
 
 static func borderless_active() -> bool:
+	var mode := DisplayServer.window_get_mode()
+	if mode == DisplayServer.WINDOW_MODE_FULLSCREEN:
+		return true
 	return (
-		DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED
+		mode == DisplayServer.WINDOW_MODE_WINDOWED
 		and DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_BORDERLESS)
 	)
 
