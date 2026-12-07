@@ -219,3 +219,109 @@ static func big_card(font_px: int) -> Vector2:
 
 static func town_column(font_px: int) -> float:
 	return clampf(float(font_px) * 12.0, 320.0, 560.0)
+
+
+const FARM_PLATE_REF_SIZE := Vector2(1280.0, 720.0)
+const FARM_PLATE_ANCHOR := Vector2(665.0, 429.0)
+const FARM_PLATE_ANCHOR_UV := Vector2(665.0 / 1280.0, 429.0 / 720.0)
+
+
+static func iso_row_pattern(count: int) -> PackedInt32Array:
+	match clampi(count, 1, 12):
+		1:
+			return PackedInt32Array([1])
+		2:
+			return PackedInt32Array([2])
+		3:
+			return PackedInt32Array([3])
+		4:
+			return PackedInt32Array([2, 2])
+		5:
+			return PackedInt32Array([1, 3, 1])
+		6:
+			return PackedInt32Array([2, 2, 2])
+		7:
+			return PackedInt32Array([2, 3, 2])
+		8:
+			return PackedInt32Array([2, 4, 2])
+		9:
+			return PackedInt32Array([3, 3, 3])
+		10:
+			return PackedInt32Array([3, 4, 3])
+		11:
+			return PackedInt32Array([4, 3, 4])
+		_:
+			return PackedInt32Array([4, 4, 4])
+
+
+static func iso_spots(count: int, step: Vector2) -> Array[Vector2]:
+	var pattern := iso_row_pattern(count)
+	var slots := iso_layout_slots(count, step)
+	var spots: Array[Vector2] = []
+	for slot in slots:
+		spots.append(slot.spot)
+	return spots
+
+
+static func iso_layout_slots(count: int, step: Vector2) -> Array:
+	var pattern := iso_row_pattern(count)
+	var max_w := 0
+	for w in pattern:
+		max_w = maxi(max_w, w)
+	var slots: Array = []
+	var row_i := 0
+	for w in pattern:
+		var start := (float(max_w) - float(w)) * 0.5
+		for j in w:
+			var col := start + float(j)
+			var spot := Vector2((col - float(row_i)) * step.x * 0.5, (col + float(row_i)) * step.y * 0.5)
+			slots.append({"spot": spot, "row": row_i, "col": col})
+		row_i += 1
+	return slots
+
+
+static func iso_cluster_bbox(count: int, step: Vector2) -> Rect2:
+	var foot := mound_anchor()
+	var plot_size := mound_size()
+	var slots := iso_layout_slots(count, step)
+	if slots.is_empty():
+		return Rect2()
+	var min_p := Vector2(INF, INF)
+	var max_p := Vector2(-INF, -INF)
+	for slot in slots:
+		var spot: Vector2 = slot.spot
+		var top_left := spot - foot
+		var bottom_right := spot - foot + plot_size
+		min_p.x = minf(min_p.x, top_left.x)
+		min_p.y = minf(min_p.y, top_left.y)
+		max_p.x = maxf(max_p.x, bottom_right.x)
+		max_p.y = maxf(max_p.y, bottom_right.y)
+	return Rect2(min_p, max_p - min_p)
+
+
+static func iso_cluster_center(count: int, step: Vector2) -> Vector2:
+	var box := iso_cluster_bbox(count, step)
+	return box.position + box.size * 0.5
+
+
+static func farm_plate_anchor_in_window(window_size: Vector2, plate_tex_size: Vector2) -> Vector2:
+	if plate_tex_size.x < 1.0 or plate_tex_size.y < 1.0 or window_size.x < 1.0:
+		return window_size * FARM_PLATE_ANCHOR_UV
+	var anchor_tex := Vector2(
+		FARM_PLATE_ANCHOR_UV.x * plate_tex_size.x,
+		FARM_PLATE_ANCHOR_UV.y * plate_tex_size.y
+	)
+	var cover := maxf(window_size.x / plate_tex_size.x, window_size.y / plate_tex_size.y)
+	var drawn := plate_tex_size * cover
+	var crop := (window_size - drawn) * 0.5
+	return crop + anchor_tex * cover
+
+
+static func plot_diamond_polygon(center: Vector2, scale: float) -> PackedVector2Array:
+	var half := diamond_size() * 0.5 * scale
+	var points := PackedVector2Array()
+	points.append(center + Vector2(0.0, -half.y))
+	points.append(center + Vector2(half.x, 0.0))
+	points.append(center + Vector2(0.0, half.y))
+	points.append(center + Vector2(-half.x, 0.0))
+	return points

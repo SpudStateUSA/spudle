@@ -16,6 +16,10 @@ The game plays it on the Music bus at about −12 dB by default (`GameSettings.d
 
 The 15 role collectibles (Anchor, Brick, Cannonball, Caped Russet, Deputy, Diggs, Doc, Ember, Patch, Riff, Soufflé, Specs, Spudnik, Tempo, and Wizzle) and their bust portraits are original art generated with Grok for this project.
 
+## Farm plate
+
+`assets/farm/farm_background.png` is original Grok art; the 2560×1440 file was enlarged from the 1280×720 painted plate with Real-ESRGAN (anime 6B, BSD-3-Clause) and light grain.
+
 ## Title screen
 
 `assets/ui/title/title_bg.png` and `assets/ui/logo/spudle-wordmark.png` / `spudle-wordmark-2x.png` are original art generated with Grok for this project.

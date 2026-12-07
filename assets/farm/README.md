@@ -1,20 +1,11 @@
-# Farm background plate (PT7-5)
+# Farm background plate (Heartland)
 
-**Grok main farm (Spud handoff Nov 7 2026):** `farm_background.png` — **1280×720** RGB. **Current plate (Nov 7 ~6:55 PM PT):** subtle ground texture + static perimeter rocks; animated foliage deferred. **Not** native 2560×1440 art; runtime **COVERED** scale only.
+**Grok Heartland farm (Spud approved):** `farm_background.png` — **2560×1440** RGB. The **1280×720 painted plate is unchanged** and Critic-approved. This shipped file is **model-upscaled** from that plate (Real-ESRGAN anime x4, edge-weighted blend with the Lanczos source, light grain). It is **not a native 2560 paint**; the art tool used here only emits 1280×720. Runtime draws it **full-window under the frame** with `STRETCH_KEEP_ASPECT_COVERED` inside `PlateClip` (28 design px margin stays `#1c1814`).
 
-Reference SHA256 (sanity, not a mandate to restore rejected ChatGPT bytes):  
-`1b34182a3933f3bf09302c2b302ee3968b4be0893a858c4ca99b31723c7bc78c`
-
-Supersedes smooth base `fecb162…`. Handoff reference image is archived outside this repo (see proof shots under `docs/proof/pt7-farm-starter-*`).
+SHA256: `b79ba30d271c86b2c06c66e7eb9defe06d14b0527806c4214338c959061711c3`
 
 After replacing the file, run:
 
 `godot --headless --path . --import --quit`
 
 Proofs: `docs/proof/pt7-farm-starter-{720,1080,1440}.png`, `pt7-farm-max12-{720,1080,1440}.png` via `scripts/tests/dev/capture_pt7_farm_proofs.gd` (`bash scripts/tests/dev/run_with_xvfb.sh res://scripts/tests/dev/capture_pt7_farm_proofs.gd`).
-
-## Visibility fix (fail → pass)
-
-**Fail (before):** `FarmView.setup` called `_build` on every proof reset, stacking `IsoField` / `BottomBar` / full-rect `ColorRect`. `FarmBackground.z_index = -20` drew behind that fill. Proofs showed dark ground, ghost plot clusters, and a stale nav bar. Headless `shoot_png` without X11 returns err 20 (no viewport image).
-
-**Pass (after):** `setup` builds chrome once and only rebinds state. Plate `z_index` is 0 and is sized to `IsoField` each layout. Capture aborts if more than one field, bar, or plate is present, or if `shoot_png` fails. Re-shot proofs show the textured plate under 4 starter plots and under 12 max plots at 720 / 1080 / 1440.

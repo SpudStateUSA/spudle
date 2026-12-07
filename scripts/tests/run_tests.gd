@@ -9,12 +9,13 @@ const UserDataTests = preload("res://scripts/tests/suites/user_data_tests.gd")
 const SaveGameTests = preload("res://scripts/tests/suites/save_game_tests.gd")
 const PlaythroughFixesTests = preload("res://scripts/tests/suites/playthrough_fixes_tests.gd")
 const TitleArtTests = preload("res://scripts/tests/suites/title_art_tests.gd")
+const FarmArtR4Tests = preload("res://scripts/tests/suites/farm_art_r4_tests.gd")
 const TooltipWrap = preload("res://scripts/ui/tooltip_wrap.gd")
 const CrewInfo = preload("res://scripts/ui/crew_info.gd")
 const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 const CropLadderProof = preload("res://scripts/tools/crop_ladder_proof.gd")
 
-const MIN_TOTAL_PASSED := 6960
+const MIN_TOTAL_PASSED := 7020
 
 const SUITE_SCRIPT_PATHS := [
 	"res://scripts/tests/suites/economy_tests.gd",
@@ -26,6 +27,7 @@ const SUITE_SCRIPT_PATHS := [
 	"res://scripts/tests/suites/playthrough_fixes_tests.gd",
 	"res://scripts/tests/suites/title_art_tests.gd",
 	"res://scripts/tests/suites/role_tests.gd",
+	"res://scripts/tests/suites/farm_art_r4_tests.gd",
 ]
 
 var passed := 0
@@ -495,6 +497,7 @@ func _run() -> void:
 	_run_suite(MetaTests, "MetaTests", 400)
 	_run_suite(PlaythroughFixesTests, "PlaythroughFixesTests", 25)
 	_run_suite(TitleArtTests, "TitleArtTests", 40)
+	_run_suite(FarmArtR4Tests, "FarmArtR4Tests", 50)
 	_run_suite(RoleTests, "RoleTests", 750)
 	_assert_crew_tooltip_wrap()
 
@@ -806,8 +809,12 @@ func _assert_shell_chrome(main: Node) -> void:
 			expect(layout.position.y + layout.size.y <= sprout_clear_y, "wordmark clears the hero sprout")
 	var farm_view := main.find_child("FarmView", true, false) as FarmView
 	if farm_view != null:
-		var farm_title := farm_view.find_child("Title", true, false) as Label
-		expect(farm_title != null and farm_title.text == GameTitle.NAME, "farm HUD wordmark text is Spudle")
+		var farm_logo := farm_view.find_child("LogoMark", true, false) as LogoMark
+		var farm_wordmark := farm_logo.find_child("Wordmark", true, false) as TextureRect if farm_logo != null else null
+		expect(
+			farm_logo != null and farm_wordmark != null and farm_wordmark.texture != null,
+			"farm HUD shows the Potato wordmark logo"
+		)
 	var wallet := main.find_child("Wallet", true, false) as Label
 	expect(wallet != null and not wallet.visible, "wallet string is not shown")
 	expect(wallet == null or not wallet.is_visible_in_tree(), "wallet is not on the title")
@@ -1097,9 +1104,8 @@ func _assert_kit_buttons() -> void:
 	expect(title_bg != null and title_bg.texture != null and str(title_bg.texture.resource_path).ends_with("title_bg.png"), "title uses the painted plate background")
 	expect(title_bg != null and farm_bg != null, "title and farm backgrounds exist")
 	expect(farm_bg.color.is_equal_approx(ShellTheme.SCENE_BG), "farm keeps the kit scene fill behind the plate")
-	var flavor := _chrome.find_child("Flavor", true, false) as Label
 	var status := _chrome.find_child("Status", true, false) as Label
-	for line in [flavor, status]:
+	for line in [status]:
 		var label := line as Label
 		expect(label != null, "farm status line exists")
 		if label == null:
@@ -1184,7 +1190,7 @@ func _assert_farm_plate_resource() -> void:
 	var tex := load(path) as Texture2D
 	expect(tex != null, "farm plate loads as Texture2D when present")
 	if tex != null:
-		expect(tex.get_width() == 1280 and tex.get_height() == 720, "farm plate is Grok handoff 1280×720 when present")
+		expect(tex.get_width() == 2560 and tex.get_height() == 1440, "farm plate is upscaled 2560×1440 when present")
 
 
 func _assert_iso_hits() -> void:
@@ -1203,17 +1209,14 @@ func _assert_iso_hits() -> void:
 		field.size = Vector2(1200, 800)
 	view.refresh()
 	var farm_bg_path := "res://assets/farm/farm_background.png"
-	var farm_bg_rect: TextureRect = null
-	if field != null:
-		farm_bg_rect = field.find_child("FarmBackground", true, false) as TextureRect
-	expect(farm_bg_rect != null, "FarmBackground node exists on IsoField")
+	var farm_bg_rect := view.find_child("FarmBackground", true, false) as TextureRect
+	expect(farm_bg_rect != null, "FarmBackground node exists on farm view")
 	if farm_bg_rect != null:
 		expect(
 			farm_bg_rect.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_COVERED,
-			"FarmBackground uses STRETCH_KEEP_ASPECT_COVERED (cover + crop at IsoField; CENTERED is letterbox)"
+			"FarmBackground uses STRETCH_KEEP_ASPECT_COVERED under the frame clip"
 		)
-		expect(farm_bg_rect.z_index >= 0, "FarmBackground z_index stays in front of the scene fill")
-		expect(not farm_bg_rect.show_behind_parent, "FarmBackground does not draw behind IsoField")
+		expect(field == null or farm_bg_rect.get_parent() != field, "FarmBackground is not a child of IsoField")
 	view.setup(shipped, farm, GameSettings.defaults())
 	var fields := 0
 	var bars := 0
@@ -1422,13 +1425,15 @@ func _assert_pt8_farm_cover() -> void:
 		if field != null:
 			field.size = Vector2(maxf(480.0, window.x * 0.52), maxf(360.0, window.y * 0.46))
 		view.refresh()
-		var bg := field.find_child("FarmBackground", true, false) as TextureRect if field != null else null
-		expect(bg != null, "pt8 farm bg at %s" % str(window))
-		if field == null or bg == null:
+		var bg := view.find_child("FarmBackground", true, false) as TextureRect
+		var clip := view.find_child("PlateClip", true, false) as Control
+		expect(bg != null and clip != null, "pt8 farm plate at %s" % str(window))
+		if bg == null or clip == null:
 			view.queue_free()
 			continue
-		expect(is_equal_approx(bg.size.x, field.size.x + 12.0), "pt8 plate width covers field at %s" % str(window))
-		expect(is_equal_approx(bg.size.y, field.size.y + 12.0), "pt8 plate height covers field at %s got %s" % [str(window), str(bg.size)])
+		expect(is_equal_approx(bg.size.x, window.x), "pt8 plate spans window width at %s" % str(window))
+		expect(is_equal_approx(bg.size.y, window.y), "pt8 plate spans window height at %s" % str(window))
+		expect(bg.get_parent() == clip, "pt8 plate lives in PlateClip at %s" % str(window))
 		view.queue_free()
 
 
