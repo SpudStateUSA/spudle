@@ -734,9 +734,9 @@ func _assert_settings_tab_layout(menu: SettingsMenu, tab_name: String, window: V
 	for node in menu.find_children("*", "Control", true, false):
 		var piece := node as Control
 		if piece.get_class() == "PopupMenu":
-			continue
+			continue  # built-in menu popups are not part of the settings card layout
 		if str(piece.name).begins_with("@"):
-			continue
+			continue  # Godot internal ids for menu popups
 		if not piece.visible or piece.size.x < 1.0 or piece.size.y < 1.0:
 			continue
 		if piece.name in ["SettingsDim", "SettingsMargin", "SettingsColumn", "SettingsBody", "SettingsScroll", "SettingsContent", "SettingsTabs", "SettingsCard"]:

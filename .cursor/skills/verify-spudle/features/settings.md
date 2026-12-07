@@ -5,7 +5,7 @@ Settings is a full-window card with five tabs. Video changes the window size. Co
 ## Sub-features
 
 - `settings-open` opens the card from the Settings button and from Esc.
-- `settings-resolution` picks listed sizes (1280×720 through native) without changing the chosen window mode; Video labels **Windowed**, **Borderless fullscreen**, and **Exclusive fullscreen** separately. `SettingsApply.apply_display` sets DisplayServer mode first, then window size (windowed) or `content_scale_size` (borderless/fullscreen). Changes append to `user://logs/display.log` (rotated ~200 lines). `settings_tests.gd` covers mode×resolution transitions.
+- `settings-resolution` picks listed sizes (1280×720 through native) without changing the chosen window mode; Video labels **Windowed**, **Borderless fullscreen**, and **Exclusive fullscreen** separately. `SettingsApply.apply_display` sets mode first, window size/position in windowed, borderless fills the current screen; `content_scale_size` stays at the 1920×1080 base in all modes. `user://logs/display.log` gets apply+settle lines (main window only; deduped). `settings_tests.gd` covers mode×resolution, borderless position, and UI `item_selected`.
 - `settings-fps-cap` sets **30 / 60 / 120 / 144** only. Legacy `fps_cap` **0** (old Unlimited) in `settings.cfg` is migrated to **60** on load. Finite caps set `Engine.max_fps` to the chosen value (when the cap is below monitor refresh, VSync is turned off so the cap can stick on GL Compatibility). FPS caps are covered in `settings_tests.gd` and the settings tab chrome in `run_tests.gd`.
 - `settings-controls` shows Skip ahead, Huddle, and Cheer.
 - `settings-close` returns to the farm.

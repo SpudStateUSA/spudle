@@ -53,10 +53,14 @@ static func apply_display(settings: GameSettings, window: Window) -> void:
 	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
 	match settings.window_mode:
 		"borderless":
+			var screen_idx := DisplayServer.window_get_current_screen()
+			var screen_pos := DisplayServer.screen_get_position(screen_idx)
+			var screen_size := DisplayServer.screen_get_size(screen_idx)
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
-			var screen_size := DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())
+			DisplayServer.window_set_position(screen_pos)
 			DisplayServer.window_set_size(screen_size)
+			window.position = screen_pos
 			window.size = screen_size
 		"fullscreen":
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
@@ -77,11 +81,7 @@ static func borderless_active() -> bool:
 
 
 static func _apply_content_scale(window: Window, settings: GameSettings) -> void:
-	var res := settings.resolution
-	if settings.window_mode == "windowed":
-		window.content_scale_size = DisplayScale.BASE
-	else:
-		window.content_scale_size = res
+	window.content_scale_size = DisplayScale.BASE
 	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	window.content_scale_factor = 1.0

@@ -27,6 +27,8 @@ var _index := 1
 var _total := 1
 var _missing := false
 var _logged_missing := {}
+## Bottom farm nav (bar + margin) stays undimmed so Collection/Lab/Rebirth stay clickable.
+const FARM_NAV_RESERVE_PX := 104.0
 
 
 func _ready() -> void:
@@ -209,10 +211,24 @@ func _place(target: Control) -> void:
 	x1 = clampi(x1, x0, width)
 	y0 = clampi(y0, 0, height)
 	y1 = clampi(y1, y0, height)
+	var bottom_end := height
+	if _step_id in [
+		"grow",
+		"wallet_gain",
+		"buy_upgrade",
+		"collection_open",
+		"rebirth_preview",
+		"lab_open",
+		"lab_research",
+		"rebirth_open",
+		"rebirth_stay",
+	]:
+		bottom_end = int(floor(bounds.size.y - FARM_NAV_RESERVE_PX))
+		bottom_end = clampi(bottom_end, y1, height)
 	_dim_top.position = Vector2.ZERO
 	_dim_top.size = Vector2(width, y0)
 	_dim_bottom.position = Vector2(0, y1)
-	_dim_bottom.size = Vector2(width, maxi(0, height - y1))
+	_dim_bottom.size = Vector2(width, maxi(0, bottom_end - y1))
 	_dim_left.position = Vector2(0, y0)
 	_dim_left.size = Vector2(x0, y1 - y0)
 	_dim_right.position = Vector2(x1, y0)

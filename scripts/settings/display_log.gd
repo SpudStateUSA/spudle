@@ -3,56 +3,128 @@ class_name DisplayLog
 
 const PATH := "user://logs/display.log"
 const MAX_LINES := 200
+const FRAME_MARGIN_WINDOWED := 28
+
+static var _test_lines: Array[String] = []
+static var _test_capture := false
+
+
+static func begin_test_capture() -> void:
+	_test_lines.clear()
+	_test_capture = true
+
+
+static func end_test_capture() -> PackedStringArray:
+	_test_capture = false
+	return PackedStringArray(_test_lines)
 
 
 static func log_apply(settings: GameSettings, window: Window) -> void:
 	if settings == null or window == null:
 		return
-	var viewport := window.get_viewport()
-	var vp_rect := viewport.get_visible_rect() if viewport != null else Rect2()
-	var farm_bg := ""
+	if not _test_capture and not _should_persist(window):
+		return
+	var margin_px := _frame_margin_px(settings)
+	var line := _format_line(settings, window, "apply", margin_px)
+	_record_line(line)
 	if window.is_inside_tree():
-		var tree := window.get_tree()
-		if tree != null:
-			var shell := tree.root.get_node_or_null("Main")
-			if shell != null:
-				var bg := shell.find_child("FarmBackground", true, false) as Control
-				if bg != null:
-					farm_bg = "farm_bg_global=%s" % str(bg.get_global_rect())
-	var line := (
-		"req_mode=%s req_res=%s "
-		% [settings.window_mode, str(settings.resolution)]
-		+ "ds_mode=%d borderless=%s ds_size=%s screen=%s scale=%.3f dpi=%.2f "
+		_attach_settle(settings, window, margin_px)
+
+
+static func _frame_margin_px(settings: GameSettings) -> int:
+	if settings == null or settings.window_mode != "windowed":
+		return 0
+	return FRAME_MARGIN_WINDOWED
+
+
+static func _should_persist(window: Window) -> bool:
+	if window == null or not window.visible:
+		return false
+	var tree := window.get_tree()
+	if tree == null:
+		return false
+	return window == tree.root
+
+
+static func _format_line(settings: GameSettings, window: Window, tag: String, margin_px: int) -> String:
+	var screen_idx := DisplayServer.window_get_current_screen()
+	var screen_pos := DisplayServer.screen_get_position(screen_idx)
+	var screen_size := DisplayServer.screen_get_size(screen_idx)
+	var usable := DisplayServer.screen_get_usable_rect(screen_idx)
+	var win_pos := DisplayServer.window_get_position()
+	var win_size := DisplayServer.window_get_size()
+	var vp_size := Vector2.ZERO
+	if window != null:
+		var viewport := window.get_viewport()
+		if viewport != null:
+			vp_size = viewport.get_visible_rect().size
+	return (
+		"tag=%s req_mode=%s req_res=%s frame_margin=%d "
+		% [tag, settings.window_mode, str(settings.resolution), margin_px]
+		+ "win_pos=%s win_size=%s ds_mode=%d borderless=%s "
 		% [
+			str(win_pos),
+			str(win_size),
 			DisplayServer.window_get_mode(),
 			str(SettingsApply.borderless_active()),
-			str(DisplayServer.window_get_size()),
-			str(DisplayServer.screen_get_size()),
-			DisplayServer.screen_get_scale(),
-			DisplayServer.screen_get_dpi(),
 		]
-		+ "content_scale_size=%s mode=%d aspect=%d factor=%.3f stretch=%d "
-		% [
-			str(window.content_scale_size),
-			int(window.content_scale_mode),
-			int(window.content_scale_aspect),
-			window.content_scale_factor,
-			int(window.content_scale_stretch),
-		]
-		+ "window_size=%s vp=%s %s"
-		% [str(window.size), str(vp_rect.size), farm_bg]
+		+ "screen_idx=%d screen_pos=%s screen_size=%s screen_scale=%.3f usable=%s "
+		% [screen_idx, str(screen_pos), str(screen_size), DisplayServer.screen_get_scale(), str(usable)]
+		+ "content_scale_size=%s content_scale_mode=%d content_scale_aspect=%d vp_size=%s"
+		% [str(window.content_scale_size), int(window.content_scale_mode), int(window.content_scale_aspect), str(vp_size)]
 	)
-	_append(line)
 
 
-static func _append(line: String) -> void:
+static func _log_settle(settings: GameSettings, window: Window, margin_px: int) -> void:
+	if settings == null or window == null:
+		return
+	if not _test_capture and not _should_persist(window):
+		return
+	if settings.window_mode == "borderless":
+		var screen_idx := DisplayServer.window_get_current_screen()
+		var screen_pos := DisplayServer.screen_get_position(screen_idx)
+		var screen_size := DisplayServer.screen_get_size(screen_idx)
+		DisplayServer.window_set_position(screen_pos)
+		DisplayServer.window_set_size(screen_size)
+		window.position = screen_pos
+		window.size = screen_size
+	var line := _format_line(settings, window, "settle", margin_px)
+	_record_line(line)
+
+
+static func _attach_settle(settings: GameSettings, window: Window, margin_px: int) -> void:
+	var runner := SettleRunner.new()
+	runner.settings = settings
+	runner.window = window
+	runner.margin_px = margin_px
+	window.add_child(runner)
+
+
+static func _record_line(line: String) -> void:
+	if _test_capture:
+		if _test_lines.is_empty() or _test_lines[_test_lines.size() - 1] != line:
+			_test_lines.append(line)
+		return
+	_append_file(line)
+
+
+static func _append_file(line: String) -> void:
 	DirAccess.make_dir_recursive_absolute(PATH.get_base_dir())
 	var prior := ""
 	if FileAccess.file_exists(PATH):
 		prior = FileAccess.get_file_as_string(PATH)
 	var stamp := Time.get_datetime_string_from_system(true, true)
+	var full := "%s %s" % [stamp, line]
 	var lines: Array = prior.split("\n", false)
-	lines.append("%s %s" % [stamp, line])
+	if lines.size() > 0:
+		var last: String = str(lines[lines.size() - 1])
+		var last_body := last
+		var space_idx := last.find(" ")
+		if space_idx > 0:
+			last_body = last.substr(space_idx + 1)
+		if last_body == line:
+			return
+	lines.append(full)
 	while lines.size() > MAX_LINES:
 		lines.remove_at(0)
 	var out := "\n".join(lines)
@@ -63,3 +135,18 @@ static func _append(line: String) -> void:
 		push_warning("DisplayLog could not write %s err=%s" % [PATH, str(FileAccess.get_open_error())])
 		return
 	file.store_string(out)
+
+
+class SettleRunner extends Node:
+	var settings: GameSettings
+	var window: Window
+	var margin_px: int = 0
+
+	func _ready() -> void:
+		call_deferred("_run")
+
+
+	func _run() -> void:
+		await get_tree().process_frame
+		DisplayLog._log_settle(settings, window, margin_px)
+		queue_free()

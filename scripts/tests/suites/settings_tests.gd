@@ -202,8 +202,7 @@ static func _test_resolution_keeps_window_mode(host) -> void:
 			SettingsApply.apply_display(trial, probe)
 			host.expect(trial.window_mode == mode, "apply keeps mode %s at %s" % [mode, str(res)])
 			host.expect(trial.resolution == res, "apply keeps resolution %s in mode %s" % [str(res), mode])
-			var want_scale: Vector2i = DisplayScale.BASE if mode == "windowed" else res
-			host.expect(probe.content_scale_size == want_scale, "content scale for mode %s at %s" % [mode, str(res)])
+			host.expect(probe.content_scale_size == DisplayScale.BASE, "content scale stays at design base for mode %s at %s" % [mode, str(res)])
 			host.root.remove_child(probe)
 			probe.free()
 
@@ -215,16 +214,70 @@ static func _test_display_log_writes(host) -> void:
 	var settings := GameSettings.defaults()
 	settings.window_mode = "borderless"
 	settings.resolution = Vector2i(1920, 1080)
-	var window := Window.new()
-	window.visible = false
-	host.root.add_child(window)
-	DisplayLog.log_apply(settings, window)
-	host.root.remove_child(window)
-	window.free()
-	host.expect(FileAccess.file_exists(path), "display.log is created on apply")
-	var text := FileAccess.get_file_as_string(path)
-	host.expect(text.contains("req_mode=borderless"), "display log records requested mode")
-	host.expect(text.contains("req_res=(1920, 1080)"), "display log records requested resolution")
+	var probe := Window.new()
+	probe.visible = false
+	host.root.add_child(probe)
+	SettingsApply.apply_display(settings, probe)
+	host.root.remove_child(probe)
+	probe.free()
+	host.expect(not FileAccess.file_exists(path), "hidden probe windows do not write display.log")
+	DisplayLog.begin_test_capture()
+	DisplayLog.log_apply(settings, host.root)
+	var lines := DisplayLog.end_test_capture()
+	host.expect(lines.size() >= 1, "display log captures apply line")
+	host.expect(str(lines[0]).contains("tag=apply"), "display log tags apply")
+	host.expect(str(lines[0]).contains("req_mode=borderless"), "display log records requested mode")
+	host.expect(str(lines[0]).contains("req_res=(1920, 1080)"), "display log records requested resolution")
+	host.expect(str(lines[0]).contains("content_scale_size=(1920, 1080)"), "display log records content scale base")
+
+
+static func _test_borderless_from_centered_window(host) -> void:
+	var settings := GameSettings.defaults()
+	settings.window_mode = "windowed"
+	settings.resolution = Vector2i(1280, 720)
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+	DisplayServer.window_set_size(Vector2i(1280, 720))
+	DisplayServer.window_set_position(Vector2i(640, 360))
+	settings.window_mode = "borderless"
+	settings.resolution = Vector2i(2560, 1440)
+	SettingsApply.apply_display(settings, host.root)
+	var screen_idx := DisplayServer.window_get_current_screen()
+	var want_pos := DisplayServer.screen_get_position(screen_idx)
+	var want_size := DisplayServer.screen_get_size(screen_idx)
+	host.expect(DisplayServer.window_get_position() == want_pos, "borderless snaps position to screen origin")
+	host.expect(DisplayServer.window_get_size() == want_size, "borderless snaps size to screen")
+	host.expect(settings.window_mode == "borderless", "borderless apply keeps mode")
+	settings.window_mode = "windowed"
+	settings.resolution = Vector2i(1280, 720)
+	SettingsApply.apply_display(settings, host.root)
+
+
+static func _test_resolution_ui_keeps_borderless(host) -> void:
+	var menu := SettingsMenu.new()
+	host.root.add_child(menu)
+	var settings := GameSettings.defaults()
+	settings.window_mode = "borderless"
+	settings.resolution = Vector2i(1920, 1080)
+	menu.setup(settings, Vector2i(2560, 1440))
+	menu.show_tab("video")
+	var resolution := menu.find_child("Resolution", true, false) as OptionButton
+	host.expect(resolution != null, "resolution dropdown exists")
+	var target_idx := -1
+	for i in resolution.item_count:
+		if resolution.get_item_text(i).replace(" ", "") == "2560x1440":
+			target_idx = i
+			break
+	if target_idx < 0:
+		for i in resolution.item_count:
+			if resolution.get_item_text(i).find("2560") >= 0:
+				target_idx = i
+				break
+	host.expect(target_idx >= 0, "2560x1440 option is listed")
+	resolution.item_selected.emit(target_idx)
+	host.expect(settings.window_mode == "borderless", "resolution item_selected keeps borderless mode")
+	host.expect(settings.resolution == Vector2i(2560, 1440), "resolution item_selected updates resolution")
+	menu.queue_free()
 
 
 static func _test_fps_legacy_unlimited_migration(host) -> void:
@@ -271,6 +324,8 @@ static func run_all(host) -> void:
 	_test_scale_and_palette(host)
 	_test_fps_cap_apply(host)
 	_test_resolution_keeps_window_mode(host)
+	_test_borderless_from_centered_window(host)
+	_test_resolution_ui_keeps_borderless(host)
 	_test_display_log_writes(host)
 	_test_fps_legacy_unlimited_migration(host)
 
