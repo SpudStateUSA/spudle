@@ -1,0 +1,89 @@
+extends RefCounted
+
+var expect: Callable
+var _host: SceneTree
+var root: Window
+var shell: Node
+var catalog: Catalog
+var phase := "boot"
+var frames := 0
+
+
+func setup(host: SceneTree) -> void:
+	_host = host
+	expect = Callable(host, "expect")
+	root = host.root
+	var packed := load("res://scenes/main.tscn") as PackedScene
+	if packed == null:
+		_fail("main scene missing for shell wallet hold test")
+		return
+	shell = packed.instantiate()
+	shell.name = "ShellWalletHoldTest"
+	root.add_child(shell)
+	frames = 0
+	phase = "boot"
+
+
+func tick(_delta: float) -> bool:
+	if _host != null and _host.failed > 0:
+		if shell != null and is_instance_valid(shell):
+			shell.queue_free()
+		return true
+	frames += 1
+	match phase:
+		"boot":
+			if frames < 6:
+				return false
+			phase = "assert_ready"
+		"assert_ready":
+			var state: FarmState = shell.get("state")
+			catalog = shell.get("catalog") as Catalog
+			expect.call(state != null, "shell state is ready after main scene boots")
+			expect.call(catalog != null and catalog.error == "", "shell catalog loads for wallet hold test")
+			if _host.failed > 0:
+				return true
+			if shell.has_method("_enter_farm"):
+				shell.call("_enter_farm")
+			phase = "grow_hold"
+			frames = 0
+			return false
+		"grow_hold":
+			var grow_state: FarmState = shell.get("state")
+			Tutorial.sync_sim_hold(grow_state)
+			expect.call(Farm.sim_hold(grow_state), "shell keeps sim hold on fresh grow beat")
+			expect.call(grow_state.tutorial_step == 0, "shell starts on grow beat")
+			shell.set("_wallet_baseline", LogMoney.parse(grow_state.brains))
+			grow_state.brains = LogMoney.larger(grow_state.brains, 100.0)
+			shell.call("_note_wallet_gain")
+			expect.call(grow_state.tutorial_step == 0, "shell _note_wallet_gain does not advance grow on sim_hold")
+			expect.call(str(Tutorial.current(grow_state).get("id", "")) == "grow", "grow beat unchanged after wallet note")
+			var grow_time := Farm.grow_duration(catalog, grow_state, str(grow_state.plots[0].crop_id))
+			grow_state.plots[0]["elapsed"] = grow_time
+			shell.call("_on_collect", 0)
+			expect.call(grow_state.tutorial_step == 1, "shell grow tap advances to wallet beat")
+			shell.call("_sync_tutorial")
+			phase = "wallet_hold"
+			frames = 0
+			return false
+		"wallet_hold":
+			var wallet_state: FarmState = shell.get("state")
+			Tutorial.sync_sim_hold(wallet_state)
+			expect.call(wallet_state.tutorial_step == 1, "wallet beat is step 1")
+			expect.call(str(Tutorial.current(wallet_state).get("id", "")) == "wallet_gain", "wallet beat id is wallet_gain")
+			var before_step := wallet_state.tutorial_step
+			Tutorial.pulse_step_sim(catalog, wallet_state)
+			expect.call(wallet_state.tutorial_step == before_step, "pulse sim does not wallet-advance on sim_hold")
+			var grow_time := Farm.grow_duration(catalog, wallet_state, str(wallet_state.plots[0].crop_id))
+			wallet_state.plots[0]["elapsed"] = grow_time
+			expect.call(Farm.is_ready(catalog, wallet_state, 0), "wallet setup ripens plot 0")
+			shell.set("_wallet_baseline", LogMoney.parse(wallet_state.brains))
+			shell.call("_on_collect", 0)
+			expect.call(wallet_state.tutorial_step == 2, "shell harvest wallet path advances on wallet beat")
+			expect.call(str(Tutorial.current(wallet_state).get("id", "")) == "buy_upgrade", "wallet harvest lands on buy_upgrade")
+			shell.queue_free()
+			return true
+	return false
+
+
+func _fail(msg: String) -> void:
+	expect.call(false, msg)

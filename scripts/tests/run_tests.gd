@@ -74,9 +74,11 @@ var _ptfix_main_badge: Node = null
 var _ptfix_main_wait := 0
 var _ptfix_main_cat: Catalog = null
 var _ptfix_main_state: FarmState = null
+var _shell_wallet_hold = null
 
 
 func _init() -> void:
+	DisplayLog.set_test_runner_active(true)
 	_run()
 	if _settings_queue.is_empty():
 		_boot_chrome()
@@ -93,6 +95,10 @@ func _boot_chrome() -> void:
 
 
 func _process(delta: float) -> bool:
+	if _shell_wallet_hold != null:
+		if _shell_wallet_hold.tick(delta):
+			_shell_wallet_hold = null
+		return false
 	if _ptfix_main_badge != null:
 		if _ptfix_main_wait > 0:
 			_ptfix_main_wait -= 1
@@ -497,7 +503,7 @@ func _run() -> void:
 	_run_suite(SettingsTests, "SettingsTests", 40)
 	_run_suite(AnimationTests, "AnimationTests", 20)
 	_run_suite(MetaTests, "MetaTests", 400)
-	_run_suite(PlaythroughFixesTests, "PlaythroughFixesTests", 25)
+	_run_suite(PlaythroughFixesTests, "PlaythroughFixesTests", 30)
 	_run_suite(TitleArtTests, "TitleArtTests", 40)
 	_run_suite(FarmArtR4Tests, "FarmArtR4Tests", 50)
 	_run_suite(RoleTests, "RoleTests", 750)
@@ -553,7 +559,16 @@ func _run_suite(suite: Object, suite_name: String, min_passed: int) -> void:
 	expect(delta >= min_passed, "%s ran %d tests expected at least %d" % [suite_name, delta, min_passed])
 
 func _ptfix_pending() -> bool:
-	return _ptfix_main_badge != null or _ptfix_live != null or _ptfix_rebirth != null
+	return _shell_wallet_hold != null or _ptfix_main_badge != null or _ptfix_live != null or _ptfix_rebirth != null
+
+
+func queue_shell_wallet_hold_test() -> void:
+	var script: GDScript = load("res://scripts/tests/shell_wallet_hold_play.gd") as GDScript
+	if script == null:
+		expect(false, "shell wallet hold play script loads")
+		return
+	_shell_wallet_hold = script.new()
+	_shell_wallet_hold.setup(self)
 
 
 func _try_finish_run() -> void:

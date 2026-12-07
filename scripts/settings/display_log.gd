@@ -7,6 +7,11 @@ const FRAME_MARGIN_WINDOWED := 28
 
 static var _test_lines: Array[String] = []
 static var _test_capture := false
+static var _runner_active := false
+
+
+static func set_test_runner_active(active: bool) -> void:
+	_runner_active = active
 
 
 static func begin_test_capture() -> void:
@@ -19,8 +24,17 @@ static func end_test_capture() -> PackedStringArray:
 	return PackedStringArray(_test_lines)
 
 
+static func stored_line_body(stored: String) -> String:
+	var idx := stored.find("tag=")
+	if idx >= 0:
+		return stored.substr(idx)
+	return stored
+
+
 static func log_apply(settings: GameSettings, window: Window) -> void:
 	if settings == null or window == null:
+		return
+	if _runner_active and not _test_capture:
 		return
 	if not _test_capture and not _should_persist(window):
 		return
@@ -78,6 +92,8 @@ static func _format_line(settings: GameSettings, window: Window, tag: String, ma
 static func _log_settle(settings: GameSettings, window: Window, margin_px: int) -> void:
 	if settings == null or window == null:
 		return
+	if _runner_active and not _test_capture:
+		return
 	if not _test_capture and not _should_persist(window):
 		return
 	if settings.window_mode == "borderless":
@@ -109,19 +125,17 @@ static func _record_line(line: String) -> void:
 
 
 static func _append_file(line: String) -> void:
+	if _runner_active:
+		return
 	DirAccess.make_dir_recursive_absolute(PATH.get_base_dir())
 	var prior := ""
 	if FileAccess.file_exists(PATH):
 		prior = FileAccess.get_file_as_string(PATH)
 	var stamp := Time.get_datetime_string_from_system(true, true)
-	var full := "%s %s" % [stamp, line]
+	var full := "%s | %s" % [stamp, line]
 	var lines: Array = prior.split("\n", false)
 	if lines.size() > 0:
-		var last: String = str(lines[lines.size() - 1])
-		var last_body := last
-		var space_idx := last.find(" ")
-		if space_idx > 0:
-			last_body = last.substr(space_idx + 1)
+		var last_body := stored_line_body(str(lines[lines.size() - 1]))
 		if last_body == line:
 			return
 	lines.append(full)

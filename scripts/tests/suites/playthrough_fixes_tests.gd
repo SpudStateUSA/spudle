@@ -414,38 +414,25 @@ static func _test_tutorial_sim_no_auto_events_on_hold(host) -> void:
 
 
 static func _test_shell_wallet_gain_gated_on_sim_hold(host) -> void:
-	var packed := load("res://scenes/main.tscn") as PackedScene
-	if packed == null:
-		return
-	var shell := packed.instantiate()
-	host.root.add_child(shell)
-	if shell.has_method("_enter_farm"):
-		shell.call("_enter_farm")
-	var state: FarmState = shell.get("state")
-	if state == null:
-		shell.queue_free()
-		return
-	Tutorial.sync_sim_hold(state)
-	host.expect(Farm.sim_hold(state), "shell farm keeps sim hold on fresh save")
-	host.expect(state.tutorial_step == 0, "shell starts on grow beat")
-	shell.set("_wallet_baseline", LogMoney.parse(state.brains))
-	state.brains = LogMoney.larger(state.brains, 100.0)
-	shell.call("_note_wallet_gain")
-	host.expect(state.tutorial_step == 0, "shell _note_wallet_gain does not advance tutorial on grow beat")
-	host.expect(str(Tutorial.current(state).get("id", "")) == "grow", "shell wallet note leaves grow beat")
-	shell.queue_free()
+	host.queue_shell_wallet_hold_test()
 
 
 static func _test_tutorial_coach_clear_of_bottom_bar(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "":
 		return
+	for size in [Vector2(1024, 576), Vector2(1280, 720), Vector2(2560, 1440)]:
+		for step_index in [0, 1]:
+			_assert_coach_clear_at_size(host, cat, size, step_index)
+
+
+static func _assert_coach_clear_at_size(host, cat: Catalog, size: Vector2, step_index: int = 1) -> void:
 	var state := Farm.new_game(cat)
-	state.tutorial_step = 1
+	state.tutorial_step = step_index
 	var view := FarmView.new()
 	host.root.add_child(view)
 	view.theme = ShellTheme.build(28)
-	view.size = Vector2(1280, 720)
+	view.size = size
 	view.setup(cat, state, GameSettings.defaults())
 	view.refresh()
 	var overlay := TutorialOverlay.new()
@@ -453,23 +440,25 @@ static func _test_tutorial_coach_clear_of_bottom_bar(host) -> void:
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.size = view.size
 	overlay._ready()
-	var wallet := view.find_child("ResourcePill", true, false) as Control
-	if wallet == null:
-		wallet = view
-	overlay.follow(Tutorial.STEPS[1], 2, 7, true, wallet)
+	overlay.set_nav_dock_rect(view.get_nav_dock_global_rect())
+	var target := view.find_child("ResourcePill", true, false) as Control
+	if step_index == 0:
+		target = view.find_child("Plot0", true, false) as Control
+	if target == null:
+		target = view
+	var step := Tutorial.STEPS[step_index]
+	overlay.follow(step, step_index + 1, 7, true, target)
 	var card := overlay.find_child("TutorialCard", true, false) as Control
 	var bar := view.bottom_bar_rect()
-	host.expect(card != null and not card.get_global_rect().intersects(bar, false), "coach card clears bottom bar")
+	host.expect(card != null and not card.get_global_rect().intersects(bar, false), "coach card clears bottom bar at %s step %d" % [str(size), step_index])
 	var nav := view.find_child("CollectionButton", true, false) as Control
-	if nav == null:
-		nav = view.find_child("BottomBar", true, false) as Control
 	if nav != null:
 		var nav_rect := nav.get_global_rect()
 		for child in overlay.get_children():
 			var dim := child as ColorRect
 			if dim == null or dim.size.x < 1.0 or dim.size.y < 1.0:
 				continue
-			host.expect(not dim.get_global_rect().intersects(nav_rect, false), "tutorial dim does not cover bottom nav")
+			host.expect(not dim.get_global_rect().intersects(nav_rect, false), "tutorial dim avoids nav dock at %s step %d" % [str(size), step_index])
 	view.free()
 
 

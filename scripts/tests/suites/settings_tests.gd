@@ -231,6 +231,19 @@ static func _test_display_log_writes(host) -> void:
 	host.expect(str(lines[0]).contains("content_scale_size=(1920, 1080)"), "display log records content scale base")
 
 
+static func _test_display_log_dedupes_identical_apply(host) -> void:
+	var settings := GameSettings.defaults()
+	settings.window_mode = "windowed"
+	settings.resolution = Vector2i(1280, 720)
+	DisplayLog.begin_test_capture()
+	DisplayLog.log_apply(settings, host.root)
+	DisplayLog.log_apply(settings, host.root)
+	var lines := DisplayLog.end_test_capture()
+	host.expect(lines.size() == 1, "duplicate apply lines dedupe in capture")
+	var stored := "2026-12-07 21:00:00+00 | tag=apply req_mode=windowed"
+	host.expect(DisplayLog.stored_line_body(stored) == "tag=apply req_mode=windowed", "stored_line_body strips timestamp prefix")
+
+
 static func _test_borderless_from_centered_window(host) -> void:
 	var settings := GameSettings.defaults()
 	settings.window_mode = "windowed"
@@ -327,6 +340,7 @@ static func run_all(host) -> void:
 	_test_borderless_from_centered_window(host)
 	_test_resolution_ui_keeps_borderless(host)
 	_test_display_log_writes(host)
+	_test_display_log_dedupes_identical_apply(host)
 	_test_fps_legacy_unlimited_migration(host)
 
 

@@ -1412,6 +1412,12 @@ func bottom_bar_rect() -> Rect2:
 	return Rect2(_bar.position, _bar.size)
 
 
+func get_nav_dock_global_rect() -> Rect2:
+	if _bar == null:
+		return Rect2()
+	return _bar.get_global_rect()
+
+
 func dismiss_upgrade_info() -> void:
 	_pinned_upgrade = ""
 	if info_panel == null:
