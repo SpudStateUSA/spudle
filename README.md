@@ -4,7 +4,9 @@ Spudle is an idle farm for Windows. You inherit a dead uncle's potato field. The
 
 This repository is the idle farm. Grow a crop, harvest into the wallet, buy improvements, open the collection, use the mutation lab, and rebirth. Rebirth banks eyes and permanent upgrades, then resets the field. The hero on the farm is the cutout rig in `assets/hero_rig`. A harvest, a buy, and a rebirth play a sound and a short motion. Reduced flashing turns the motion off. The sounds live in `assets/audio/sounds.tres`, one cue per event, on the Music, SFX, UI, and Ambience buses.
 
-The code is fully AI-coded. Many in-game pictures are art created with Grok; others are project placeholders. See `docs/ASSET_LICENSES.md` and `docs/CREDITS.md` for third-party and attribution details. **Built with Grok** for that art direction and the gameplay captures below.
+The code is fully AI-coded. Many in-game pictures are art created with Grok; others are project placeholders. See `docs/ASSET_LICENSES.md` and `docs/CREDITS.md` for third-party and attribution details.
+
+**Built with Grok.**
 
 Source code is under the MIT License (Copyright 2026 Jeremy Peterson). Art, logos, title art, audio, and other creative assets are **not** under MIT; see `LICENSE`.
 
