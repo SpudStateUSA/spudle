@@ -6,8 +6,9 @@ The farm shows the potato plots and the wallet. A ripe potato can be scooped. Th
 
 - `farm-nav-gate` Bottom nav keeps **Collection**, **Lab**, and **Rebirth** on screen as **muted** slots with an **Unlocks when…** tooltip until each unlocks. Proof: `docs/proof/m7/nav-gated-<w>x<h>.png`.
 - `farm-hud-loop` The HUD can show the core loop line (grow → wallet harvest → upgrade → collection) until the tutorial is done.
+- `farm-nav-tip-band` One-line **nav tips** (Collection / Lab / Rebirth badges) sit in a reserved band **above** the bottom nav bar with word wrap so the yellow line never clips under the bar (1024×576 through 2560×1440). `PlaythroughFixesTests._test_nav_tip_clear_of_bottom_bar`.
 - `farm-open` shows the field, the wallet, and the collection nav on a new game.
-- `farm-auto-harvest` ripe plots pay brains and coins to the wallet on the farm tick after the wallet tutorial step.
+- `farm-auto-harvest` ripe plots pay brains and coins to the wallet on the farm tick after the main tutorial finishes (not during guided beats).
 - `farm-save` writes the new wallet into the save file.
 - `farm-max-plots` With every shop upgrade maxed (including **Extra plot** at max level), the isometric field scales and fits above the bottom bar so plot labels, mounds, and growth bars do not intersect the Scoop button or the nav row at 1280×720, 1920×1080, or 2560×1440. Proof: `docs/proof/m7/max-upgrades-field-<w>x<h>.png`.
 - `spudle-user-data` — `UserDataCompat` copies `spudpocalypse_save.json` / `settings.cfg` from `app_userdata/Spudpocalypse` when missing under `Spudle` (never overwrites). `print_user_data_paths.gd`.

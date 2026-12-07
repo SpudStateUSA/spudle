@@ -1,7 +1,7 @@
 extends RefCounted
 class_name Farm
 
-const SAVE_VERSION := 12
+const SAVE_VERSION := 13
 
 
 static func sim_hold(state: FarmState) -> bool:
@@ -16,6 +16,7 @@ static func new_game(catalog: Catalog) -> FarmState:
 	_grant_reached_tiers(catalog, state)
 	_ensure_plots(catalog, state)
 	Tutorial.prepare_new(state)
+	state.shop_batch_index = 0
 	return state
 
 
@@ -120,9 +121,7 @@ static func advance(catalog: Catalog, state: FarmState, seconds: float, ignore_s
 		plot.elapsed = min(before + seconds, grow)
 		if before + 0.0001 < grow and float(plot.elapsed) + 0.0001 >= grow:
 			state.ripened_plots.append(i)
-	if Tutorial.wallet_lesson(state):
-		_auto_harvest_ripe(catalog, state)
-	elif not sim_hold(state) and Tutorial.crew_acts(state):
+	if not sim_hold(state) and Tutorial.crew_acts(state):
 		_auto_harvest_ripe(catalog, state)
 
 
@@ -380,6 +379,7 @@ static func to_dict(state: FarmState) -> Dictionary:
 		"tutorial_offer": state.tutorial_offer,
 		"tutorial_sim_hold": state.tutorial_sim_hold,
 		"nav_force_locked": state.nav_force_locked,
+		"shop_batch_index": state.shop_batch_index,
 		"latest_unlock": state.latest_unlock,
 		"collection_focus": state.collection_focus,
 	}
@@ -405,6 +405,8 @@ static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 	state.rebirths = maxi(0, int(data.get("rebirths", 0)))
 	state.run_brains = _money_from_save(data.get("run_brains", 0))
 	Tutorial.migrate(state, data)
+	if data.has("shop_batch_index"):
+		state.shop_batch_index = clampi(int(data.get("shop_batch_index", -1)), -1, 4)
 	var rebirth_levels = data.get("rebirth_levels", {})
 	if typeof(rebirth_levels) == TYPE_DICTIONARY:
 		for key in rebirth_levels.keys():

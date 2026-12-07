@@ -8,7 +8,7 @@ const STEPS: Array[Dictionary] = [
 	{
 		"id": "grow",
 		"title": "Plots grow",
-		"body": "Each plot ripens on its own.\nThis first one is sped up. Watch it finish.",
+		"body": "Each plot ripens on its own.\nThis first one is sped up.",
 		"target": "Plot0",
 		"event": "plot_ripe",
 		"setup": "speed_crop",
@@ -16,7 +16,7 @@ const STEPS: Array[Dictionary] = [
 	{
 		"id": "wallet_gain",
 		"title": "Harvest pays out",
-		"body": "Ripe plots pay brains and coins straight to your wallet.\nNo scoop button needed.",
+		"body": "Ripe plots pay brains and coins straight to your wallet.\nTap a ripe plot to scoop it in.",
 		"target": "ResourcePill",
 		"event": "wallet_updated",
 		"setup": "speed_all",
@@ -234,7 +234,13 @@ static func pulse_key(state: FarmState) -> String:
 	return ""
 
 
+static func automation_allowed(state: FarmState) -> bool:
+	return state == null or state.tutorial_done
+
+
 static func pulse_step_sim(catalog: Catalog, state: FarmState) -> void:
+	if not automation_allowed(state):
+		return
 	if catalog == null or state == null:
 		return
 	var step := current(state)

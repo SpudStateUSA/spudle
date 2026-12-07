@@ -206,7 +206,7 @@ static func _test_shambler_bust(host) -> void:
 
 
 static func _test_old_save(host) -> void:
-	host.expect(Farm.SAVE_VERSION == 12, "save version stays 12")
+	host.expect(Farm.SAVE_VERSION >= 12, "save version stays current")
 	var cat := Catalog.load_dir("res://data")
 	var old := Farm.from_dict(cat, {
 		"version": 1,
@@ -301,7 +301,7 @@ static func _test_stage_finds(host) -> void:
 	host.expect(loaded.pending_finds.is_empty(), "loading does not replay the found moment")
 	var again := Farm.from_dict(cat, Farm.to_dict(loaded))
 	host.expect(again != null and LogMoney.parse(again.brains).eq_approx(11.0) and again.grown == 3, "a version 9 save round-trips the wallet and the harvest count")
-	host.expect(int(Farm.to_dict(loaded).get("version", 0)) == 12, "the round trip upgrades to version 12")
+	host.expect(int(Farm.to_dict(loaded).get("version", 0)) == Farm.SAVE_VERSION, "the round trip upgrades to the current version")
 	if again != null:
 		host.expect(bool(again.unlocked.get("specs", false)) and not bool(again.unlocked.get("anchor", false)), "a version 9 save round-trips the harvest finds it earned")
 		host.expect(not bool(again.unlocked.get("wizzle", false)), "a version 9 save round-trips without the finds it has not earned")

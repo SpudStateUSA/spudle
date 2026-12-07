@@ -2266,12 +2266,17 @@ func _assert_shop_batch_defaults_max(main: Node) -> void:
 	main.call("_enter_farm")
 	var catalog: Catalog = main.get("catalog") as Catalog
 	var state: FarmState = main.get("state") as FarmState
-	if catalog != null and state != null and settings != null:
-		var view: FarmView = main.get("view") as FarmView
-		if view != null:
-			view.setup(catalog, state, settings)
+	var view: FarmView = main.get("view") as FarmView
+	if catalog != null and state != null and settings != null and view != null:
+		view.setup(catalog, state, settings)
 	var batch := main.find_child("ShopBatchOption", true, false) as OptionButton
-	expect(batch != null and batch.selected == 4, "shop batch defaults to Max")
+	if state != null and state.shop_batch_index == 0:
+		expect(batch != null and batch.selected == 0, "fresh save shop batch defaults to 1x")
+	elif state != null and catalog != null and settings != null and view != null:
+		state.shop_batch_index = -1
+		view.setup(catalog, state, settings)
+		batch = main.find_child("ShopBatchOption", true, false) as OptionButton
+		expect(batch != null and batch.selected == 4, "loaded saves keep the settings shop batch")
 
 
 func _assert_shop_batch_no_confirm_5x(main: Node) -> void:
