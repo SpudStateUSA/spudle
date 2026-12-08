@@ -49,34 +49,50 @@ static func _retired_input_actions() -> PackedStringArray:
 static func apply_display(settings: GameSettings, window: Window) -> void:
 	if window == null or settings == null:
 		return
+	var port := DisplayServerPort.get_port()
 	var res := settings.resolution
-	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+	var screen_idx := DisplayLayout.pick_screen_index(
+		port.window_get_current_screen(),
+		port.get_screen_count()
+	)
+	port.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
 	match settings.window_mode:
 		"borderless":
-			var screen_idx := DisplayServer.window_get_current_screen()
-			var screen_pos := DisplayServer.screen_get_position(screen_idx)
-			var screen_size := DisplayServer.screen_get_size(screen_idx)
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-			DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
-			DisplayServer.window_set_position(screen_pos)
-			DisplayServer.window_set_size(screen_size)
-			window.position = screen_pos
-			window.size = screen_size
+			port.window_set_mode(DisplayLayout.display_server_mode("borderless"))
 		"fullscreen":
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+			port.window_set_mode(DisplayLayout.display_server_mode("fullscreen"))
 		_:
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-			DisplayServer.window_set_size(res)
-			window.size = res
+			_apply_windowed(res, screen_idx, window, port)
 	_apply_content_scale(window, settings)
 	apply_fps_cap(settings)
 	DisplayLog.log_apply(settings, window)
 
 
+static func _apply_windowed(res: Vector2i, screen_idx: int, window: Window, port: DisplayServerPort.DisplayServerBackend) -> void:
+	port.window_set_mode(DisplayLayout.display_server_mode("windowed"))
+	port.window_set_size(res)
+	var usable := port.screen_get_usable_rect(screen_idx)
+	var decoration := port.decoration_delta()
+	if usable.size.x < 1 or usable.size.y < 1:
+		window.size = res
+		return
+	var placement := DisplayLayout.windowed_placement(res, usable, decoration, port.window_get_position())
+	var outer_pos: Vector2i = placement["outer_pos"]
+	var client_size: Vector2i = placement["client_size"]
+	port.window_set_position(outer_pos)
+	port.window_set_size(client_size)
+	window.position = outer_pos
+	window.size = client_size
+
+
 static func borderless_active() -> bool:
+	var port := DisplayServerPort.get_port()
+	var mode := port.window_get_mode()
+	if mode == DisplayServer.WINDOW_MODE_FULLSCREEN:
+		return true
 	return (
-		DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED
-		and DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_BORDERLESS)
+		mode == DisplayServer.WINDOW_MODE_WINDOWED
+		and port.window_get_flag(DisplayServer.WINDOW_FLAG_BORDERLESS)
 	)
 
 
@@ -89,18 +105,19 @@ static func _apply_content_scale(window: Window, settings: GameSettings) -> void
 
 
 static func apply_fps_cap(settings: GameSettings) -> void:
+	var port := DisplayServerPort.get_port()
 	settings.fps_cap = GameSettings.normalize_fps_cap(settings.fps_cap)
 	var cap := settings.fps_cap
-	var refresh := DisplayServer.screen_get_refresh_rate()
+	var refresh := port.screen_get_refresh_rate()
 	if refresh <= 1.0:
 		refresh = float(ProjectSettings.get_setting("application/run/max_fps", 60))
 	if refresh <= 1.0:
 		refresh = 60.0
 	if cap < int(refresh + 0.5):
-		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		port.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	else:
 		var capped_vsync := DisplayServer.VSYNC_ENABLED if settings.vsync else DisplayServer.VSYNC_DISABLED
-		DisplayServer.window_set_vsync_mode(capped_vsync)
+		port.window_set_vsync_mode(capped_vsync)
 	Engine.max_fps = cap
 
 

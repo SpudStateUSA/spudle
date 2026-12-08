@@ -45,6 +45,15 @@ static func log_apply(settings: GameSettings, window: Window) -> void:
 		_attach_settle(settings, window, margin_px)
 
 
+static func run_settle_sync(settings: GameSettings, window: Window) -> void:
+	if settings == null or window == null:
+		return
+	var margin_px := _frame_margin_px(settings)
+	_borderless_settle(settings, window)
+	var line := _format_line(settings, window, "settle", margin_px)
+	_record_line(line)
+
+
 static func _frame_margin_px(settings: GameSettings) -> int:
 	if settings == null or settings.window_mode != "windowed":
 		return 0
@@ -61,32 +70,53 @@ static func _should_persist(window: Window) -> bool:
 
 
 static func _format_line(settings: GameSettings, window: Window, tag: String, margin_px: int) -> String:
-	var screen_idx := DisplayServer.window_get_current_screen()
-	var screen_pos := DisplayServer.screen_get_position(screen_idx)
-	var screen_size := DisplayServer.screen_get_size(screen_idx)
-	var usable := DisplayServer.screen_get_usable_rect(screen_idx)
-	var win_pos := DisplayServer.window_get_position()
-	var win_size := DisplayServer.window_get_size()
+	var port := DisplayServerPort.get_port()
+	var screen_idx := DisplayLayout.pick_screen_index(
+		port.window_get_current_screen(),
+		port.get_screen_count()
+	)
+	var screen_pos := port.screen_get_position(screen_idx)
+	var screen_size := port.screen_get_size(screen_idx)
+	var screen_scale := port.screen_get_scale(screen_idx)
+	var usable := port.screen_get_usable_rect(screen_idx)
+	var win_pos := port.window_get_position()
+	var actual_res := port.window_get_size()
+	var ds_mode := port.window_get_mode()
+	var borderless := SettingsApply.borderless_active()
 	var vp_size := Vector2.ZERO
 	if window != null:
 		var viewport := window.get_viewport()
 		if viewport != null:
 			vp_size = viewport.get_visible_rect().size
+	var mode_tag := ""
+	if not DisplayLayout.mode_satisfied(settings.window_mode, ds_mode, borderless):
+		mode_tag = " | MISMATCH"
 	return (
-		"tag=%s req_mode=%s req_res=%s frame_margin=%d "
-		% [tag, settings.window_mode, str(settings.resolution), margin_px]
+		"tag=%s req_mode=%s req_res=%s actual_res=%s frame_margin=%d%s "
+		% [tag, settings.window_mode, str(settings.resolution), str(actual_res), margin_px, mode_tag]
 		+ "win_pos=%s win_size=%s ds_mode=%d borderless=%s "
 		% [
 			str(win_pos),
-			str(win_size),
-			DisplayServer.window_get_mode(),
-			str(SettingsApply.borderless_active()),
+			str(actual_res),
+			ds_mode,
+			str(borderless),
 		]
 		+ "screen_idx=%d screen_pos=%s screen_size=%s screen_scale=%.3f usable=%s "
-		% [screen_idx, str(screen_pos), str(screen_size), DisplayServer.screen_get_scale(), str(usable)]
+		% [screen_idx, str(screen_pos), str(screen_size), screen_scale, str(usable)]
 		+ "content_scale_size=%s content_scale_mode=%d content_scale_aspect=%d vp_size=%s"
 		% [str(window.content_scale_size), int(window.content_scale_mode), int(window.content_scale_aspect), str(vp_size)]
 	)
+
+
+static func _borderless_settle(settings: GameSettings, window: Window) -> bool:
+	if settings == null or settings.window_mode != "borderless":
+		return false
+	var port := DisplayServerPort.get_port()
+	var want_mode := DisplayLayout.display_server_mode("borderless")
+	if port.window_get_mode() == want_mode:
+		return false
+	port.window_set_mode(want_mode)
+	return true
 
 
 static func _log_settle(settings: GameSettings, window: Window, margin_px: int) -> void:
@@ -96,14 +126,7 @@ static func _log_settle(settings: GameSettings, window: Window, margin_px: int) 
 		return
 	if not _test_capture and not _should_persist(window):
 		return
-	if settings.window_mode == "borderless":
-		var screen_idx := DisplayServer.window_get_current_screen()
-		var screen_pos := DisplayServer.screen_get_position(screen_idx)
-		var screen_size := DisplayServer.screen_get_size(screen_idx)
-		DisplayServer.window_set_position(screen_pos)
-		DisplayServer.window_set_size(screen_size)
-		window.position = screen_pos
-		window.size = screen_size
+	_borderless_settle(settings, window)
 	var line := _format_line(settings, window, "settle", margin_px)
 	_record_line(line)
 
