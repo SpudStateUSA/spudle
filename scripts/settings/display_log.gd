@@ -112,19 +112,10 @@ static func _borderless_settle(settings: GameSettings, window: Window) -> bool:
 	if settings == null or settings.window_mode != "borderless":
 		return false
 	var port := DisplayServerPort.get_port()
-	var screen_idx := DisplayLayout.pick_screen_index(
-		port.window_get_current_screen(),
-		port.get_screen_count()
-	)
-	var want_pos := port.screen_get_position(screen_idx)
-	var want_size := port.screen_get_size(screen_idx)
-	if port.window_get_position() == want_pos and port.window_get_size() == want_size:
+	var want_mode := DisplayLayout.display_server_mode("borderless")
+	if port.window_get_mode() == want_mode:
 		return false
-	port.window_set_mode(DisplayLayout.display_server_mode("borderless"))
-	port.window_set_position(want_pos)
-	port.window_set_size(want_size)
-	window.position = want_pos
-	window.size = want_size
+	port.window_set_mode(want_mode)
 	return true
 
 

@@ -181,6 +181,19 @@ class DisplayServerBackendFake extends DisplayServerBackend:
 		default_decoration = Vector2i(18, 47)
 
 
+	func configure_xvfb_2560() -> void:
+		screens = [
+			{
+				"position": Vector2i.ZERO,
+				"size": Vector2i(2560, 1440),
+				"usable": Rect2i(0, 0, 2560, 1440),
+				"scale": 1.0,
+			},
+		]
+		current_screen = 0
+		default_decoration = Vector2i.ZERO
+
+
 	func _screen(screen_idx: int) -> Dictionary:
 		if screens.is_empty():
 			return {"position": Vector2i.ZERO, "size": Vector2i.ZERO, "usable": Rect2i(), "scale": 1.0}
@@ -241,6 +254,8 @@ class DisplayServerBackendFake extends DisplayServerBackend:
 		return client_size
 
 	func window_set_size(size: Vector2i) -> void:
+		if applied_mode == DisplayServer.WINDOW_MODE_FULLSCREEN:
+			applied_mode = DisplayServer.WINDOW_MODE_WINDOWED
 		client_size = size
 
 
