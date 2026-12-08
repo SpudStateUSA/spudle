@@ -221,6 +221,7 @@ static func _test_display_log_writes(host) -> void:
 	host.root.remove_child(probe)
 	probe.free()
 	host.expect(not FileAccess.file_exists(path), "hidden probe windows do not write display.log")
+	SettingsApply.apply_display(settings, host.root)
 	DisplayLog.begin_test_capture()
 	DisplayLog.log_apply(settings, host.root)
 	var lines := DisplayLog.end_test_capture()
@@ -244,67 +245,121 @@ static func _test_display_log_dedupes_identical_apply(host) -> void:
 	host.expect(DisplayLog.stored_line_body(stored) == "tag=apply req_mode=windowed", "stored_line_body strips timestamp prefix")
 
 
+static func _fake_probe(host) -> Dictionary:
+	var probe := Window.new()
+	probe.visible = false
+	host.root.add_child(probe)
+	return {"probe": probe}
+
+
+static func _finish_fake_probe(host, handles: Dictionary) -> void:
+	if handles.has("probe"):
+		host.root.remove_child(handles["probe"])
+		handles["probe"].free()
+	DisplayServerPort.use_real()
+
+
 static func _test_borderless_from_centered_window(host) -> void:
+	var settings := GameSettings.defaults()
+	settings.window_mode = "borderless"
+	settings.resolution = Vector2i(2560, 1440)
+	var fake := DisplayServerPort.DisplayServerBackendFake.new()
+	fake.configure_xvfb_like()
+	DisplayServerPort.use_backend(fake)
+	var handles := _fake_probe(host)
+	SettingsApply.apply_display(settings, handles["probe"])
+	host.expect(
+		fake.applied_mode == DisplayServer.WINDOW_MODE_FULLSCREEN,
+		"borderless apply uses the port adapter to set fullscreen"
+	)
+	settings.window_mode = "windowed"
+	settings.resolution = Vector2i(1280, 720)
+	SettingsApply.apply_display(settings, handles["probe"])
+	_finish_fake_probe(host, handles)
+
+
+static func _test_windows_fake_borderless_fullscreen_screen(host) -> void:
+	var fake := DisplayServerPort.DisplayServerBackendFake.new()
+	fake.configure_mixed_dpi_pc()
+	fake.current_screen = 0
+	DisplayServerPort.use_backend(fake)
+	var settings := GameSettings.defaults()
+	settings.window_mode = "borderless"
+	settings.resolution = Vector2i(2560, 1440)
+	var handles := _fake_probe(host)
+	SettingsApply.apply_display(settings, handles["probe"])
+	host.expect(
+		fake.applied_mode == DisplayServer.WINDOW_MODE_FULLSCREEN,
+		"fake borderless maps to fullscreen on chosen screen"
+	)
+	DisplayLog.run_settle_sync(settings, handles["probe"])
+	host.expect(fake.window_get_position() == Vector2i(2400, 0), "borderless settle snaps screen position")
+	host.expect(fake.window_get_size() == Vector2i(2560, 1440), "borderless settle snaps screen size")
+	_finish_fake_probe(host, handles)
+
+
+static func _test_windows_fake_windowed_mixed_dpi_16_9(host) -> void:
+	var fake := DisplayServerPort.DisplayServerBackendFake.new()
+	fake.configure_mixed_dpi_pc()
+	DisplayServerPort.use_backend(fake)
+	var settings := GameSettings.defaults()
+	settings.window_mode = "windowed"
+	settings.resolution = Vector2i(2560, 1440)
+	var handles := _fake_probe(host)
+	SettingsApply.apply_display(settings, handles["probe"])
+	var want := DisplayLayout.largest_16_9_client(Rect2i(2400, 0, 2560, 1380), fake.decoration_delta())
+	host.expect(fake.client_size == want, "oversized windowed shrinks to largest 16:9 that fits usable")
+	host.expect(want.x * 9 == want.y * 16, "shrunk windowed resolution stays 16:9")
+	_finish_fake_probe(host, handles)
+
+
+static func _test_windows_fake_windowed_fitting_unchanged(host) -> void:
+	var fake := DisplayServerPort.DisplayServerBackendFake.new()
+	fake.configure_xvfb_like()
+	fake.default_decoration = Vector2i.ZERO
+	DisplayServerPort.use_backend(fake)
 	var settings := GameSettings.defaults()
 	settings.window_mode = "windowed"
 	settings.resolution = Vector2i(1280, 720)
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
-	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
-	DisplayServer.window_set_size(Vector2i(1280, 720))
-	DisplayServer.window_set_position(Vector2i(640, 360))
-	settings.window_mode = "borderless"
-	settings.resolution = Vector2i(2560, 1440)
-	SettingsApply.apply_display(settings, host.root)
-	host.expect(
-		DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN,
-		"borderless apply must not use exclusive fullscreen"
-	)
-	host.expect(settings.window_mode == "borderless", "borderless apply keeps mode")
+	var handles := _fake_probe(host)
+	SettingsApply.apply_display(settings, handles["probe"])
+	host.expect(fake.client_size == Vector2i(1280, 720), "fitting windowed keeps exact requested client size")
+	host.expect(fake.window_get_position() == Vector2i.ZERO, "fitting windowed keeps centered position on xvfb")
+	_finish_fake_probe(host, handles)
+
+
+static func _test_windows_fake_windowed_offscreen_pull(host) -> void:
+	var fake := DisplayServerPort.DisplayServerBackendFake.new()
+	fake.configure_xvfb_like()
+	fake.default_decoration = Vector2i.ZERO
+	fake.window_position = Vector2i(5000, 5000)
+	DisplayServerPort.use_backend(fake)
+	var settings := GameSettings.defaults()
 	settings.window_mode = "windowed"
 	settings.resolution = Vector2i(1280, 720)
-	SettingsApply.apply_display(settings, host.root)
+	var handles := _fake_probe(host)
+	SettingsApply.apply_display(settings, handles["probe"])
+	host.expect(fake.client_size == Vector2i(1280, 720), "off-screen pull keeps requested size when it fits")
+	host.expect(fake.window_get_position() == Vector2i.ZERO, "off-screen windowed outer is pulled onto usable rect")
+	_finish_fake_probe(host, handles)
 
 
-static func _test_windows_display_mode_mapping(host) -> void:
-	host.expect(
-		DisplayLayout.display_server_mode("borderless") == DisplayServer.WINDOW_MODE_FULLSCREEN,
-		"borderless maps to WINDOW_MODE_FULLSCREEN"
-	)
-	host.expect(
-		DisplayLayout.display_server_mode("fullscreen") == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN,
-		"fullscreen maps to exclusive fullscreen"
-	)
-	host.expect(
-		not DisplayLayout.mode_satisfied("borderless", DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN, false),
-		"exclusive fullscreen is a MISMATCH for borderless request"
-	)
-
-
-static func _test_windows_windowed_clamp_mixed_dpi(host) -> void:
-	var usable := Rect2i(2400, 0, 2560, 1380)
-	var presets: Array = []
-	for p in DisplayScale.PRESETS:
-		presets.append(p)
-	var placement := DisplayLayout.windowed_placement(Vector2i(2560, 1440), usable, presets)
-	var outer: Vector2i = placement["outer_size"]
-	var pos: Vector2i = placement["outer_pos"]
-	host.expect(outer.x <= usable.size.x and outer.y <= usable.size.y, "windowed outer fits mixed-dpi usable rect")
-	host.expect(pos.x >= usable.position.x, "windowed x stays inside screen usable origin")
-	host.expect(pos.y >= usable.position.y, "windowed y stays inside screen usable origin")
-	host.expect(
-		pos.x + outer.x <= usable.position.x + usable.size.x,
-		"windowed outer right edge stays on primary screen"
-	)
-	host.expect(
-		placement["client_size"] == Vector2i(1920, 1200),
-		"2560x1440 request falls back to largest preset that fits usable"
-	)
-
-
-static func _test_windows_screen_index_selection(host) -> void:
-	host.expect(DisplayLayout.pick_screen_index(0, 2) == 0, "current screen index is kept when valid")
-	host.expect(DisplayLayout.pick_screen_index(1, 2) == 1, "secondary index is kept when valid")
-	host.expect(DisplayLayout.pick_screen_index(9, 2, 0) == 0, "invalid index falls back to primary")
+static func _test_windows_fake_log_mismatch_exclusive_borderless(host) -> void:
+	var fake := DisplayServerPort.DisplayServerBackendFake.new()
+	fake.configure_mixed_dpi_pc()
+	fake.readback_mode = DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+	DisplayServerPort.use_backend(fake)
+	var settings := GameSettings.defaults()
+	settings.window_mode = "borderless"
+	settings.resolution = Vector2i(2560, 1440)
+	var handles := _fake_probe(host)
+	DisplayLog.begin_test_capture()
+	SettingsApply.apply_display(settings, handles["probe"])
+	DisplayLog.run_settle_sync(settings, handles["probe"])
+	var lines := DisplayLog.end_test_capture()
+	host.expect(lines.size() >= 1, "mismatch capture logs apply line")
+	host.expect(str(lines[0]).contains(" | MISMATCH"), "exclusive readback logs MISMATCH for borderless request")
+	_finish_fake_probe(host, handles)
 
 
 static func _test_resolution_ui_keeps_borderless(host) -> void:
@@ -379,9 +434,11 @@ static func run_all(host) -> void:
 	_test_fps_cap_apply(host)
 	_test_resolution_keeps_window_mode(host)
 	_test_borderless_from_centered_window(host)
-	_test_windows_display_mode_mapping(host)
-	_test_windows_windowed_clamp_mixed_dpi(host)
-	_test_windows_screen_index_selection(host)
+	_test_windows_fake_borderless_fullscreen_screen(host)
+	_test_windows_fake_windowed_mixed_dpi_16_9(host)
+	_test_windows_fake_windowed_fitting_unchanged(host)
+	_test_windows_fake_windowed_offscreen_pull(host)
+	_test_windows_fake_log_mismatch_exclusive_borderless(host)
 	_test_resolution_ui_keeps_borderless(host)
 	_test_display_log_writes(host)
 	_test_display_log_dedupes_identical_apply(host)

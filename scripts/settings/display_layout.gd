@@ -1,9 +1,6 @@
 extends RefCounted
 class_name DisplayLayout
 
-## Extra width/height beyond the requested client resolution (Win11 title bar + frame).
-const WINDOW_OUTER_CHROME := Vector2i(18, 47)
-
 
 static func pick_screen_index(current: int, screen_count: int, primary_fallback: int = 0) -> int:
 	if screen_count < 1:
@@ -35,40 +32,52 @@ static func mode_satisfied(requested_mode: String, ds_mode: int, borderless_flag
 			return ds_mode == DisplayServer.WINDOW_MODE_WINDOWED and not borderless_flag
 
 
-static func outer_size(client: Vector2i) -> Vector2i:
-	return client + WINDOW_OUTER_CHROME
+static func outer_size(client: Vector2i, decoration: Vector2i) -> Vector2i:
+	return client + decoration
 
 
-static func largest_fitting_client(usable: Rect2i, presets: Array) -> Vector2i:
-	var best := Vector2i.ZERO
-	for raw in presets:
-		var preset: Vector2i = raw
-		var outer := outer_size(preset)
-		if outer.x <= usable.size.x and outer.y <= usable.size.y:
-			if preset.x > best.x or (preset.x == best.x and preset.y > best.y):
-				best = preset
-	return best
+static func clamp_outer_pos(pos: Vector2i, outer: Vector2i, usable: Rect2i) -> Vector2i:
+	var out := pos
+	out.x = clampi(out.x, usable.position.x, usable.position.x + usable.size.x - outer.x)
+	out.y = clampi(out.y, usable.position.y, usable.position.y + usable.size.y - outer.y)
+	return out
 
 
 static func center_outer_pos(outer: Vector2i, usable: Rect2i) -> Vector2i:
 	var pos := usable.position + (usable.size - outer) / 2
-	pos.x = clampi(pos.x, usable.position.x, usable.position.x + usable.size.x - outer.x)
-	pos.y = clampi(pos.y, usable.position.y, usable.position.y + usable.size.y - outer.y)
-	return pos
+	return clamp_outer_pos(pos, outer, usable)
+
+
+static func largest_16_9_client(usable: Rect2i, decoration: Vector2i) -> Vector2i:
+	var max_inner_h := usable.size.y - decoration.y
+	var max_inner_w := usable.size.x - decoration.x
+	if max_inner_h < 1 or max_inner_w < 1:
+		return Vector2i(1, 1)
+	for w in range(mini(max_inner_w, max_inner_h * 16 / 9), 0, -1):
+		if w * 9 % 16 != 0:
+			continue
+		var h := w * 9 / 16
+		if h >= 1 and h <= max_inner_h:
+			return Vector2i(w, h)
+	return Vector2i(1, 1)
+
+
+static func needs_shrink(requested_client: Vector2i, usable: Rect2i, decoration: Vector2i) -> bool:
+	if usable.size.x < 1 or usable.size.y < 1:
+		return false
+	var outer := outer_size(requested_client, decoration)
+	return outer.x > usable.size.x or outer.y > usable.size.y
 
 
 static func windowed_placement(
 	requested_client: Vector2i,
 	usable: Rect2i,
-	presets: Array,
+	decoration: Vector2i,
+	current_outer_pos: Vector2i,
 ) -> Dictionary:
 	var client := requested_client
-	var outer := outer_size(client)
-	if outer.x > usable.size.x or outer.y > usable.size.y:
-		var fit := largest_fitting_client(usable, presets)
-		if fit.x < 1:
-			fit = Vector2i(maxi(1, usable.size.x - WINDOW_OUTER_CHROME.x), maxi(1, usable.size.y - WINDOW_OUTER_CHROME.y))
-		client = fit
-		outer = outer_size(client)
-	var pos := center_outer_pos(outer, usable)
+	if needs_shrink(requested_client, usable, decoration):
+		client = largest_16_9_client(usable, decoration)
+	var outer := outer_size(client, decoration)
+	var pos := clamp_outer_pos(current_outer_pos, outer, usable)
 	return {"client_size": client, "outer_pos": pos, "outer_size": outer}
