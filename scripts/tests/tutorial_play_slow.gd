@@ -22,6 +22,9 @@ func setup(host: SceneTree) -> void:
 	var settings: GameSettings = shell.get("settings") as GameSettings
 	if settings != null:
 		settings.hold_to_confirm = false
+	var farm: FarmView = shell.get("view") as FarmView
+	if farm != null:
+		farm.refresh()
 
 
 func _finish_phase(state: FarmState) -> bool:
@@ -109,6 +112,10 @@ func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 		shell.call("_note_wallet_gain")
 		return
 	if id == "buy_upgrade" and event_name == "bought_upgrade":
+		if int(state.upgrade_levels.get("extra_gray_matter", 0)) >= 1:
+			if str(Tutorial.current(state).get("event", "")) == "bought_upgrade":
+				shell.call("_note_tutorial", "bought_upgrade")
+			return
 		var yes := shell.find_child("ConfirmYes", true, false) as BaseButton
 		if yes != null and yes.visible:
 			yes.emit_signal("pressed")
@@ -118,12 +125,9 @@ func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 			var price := Farm.cost(cat, state, "extra_gray_matter")
 			if price >= 0.0:
 				state.brains = LogMoney.larger(state.brains, price)
-			if Farm.can_buy(cat, state, "extra_gray_matter"):
-				var bought := Farm.buy(cat, state, "extra_gray_matter")
-				if bool(bought.ok):
-					shell.call("_note_tutorial", "bought_upgrade")
-					shell.call("_stamp_and_save")
-					return
+		if shell.has_method("_on_buy"):
+			shell.call("_on_buy", "extra_gray_matter", 1, false)
+		return
 	var target := _click_target(state, event_name)
 	if target == null or not target.is_visible_in_tree():
 		if event_name == "acknowledge":
