@@ -1,11 +1,16 @@
 # Farm background plate (Heartland)
 
-**Grok Heartland farm (Spud approved):** `farm_background.png` — **2560×1440** RGB. The **1280×720 painted plate is unchanged** and Critic-approved. This shipped file is **model-upscaled** from that plate (Real-ESRGAN anime x4, edge-weighted blend with the Lanczos source, light grain). It is **not a native 2560 paint**; the art tool used here only emits 1280×720. Runtime draws it **full-window under the frame** with `STRETCH_KEEP_ASPECT_COVERED` inside `PlateClip` (28 design px margin stays `#1c1814`).
+**Grok Heartland farm (Spud approved):** runtime plate `farm_background.png` — **2560×1440** RGB, **native painted** (six 1280×720 tiles stitched at 2×). Companion **`heartland-1920x1080.png`** is a **Lanczos downscale** of the native 2560 plate for the 1080p tier. The **1280×720 painted plate is unchanged** (Critic-approved source; not replaced in this pass).
 
-SHA256: `b79ba30d271c86b2c06c66e7eb9defe06d14b0527806c4214338c959061711c3`
+SHA256:
 
-After replacing the file, run:
+- `farm_background.png` (2560×1440 native): `07e0359648d74d7f87199706892ae1b3eab0aa43e5030a83d27ed5575543a729`
+- `heartland-1920x1080.png` (Lanczos from 2560): `a4c7cf53cdda1ef06bebd2772ec1009652b122acfce091705504407cd4c6568f`
+
+After replacing either file, run:
 
 `godot --headless --path . --import --quit`
+
+Runtime draws `farm_background.png` **full-window under the frame** with `STRETCH_KEEP_ASPECT_COVERED` inside `PlateClip` (28 design px margin stays `#1c1814`).
 
 Proofs: `docs/proof/pt7-farm-starter-{720,1080,1440}.png`, `pt7-farm-max12-{720,1080,1440}.png` via `scripts/tests/dev/capture_pt7_farm_proofs.gd` (`bash scripts/tests/dev/run_with_xvfb.sh res://scripts/tests/dev/capture_pt7_farm_proofs.gd`).
