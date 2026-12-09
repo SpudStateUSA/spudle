@@ -19,6 +19,9 @@ func setup(host: SceneTree) -> void:
 		stall_after_idle = maxf(5.0, float(stall_env))
 	max_age = 9000.0
 	super.setup(host)
+	var settings: GameSettings = shell.get("settings") as GameSettings
+	if settings != null:
+		settings.hold_to_confirm = false
 
 
 func _finish_phase(state: FarmState) -> bool:
@@ -105,6 +108,22 @@ func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 			shell.call("_on_collect", 0)
 		shell.call("_note_wallet_gain")
 		return
+	if id == "buy_upgrade" and event_name == "bought_upgrade":
+		var yes := shell.find_child("ConfirmYes", true, false) as BaseButton
+		if yes != null and yes.visible:
+			yes.emit_signal("pressed")
+			return
+		var cat: Catalog = shell.get("catalog")
+		if cat != null:
+			var price := Farm.cost(cat, state, "extra_gray_matter")
+			if price >= 0.0:
+				state.brains = LogMoney.larger(state.brains, price)
+			if Farm.can_buy(cat, state, "extra_gray_matter"):
+				var bought := Farm.buy(cat, state, "extra_gray_matter")
+				if bool(bought.ok):
+					shell.call("_note_tutorial", "bought_upgrade")
+					shell.call("_stamp_and_save")
+					return
 	var target := _click_target(state, event_name)
 	if target == null or not target.is_visible_in_tree():
 		if event_name == "acknowledge":
