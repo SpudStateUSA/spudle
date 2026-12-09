@@ -15,17 +15,21 @@ static func pick_screen_index(current: int, screen_count: int, primary_fallback:
 static func display_server_mode(window_mode: String) -> int:
 	match window_mode:
 		"borderless":
-			return DisplayServer.WINDOW_MODE_FULLSCREEN
+			return DisplayServer.WINDOW_MODE_WINDOWED
 		"fullscreen":
 			return DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
 		_:
 			return DisplayServer.WINDOW_MODE_WINDOWED
 
 
+static func borderless_apply_strategy() -> String:
+	return "windowed_screen_rect"
+
+
 static func mode_satisfied(requested_mode: String, ds_mode: int, borderless_flag: bool) -> bool:
 	match requested_mode:
 		"borderless":
-			return ds_mode == DisplayServer.WINDOW_MODE_FULLSCREEN
+			return ds_mode == DisplayServer.WINDOW_MODE_WINDOWED and borderless_flag
 		"fullscreen":
 			return ds_mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
 		_:
@@ -36,26 +40,12 @@ static func outer_size(client: Vector2i, decoration: Vector2i) -> Vector2i:
 	return client + decoration
 
 
-## Godot reports window position in client (inner) coordinates; decorations extend up/left.
-static func decoration_insets(decoration: Vector2i) -> Vector2i:
-	if decoration == Vector2i.ZERO:
-		return Vector2i.ZERO
-	var left := decoration.x / 2
-	var bottom_chrome := mini(10, decoration.y)
-	var top := decoration.y - bottom_chrome
-	return Vector2i(left, top)
+static func outer_pos_from_client(client_pos: Vector2i, insets: Vector2i) -> Vector2i:
+	return client_pos - insets
 
 
-static func outer_pos_from_client(client_pos: Vector2i, decoration: Vector2i) -> Vector2i:
-	return client_pos - decoration_insets(decoration)
-
-
-static func client_pos_from_outer(outer_pos: Vector2i, decoration: Vector2i) -> Vector2i:
-	return outer_pos + decoration_insets(decoration)
-
-
-static func outer_rect_from_client(client_pos: Vector2i, client_size: Vector2i, decoration: Vector2i) -> Rect2i:
-	return Rect2i(outer_pos_from_client(client_pos, decoration), outer_size(client_size, decoration))
+static func client_pos_from_outer(outer_pos: Vector2i, insets: Vector2i) -> Vector2i:
+	return outer_pos + insets
 
 
 static func clamp_outer_pos(pos: Vector2i, outer: Vector2i, usable: Rect2i) -> Vector2i:
@@ -95,12 +85,13 @@ static func windowed_placement(
 	requested_client: Vector2i,
 	usable: Rect2i,
 	decoration: Vector2i,
+	insets: Vector2i,
 	current_client_pos: Vector2i,
 ) -> Dictionary:
 	var client := requested_client
 	if needs_shrink(requested_client, usable, decoration):
 		client = largest_16_9_client(usable, decoration)
 	var outer := outer_size(client, decoration)
-	var outer_pos := clamp_outer_pos(outer_pos_from_client(current_client_pos, decoration), outer, usable)
-	var client_pos := client_pos_from_outer(outer_pos, decoration)
+	var outer_pos := clamp_outer_pos(outer_pos_from_client(current_client_pos, insets), outer, usable)
+	var client_pos := client_pos_from_outer(outer_pos, insets)
 	return {"client_size": client, "client_pos": client_pos, "outer_pos": outer_pos, "outer_size": outer}
