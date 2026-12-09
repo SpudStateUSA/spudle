@@ -279,6 +279,10 @@ func _place(target: Control) -> void:
 	var card_size := _card.size
 	const CARD_PAD := 48.0
 	var card_pos := Vector2(bounds.size.x - card_size.x - CARD_PAD, bounds.size.y - card_size.y - CARD_PAD)
+	if _nav_dock_local.size.y > 4.0:
+		var clear_y := _nav_dock_local.position.y - card_size.y - 12.0
+		card_pos.y = minf(card_pos.y, clear_y)
+	card_pos.y = maxf(12.0, card_pos.y)
 	_card.position = card_pos
 	_card.size = card_size
 	if card_pos.y > hole.end.y and hole.size.y < 140.0:
