@@ -69,6 +69,16 @@ class DisplayServerBackend:
 	func window_get_size_with_decorations() -> Vector2i:
 		return window_get_size()
 
+	func window_get_position_with_decorations() -> Vector2i:
+		return window_get_position()
+
+	func decoration_insets() -> Vector2i:
+		var client_pos := window_get_position()
+		var outer_pos := window_get_position_with_decorations()
+		if client_pos == outer_pos:
+			return Vector2i.ZERO
+		return client_pos - outer_pos
+
 	func decoration_delta() -> Vector2i:
 		var inner := window_get_size()
 		var outer := window_get_size_with_decorations()
@@ -130,6 +140,9 @@ class DisplayServerBackendReal extends DisplayServerBackend:
 	func window_get_size_with_decorations() -> Vector2i:
 		return DisplayServer.window_get_size_with_decorations()
 
+	func window_get_position_with_decorations() -> Vector2i:
+		return DisplayServer.window_get_position_with_decorations()
+
 	func window_get_vsync_mode() -> int:
 		return DisplayServer.window_get_vsync_mode()
 
@@ -143,10 +156,13 @@ class DisplayServerBackendFake extends DisplayServerBackend:
 	var applied_mode: int = DisplayServer.WINDOW_MODE_WINDOWED
 	var readback_mode: int = -1
 	var borderless_flag: bool = false
+	var window_set_mode_call_count: int = 0
 	var window_position: Vector2i = Vector2i.ZERO
 	var client_size: Vector2i = Vector2i(1280, 720)
 	var decoration_for_size: Dictionary = {}
+	var inset_for_size: Dictionary = {}
 	var default_decoration: Vector2i = Vector2i.ZERO
+	var default_insets: Vector2i = Vector2i.ZERO
 
 
 	func configure_mixed_dpi_pc() -> void:
@@ -166,6 +182,7 @@ class DisplayServerBackendFake extends DisplayServerBackend:
 		]
 		current_screen = 0
 		default_decoration = Vector2i(18, 47)
+		default_insets = Vector2i(9, 38)
 
 
 	func configure_xvfb_like() -> void:
@@ -179,6 +196,7 @@ class DisplayServerBackendFake extends DisplayServerBackend:
 		]
 		current_screen = 0
 		default_decoration = Vector2i(18, 47)
+		default_insets = Vector2i(9, 38)
 
 
 	func configure_xvfb_2560() -> void:
@@ -192,6 +210,30 @@ class DisplayServerBackendFake extends DisplayServerBackend:
 		]
 		current_screen = 0
 		default_decoration = Vector2i.ZERO
+		default_insets = Vector2i.ZERO
+
+
+	func configure_win11_dual_monitor() -> void:
+		screens = [
+			{
+				"position": Vector2i.ZERO,
+				"size": Vector2i(2560, 1440),
+				"usable": Rect2i(0, 0, 2560, 1380),
+				"scale": 1.0,
+				"insets": Vector2i(9, 38),
+			},
+			{
+				"position": Vector2i(-1920, 174),
+				"size": Vector2i(1920, 1080),
+				"usable": Rect2i(-1920, 174, 1920, 1080),
+				"scale": 1.25,
+				# Estimated 125% taskbar/title insets; not measured on hardware this round.
+				"insets": Vector2i(11, 48),
+			},
+		]
+		current_screen = 0
+		default_decoration = Vector2i(18, 47)
+		default_insets = Vector2i(9, 38)
 
 
 	func _screen(screen_idx: int) -> Dictionary:
@@ -226,11 +268,13 @@ class DisplayServerBackendFake extends DisplayServerBackend:
 		return applied_mode
 
 	func window_set_mode(mode: int) -> void:
+		window_set_mode_call_count += 1
 		applied_mode = mode
-		if mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
+		if mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
 			var screen := _screen(current_screen)
 			window_position = screen["position"]
 			client_size = screen["size"]
+		_maybe_promote_borderless()
 
 
 	func window_get_flag(flag: int) -> bool:
@@ -241,6 +285,7 @@ class DisplayServerBackendFake extends DisplayServerBackend:
 	func window_set_flag(flag: int, enabled: bool) -> void:
 		if flag == DisplayServer.WINDOW_FLAG_BORDERLESS:
 			borderless_flag = enabled
+			_maybe_promote_borderless()
 
 
 	func window_get_position() -> Vector2i:
@@ -248,6 +293,7 @@ class DisplayServerBackendFake extends DisplayServerBackend:
 
 	func window_set_position(pos: Vector2i) -> void:
 		window_position = pos
+		_maybe_promote_borderless()
 
 
 	func window_get_size() -> Vector2i:
@@ -257,14 +303,44 @@ class DisplayServerBackendFake extends DisplayServerBackend:
 		if applied_mode == DisplayServer.WINDOW_MODE_FULLSCREEN:
 			applied_mode = DisplayServer.WINDOW_MODE_WINDOWED
 		client_size = size
+		_maybe_promote_borderless()
+
+
+	func _maybe_promote_borderless() -> void:
+		if not borderless_flag:
+			return
+		var screen := _screen(current_screen)
+		var screen_pos: Vector2i = screen["position"]
+		var screen_size: Vector2i = screen["size"]
+		if window_position == screen_pos and client_size == screen_size:
+			applied_mode = DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+
+
+	func window_get_position_with_decorations() -> Vector2i:
+		return window_get_position() - _insets_for()
+
+
+	func decoration_insets() -> Vector2i:
+		return _insets_for()
 
 
 	func window_get_size_with_decorations() -> Vector2i:
+		if borderless_flag or applied_mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
+			return client_size
 		return client_size + _decoration_for(client_size)
 
 
 	func decoration_delta() -> Vector2i:
+		if borderless_flag or applied_mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
+			return Vector2i.ZERO
 		return _decoration_for(client_size)
+
+
+	func insets_for_screen(screen_idx: int) -> Vector2i:
+		var screen := _screen(screen_idx)
+		if screen.has("insets"):
+			return screen["insets"]
+		return default_insets
 
 
 	func _decoration_for(size: Vector2i) -> Vector2i:
@@ -272,3 +348,13 @@ class DisplayServerBackendFake extends DisplayServerBackend:
 		if decoration_for_size.has(key):
 			return decoration_for_size[key]
 		return default_decoration
+
+
+	func _insets_for() -> Vector2i:
+		if borderless_flag:
+			return Vector2i.ZERO
+		var size := window_get_size()
+		var key := "%d,%d" % [size.x, size.y]
+		if inset_for_size.has(key):
+			return inset_for_size[key]
+		return insets_for_screen(current_screen)

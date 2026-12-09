@@ -58,7 +58,7 @@ static func apply_display(settings: GameSettings, window: Window) -> void:
 	port.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
 	match settings.window_mode:
 		"borderless":
-			port.window_set_mode(DisplayLayout.display_server_mode("borderless"))
+			_apply_borderless(screen_idx, window, port)
 		"fullscreen":
 			port.window_set_mode(DisplayLayout.display_server_mode("fullscreen"))
 		_:
@@ -68,32 +68,40 @@ static func apply_display(settings: GameSettings, window: Window) -> void:
 	DisplayLog.log_apply(settings, window)
 
 
+static func _apply_borderless(screen_idx: int, window: Window, port: DisplayServerPort.DisplayServerBackend) -> void:
+	port.window_set_mode(DisplayLayout.display_server_mode("borderless"))
+	port.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, true)
+	var screen_pos := port.screen_get_position(screen_idx)
+	var screen_size := port.screen_get_size(screen_idx)
+	port.window_set_position(screen_pos)
+	port.window_set_size(screen_size)
+	window.position = screen_pos
+	window.size = screen_size
+
+
 static func _apply_windowed(res: Vector2i, screen_idx: int, window: Window, port: DisplayServerPort.DisplayServerBackend) -> void:
 	port.window_set_mode(DisplayLayout.display_server_mode("windowed"))
 	port.window_set_size(res)
 	var usable := port.screen_get_usable_rect(screen_idx)
 	var decoration := port.decoration_delta()
+	var insets := port.decoration_insets()
 	if usable.size.x < 1 or usable.size.y < 1:
 		window.size = res
 		return
-	var placement := DisplayLayout.windowed_placement(res, usable, decoration, port.window_get_position())
-	var outer_pos: Vector2i = placement["outer_pos"]
+	var placement := DisplayLayout.windowed_placement(
+		res, usable, decoration, insets, port.window_get_position()
+	)
+	var client_pos: Vector2i = placement["client_pos"]
 	var client_size: Vector2i = placement["client_size"]
-	port.window_set_position(outer_pos)
+	port.window_set_position(client_pos)
 	port.window_set_size(client_size)
-	window.position = outer_pos
+	window.position = client_pos
 	window.size = client_size
 
 
 static func borderless_active() -> bool:
 	var port := DisplayServerPort.get_port()
-	var mode := port.window_get_mode()
-	if mode == DisplayServer.WINDOW_MODE_FULLSCREEN:
-		return true
-	return (
-		mode == DisplayServer.WINDOW_MODE_WINDOWED
-		and port.window_get_flag(DisplayServer.WINDOW_FLAG_BORDERLESS)
-	)
+	return port.window_get_flag(DisplayServer.WINDOW_FLAG_BORDERLESS)
 
 
 static func _apply_content_scale(window: Window, settings: GameSettings) -> void:
