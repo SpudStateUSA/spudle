@@ -13,6 +13,20 @@ func setup(host: SceneTree) -> void:
 	_host = host
 	expect = Callable(host, "expect")
 	root = host.root
+	var path := "user://shell_wallet_hold_fresh.json"
+	_wipe_save_family(path)
+	OS.set_environment("SPUD_SAVE", path)
+	catalog = Catalog.load_dir("res://data")
+	if catalog.error != "":
+		_fail("shell wallet hold catalog loads")
+		return
+	var fresh := Farm.new_game(catalog)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		_fail("shell wallet hold fresh save writes")
+		return
+	file.store_string(JSON.stringify(Farm.to_dict(fresh), "\t"))
+	file.close()
 	var packed := load("res://scenes/main.tscn") as PackedScene
 	if packed == null:
 		_fail("main scene missing for shell wallet hold test")
@@ -44,6 +58,12 @@ func tick(_delta: float) -> bool:
 				return true
 			if shell.has_method("_enter_farm"):
 				shell.call("_enter_farm")
+			phase = "farm_settle"
+			frames = 0
+			return false
+		"farm_settle":
+			if frames < 4:
+				return false
 			phase = "grow_hold"
 			frames = 0
 			return false
@@ -87,3 +107,10 @@ func tick(_delta: float) -> bool:
 
 func _fail(msg: String) -> void:
 	expect.call(false, msg)
+
+
+func _wipe_save_family(path: String) -> void:
+	for suffix in ["", ".tmp", ".bak", ".bak.1", ".bak.2", ".unreadable"]:
+		var candidate := path + suffix
+		if FileAccess.file_exists(candidate):
+			DirAccess.remove_absolute(candidate)
