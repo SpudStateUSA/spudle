@@ -6,8 +6,9 @@ static func _out_dir() -> String:
 
 
 const SIZES := [
-	Vector2i(1280, 720),
 	Vector2i(1024, 576),
+	Vector2i(1280, 720),
+	Vector2i(1920, 1080),
 	Vector2i(2560, 1440),
 ]
 

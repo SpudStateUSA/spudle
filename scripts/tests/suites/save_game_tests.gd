@@ -124,6 +124,27 @@ static func _test_default_corrupt_never_reads_legacy(host) -> void:
 		OS.set_environment("SPUD_SAVE", "")
 
 
+static func _test_backup_rotation_chain_keeps_last_good(host) -> void:
+	var root := _tmp_root("rotate")
+	var dest := root.path_join("spudpocalypse_save.json")
+	var cat := _mini_catalog(host)
+	for i in range(3):
+		var state := _sample_state(cat)
+		state.brains = LogMoney.from_number(float(10 + i * 11))
+		host.expect(SaveGame.write(state, dest), "rotation write %d" % i)
+	host.expect(FileAccess.file_exists(dest + ".bak"), "newest backup kept after write")
+	host.expect(FileAccess.file_exists(dest + ".bak.1"), "middle tier rotated")
+	var bak_text := FileAccess.get_file_as_string(dest + ".bak")
+	var bak_json = JSON.parse_string(bak_text)
+	host.expect(typeof(bak_json) == TYPE_DICTIONARY, "newest .bak is valid JSON")
+	if bak_json is Dictionary:
+		host.expect_near(LogMoney.parse(bak_json.brains).to_float(), 21.0, "newest .bak holds prior generation")
+	_write_text(dest, "not-json")
+	var loaded := SaveGame.load_or_new(cat, dest)
+	host.expect(loaded != null, "rotation chain recovers after corrupt primary")
+	host.expect_near(LogMoney.parse(loaded.brains).to_float(), 21.0, "recovery uses last good .bak")
+
+
 static func _test_corrupt_main_recovers_from_backup(host) -> void:
 	var root := _tmp_root("recover")
 	var dest := root.path_join("spudpocalypse_save.json")
@@ -251,6 +272,7 @@ static func run_all(host) -> void:
 	_test_absent_dest_can_read_migrated_legacy(host)
 	_test_valid_dest_beats_legacy(host)
 	_test_default_corrupt_never_reads_legacy(host)
+	_test_backup_rotation_chain_keeps_last_good(host)
 	_test_corrupt_main_recovers_from_backup(host)
 	_test_export_import_round_trip(host)
 	_test_bad_import_rejected(host)

@@ -1,8 +1,9 @@
 extends RefCounted
 
 const SIZES: Array[Vector2i] = [
-	Vector2i(1280, 720),
 	Vector2i(1024, 576),
+	Vector2i(1280, 720),
+	Vector2i(1920, 1080),
 	Vector2i(2560, 1440),
 ]
 
