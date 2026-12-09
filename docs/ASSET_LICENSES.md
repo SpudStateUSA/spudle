@@ -18,7 +18,7 @@ The 15 role collectibles (Anchor, Brick, Cannonball, Caped Russet, Deputy, Diggs
 
 ## Farm plate
 
-`assets/farm/farm_background.png` is original Grok art; the 2560×1440 file was enlarged from the 1280×720 painted plate with Real-ESRGAN (anime 6B, BSD-3-Clause) and light grain.
+`assets/farm/farm_background.png` is original Grok art at native 2560×1440 (six 1280×720 tiles stitched at 2×). `assets/farm/heartland-1920x1080.png` is a Lanczos downscale of that plate for the 1080p tier.
 
 ## Starter Potato (plain_potato)
 
