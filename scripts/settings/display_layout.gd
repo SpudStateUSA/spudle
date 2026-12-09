@@ -22,18 +22,35 @@ static func display_server_mode(window_mode: String) -> int:
 			return DisplayServer.WINDOW_MODE_WINDOWED
 
 
-static func borderless_apply_strategy() -> String:
-	return "windowed_screen_rect"
+static func screen_rect(port: DisplayServerPort.DisplayServerBackend, screen_idx: int) -> Rect2i:
+	return Rect2i(port.screen_get_position(screen_idx), port.screen_get_size(screen_idx))
 
 
-static func mode_satisfied(requested_mode: String, ds_mode: int, borderless_flag: bool) -> bool:
+static func outer_rect(port: DisplayServerPort.DisplayServerBackend) -> Rect2i:
+	return Rect2i(port.window_get_position_with_decorations(), port.window_get_size_with_decorations())
+
+
+static func borderless_rect_satisfied(port: DisplayServerPort.DisplayServerBackend, screen_idx: int) -> bool:
+	if not port.window_get_flag(DisplayServer.WINDOW_FLAG_BORDERLESS):
+		return false
+	return outer_rect(port) == screen_rect(port, screen_idx)
+
+
+static func mode_satisfied(
+	requested_mode: String,
+	port: DisplayServerPort.DisplayServerBackend,
+	screen_idx: int,
+) -> bool:
 	match requested_mode:
 		"borderless":
-			return ds_mode == DisplayServer.WINDOW_MODE_WINDOWED and borderless_flag
+			return borderless_rect_satisfied(port, screen_idx)
 		"fullscreen":
-			return ds_mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+			return port.window_get_mode() == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
 		_:
-			return ds_mode == DisplayServer.WINDOW_MODE_WINDOWED and not borderless_flag
+			return (
+				port.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED
+				and not port.window_get_flag(DisplayServer.WINDOW_FLAG_BORDERLESS)
+			)
 
 
 static func outer_size(client: Vector2i, decoration: Vector2i) -> Vector2i:

@@ -280,12 +280,8 @@ static func _test_borderless_from_centered_window(host) -> void:
 	var handles := _fake_probe(host)
 	SettingsApply.apply_display(settings, handles["probe"])
 	host.expect(
-		DisplayLayout.borderless_apply_strategy() == "windowed_screen_rect",
-		"borderless strategy is windowed fill of the screen rect"
-	)
-	host.expect(
-		fake.applied_mode == DisplayServer.WINDOW_MODE_WINDOWED,
-		"borderless apply uses windowed mode through the port adapter"
+		fake.applied_mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN,
+		"borderless apply promotes screen-sized borderless to exclusive fullscreen on fake Windows"
 	)
 	host.expect(fake.borderless_flag, "borderless apply sets the borderless flag")
 	host.expect(fake.client_size == Vector2i(2560, 1440), "borderless apply sizes to the screen")
@@ -327,27 +323,87 @@ static func _test_windows_fake_borderless_settle_keeps_fullscreen(host) -> void:
 	var handles := _fake_probe(host)
 	SettingsApply.apply_display(settings, handles["probe"])
 	host.expect(
-		fake.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED,
-		"borderless apply readback is windowed before settle"
+		fake.window_get_mode() == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN,
+		"borderless apply readback is exclusive after Windows promotion"
 	)
 	host.expect(fake.borderless_flag, "borderless apply keeps the borderless flag before settle")
 	fake.window_position = Vector2i(5, 0)
+	var screen := DisplayLayout.screen_rect(fake, 0)
+	host.expect(
+		DisplayLayout.outer_rect(fake) != screen,
+		"drifted position breaks borderless rect satisfaction before settle repair"
+	)
+	var mode_calls_before := fake.window_set_mode_call_count
 	DisplayLog.run_settle_sync(settings, handles["probe"])
 	host.expect(
-		fake.applied_mode == DisplayServer.WINDOW_MODE_WINDOWED,
-		"borderless settle leaves windowed mode without Window resize"
-	)
-	host.expect(
-		fake.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED,
-		"borderless settle readback stays windowed"
+		fake.window_set_mode_call_count > mode_calls_before,
+		"borderless settle calls window_set_mode when screen rect is wrong"
 	)
 	host.expect(fake.borderless_flag, "borderless settle keeps the borderless flag")
 	DisplayLog.begin_test_capture()
 	DisplayLog.run_settle_sync(settings, handles["probe"])
 	var lines := DisplayLog.end_test_capture()
 	host.expect(lines.size() >= 1, "settle logs line with mode readback")
-	host.expect(str(lines[0]).contains("ds_mode=0"), "settle log records windowed ds_mode readback")
+	host.expect(str(lines[0]).contains("outer_pos="), "settle log records OS outer position")
 	host.expect(str(lines[0]).contains("borderless=true"), "settle log records borderless readback")
+	_fake_end(host, handles)
+
+
+static func _test_windows_fake_borderless_settle_skips_window_set_mode(host) -> void:
+	_fake_begin(host)
+	var fake := DisplayServerPort.DisplayServerBackendFake.new()
+	fake.configure_xvfb_2560()
+	DisplayServerPort.use_backend(fake)
+	var settings := GameSettings.defaults()
+	settings.window_mode = "borderless"
+	settings.resolution = Vector2i(2560, 1440)
+	var handles := _fake_probe(host)
+	SettingsApply.apply_display(settings, handles["probe"])
+	var screen := DisplayLayout.screen_rect(fake, 0)
+	host.expect(DisplayLayout.borderless_rect_satisfied(fake, 0), "borderless apply satisfies screen rect")
+	host.expect(
+		_fake_outer_rect(fake, Vector2i.ZERO) == screen,
+		"borderless outer rect matches screen after apply"
+	)
+	var mode_calls_before := fake.window_set_mode_call_count
+	DisplayLog.run_settle_sync(settings, handles["probe"])
+	host.expect(
+		fake.window_set_mode_call_count == mode_calls_before,
+		"borderless settle does not call window_set_mode when screen rect is satisfied"
+	)
+	host.expect(fake.client_size == Vector2i(2560, 1440), "borderless settle preserves full screen client size")
+	host.expect(
+		fake.window_get_mode() == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN,
+		"borderless settle keeps exclusive readback after promotion"
+	)
+	_fake_end(host, handles)
+
+
+static func _test_windows_fake_fullscreen_to_borderless(host) -> void:
+	_fake_begin(host)
+	var fake := DisplayServerPort.DisplayServerBackendFake.new()
+	fake.configure_xvfb_2560()
+	fake.applied_mode = DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+	fake.client_size = Vector2i(2560, 1440)
+	fake.window_position = Vector2i.ZERO
+	DisplayServerPort.use_backend(fake)
+	var settings := GameSettings.defaults()
+	settings.window_mode = "borderless"
+	settings.resolution = Vector2i(2560, 1440)
+	var handles := _fake_probe(host)
+	var mode_calls_before := fake.window_set_mode_call_count
+	SettingsApply.apply_display(settings, handles["probe"])
+	host.expect(fake.borderless_flag, "fullscreen to borderless sets borderless flag")
+	host.expect(
+		DisplayLayout.borderless_rect_satisfied(fake, 0),
+		"fullscreen to borderless fills the screen rect"
+	)
+	DisplayLog.run_settle_sync(settings, handles["probe"])
+	host.expect(
+		fake.window_set_mode_call_count == mode_calls_before + 1,
+		"apply issues one windowed mode set; settle does not add another"
+	)
+	host.expect(fake.client_size == Vector2i(2560, 1440), "fullscreen to borderless keeps full client size after settle")
 	_fake_end(host, handles)
 
 
@@ -363,8 +419,8 @@ static func _test_windows_fake_borderless_fullscreen_screen(host) -> void:
 	var handles := _fake_probe(host)
 	SettingsApply.apply_display(settings, handles["probe"])
 	host.expect(
-		fake.applied_mode == DisplayServer.WINDOW_MODE_WINDOWED,
-		"fake borderless maps to windowed on Godot primary at (2400,0)"
+		fake.applied_mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN,
+		"fake borderless promotes to exclusive on Godot primary at (2400,0)"
 	)
 	host.expect(fake.borderless_flag, "fake borderless sets the borderless flag")
 	host.expect(fake.window_get_position() == Vector2i(2400, 0), "borderless windowed uses Godot primary position")
@@ -441,6 +497,13 @@ static func _test_windows_fake_windowed_title_bar_on_usable(host) -> void:
 	var primary_outer := _fake_outer_rect(fake, primary_insets)
 	var primary_usable := fake.screen_get_usable_rect(0)
 	host.expect(primary_outer.position.y >= primary_usable.position.y, "win11 primary outer top on usable")
+	host.expect(primary_outer.position.x >= primary_usable.position.x, "win11 primary outer left on usable")
+	var primary_right := primary_outer.position.x + primary_outer.size.x
+	var primary_usable_right := primary_usable.position.x + primary_usable.size.x
+	host.expect(primary_right <= primary_usable_right, "win11 primary outer right on usable")
+	var primary_bottom := primary_outer.position.y + primary_outer.size.y
+	var primary_usable_bottom := primary_usable.position.y + primary_usable.size.y
+	host.expect(primary_bottom <= primary_usable_bottom, "win11 primary outer bottom on usable")
 	fake.current_screen = 1
 	fake.window_position = Vector2i(-500, 174)
 	settings.resolution = Vector2i(1280, 720)
@@ -449,15 +512,18 @@ static func _test_windows_fake_windowed_title_bar_on_usable(host) -> void:
 	var secondary_outer := _fake_outer_rect(fake, secondary_insets)
 	var secondary_usable := fake.screen_get_usable_rect(1)
 	host.expect(secondary_outer.position.y >= secondary_usable.position.y, "win11 secondary outer top on usable")
+	host.expect(secondary_outer.position.x >= secondary_usable.position.x, "win11 secondary outer left on usable")
+	var secondary_right := secondary_outer.position.x + secondary_outer.size.x
+	var secondary_usable_right := secondary_usable.position.x + secondary_usable.size.x
+	host.expect(secondary_right <= secondary_usable_right, "win11 secondary outer right on usable")
+	var secondary_bottom := secondary_outer.position.y + secondary_outer.size.y
+	var secondary_usable_bottom := secondary_usable.position.y + secondary_usable.size.y
+	host.expect(secondary_bottom <= secondary_usable_bottom, "win11 secondary outer bottom on usable")
 	_fake_end(host, handles)
 
 
 static func _test_borderless_apply_screen_rect_matches_monitor(host) -> void:
 	_fake_begin(host)
-	host.expect(
-		DisplayLayout.borderless_apply_strategy() == "windowed_screen_rect",
-		"borderless apply strategy is windowed screen rect in production code"
-	)
 	var fake := DisplayServerPort.DisplayServerBackendFake.new()
 	fake.configure_xvfb_2560()
 	DisplayServerPort.use_backend(fake)
@@ -466,7 +532,10 @@ static func _test_borderless_apply_screen_rect_matches_monitor(host) -> void:
 	settings.resolution = Vector2i(2560, 1440)
 	var handles := _fake_probe(host)
 	SettingsApply.apply_display(settings, handles["probe"])
-	host.expect(fake.applied_mode == DisplayServer.WINDOW_MODE_WINDOWED, "borderless apply targets windowed mode")
+	host.expect(
+		fake.applied_mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN,
+		"borderless apply promotes to exclusive when outer rect covers the screen"
+	)
 	host.expect(fake.borderless_flag, "borderless apply enables the borderless flag")
 	var screen := Rect2i(fake.screen_get_position(0), fake.screen_get_size(0))
 	host.expect(fake.window_get_position() == screen.position, "borderless apply positions to the screen origin")
@@ -510,8 +579,11 @@ static func _test_windows_fake_log_mismatch_exclusive_borderless(host) -> void:
 	SettingsApply.apply_display(settings, handles["probe"])
 	DisplayLog.run_settle_sync(settings, handles["probe"])
 	var lines := DisplayLog.end_test_capture()
-	host.expect(lines.size() >= 1, "mismatch capture logs apply line")
-	host.expect(str(lines[0]).contains(" | MISMATCH"), "exclusive readback logs MISMATCH for borderless request")
+	host.expect(lines.size() >= 2, "mismatch capture logs apply and settle")
+	host.expect(not str(lines[0]).contains(" | MISMATCH"), "borderless on full screen rect does not MISMATCH on apply")
+	host.expect(str(lines[0]).contains("outer_pos="), "apply log records OS outer position")
+	host.expect(str(lines[1]).contains("tag=settle"), "settle line is logged after apply")
+	host.expect(not str(lines[1]).contains(" | MISMATCH"), "borderless settle does not MISMATCH when rect matches")
 	_fake_end(host, handles)
 
 
@@ -589,6 +661,8 @@ static func run_all(host) -> void:
 	_test_borderless_from_centered_window(host)
 	_test_windows_fake_fullscreen_size_drops_mode(host)
 	_test_windows_fake_borderless_settle_keeps_fullscreen(host)
+	_test_windows_fake_borderless_settle_skips_window_set_mode(host)
+	_test_windows_fake_fullscreen_to_borderless(host)
 	_test_windows_screen_index_selection(host)
 	_test_windows_fake_borderless_fullscreen_screen(host)
 	_test_windows_fake_windowed_mixed_dpi_16_9(host)

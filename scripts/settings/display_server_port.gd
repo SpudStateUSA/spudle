@@ -156,6 +156,7 @@ class DisplayServerBackendFake extends DisplayServerBackend:
 	var applied_mode: int = DisplayServer.WINDOW_MODE_WINDOWED
 	var readback_mode: int = -1
 	var borderless_flag: bool = false
+	var window_set_mode_call_count: int = 0
 	var window_position: Vector2i = Vector2i.ZERO
 	var client_size: Vector2i = Vector2i(1280, 720)
 	var decoration_for_size: Dictionary = {}
@@ -226,6 +227,7 @@ class DisplayServerBackendFake extends DisplayServerBackend:
 				"size": Vector2i(1920, 1080),
 				"usable": Rect2i(-1920, 174, 1920, 1080),
 				"scale": 1.25,
+				# Estimated 125% taskbar/title insets; not measured on hardware this round.
 				"insets": Vector2i(11, 48),
 			},
 		]
@@ -266,11 +268,13 @@ class DisplayServerBackendFake extends DisplayServerBackend:
 		return applied_mode
 
 	func window_set_mode(mode: int) -> void:
+		window_set_mode_call_count += 1
 		applied_mode = mode
 		if mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN:
 			var screen := _screen(current_screen)
 			window_position = screen["position"]
 			client_size = screen["size"]
+		_maybe_promote_borderless()
 
 
 	func window_get_flag(flag: int) -> bool:
@@ -281,6 +285,7 @@ class DisplayServerBackendFake extends DisplayServerBackend:
 	func window_set_flag(flag: int, enabled: bool) -> void:
 		if flag == DisplayServer.WINDOW_FLAG_BORDERLESS:
 			borderless_flag = enabled
+			_maybe_promote_borderless()
 
 
 	func window_get_position() -> Vector2i:
@@ -288,6 +293,7 @@ class DisplayServerBackendFake extends DisplayServerBackend:
 
 	func window_set_position(pos: Vector2i) -> void:
 		window_position = pos
+		_maybe_promote_borderless()
 
 
 	func window_get_size() -> Vector2i:
@@ -297,6 +303,17 @@ class DisplayServerBackendFake extends DisplayServerBackend:
 		if applied_mode == DisplayServer.WINDOW_MODE_FULLSCREEN:
 			applied_mode = DisplayServer.WINDOW_MODE_WINDOWED
 		client_size = size
+		_maybe_promote_borderless()
+
+
+	func _maybe_promote_borderless() -> void:
+		if not borderless_flag:
+			return
+		var screen := _screen(current_screen)
+		var screen_pos: Vector2i = screen["position"]
+		var screen_size: Vector2i = screen["size"]
+		if window_position == screen_pos and client_size == screen_size:
+			applied_mode = DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
 
 
 	func window_get_position_with_decorations() -> Vector2i:

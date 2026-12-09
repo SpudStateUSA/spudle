@@ -101,10 +101,7 @@ static func _apply_windowed(res: Vector2i, screen_idx: int, window: Window, port
 
 static func borderless_active() -> bool:
 	var port := DisplayServerPort.get_port()
-	return (
-		port.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED
-		and port.window_get_flag(DisplayServer.WINDOW_FLAG_BORDERLESS)
-	)
+	return port.window_get_flag(DisplayServer.WINDOW_FLAG_BORDERLESS)
 
 
 static func _apply_content_scale(window: Window, settings: GameSettings) -> void:
