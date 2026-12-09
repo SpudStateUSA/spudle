@@ -111,6 +111,6 @@ func _fail(msg: String) -> void:
 
 func _wipe_save_family(path: String) -> void:
 	for suffix in ["", ".tmp", ".bak", ".bak.1", ".bak.2", ".unreadable"]:
-		var candidate := path + suffix
+		var candidate: String = path + suffix
 		if FileAccess.file_exists(candidate):
 			DirAccess.remove_absolute(candidate)

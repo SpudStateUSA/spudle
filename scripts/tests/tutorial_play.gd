@@ -360,7 +360,7 @@ func _fail(message: String) -> void:
 
 func _clear_save(path: String) -> void:
 	for suffix in ["", ".tmp", ".bak"]:
-		var candidate := path + str(suffix)
+		var candidate: String = path + str(suffix)
 		if FileAccess.file_exists(candidate):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(candidate))
 

@@ -151,7 +151,7 @@ func tick(delta: float) -> bool:
 func _write_save() -> void:
 	var path := "user://boot_modal_resume.json"
 	for suffix in ["", ".tmp", ".bak"]:
-		var candidate := path + str(suffix)
+		var candidate: String = path + str(suffix)
 		if FileAccess.file_exists(candidate):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(candidate))
 	var buy_i := 2
