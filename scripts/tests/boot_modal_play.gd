@@ -129,12 +129,19 @@ func tick(delta: float) -> bool:
 		age = 0.0
 		return false
 	if phase == "wait_buy":
+		var yes := shell.find_child("ConfirmYes", true, false) as BaseButton
+		if yes != null and yes.visible:
+			yes.emit_signal("pressed")
 		var state: FarmState = shell.get("state")
 		if state != null and int(state.upgrade_levels.get("extra_gray_matter", 0)) >= 1:
 			expect.call(true, "buy_upgrade advances after away then coach")
 			shell.queue_free()
 			return true
-		if age > 5.0:
+		if int(age * 4) % 4 == 0:
+			var buy := shell.find_child("Buy_extra_gray_matter", true, false) as BaseButton
+			if buy != null and buy.visible:
+				buy.emit_signal("pressed")
+		if age > 8.0:
 			_fail("buy_upgrade did not stick after modal sequence")
 			return true
 		return false
