@@ -263,6 +263,28 @@ static func _fake_end(host, handles: Dictionary) -> void:
 	DisplayServerPort.use_real()
 
 
+static func _fake_outer_rect(fake: DisplayServerPort.DisplayServerBackendFake) -> Rect2i:
+	var decoration := fake.decoration_delta()
+	return DisplayLayout.outer_rect_from_client(
+		fake.window_get_position(),
+		fake.window_get_size(),
+		decoration
+	)
+
+
+static func _expect_outer_on_usable(host, outer: Rect2i, usable: Rect2i, label: String) -> void:
+	host.expect(outer.position.x >= usable.position.x, "%s outer left on usable" % label)
+	host.expect(outer.position.y >= usable.position.y, "%s outer top on usable" % label)
+	host.expect(
+		outer.position.x + outer.size.x <= usable.position.x + usable.size.x,
+		"%s outer right on usable" % label
+	)
+	host.expect(
+		outer.position.y + outer.size.y <= usable.position.y + usable.size.y,
+		"%s outer bottom on usable" % label
+	)
+
+
 static func _test_borderless_from_centered_window(host) -> void:
 	_fake_begin(host)
 	var settings := GameSettings.defaults()
@@ -409,6 +431,42 @@ static func _test_windows_fake_windowed_fitting_unchanged(host) -> void:
 	_fake_end(host, handles)
 
 
+static func _test_windows_fake_windowed_title_bar_on_usable(host) -> void:
+	_fake_begin(host)
+	var fake := DisplayServerPort.DisplayServerBackendFake.new()
+	fake.configure_win11_dual_monitor()
+	DisplayServerPort.use_backend(fake)
+	fake.window_position = Vector2i(165, 1)
+	var settings := GameSettings.defaults()
+	settings.window_mode = "windowed"
+	settings.resolution = Vector2i(2560, 1440)
+	var handles := _fake_probe(host)
+	SettingsApply.apply_display(settings, handles["probe"])
+	_expect_outer_on_usable(host, _fake_outer_rect(fake), fake.screen_get_usable_rect(0), "win11 primary")
+	fake.current_screen = 1
+	fake.window_position = Vector2i(-500, 174)
+	settings.resolution = Vector2i(1280, 720)
+	SettingsApply.apply_display(settings, handles["probe"])
+	_expect_outer_on_usable(host, _fake_outer_rect(fake), fake.screen_get_usable_rect(1), "win11 secondary")
+	_fake_end(host, handles)
+
+
+static func _test_windows_fake_borderless_outer_is_screen_rect(host) -> void:
+	_fake_begin(host)
+	var fake := DisplayServerPort.DisplayServerBackendFake.new()
+	fake.configure_xvfb_2560()
+	fake.default_decoration = Vector2i(18, 47)
+	DisplayServerPort.use_backend(fake)
+	var settings := GameSettings.defaults()
+	settings.window_mode = "borderless"
+	settings.resolution = Vector2i(2560, 1440)
+	var handles := _fake_probe(host)
+	SettingsApply.apply_display(settings, handles["probe"])
+	var screen := Rect2i(fake.screen_get_position(0), fake.screen_get_size(0))
+	host.expect(_fake_outer_rect(fake) == screen, "borderless outer rect matches screen rect with no slack")
+	_fake_end(host, handles)
+
+
 static func _test_windows_fake_windowed_offscreen_pull(host) -> void:
 	_fake_begin(host)
 	var fake := DisplayServerPort.DisplayServerBackendFake.new()
@@ -523,6 +581,8 @@ static func run_all(host) -> void:
 	_test_windows_fake_borderless_fullscreen_screen(host)
 	_test_windows_fake_windowed_mixed_dpi_16_9(host)
 	_test_windows_fake_windowed_fitting_unchanged(host)
+	_test_windows_fake_windowed_title_bar_on_usable(host)
+	_test_windows_fake_borderless_outer_is_screen_rect(host)
 	_test_windows_fake_windowed_offscreen_pull(host)
 	_test_windows_fake_log_mismatch_exclusive_borderless(host)
 	_test_resolution_ui_keeps_borderless(host)

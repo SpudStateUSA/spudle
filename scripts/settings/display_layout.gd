@@ -36,6 +36,28 @@ static func outer_size(client: Vector2i, decoration: Vector2i) -> Vector2i:
 	return client + decoration
 
 
+## Godot reports window position in client (inner) coordinates; decorations extend up/left.
+static func decoration_insets(decoration: Vector2i) -> Vector2i:
+	if decoration == Vector2i.ZERO:
+		return Vector2i.ZERO
+	var left := decoration.x / 2
+	var bottom_chrome := mini(10, decoration.y)
+	var top := decoration.y - bottom_chrome
+	return Vector2i(left, top)
+
+
+static func outer_pos_from_client(client_pos: Vector2i, decoration: Vector2i) -> Vector2i:
+	return client_pos - decoration_insets(decoration)
+
+
+static func client_pos_from_outer(outer_pos: Vector2i, decoration: Vector2i) -> Vector2i:
+	return outer_pos + decoration_insets(decoration)
+
+
+static func outer_rect_from_client(client_pos: Vector2i, client_size: Vector2i, decoration: Vector2i) -> Rect2i:
+	return Rect2i(outer_pos_from_client(client_pos, decoration), outer_size(client_size, decoration))
+
+
 static func clamp_outer_pos(pos: Vector2i, outer: Vector2i, usable: Rect2i) -> Vector2i:
 	var out := pos
 	out.x = clampi(out.x, usable.position.x, usable.position.x + usable.size.x - outer.x)
@@ -73,11 +95,12 @@ static func windowed_placement(
 	requested_client: Vector2i,
 	usable: Rect2i,
 	decoration: Vector2i,
-	current_outer_pos: Vector2i,
+	current_client_pos: Vector2i,
 ) -> Dictionary:
 	var client := requested_client
 	if needs_shrink(requested_client, usable, decoration):
 		client = largest_16_9_client(usable, decoration)
 	var outer := outer_size(client, decoration)
-	var pos := clamp_outer_pos(current_outer_pos, outer, usable)
-	return {"client_size": client, "outer_pos": pos, "outer_size": outer}
+	var outer_pos := clamp_outer_pos(outer_pos_from_client(current_client_pos, decoration), outer, usable)
+	var client_pos := client_pos_from_outer(outer_pos, decoration)
+	return {"client_size": client, "client_pos": client_pos, "outer_pos": outer_pos, "outer_size": outer}

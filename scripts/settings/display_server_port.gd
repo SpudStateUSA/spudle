@@ -194,6 +194,25 @@ class DisplayServerBackendFake extends DisplayServerBackend:
 		default_decoration = Vector2i.ZERO
 
 
+	func configure_win11_dual_monitor() -> void:
+		screens = [
+			{
+				"position": Vector2i.ZERO,
+				"size": Vector2i(2560, 1440),
+				"usable": Rect2i(0, 0, 2560, 1440),
+				"scale": 1.0,
+			},
+			{
+				"position": Vector2i(-1920, 174),
+				"size": Vector2i(1920, 1080),
+				"usable": Rect2i(-1920, 174, 1920, 1080),
+				"scale": 1.25,
+			},
+		]
+		current_screen = 0
+		default_decoration = Vector2i(18, 47)
+
+
 	func _screen(screen_idx: int) -> Dictionary:
 		if screens.is_empty():
 			return {"position": Vector2i.ZERO, "size": Vector2i.ZERO, "usable": Rect2i(), "scale": 1.0}
@@ -260,11 +279,22 @@ class DisplayServerBackendFake extends DisplayServerBackend:
 
 
 	func window_get_size_with_decorations() -> Vector2i:
+		if _fullscreen_like():
+			return client_size
 		return client_size + _decoration_for(client_size)
 
 
 	func decoration_delta() -> Vector2i:
+		if _fullscreen_like():
+			return Vector2i.ZERO
 		return _decoration_for(client_size)
+
+
+	func _fullscreen_like() -> bool:
+		return (
+			applied_mode == DisplayServer.WINDOW_MODE_FULLSCREEN
+			or applied_mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+		)
 
 
 	func _decoration_for(size: Vector2i) -> Vector2i:

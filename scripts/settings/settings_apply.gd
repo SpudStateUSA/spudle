@@ -77,11 +77,11 @@ static func _apply_windowed(res: Vector2i, screen_idx: int, window: Window, port
 		window.size = res
 		return
 	var placement := DisplayLayout.windowed_placement(res, usable, decoration, port.window_get_position())
-	var outer_pos: Vector2i = placement["outer_pos"]
+	var client_pos: Vector2i = placement["client_pos"]
 	var client_size: Vector2i = placement["client_size"]
-	port.window_set_position(outer_pos)
+	port.window_set_position(client_pos)
 	port.window_set_size(client_size)
-	window.position = outer_pos
+	window.position = client_pos
 	window.size = client_size
 
 
