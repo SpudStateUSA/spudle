@@ -1,6 +1,6 @@
 # Asset licenses
 
-Creative assets in `assets/` (and `icon.svg`) are **not** under the MIT License in the root `LICENSE`. All rights reserved by Jeremy Peterson unless noted below.
+Creative assets in `assets/` (and `icon.svg`) are **not** under the MIT License in the root `LICENSE`. All rights reserved by Spud unless noted below.
 
 ## Music
 
