@@ -116,6 +116,12 @@ func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 			shell.call("_on_collect", 0)
 		shell.call("_note_wallet_gain")
 		return
+	if event_name == "collection_opened":
+		var node := shell.find_child("CollectionButton", true, false) as Control
+		if node != null:
+			node.emit_signal("pressed")
+			shell.call("_open_crew")
+		return
 	var target := _click_target(state, event_name)
 	if target == null or not target.is_visible_in_tree():
 		if event_name == "acknowledge":
