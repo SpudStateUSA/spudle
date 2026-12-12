@@ -19,12 +19,12 @@ static func line(upgrade: Dictionary) -> String:
 		"offline_seconds":
 			var hours := per / 3600.0
 			if hours <= 1.0 + 0.001:
-				return "+%s hour away." % _num(hours)
-			return "+%s hours away." % _num(hours)
+				return "Away earnings cap +%s h." % _num(hours)
+			return "Away earnings cap +%s h." % _num(hours)
 		"fertilizer_flat":
-			return "+%s fertilizer per crop." % _num(per)
+			return "+%s fert. per spud." % _num(per)
 		"coin_flat":
-			return "+%s coins per crop." % _num(per)
+			return "+%s coins per spud." % _num(per)
 		_:
 			return str(upgrade.get("description", ""))
 

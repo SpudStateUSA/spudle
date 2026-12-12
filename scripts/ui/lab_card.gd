@@ -7,6 +7,7 @@ signal closed
 signal changed
 
 const LIST_FADE := 24.0
+const INFO_BADGE_TOOLTIP := "Details"
 const PORTRAIT_PX := 96
 const FOUND_MUTED := Color("8a7f6c")
 
@@ -207,7 +208,7 @@ func _fill() -> void:
 		InfoPanel.bind(badge, self, _info, func() -> String:
 			return UpgradeInfo.lab(catalog, recipe_key)
 		)
-		badge.tooltip_text = "Investigate"
+		badge.tooltip_text = INFO_BADGE_TOOLTIP
 		title_row.add_child(badge)
 		if found:
 			var tag := Label.new()
@@ -278,13 +279,15 @@ func layout_lists() -> void:
 	if size.y > 200.0:
 		box.y = minf(box.y, size.y - 48.0)
 	var host_h := _list_host.size.y if _list_host != null else 0.0
-	var allocated := host_h > 80.0 and host_h <= box.y + 1.0
 	var avail := maxf(float(PORTRAIT_PX), box.y - 220.0 - LIST_FADE)
-	if allocated:
-		avail = minf(avail, maxf(float(PORTRAIT_PX), host_h - LIST_FADE))
+	if host_h > 80.0:
+		avail = maxf(float(PORTRAIT_PX), host_h - LIST_FADE)
 	var span := ShellLayout.snapped_row_span(heights, 10.0, avail)
-	_scroll.custom_minimum_size.y = span
-	_scroll.size.y = span
+	var view_h := span
+	if host_h > 80.0:
+		view_h = maxf(float(PORTRAIT_PX), host_h - LIST_FADE)
+	_scroll.custom_minimum_size.y = view_h
+	_scroll.size.y = view_h
 
 
 func _place_list_fade() -> void:

@@ -339,10 +339,24 @@ static func _test_lab_keeps_wizzle(host) -> void:
 	var wizzle := lab.find_child("UnlockName_wizzle", true, false) as Label
 	host.expect(scroll != null and wizzle != null, "the lab still lists Wizzle")
 	if scroll != null and wizzle != null and scroll.get_child_count() > 0:
+		var list_host := lab.find_child("LabList", true, false) as Control
 		var rows := scroll.get_child(0) as Container
+		var heights := PackedFloat32Array()
+		if rows != null:
+			for child in rows.get_children():
+				var row := child as Control
+				if row == null or row.is_queued_for_deletion():
+					continue
+				var h := maxf(row.custom_minimum_size.y, row.get_combined_minimum_size().y)
+				if h >= 1.0:
+					heights.append(h)
+		var host_h := list_host.size.y if list_host != null else 0.0
+		var avail := scroll.custom_minimum_size.y
+		if host_h > 80.0:
+			avail = maxf(float(lab.PORTRAIT_PX), host_h - lab.LIST_FADE)
+		var clip_h := ShellLayout.snapped_row_span(heights, 10.0, avail)
 		var top := 0.0
 		var wizzle_top := -1.0
-		var wizzle_h := 0.0
 		var n := 0
 		if rows != null:
 			for child in rows.get_children():
@@ -356,12 +370,12 @@ static func _test_lab_keeps_wizzle(host) -> void:
 					top += 10.0
 				if row.find_child("UnlockName_wizzle", true, false) != null:
 					wizzle_top = top
-					wizzle_h = h
-				host.expect(ShellLayout.row_is_whole(top, h, scroll.custom_minimum_size.y), "a lab row stays whole at 1280")
+				host.expect(ShellLayout.row_is_whole(top, h, clip_h), "a lab row stays whole at 1280")
 				top += h
 				n += 1
 		host.expect(wizzle_top >= 0.0, "Wizzle is in the lab list at 1280")
-		host.expect(top > scroll.custom_minimum_size.y + 1.0, "the lab list scrolls at 1280 got content %.1f view %.1f" % [top, scroll.custom_minimum_size.y])
+		host.expect(top > clip_h + 1.0, "the lab list scrolls at 1280 got content %.1f view %.1f" % [top, clip_h])
+		host.expect(scroll.custom_minimum_size.y >= avail - 0.5, "lab scroll fills the list host at 1280")
 	lab.queue_free()
 
 

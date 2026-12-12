@@ -604,7 +604,10 @@ func _open_help() -> void:
 	if existing != null:
 		existing.visible = true
 		existing.z_index = 20
-		_fit_how_to(existing.find_child("HowToPanel", true, false) as Control, existing.find_child("HowToColumn", true, false) as Control)
+		_schedule_fit_how_to(
+			existing.find_child("HowToPanel", true, false) as Control,
+			existing.find_child("HowToColumn", true, false) as Control
+		)
 		return
 	var card := Control.new()
 	card.name = "HowToCard"
@@ -619,6 +622,7 @@ func _open_help() -> void:
 	card.add_child(dim)
 	var panel := PanelContainer.new()
 	panel.name = "HowToPanel"
+	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	if _card != null:
 		var frame := _card.get_theme_stylebox("panel")
 		if frame != null:
@@ -626,6 +630,7 @@ func _open_help() -> void:
 	card.add_child(panel)
 	var column := VBoxContainer.new()
 	column.name = "HowToColumn"
+	column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	column.add_theme_constant_override("separation", 12)
 	panel.add_child(column)
 	var title := Label.new()
@@ -660,15 +665,27 @@ func _open_help() -> void:
 		_set_pause_title_visible(true)
 	)
 	column.add_child(back)
-	_fit_how_to(panel, column)
+	_schedule_fit_how_to(panel, column)
+
+
+func _schedule_fit_how_to(panel: Control, column: Control) -> void:
+	if panel == null or column == null:
+		return
+	call_deferred("_fit_how_to", panel, column)
 
 
 func _fit_how_to(panel: Control, column: Control) -> void:
-	if panel == null or column == null:
+	if panel == null or column == null or not is_instance_valid(panel) or not is_instance_valid(column):
 		return
 	var view := get_viewport_rect().size
 	var inner_w := minf(520.0, maxf(280.0, view.x - 160.0))
 	column.custom_minimum_size.x = inner_w
+	for row in column.get_children():
+		if not row is HBoxContainer:
+			continue
+		for child in row.get_children():
+			if child is Label:
+				(child as Label).custom_minimum_size.x = 0
 	for row in column.get_children():
 		if not row is HBoxContainer:
 			continue

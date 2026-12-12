@@ -202,7 +202,8 @@ static func style_stepper(button: Button) -> void:
 
 const REBIRTH_NOW_RIM := Color("e8b830")
 const COIN_RIM := Color("ffe14d")
-const FERTILIZER_RIM := Color("e8a0c8")
+const FERTILIZER_RIM := Color("c08850")
+const FERTILIZER_RIM_SHADE := Color("a06e40")
 
 
 static func paint_rebirth_now(button: Button, locked: bool) -> void:

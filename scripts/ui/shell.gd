@@ -11,7 +11,13 @@ var lab_card: LabCard
 var rebirth_card: RebirthCard
 var guide: TutorialOverlay
 var away: Panel
-var away_body: Label
+var away_body: VBoxContainer
+var away_headline: Label
+var away_cap_line: Label
+var away_value_fertilizer: Label
+var away_value_coins: Label
+var away_value_harvests: Label
+var _quit_confirm_from_settings := false
 var confirm: Panel
 var confirm_body: Label
 var confirm_icon: TextureRect
@@ -668,7 +674,7 @@ func pose_away_minutes() -> void:
 	if view != null:
 		view.refresh()
 	var format_name := "short" if settings == null else settings.number_format
-	away_body.text = away_body_text({
+	_fill_away_report({
 		"applied_seconds": 480.0,
 		"capped": false,
 		"fertilizer": 8.0,
@@ -1053,7 +1059,7 @@ func _sync_tutorial_impl(run_tutorial_automation: bool) -> void:
 	if not step_peek.is_empty():
 		var peek_target_name := Tutorial.target_for(state, _tutorial_ctx())
 		_uncover(_find_tutorial_target(peek_target_name))
-	if _farm_modal_open():
+	if _farm_modal_open() and not _rebirth_coach_keeps_card():
 		guide.hide_mark()
 		_try_show_pending_away()
 		return
@@ -1073,6 +1079,8 @@ func _sync_tutorial_impl(run_tutorial_automation: bool) -> void:
 	if run_tutorial_automation and Tutorial.automation_allowed(state):
 		Tutorial.consider_mini(catalog, state)
 	if step.is_empty():
+		if rebirth_card != null:
+			rebirth_card.set_coach_actions_visible(true)
 		guide.hide_mark()
 		_try_show_pending_away()
 		return
@@ -1319,6 +1327,13 @@ func _drain_deferred_modals() -> void:
 func _restore_shell_after_confirm_cancel(action: String) -> void:
 	if action == "rebirth" and rebirth_card != null:
 		rebirth_card.visible = true
+	if action == "quit" and _quit_confirm_from_settings and menu != null:
+		menu.visible = true
+		menu.set_pause_context("farm" if _screen == "farm" else "title")
+		menu.show_tab(menu.tab)
+		_raise_pause()
+		_reveal_settings()
+	_quit_confirm_from_settings = false
 
 
 func _note_tutorial(event_name: String) -> void:
@@ -1468,7 +1483,7 @@ func _on_upgrade_farm() -> void:
 	if catalog == null or state == null or view == null:
 		return
 	if not Farm.can_upgrade_farm(catalog, state):
-		view.set_status("The field is not ready for the next crop.")
+		view.set_status("The field is not ready for the next spud.")
 		return
 	if _tutorial_skips_destructive_confirm():
 		_commit_upgrade_farm()
@@ -1479,7 +1494,7 @@ func _on_upgrade_farm() -> void:
 func _show_upgrade_farm_confirm() -> void:
 	var next_name := Farm.next_farm_name(catalog, state)
 	if next_name == "":
-		next_name = "the next crop"
+		next_name = "the next spud"
 	pending_confirm_action = "upgrade_farm"
 	var path := UpgradeConfirm.icon_path(Farm.field_crop_id(catalog, state))
 	var tex: Texture2D = null
@@ -1509,7 +1524,7 @@ func _commit_upgrade_farm() -> void:
 	var from_band := CropLadder.band(CropLadder.crop_id_for(state.farm_tier_index))
 	var result := Farm.upgrade_farm(catalog, state)
 	if not bool(result.get("ok", false)):
-		view.set_status("The field is not ready for the next crop.")
+		view.set_status("The field is not ready for the next spud.")
 		return
 	var to_band := CropLadder.band(CropLadder.crop_id_for(state.farm_tier_index))
 	view.refresh()
@@ -1644,6 +1659,7 @@ func _apply_imported_save(imported: FarmState) -> void:
 
 
 func _on_quit_requested() -> void:
+	_quit_confirm_from_settings = menu != null and menu.visible
 	if menu != null:
 		menu.visible = false
 	pending_confirm_action = "quit"
@@ -1702,8 +1718,8 @@ static func away_time_label(applied_seconds: float) -> String:
 		return "No away time counted."
 	var minutes := int(floor(applied_seconds / 60.0))
 	if minutes < 1:
-		return "Counted under 1 min."
-	return "Counted %d min." % minutes
+		return "Away under 1 min."
+	return "Away %d min." % minutes
 
 
 static func away_body_text(report: Dictionary, number_format: String, offline_cap_label: String = "") -> String:
@@ -1718,6 +1734,58 @@ static func away_body_text(report: Dictionary, number_format: String, offline_ca
 	lines.append("Coins +%s" % BigNumber.format(float(report.get("coins", 0.0)), number_format))
 	lines.append("Harvests %s" % str(report.get("cycles", 0)))
 	return "\n".join(lines)
+
+
+static func _away_row_value(report: Dictionary, key: String, number_format: String) -> String:
+	match key:
+		"fertilizer":
+			return "+%s" % BigNumber.format(float(report.get("fertilizer", 0.0)), number_format)
+		"coins":
+			return "+%s" % BigNumber.format(float(report.get("coins", 0.0)), number_format)
+		"harvests":
+			return str(report.get("cycles", 0))
+	return ""
+
+
+func _fill_away_report(report: Dictionary, number_format: String, offline_cap_label: String = "") -> void:
+	if away_headline == null or away_body == null:
+		return
+	if away_cap_line != null:
+		away_cap_line.text = offline_cap_label
+		away_cap_line.visible = offline_cap_label != ""
+	var cap_note := ""
+	if bool(report.get("capped", false)):
+		cap_note = " The nap hit its cap."
+	away_headline.text = "%s%s" % [away_time_label(float(report.get("applied_seconds", 0.0))), cap_note]
+	if away_value_fertilizer != null:
+		away_value_fertilizer.text = _away_row_value(report, "fertilizer", number_format)
+	if away_value_coins != null:
+		away_value_coins.text = _away_row_value(report, "coins", number_format)
+	if away_value_harvests != null:
+		away_value_harvests.text = _away_row_value(report, "harvests", number_format)
+
+
+func _make_away_reward_row(icon_path: String, label_text: String) -> Label:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var icon := TextureRect.new()
+	icon.custom_minimum_size = Vector2(24, 24)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture = load(icon_path) as Texture2D
+	row.add_child(icon)
+	var label := Label.new()
+	label.text = label_text
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ShellTheme.style_body(label, 16, false)
+	row.add_child(label)
+	var value := Label.new()
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ShellTheme.style_body(value, 16, false)
+	row.add_child(value)
+	away_body.add_child(row)
+	return value
 
 
 func _show_away(report: Dictionary) -> void:
@@ -1749,7 +1817,7 @@ func _present_away_report(report: Dictionary) -> void:
 	var cap_copy := ""
 	if catalog != null and state != null:
 		cap_copy = Farm.offline_cap_label(catalog, state)
-	away_body.text = away_body_text(report, format_name, cap_copy)
+	_fill_away_report(report, format_name, cap_copy)
 	if guide != null:
 		guide.hide_mark()
 		guide.visible = false
@@ -1775,12 +1843,29 @@ func _build_away(overlay: CanvasLayer) -> void:
 	title.clip_text = false
 	ShellTheme.style_panel_header(title)
 	box.add_child(title)
-	away_body = Label.new()
+	away_cap_line = Label.new()
+	away_cap_line.name = "AwayCapLine"
+	away_cap_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	away_cap_line.clip_text = false
+	away_cap_line.visible = false
+	ShellTheme.style_body(away_cap_line, ShellTheme.BODY_SM, false, Color("b3a18c"))
+	box.add_child(away_cap_line)
+	away_headline = Label.new()
+	away_headline.name = "AwayHeadline"
+	away_headline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	away_headline.clip_text = false
+	ShellTheme.style_sized(away_headline, ShellTheme.BODY_LG, Color("f8efda"), true)
+	box.add_child(away_headline)
+	away_body = VBoxContainer.new()
 	away_body.name = "AwayBody"
-	away_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	away_body.clip_text = false
-	ShellTheme.style_body(away_body, 16, false)
+	away_body.add_theme_constant_override("separation", 8)
 	box.add_child(away_body)
+	away_value_fertilizer = _make_away_reward_row(
+		"res://assets/ui/icons/glyph_fertilizer.png",
+		"Fertilizer"
+	)
+	away_value_coins = _make_away_reward_row("res://assets/ui/icons/glyph_coin.png", "Coins")
+	away_value_harvests = _make_away_reward_row("res://assets/ui/icons/glyph_sprout.png", "Harvests")
 	var dismiss := Button.new()
 	dismiss.name = "AwayDismiss"
 	ShellTheme.paint(dismiss, "secondary", "Back to farm")
@@ -2028,7 +2113,18 @@ func _build_offer(overlay: CanvasLayer) -> void:
 	row.add_child(take)
 
 
+func _rebirth_coach_keeps_card() -> bool:
+	if state == null or rebirth_card == null or not rebirth_card.visible:
+		return false
+	if state.tutorial_mini != "rebirth":
+		return false
+	var step := Tutorial.current(state)
+	return str(step.get("id", "")) == "rebirth_stay"
+
+
 func _farm_modal_open() -> bool:
+	if _rebirth_coach_keeps_card():
+		return false
 	return _overlay_modal_open()
 
 

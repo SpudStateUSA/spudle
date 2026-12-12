@@ -60,9 +60,9 @@ static func _benefit(effect: String, per: float) -> String:
 		"offline_seconds":
 			return "+%s hours of growth while you are away, per level." % _num(per / 3600.0)
 		"fertilizer_flat":
-			return "+%s fertilizer per crop, per level." % _num(per)
+			return "+%s fertilizer per spud, per level." % _num(per)
 		"coin_flat":
-			return "+%s coins per crop, per level." % _num(per)
+			return "+%s coins per spud, per level." % _num(per)
 		"start_fertilizer":
 			return "The next life starts with %s extra fertilizer per level." % _num(per)
 		_:

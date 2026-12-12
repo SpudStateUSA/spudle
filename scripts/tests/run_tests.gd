@@ -17,7 +17,7 @@ const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 const CropLadderProof = preload("res://scripts/tools/crop_ladder_proof.gd")
 const SuperFertilizerIconStack = preload("res://scripts/ui/super_fertilizer_icon_stack.gd")
 
-const MIN_TOTAL_PASSED := 7880
+const MIN_TOTAL_PASSED := 7933
 
 const SUITE_SCRIPT_PATHS := [
 	"res://scripts/tests/suites/economy_tests.gd",
@@ -2879,7 +2879,7 @@ func _assert_round5(host: Node) -> void:
 		expect(selected.is_equal_approx(nav_fill), "a selected nav button keeps the enabled fill")
 		expect(collection.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "enabled nav label is bone")
 		view.set_nav_selected("")
-	expect(rebirth.disabled, "rebirth is disabled until this life can bank an eye")
+	expect(not rebirth.disabled and rebirth.icon != null, "rebirth stays clickable with a lock glyph until this life can bank an eye")
 	var muted := rebirth.get_theme_stylebox("disabled") as StyleBoxFlat
 	expect(muted != null and muted.bg_color.is_equal_approx(ShellTheme.NAV_LOCKED), "muted nav fill clears the plate")
 	expect(not muted.bg_color.is_equal_approx(nav_fill), "muted nav is quieter than the enabled fill")

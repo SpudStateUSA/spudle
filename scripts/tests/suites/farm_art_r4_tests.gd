@@ -285,9 +285,15 @@ static func _assert_plot_spacing(host) -> void:
 	var shipped := Catalog.load_dir("res://data")
 	if shipped.error != "":
 		return
+	const MASTER := "res://assets/placeholders/potato_plain_potato_master_r3.png"
+	var master := load(MASTER) as Texture2D
+	var sprite_span := 176.0 + 6.0 * ShellLayout.potato_scale()
+	if master != null:
+		sprite_span = maxf(sprite_span, float(master.get_width()) * ShellLayout.potato_scale() * 0.34)
 	for window in [Vector2(1024, 576), Vector2(1280, 720), Vector2(1920, 1080)]:
+		var plot_count := 12 if window == Vector2(1280, 720) else 6
 		var farm := Farm.new_game(shipped)
-		_stage_plot_count(shipped, farm, 6)
+		_stage_plot_count(shipped, farm, plot_count)
 		var view := FarmView.new()
 		host.root.add_child(view)
 		view.theme = ShellTheme.build(28)
@@ -296,10 +302,11 @@ static func _assert_plot_spacing(host) -> void:
 		_layout_probe(view, window, host)
 		var step := ShellLayout.pitch(ShellLayout.mound_box())
 		var min_gap := INF
-		host.expect(view.plot_nodes.size() >= 6, "spacing farm has six plots at %s" % str(window))
+		host.expect(view.plot_nodes.size() >= plot_count, "spacing farm has %d plots at %s" % [plot_count, str(window)])
 		for i in view.plot_nodes.size():
 			var a := (view.plot_nodes[i] as Control).get_global_rect().get_center()
 			for j in range(i + 1, view.plot_nodes.size()):
 				min_gap = minf(min_gap, a.distance_to((view.plot_nodes[j] as Control).get_global_rect().get_center()))
-		host.expect(min_gap >= step.x * 0.35, "plot centers keep a gap at %s (%.1f)" % [str(window), min_gap])
+		host.expect(min_gap >= step.x * 0.4, "plot centers keep a gap at %s (%.1f)" % [str(window), min_gap])
+		host.expect(min_gap >= sprite_span * 0.45, "plot gap clears r3 sprite width at %s" % str(window))
 		view.queue_free()

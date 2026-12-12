@@ -1281,6 +1281,14 @@ static func _test_critic_visual_r1(host) -> void:
 		if box != null:
 			var ink := Color("f8efda")
 			host.expect(_contrast(ink, box.bg_color) >= 4.5, "J1 %s ink clears 4.5:1 on the fill got %.2f" % [nm, _contrast(ink, box.bg_color)])
+	if plate_box != null:
+		var enabled := view.find_child("CollectionButton", true, false) as Button
+		if enabled != null:
+			var fill := (enabled.get_theme_stylebox("normal") as StyleBoxFlat).bg_color
+			host.expect(
+				ShellTheme.contrast_ratio(fill, plate_box.bg_color) >= 1.5,
+				"J1 enabled nav fill clears the plate"
+			)
 	view.queue_free()
 	var locked_state := Farm.new_game(cat)
 	var locked_view := FarmView.new()
@@ -1327,7 +1335,7 @@ static func _test_critic_visual_r1(host) -> void:
 	var help_text := ""
 	for line in SettingsMenu.HELP_LINES:
 		help_text += str(line.get("text", "")) + " "
-	host.expect(help_text.contains("harvest pays the wallet"), "J6 how to play keeps the loop idea")
+	host.expect(help_text.contains("harvest pays fertilizer"), "J6 how to play keeps the loop idea")
 	var menu := SettingsMenu.new()
 	host.root.add_child(menu)
 	menu.theme = ShellTheme.build(28)
@@ -1412,9 +1420,24 @@ static func _test_critic_visual_r1(host) -> void:
 		var list := lab.find_child("LabList", true, false)
 		host.expect(scroll != null and scroll.custom_minimum_size.y >= 48.0, "J2 lab scroll snaps to a real row at %s" % str(window))
 		if scroll != null:
+			var list_host := lab.find_child("LabList", true, false) as Control
 			var rows: Container = null
 			if scroll.get_child_count() > 0:
 				rows = scroll.get_child(0) as Container
+			var heights := PackedFloat32Array()
+			if rows != null:
+				for child in rows.get_children():
+					var row := child as Control
+					if row == null:
+						continue
+					var h := maxf(row.custom_minimum_size.y, row.get_combined_minimum_size().y)
+					if h >= 1.0:
+						heights.append(h)
+			var host_h := list_host.size.y if list_host != null else 0.0
+			var avail := scroll.custom_minimum_size.y
+			if host_h > 80.0:
+				avail = maxf(float(lab.PORTRAIT_PX), host_h - lab.LIST_FADE)
+			var clip_h := ShellLayout.snapped_row_span(heights, 10.0, avail)
 			if rows != null:
 				var top := 0.0
 				var gap := 10.0
@@ -1428,7 +1451,7 @@ static func _test_critic_visual_r1(host) -> void:
 						continue
 					if n > 0:
 						top += gap
-					host.expect(ShellLayout.row_is_whole(top, h, scroll.custom_minimum_size.y), "J2 lab row stays whole at %s" % str(window))
+					host.expect(ShellLayout.row_is_whole(top, h, clip_h), "J2 lab row stays whole at %s" % str(window))
 					top += h
 					n += 1
 		var wizzle := lab.find_child("UnlockName_wizzle", true, false) as Label
@@ -1437,8 +1460,8 @@ static func _test_critic_visual_r1(host) -> void:
 			var wizzle_font := wizzle.get_theme_font("font")
 			host.expect(_body_face(wizzle_font), "J4 wizzle name uses the body face")
 		lab.queue_free()
-	host.expect(ShellScript.away_time_label(45.0) == "Counted under 1 min.", "J8 a short away does not say 0 min")
-	host.expect(ShellScript.away_time_label(480.0) == "Counted 8 min.", "J8 eight minutes stay eight minutes")
+	host.expect(ShellScript.away_time_label(45.0) == "Away under 1 min.", "J8 a short away does not say 0 min")
+	host.expect(ShellScript.away_time_label(480.0) == "Away 8 min.", "J8 eight minutes stay eight minutes")
 	var away_text: String = ShellScript.away_body_text({"applied_seconds": 45.0, "capped": false, "fertilizer": 8.0, "coins": 4.0, "cycles": 4}, "short")
 	host.expect(not away_text.contains("Counted 0"), "J8 away copy does not claim zero minutes")
 	host.expect(away_text.contains("Harvests 4"), "J8 away copy keeps the harvest count")
@@ -1632,7 +1655,7 @@ static func _test_pt10_critic_r2(host) -> void:
 	view.refresh()
 	for nm in ["CollectionButton", "LabButton", "RebirthButton"]:
 		var btn := view.find_child(nm, true, false) as Button
-		host.expect(btn != null and btn.disabled and btn.icon != null, "PT10 locked %s shows the lock glyph" % nm)
+		host.expect(btn != null and not btn.disabled and btn.icon != null, "PT10 locked %s shows the lock glyph" % nm)
 		if btn != null and research != null and btn.icon != null and research.icon != null:
 			host.expect(_same_tex(btn.icon, research.icon), "PT10 %s lock matches the research lock" % nm)
 	view.queue_free()
@@ -1645,11 +1668,11 @@ static func _test_pt10_critic_r2(host) -> void:
 	view2.setup(cat, lived, GameSettings.defaults())
 	view2.refresh()
 	var lab_btn := view2.find_child("LabButton", true, false) as Button
-	host.expect(lab_btn != null and lab_btn.disabled and lab_btn.icon != null, "PT10 lab stays locked with a glyph before rebirth")
+	host.expect(lab_btn != null and not lab_btn.disabled and lab_btn.icon != null, "PT10 lab stays locked with a glyph before rebirth")
 	if lab_btn != null and research != null and lab_btn.icon != null and research.icon != null:
 		host.expect(_same_tex(lab_btn.icon, research.icon), "PT10 lab lock matches the research lock")
 	var rebirth_btn := view2.find_child("RebirthButton", true, false) as Button
-	host.expect(rebirth_btn != null and rebirth_btn.disabled and rebirth_btn.icon != null, "PT10 rebirth soft lock shows a lock glyph")
+	host.expect(rebirth_btn != null and not rebirth_btn.disabled and rebirth_btn.icon != null, "PT10 rebirth soft lock shows a lock glyph")
 	var rebirth_new := rebirth_btn.find_child("NewBadge", true, false) as CanvasItem
 	host.expect(rebirth_new == null or not rebirth_new.visible, "PT10 rebirth soft lock hides the New badge")
 	view2.queue_free()

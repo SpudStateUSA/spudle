@@ -41,6 +41,7 @@ const NAV_TIP_GAP := 8.0
 const NAV_BAR_H := 48.0
 const FARM_FRAME_MARGIN := 28
 const FARM_SOIL_PAD_DESIGN := 21.0
+var _nav_hint_until_ms := 0
 
 
 static func shop_inner_width() -> float:
@@ -1357,8 +1358,9 @@ func _style_nav() -> void:
 			save_data.custom_minimum_size = Vector2(TAB_W, 48)
 		if _nav_tip != null:
 			var fresh := "" if state == null else Tutorial.fresh_tip(state)
-			_nav_tip.text = fresh
-			_nav_tip.visible = fresh != ""
+			if Time.get_ticks_msec() >= _nav_hint_until_ms:
+				_nav_tip.text = fresh
+				_nav_tip.visible = fresh != ""
 	_layout_nav()
 
 
@@ -1545,6 +1547,7 @@ func show_nav_hint(text: String) -> void:
 		return
 	_nav_tip.text = text
 	_nav_tip.visible = text != ""
+	_nav_hint_until_ms = Time.get_ticks_msec() + 3000
 	_layout_nav()
 
 
@@ -1645,15 +1648,16 @@ func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> 
 	if system == "rebirth":
 		soft_lock = Rebirth.nav_soft_lock(catalog, state)
 	button.visible = true
+	button.focus_mode = Control.FOCUS_ALL
 	if not nav_ok:
-		button.disabled = true
+		button.disabled = false
 		ShellTheme.paint(button, "nav", button.text, true)
 		_mute_nav(button)
 		_tip(button, Tutorial.nav_lock_reason(catalog, state, system))
 		_mark_new(button, false)
 		return
 	if soft_lock:
-		button.disabled = true
+		button.disabled = false
 		ShellTheme.paint(button, "nav", button.text, true)
 		_mute_nav(button)
 		_tip(button, tip_unlocked)

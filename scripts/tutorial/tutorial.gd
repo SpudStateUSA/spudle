@@ -16,7 +16,7 @@ const STEPS: Array[Dictionary] = [
 	{
 		"id": "wallet_gain",
 		"title": "Harvest pays out",
-		"body": "Ripe plots pay fertilizer and coins straight to your wallet.\nTap a ripe plot to scoop it in.",
+		"body": "Ripe plots pay fertilizer and coins when you harvest.\nTap a ripe plot to scoop it in.",
 		"target": "ResourcePill",
 		"event": "wallet_updated",
 		"setup": "speed_all",
@@ -49,7 +49,7 @@ const LAB_STEPS: Array[Dictionary] = [
 	{
 		"id": "lab_open",
 		"title": "The lab is open",
-		"body": "You can afford a research line.\nOpen the lab.",
+		"body": "You can afford a research.\nOpen the lab.",
 		"target": "LabButton",
 		"event": "lab_opened",
 	},
