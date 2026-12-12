@@ -169,11 +169,11 @@ func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 	if id == "buy_upgrade" and step_age > 1.5:
 		var cat: Catalog = shell.get("catalog")
 		if cat != null:
-			var price := Farm.cost(cat, state, "extra_gray_matter")
+			var price := Farm.cost(cat, state, "super_fertilizer")
 			if price >= 0.0:
-				state.brains = LogMoney.larger(state.brains, price)
-			if Farm.can_buy(cat, state, "extra_gray_matter"):
-				var bought := Farm.buy(cat, state, "extra_gray_matter")
+				state.fertilizer = LogMoney.larger(state.fertilizer, price)
+			if Farm.can_buy(cat, state, "super_fertilizer"):
+				var bought := Farm.buy(cat, state, "super_fertilizer")
 				if bool(bought.ok):
 					shell.call("_note_tutorial", "bought_upgrade")
 					shell.call("_stamp_and_save")
@@ -368,10 +368,10 @@ func _clear_save(path: String) -> void:
 func _write_veteran(path: String) -> void:
 	var payload := {
 		"version": 4,
-		"brains": 200,
+		"fertilizer": 200,
 		"coins": 120,
 		"grown": 8,
-		"run_brains": 20000000000.0,
+		"run_fertilizer": 20000000000.0,
 		"army": {"shambler_russet": 2},
 		"crew": {"harvest": {"shambler_russet": 1}},
 		"plots": [

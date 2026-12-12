@@ -111,7 +111,7 @@ static func _stage_plot_count(cat: Catalog, state: FarmState, target: int) -> vo
 	state.tutorial_done = true
 	while Farm.plot_count(cat, state) < target:
 		if not Farm.can_buy(cat, state, "extra_plot"):
-			state.brains = LogMoney.parse(state.brains).add(1.0e15)
+			state.fertilizer = LogMoney.parse(state.fertilizer).add(1.0e15)
 			state.coins = LogMoney.parse(state.coins).add(1.0e15)
 		var r := Farm.buy(cat, state, "extra_plot")
 		if not bool(r.ok):

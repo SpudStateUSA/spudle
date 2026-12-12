@@ -228,8 +228,8 @@ func _fill() -> void:
 		if found:
 			cost.text = "Found in your collection."
 		else:
-			cost.text = "%d brains, %d coins. %s · %s" % [
-				int(recipe.brains),
+			cost.text = "%d fertilizer, %d coins. %s · %s" % [
+				int(recipe.fertilizer),
 				int(recipe.coins),
 				str(recipe.rarity).capitalize(),
 				str(recipe.trait).capitalize(),

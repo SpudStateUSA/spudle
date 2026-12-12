@@ -135,8 +135,8 @@ func _notification(what: int) -> void:
 		_sync_list_layout()
 
 
-func _life_line(eyes: int, gain: int, brains) -> String:
-	if gain < 1 and LogMoney.parse(brains).lt(1.0):
+func _life_line(eyes: int, gain: int, fertilizer) -> String:
+	if gain < 1 and LogMoney.parse(fertilizer).lt(1.0):
 		return "Eyes %d — nothing banked yet this life." % eyes
 	if gain < 1:
 		return "Eyes %d — no eye ready to bank yet." % eyes
@@ -150,7 +150,7 @@ func _fill() -> void:
 	for child in _list.get_children():
 		child.queue_free()
 	var gain := Rebirth.preview(catalog, state)
-	_gain.text = _life_line(state.eyes, gain, state.run_brains)
+	_gain.text = _life_line(state.eyes, gain, state.run_fertilizer)
 	_do.disabled = gain < 1
 	ShellTheme.paint(_do, "primary", "Rebirth now", gain < 1)
 	_note.text = (

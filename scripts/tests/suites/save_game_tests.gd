@@ -27,16 +27,16 @@ static func _mini_catalog(host) -> Catalog:
 
 static func _sample_state(cat: Catalog) -> FarmState:
 	var state := Farm.new_game(cat)
-	state.brains = LogMoney.from_number(99.0)
+	state.fertilizer = LogMoney.from_number(99.0)
 	state.coins = LogMoney.from_number(7.0)
 	return state
 
 
-static func _brains_in_file(path: String) -> float:
+static func _fertilizer_in_file(path: String) -> float:
 	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if typeof(data) != TYPE_DICTIONARY:
 		return -1.0
-	return LogMoney.parse(data.brains).to_float()
+	return LogMoney.parse(data.fertilizer).to_float()
 
 
 static func _test_fresh_install_spudle_save(host) -> void:
@@ -52,17 +52,30 @@ static func _test_fresh_install_spudle_save(host) -> void:
 	host.expect(not FileAccess.file_exists(root.path_join("save.json")), "no alternate save filename")
 
 
+static func _test_run_fertilizer_round_trip(host) -> void:
+	var root := _tmp_root("run-fertilizer")
+	var dest := root.path_join("spudle_save.json")
+	var cat := _mini_catalog(host)
+	var state := Farm.new_game(cat)
+	state.fertilizer = LogMoney.from_number(321.0)
+	state.run_fertilizer = LogMoney.from_number(654.0)
+	host.expect(SaveGame.write(state, dest), "run fertilizer write")
+	var loaded := SaveGame.load_or_new(cat, dest)
+	host.expect_near(LogMoney.parse(loaded.fertilizer).to_float(), 321.0, "run fertilizer round trip wallet")
+	host.expect_near(LogMoney.parse(loaded.run_fertilizer).to_float(), 654.0, "run fertilizer round trip meter")
+
+
 static func _test_default_path_save_round_trip(host) -> void:
 	host.expect(SaveGame.DEFAULT_PATH == "user://spudle_save.json", "default save path is spudle_save.json")
 	var root := _tmp_root("roundtrip")
 	var dest := root.path_join("spudle_save.json")
 	var cat := _mini_catalog(host)
 	var state := _sample_state(cat)
-	state.brains = LogMoney.from_number(123.0)
+	state.fertilizer = LogMoney.from_number(123.0)
 	state.coins = LogMoney.from_number(45.0)
 	host.expect(SaveGame.write(state, dest), "round trip write")
 	var loaded := SaveGame.load_or_new(cat, dest)
-	host.expect_near(LogMoney.parse(loaded.brains).to_float(), 123.0, "round trip brains")
+	host.expect_near(LogMoney.parse(loaded.fertilizer).to_float(), 123.0, "round trip fertilizer")
 	host.expect_near(LogMoney.parse(loaded.coins).to_float(), 45.0, "round trip coins")
 	loaded.grown = 9
 	host.expect(SaveGame.write(loaded, dest), "restart persistence write")
@@ -76,21 +89,21 @@ static func _test_bak_rotation_four_tiers(host) -> void:
 	var cat := _mini_catalog(host)
 	for i in range(4):
 		var state := Farm.new_game(cat)
-		state.brains = LogMoney.from_number(float(i + 1))
+		state.fertilizer = LogMoney.from_number(float(i + 1))
 		host.expect(SaveGame.write(state, dest), "tier rotation write %d" % (i + 1))
-	host.expect_near(_brains_in_file(dest), 4.0, "primary holds generation 4")
-	host.expect_near(_brains_in_file(dest + ".bak"), 3.0, ".bak holds generation 3")
-	host.expect_near(_brains_in_file(dest + ".bak.1"), 2.0, ".bak.1 holds generation 2")
-	host.expect_near(_brains_in_file(dest + ".bak.2"), 1.0, ".bak.2 holds generation 1")
+	host.expect_near(_fertilizer_in_file(dest), 4.0, "primary holds generation 4")
+	host.expect_near(_fertilizer_in_file(dest + ".bak"), 3.0, ".bak holds generation 3")
+	host.expect_near(_fertilizer_in_file(dest + ".bak.1"), 2.0, ".bak.1 holds generation 2")
+	host.expect_near(_fertilizer_in_file(dest + ".bak.2"), 1.0, ".bak.2 holds generation 1")
 	var state5 := Farm.new_game(cat)
-	state5.brains = LogMoney.from_number(5.0)
+	state5.fertilizer = LogMoney.from_number(5.0)
 	host.expect(SaveGame.write(state5, dest), "fifth write drops oldest backup")
-	host.expect_near(_brains_in_file(dest + ".bak.2"), 2.0, "fifth write drops generation 1 from chain")
-	host.expect_near(_brains_in_file(dest), 5.0, "primary holds generation 5")
-	host.expect_near(_brains_in_file(dest + ".bak"), 4.0, ".bak holds generation 4 before corrupt")
+	host.expect_near(_fertilizer_in_file(dest + ".bak.2"), 2.0, "fifth write drops generation 1 from chain")
+	host.expect_near(_fertilizer_in_file(dest), 5.0, "primary holds generation 5")
+	host.expect_near(_fertilizer_in_file(dest + ".bak"), 4.0, ".bak holds generation 4 before corrupt")
 	_write_text(dest, "not-json")
 	var loaded := SaveGame.load_or_new(cat, dest)
-	host.expect_near(LogMoney.parse(loaded.brains).to_float(), 4.0, "corrupt primary recovers from backup")
+	host.expect_near(LogMoney.parse(loaded.fertilizer).to_float(), 4.0, "corrupt primary recovers from backup")
 	host.expect(SaveGame.last_recovery_path.ends_with(".bak"), "recovery path is .bak")
 
 
@@ -100,7 +113,7 @@ static func _test_backup_rotation_chain_keeps_last_good(host) -> void:
 	var cat := _mini_catalog(host)
 	for i in range(3):
 		var state := _sample_state(cat)
-		state.brains = LogMoney.from_number(float(10 + i * 11))
+		state.fertilizer = LogMoney.from_number(float(10 + i * 11))
 		host.expect(SaveGame.write(state, dest), "rotation write %d" % i)
 	host.expect(FileAccess.file_exists(dest + ".bak"), "newest backup kept after write")
 	host.expect(FileAccess.file_exists(dest + ".bak.1"), "middle tier rotated")
@@ -108,11 +121,11 @@ static func _test_backup_rotation_chain_keeps_last_good(host) -> void:
 	var bak_json = JSON.parse_string(bak_text)
 	host.expect(typeof(bak_json) == TYPE_DICTIONARY, "newest .bak is valid JSON")
 	if bak_json is Dictionary:
-		host.expect_near(LogMoney.parse(bak_json.brains).to_float(), 21.0, "newest .bak holds prior generation")
+		host.expect_near(LogMoney.parse(bak_json.fertilizer).to_float(), 21.0, "newest .bak holds prior generation")
 	_write_text(dest, "not-json")
 	var loaded := SaveGame.load_or_new(cat, dest)
 	host.expect(loaded != null, "rotation chain recovers after corrupt primary")
-	host.expect_near(LogMoney.parse(loaded.brains).to_float(), 21.0, "recovery uses last good .bak")
+	host.expect_near(LogMoney.parse(loaded.fertilizer).to_float(), 21.0, "recovery uses last good .bak")
 
 
 static func _test_corrupt_main_recovers_from_backup(host) -> void:
@@ -126,7 +139,7 @@ static func _test_corrupt_main_recovers_from_backup(host) -> void:
 	_write_text(dest, "not-json")
 	var loaded := SaveGame.load_or_new(cat, dest)
 	host.expect(loaded != null, "backup recovery returns a state")
-	host.expect_near(LogMoney.parse(loaded.brains).to_float(), 99.0, "backup recovery keeps brains")
+	host.expect_near(LogMoney.parse(loaded.fertilizer).to_float(), 99.0, "backup recovery keeps fertilizer")
 	host.expect(SaveGame.last_recovery_path.ends_with(".bak"), "recovery path recorded")
 
 
@@ -216,7 +229,7 @@ static func _test_away_body_cap_line(host) -> void:
 		{
 			"applied_seconds": 120.0,
 			"capped": true,
-			"brains": 3.0,
+			"fertilizer": 3.0,
 			"coins": 2.0,
 			"cycles": 2,
 		},
@@ -224,7 +237,7 @@ static func _test_away_body_cap_line(host) -> void:
 		"Offline gains capped at 2h."
 	)
 	host.expect(text.begins_with("Offline gains capped at 2h."), "away welcome copy leads with cap line")
-	host.expect(text.contains("Brains +"), "away welcome copy keeps reward lines")
+	host.expect(text.contains("Fertilizer +"), "away welcome copy keeps reward lines")
 
 
 static func _test_offline_cap_label_matches_constant(host) -> void:
@@ -250,17 +263,17 @@ static func _test_write_rename_fail_restores_primary(host) -> void:
 	var dest := root.path_join("save.json")
 	var cat := _mini_catalog(host)
 	var first := _sample_state(cat)
-	first.brains = LogMoney.from_number(11.0)
+	first.fertilizer = LogMoney.from_number(11.0)
 	host.expect(SaveGame.write(first, dest), "seed primary before rename fail test")
 	var prior := FileAccess.get_file_as_string(dest)
 	OS.set_environment("SPUD_SAVE_FORCE_RENAME_FAIL", "1")
 	var second := _sample_state(cat)
-	second.brains = LogMoney.from_number(22.0)
+	second.fertilizer = LogMoney.from_number(22.0)
 	host.expect(not SaveGame.write(second, dest), "forced rename failure returns false")
 	OS.set_environment("SPUD_SAVE_FORCE_RENAME_FAIL", "")
 	host.expect(FileAccess.file_exists(dest), "primary restored after rename failure")
 	var after := SaveGame.load_or_new(cat, dest)
-	host.expect_near(LogMoney.parse(after.brains).to_float(), 11.0, "primary state unchanged after failed write")
+	host.expect_near(LogMoney.parse(after.fertilizer).to_float(), 11.0, "primary state unchanged after failed write")
 
 
 static func _spawn_shell_import_fixture(host) -> Node:
@@ -290,16 +303,16 @@ static func _test_save_import_waits_for_confirm(host) -> void:
 		return
 	var cat: Catalog = main.get("catalog")
 	var live: FarmState = main.get("state")
-	var brains_before := LogMoney.parse(live.brains).to_float()
+	var fertilizer_before := LogMoney.parse(live.fertilizer).to_float()
 	var field := main.find_child("SaveExportField", true, false) as LineEdit
 	host.expect(field != null, "save export field built")
 	var incoming := Farm.new_game(cat)
-	incoming.brains = LogMoney.from_number(999.0)
+	incoming.fertilizer = LogMoney.from_number(999.0)
 	field.text = SaveCodec.export_string(incoming)
 	main.call("_on_save_transfer_import")
 	host.expect(str(main.get("pending_confirm_action")) == "save_import", "import waits on confirm action")
 	host.expect(main.get("_pending_import_state") != null, "import holds pending farm state")
-	host.expect_near(LogMoney.parse(live.brains).to_float(), brains_before, "import does not replace live farm before confirm")
+	host.expect_near(LogMoney.parse(live.fertilizer).to_float(), fertilizer_before, "import does not replace live farm before confirm")
 	var body := main.find_child("ConfirmTitle", true, false) as Label
 	host.expect(body != null and body.text.find("backup") >= 0, "import confirm mentions backup")
 	host.expect(main.find_child("ConfirmCard", true, false) != null and main.get("confirm_card").visible, "import confirm card visible")
@@ -337,6 +350,7 @@ static func _test_pending_recovery_notice(host) -> void:
 static func run_all(host) -> void:
 	_test_fresh_install_spudle_save(host)
 	_test_default_path_save_round_trip(host)
+	_test_run_fertilizer_round_trip(host)
 	_test_bak_rotation_four_tiers(host)
 	_test_backup_rotation_chain_keeps_last_good(host)
 	_test_corrupt_main_recovers_from_backup(host)

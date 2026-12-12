@@ -32,7 +32,7 @@ static func reset_run(catalog: Catalog, state: FarmState) -> void:
 	state.raid_wait = 0.0
 	state.active_raid = null
 	state.crew = {}
-	state.run_brains = 0.0
+	state.run_fertilizer = 0.0
 	var kept_roles: Array[String] = []
 	for key in state.unlocked.keys():
 		var role_id := str(key)
@@ -106,9 +106,9 @@ static func grow_duration(catalog: Catalog, state: FarmState, crop_id: String) -
 static func payout(catalog: Catalog, state: FarmState, crop_id: String) -> Dictionary:
 	var crop: Dictionary = catalog.crops[crop_id]
 	var mult := yield_multiplier(catalog, state)
-	var brains: float = maxf(0.0, (float(crop.brains) + effect_total(catalog, state, "brain_flat")) * mult)
+	var fertilizer: float = maxf(0.0, (float(crop.fertilizer) + effect_total(catalog, state, "fertilizer_flat")) * mult)
 	var coins: float = maxf(0.0, (float(crop.coins) + effect_total(catalog, state, "coin_flat")) * mult)
-	return {"brains": brains, "coins": coins}
+	return {"fertilizer": fertilizer, "coins": coins}
 
 
 static func is_ready(catalog: Catalog, state: FarmState, index: int) -> bool:
@@ -159,15 +159,15 @@ static func tap_nudge_grow(catalog: Catalog, state: FarmState, index: int) -> bo
 static func collect_plot(catalog: Catalog, state: FarmState, index: int) -> Dictionary:
 	_ensure_plots(catalog, state)
 	if not is_ready(catalog, state, index):
-		return {"ok": false, "brains": 0.0, "coins": 0.0, "crop_id": ""}
+		return {"ok": false, "fertilizer": 0.0, "coins": 0.0, "crop_id": ""}
 	var plot: Dictionary = state.plots[index]
 	var crop_id := str(plot.crop_id)
 	var pay := payout(catalog, state, crop_id)
-	_credit_harvest(state, pay.brains, pay.coins)
+	_credit_harvest(state, pay.fertilizer, pay.coins)
 	plot.elapsed = 0.0
 	note_harvest(catalog, state, 1)
 	_replant_to_best(catalog, state, index)
-	return {"ok": true, "brains": pay.brains, "coins": pay.coins, "crop_id": crop_id}
+	return {"ok": true, "fertilizer": pay.fertilizer, "coins": pay.coins, "crop_id": crop_id}
 
 
 static func note_harvest(catalog: Catalog, state: FarmState, count: int) -> void:
@@ -178,7 +178,7 @@ static func note_harvest(catalog: Catalog, state: FarmState, count: int) -> void
 
 
 static func collect_ready(catalog: Catalog, state: FarmState) -> Dictionary:
-	var brains := 0.0
+	var fertilizer := 0.0
 	var coins := 0.0
 	var count := 0
 	var plots: Array = []
@@ -187,16 +187,16 @@ static func collect_ready(catalog: Catalog, state: FarmState) -> Dictionary:
 		var result := collect_plot(catalog, state, i)
 		if not bool(result.ok):
 			continue
-		brains += float(result.brains)
+		fertilizer += float(result.fertilizer)
 		coins += float(result.coins)
 		count += 1
 		plots.append({
 			"index": i,
-			"brains": float(result.brains),
+			"fertilizer": float(result.fertilizer),
 			"coins": float(result.coins),
 			"crop_id": str(result.crop_id),
 		})
-	return {"ok": count > 0, "brains": brains, "coins": coins, "count": count, "plots": plots}
+	return {"ok": count > 0, "fertilizer": fertilizer, "coins": coins, "count": count, "plots": plots}
 
 
 static func cost(catalog: Catalog, state: FarmState, id: String) -> float:
@@ -231,7 +231,7 @@ static func can_buy(catalog: Catalog, state: FarmState, id: String) -> bool:
 	if price == null:
 		return false
 	var upgrade: Dictionary = catalog.upgrades[id]
-	var wallet = state.brains if str(upgrade.currency) == "brains" else state.coins
+	var wallet = state.fertilizer if str(upgrade.currency) == "fertilizer" else state.coins
 	return _can_afford(wallet, price)
 
 
@@ -300,7 +300,7 @@ static func apply_offline(catalog: Catalog, state: FarmState, seconds: float) ->
 		return {
 			"applied_seconds": 0.0,
 			"capped": false,
-			"brains": 0.0,
+			"fertilizer": 0.0,
 			"coins": 0.0,
 			"cycles": 0,
 		}
@@ -312,7 +312,7 @@ static func apply_offline(catalog: Catalog, state: FarmState, seconds: float) ->
 	if applied > cap:
 		applied = cap
 		capped = true
-	var brains_before := LogMoney.parse(state.brains)
+	var fertilizer_before := LogMoney.parse(state.fertilizer)
 	var coins_before := LogMoney.parse(state.coins)
 	var cycles := 0
 	_ensure_plots(catalog, state)
@@ -329,13 +329,13 @@ static func apply_offline(catalog: Catalog, state: FarmState, seconds: float) ->
 		if gained <= 0:
 			continue
 		var pay := payout(catalog, state, str(plot.crop_id))
-		_credit_harvest(state, LogMoney.from_number(float(pay.brains)).mul(float(gained)), LogMoney.from_number(float(pay.coins)).mul(float(gained)))
+		_credit_harvest(state, LogMoney.from_number(float(pay.fertilizer)).mul(float(gained)), LogMoney.from_number(float(pay.coins)).mul(float(gained)))
 		cycles += gained
 		note_harvest(catalog, state, gained)
 	return {
 		"applied_seconds": applied,
 		"capped": capped,
-		"brains": LogMoney.parse(state.brains).sub(brains_before).to_float(),
+		"fertilizer": LogMoney.parse(state.fertilizer).sub(fertilizer_before).to_float(),
 		"coins": LogMoney.parse(state.coins).sub(coins_before).to_float(),
 		"cycles": cycles,
 	}
@@ -347,7 +347,7 @@ static func resume(catalog: Catalog, state: FarmState, now_unix: int) -> Diction
 		return {
 			"applied_seconds": 0.0,
 			"capped": false,
-			"brains": 0.0,
+			"fertilizer": 0.0,
 			"coins": 0.0,
 			"cycles": 0,
 		}
@@ -363,7 +363,7 @@ static func to_dict(state: FarmState) -> Dictionary:
 	return {
 		"version": SAVE_VERSION,
 		"saved_at": state.saved_at,
-		"brains": LogMoney.parse(state.brains).to_dict(),
+		"fertilizer": LogMoney.parse(state.fertilizer).to_dict(),
 		"coins": LogMoney.parse(state.coins).to_dict(),
 		"farm_value": LogMoney.parse(state.farm_value).to_dict(),
 		"farm_tier_index": state.farm_tier_index,
@@ -379,7 +379,7 @@ static func to_dict(state: FarmState) -> Dictionary:
 		"eyes": state.eyes,
 		"rebirth_levels": state.rebirth_levels.duplicate(true),
 		"rebirths": state.rebirths,
-		"run_brains": LogMoney.parse(state.run_brains).to_dict(),
+		"run_fertilizer": LogMoney.parse(state.run_fertilizer).to_dict(),
 		"tutorial_done": state.tutorial_done,
 		"tutorial_step": state.tutorial_step,
 		"tutorial_version": state.tutorial_version,
@@ -407,7 +407,7 @@ static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 	var state := FarmState.new()
 	state.latest_unlock = str(data.get("latest_unlock", ""))
 	state.collection_focus = str(data.get("collection_focus", ""))
-	state.brains = _money_from_save(data.get("brains", 0))
+	state.fertilizer = _money_from_save(data.get("fertilizer", 0))
 	state.coins = _money_from_save(data.get("coins", 0))
 	state.farm_tier_index = clampi(int(data.get("farm_tier_index", 0)), 0, maxi(0, CropLadder.count() - 1))
 	state.saved_at = int(data.get("saved_at", 0))
@@ -418,7 +418,7 @@ static func from_dict(catalog: Catalog, data: Dictionary) -> FarmState:
 	state.crew = _read_crew(data.get("crew", {}))
 	state.eyes = maxi(0, int(data.get("eyes", 0)))
 	state.rebirths = maxi(0, int(data.get("rebirths", 0)))
-	state.run_brains = _money_from_save(data.get("run_brains", 0))
+	state.run_fertilizer = _money_from_save(data.get("run_fertilizer", 0))
 	Tutorial.migrate(state, data)
 	if data.has("shop_batch_index"):
 		state.shop_batch_index = clampi(int(data.get("shop_batch_index", -1)), -1, 4)
@@ -508,7 +508,7 @@ static func _refund_raid_stock(catalog: Catalog, state: FarmState) -> void:
 		state.unlocked[id] = true
 		var crop: Dictionary = catalog.crops[id]
 		# A refund pays the wallet only. It is not a harvest, so the shelf goal stays put.
-		_add_wallet(state, LogMoney.from_number(float(crop.get("brains", 0.0))).mul(float(n)), LogMoney.from_number(float(crop.get("coins", 0.0))).mul(float(n)))
+		_add_wallet(state, LogMoney.from_number(float(crop.get("fertilizer", 0.0))).mul(float(n)), LogMoney.from_number(float(crop.get("coins", 0.0))).mul(float(n)))
 
 
 static func _add_refund_counts(into: Dictionary, raw) -> void:
@@ -714,8 +714,8 @@ static func _unlocked_pattern(catalog: Catalog, state: FarmState, index: int) ->
 
 
 static func _set_starter_wallet(catalog: Catalog, state: FarmState) -> void:
-	var brains := float(catalog.rules.starting_brains) + Rebirth.effect_total(catalog, state, "start_brains")
-	state.brains = maxf(0.0, brains)
+	var fertilizer := float(catalog.rules.starting_fertilizer) + Rebirth.effect_total(catalog, state, "start_fertilizer")
+	state.fertilizer = maxf(0.0, fertilizer)
 	state.coins = maxf(0.0, float(catalog.rules.starting_coins))
 
 
@@ -731,29 +731,29 @@ static func _grant_reached_tiers(catalog: Catalog, state: FarmState) -> void:
 			state.unlocked[id] = true
 
 
-static func _credit_harvest(state: FarmState, brains, coins) -> void:
-	var earned_brains := LogMoney.parse(brains).max_zero()
+static func _credit_harvest(state: FarmState, fertilizer, coins) -> void:
+	var earned_fertilizer := LogMoney.parse(fertilizer).max_zero()
 	var earned_coins := LogMoney.parse(coins).max_zero()
-	_add_wallet(state, earned_brains, earned_coins)
-	if earned_brains.sig > 0.0:
-		state.farm_value = LogMoney.parse(state.farm_value).add(earned_brains)
-		Rebirth.note(state, earned_brains)
+	_add_wallet(state, earned_fertilizer, earned_coins)
+	if earned_fertilizer.sig > 0.0:
+		state.farm_value = LogMoney.parse(state.farm_value).add(earned_fertilizer)
+		Rebirth.note(state, earned_fertilizer)
 	if earned_coins.sig > 0.0:
 		state.farm_value = LogMoney.parse(state.farm_value).add(earned_coins)
 
 
-static func _add_wallet(state: FarmState, brains, coins) -> void:
-	var earned_brains := LogMoney.parse(brains)
+static func _add_wallet(state: FarmState, fertilizer, coins) -> void:
+	var earned_fertilizer := LogMoney.parse(fertilizer)
 	var earned_coins := LogMoney.parse(coins)
-	if earned_brains.sig != 0.0:
-		state.brains = LogMoney.parse(state.brains).add(earned_brains).max_zero()
+	if earned_fertilizer.sig != 0.0:
+		state.fertilizer = LogMoney.parse(state.fertilizer).add(earned_fertilizer).max_zero()
 	if earned_coins.sig != 0.0:
 		state.coins = LogMoney.parse(state.coins).add(earned_coins).max_zero()
 
 
 static func _debit(state: FarmState, currency: String, price: LogMoney) -> void:
-	if currency == "brains":
-		state.brains = LogMoney.parse(state.brains).sub(price).max_zero()
+	if currency == "fertilizer":
+		state.fertilizer = LogMoney.parse(state.fertilizer).sub(price).max_zero()
 	else:
 		state.coins = LogMoney.parse(state.coins).sub(price).max_zero()
 

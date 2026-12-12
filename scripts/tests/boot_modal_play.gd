@@ -66,7 +66,7 @@ func tick(delta: float) -> bool:
 					{
 						"applied_seconds": 7200.0,
 						"capped": false,
-						"brains": 12.0,
+						"fertilizer": 12.0,
 						"coins": 8.0,
 						"cycles": 3,
 					}
@@ -120,7 +120,7 @@ func tick(delta: float) -> bool:
 		expect.call(state != null and str(Tutorial.current(state).get("id", "")) == "buy_upgrade", "resume lands on buy_upgrade")
 		if failed:
 			return true
-		var buy := shell.find_child("Buy_extra_gray_matter", true, false) as Control
+		var buy := shell.find_child("Buy_super_fertilizer", true, false) as Control
 		if buy == null or not buy.is_visible_in_tree():
 			_fail("buy upgrade target missing")
 			return true
@@ -133,12 +133,12 @@ func tick(delta: float) -> bool:
 		if yes != null and yes.visible:
 			yes.emit_signal("pressed")
 		var state: FarmState = shell.get("state")
-		if state != null and int(state.upgrade_levels.get("extra_gray_matter", 0)) >= 1:
+		if state != null and int(state.upgrade_levels.get("super_fertilizer", 0)) >= 1:
 			expect.call(true, "buy_upgrade advances after away then coach")
 			shell.queue_free()
 			return true
 		if int(age * 4) % 4 == 0:
-			var buy := shell.find_child("Buy_extra_gray_matter", true, false) as BaseButton
+			var buy := shell.find_child("Buy_super_fertilizer", true, false) as BaseButton
 			if buy != null and buy.visible:
 				buy.emit_signal("pressed")
 		if age > 8.0:
@@ -163,7 +163,7 @@ func _write_save() -> void:
 	var payload := {
 		"version": Farm.SAVE_VERSION,
 		"saved_at": now - 7200,
-		"brains": 24.0,
+		"fertilizer": 24.0,
 		"coins": 16.0,
 		"grown": 4,
 		"upgrade_levels": {},

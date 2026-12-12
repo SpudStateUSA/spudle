@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "brains": 15.0,
+  "fertilizer": 15.0,
   "coins": 9.0,
   "saved_at": 10,
   "upgrade_levels": {"extra_plot": 1},

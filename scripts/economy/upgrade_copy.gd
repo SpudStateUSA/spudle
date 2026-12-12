@@ -21,8 +21,8 @@ static func line(upgrade: Dictionary) -> String:
 			if hours <= 1.0 + 0.001:
 				return "+%s hour away." % _num(hours)
 			return "+%s hours away." % _num(hours)
-		"brain_flat":
-			return "+%s brains per crop." % _num(per)
+		"fertilizer_flat":
+			return "+%s fertilizer per crop." % _num(per)
 		"coin_flat":
 			return "+%s coins per crop." % _num(per)
 		_:

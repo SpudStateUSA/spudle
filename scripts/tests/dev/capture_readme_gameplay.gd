@@ -151,9 +151,9 @@ func _prime_readme_state() -> void:
 	state.rebirths = 1
 	var eye_line := 20000000000.0
 	if catalog != null and catalog.rules.has("rebirth"):
-		eye_line = float(catalog.rules.rebirth.get("min_brains", eye_line))
-	state.run_brains = LogMoney.larger(state.run_brains, eye_line)
-	state.brains = LogMoney.larger(state.brains, 500000.0)
+		eye_line = float(catalog.rules.rebirth.get("min_fertilizer", eye_line))
+	state.run_fertilizer = LogMoney.larger(state.run_fertilizer, eye_line)
+	state.fertilizer = LogMoney.larger(state.fertilizer, 500000.0)
 	state.coins = LogMoney.larger(state.coins, 500000.0)
 	main.get("view").refresh()
 

@@ -50,10 +50,11 @@ func tick(_delta: float) -> bool:
 				return false
 			phase = "assert_ready"
 		"assert_ready":
-			var state: FarmState = shell.get("state")
 			catalog = shell.get("catalog") as Catalog
-			expect.call(state != null, "shell state is ready after main scene boots")
 			expect.call(catalog != null and catalog.error == "", "shell catalog loads for wallet hold test")
+			_rebind_hold_save()
+			var state: FarmState = shell.get("state")
+			expect.call(state != null, "shell state is ready after main scene boots")
 			if _host.failed > 0:
 				return true
 			if shell.has_method("_enter_farm"):
@@ -72,8 +73,8 @@ func tick(_delta: float) -> bool:
 			Tutorial.sync_sim_hold(grow_state)
 			expect.call(Farm.sim_hold(grow_state), "shell keeps sim hold on fresh grow beat")
 			expect.call(grow_state.tutorial_step == 0, "shell starts on grow beat")
-			shell.set("_wallet_baseline", LogMoney.parse(grow_state.brains))
-			grow_state.brains = LogMoney.larger(grow_state.brains, 100.0)
+			shell.set("_wallet_baseline", LogMoney.parse(grow_state.fertilizer))
+			grow_state.fertilizer = LogMoney.larger(grow_state.fertilizer, 100.0)
 			shell.call("_note_wallet_gain")
 			expect.call(grow_state.tutorial_step == 0, "shell _note_wallet_gain does not advance grow on sim_hold")
 			expect.call(str(Tutorial.current(grow_state).get("id", "")) == "grow", "grow beat unchanged after wallet note")
@@ -96,7 +97,7 @@ func tick(_delta: float) -> bool:
 			var grow_time := Farm.grow_duration(catalog, wallet_state, str(wallet_state.plots[0].crop_id))
 			wallet_state.plots[0]["elapsed"] = grow_time
 			expect.call(Farm.is_ready(catalog, wallet_state, 0), "wallet setup ripens plot 0")
-			shell.set("_wallet_baseline", LogMoney.parse(wallet_state.brains))
+			shell.set("_wallet_baseline", LogMoney.parse(wallet_state.fertilizer))
 			shell.call("_on_collect", 0)
 			expect.call(wallet_state.tutorial_step == 2, "shell harvest wallet path advances on wallet beat")
 			expect.call(str(Tutorial.current(wallet_state).get("id", "")) == "buy_upgrade", "wallet harvest lands on buy_upgrade")
@@ -107,6 +108,22 @@ func tick(_delta: float) -> bool:
 
 func _fail(msg: String) -> void:
 	expect.call(false, msg)
+
+
+func _rebind_hold_save() -> void:
+	var path := "user://shell_wallet_hold_fresh.json"
+	OS.set_environment("SPUD_SAVE", path)
+	if catalog == null or catalog.error != "":
+		return
+	var parsed: Variant = SaveGame.read_dict(path)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return
+	var rebound := Farm.from_dict(catalog, parsed)
+	if rebound == null:
+		return
+	shell.set("state", rebound)
+	Tutorial.sync_sim_hold(rebound)
+	shell.set("_wallet_baseline", null)
 
 
 func _wipe_save_family(path: String) -> void:

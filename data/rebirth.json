@@ -22,11 +22,11 @@
   {
     "id": "pocket_eyes",
     "name": "Pocket eyes",
-    "description": "The next life starts with brains already in the jar.",
+    "description": "The next life starts with fertilizer already in the jar.",
     "base_cost": 2,
     "cost_growth": 2,
     "max_level": 4,
-    "effect": "start_brains",
+    "effect": "start_fertilizer",
     "per_level": 25
   }
 ]

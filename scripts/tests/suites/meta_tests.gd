@@ -51,7 +51,7 @@ static func _test_crew_and_lab(host) -> void:
 
 	var v1 := {
 		"version": 1,
-		"brains": 8.0,
+		"fertilizer": 8.0,
 		"coins": 5.0,
 		"saved_at": 10,
 		"upgrade_levels": {"extra_plot": 1},
@@ -65,7 +65,7 @@ static func _test_crew_and_lab(host) -> void:
 	host.expect(old.crew.is_empty(), "a version 1 save has an empty crew")
 	host._expect_starters(old)
 	host.expect(not bool(old.unlocked.get("anchor", false)), "a version 1 save leaves lab roles locked")
-	host.expect_near(old.brains, 8.0, "a version 1 wallet keeps brains")
+	host.expect_near(old.fertilizer, 8.0, "a version 1 wallet keeps fertilizer")
 	host.expect_near(old.coins, 5.0, "a version 1 wallet keeps coins")
 	host.expect(float(old.plots[0].elapsed) > 0.0, "a version 1 plot keeps progress after field normalize")
 	host.expect(str(old.plots[0].crop_id) == str(old.plots[1].crop_id), "a migrated field uses one crop on every mound")
@@ -74,7 +74,7 @@ static func _test_crew_and_lab(host) -> void:
 
 	var v2 := v1.duplicate(true)
 	v2.version = 2
-	v2.brains = 15.0
+	v2.fertilizer = 15.0
 	v2.coins = 9.0
 	v2.grown = 6
 	v2.army = {"shambler_russet": 3}
@@ -85,7 +85,7 @@ static func _test_crew_and_lab(host) -> void:
 	host.expect(mid != null, "a version 2 save loads")
 	host.expect(mid.crew.is_empty(), "a version 2 save has an empty crew")
 	host._expect_starters(mid)
-	host.expect_near(mid.brains, 15.0, "a version 2 wallet keeps brains")
+	host.expect_near(mid.fertilizer, 15.0, "a version 2 wallet keeps fertilizer")
 	host.expect_near(mid.coins, 9.0, "a version 2 wallet keeps coins")
 	host.expect(float(mid.plots[1].elapsed) > 0.0, "a version 2 plot keeps progress after field normalize")
 	host.expect(str(mid.plots[0].crop_id) == str(mid.plots[1].crop_id), "a version 2 field uses one crop on every mound")
@@ -96,7 +96,7 @@ static func _test_crew_and_lab(host) -> void:
 	host.expect(mid.active_raid == null, "a migrated save clears the raid")
 
 	var writer := Farm.new_game(cat)
-	writer.brains = 11.0
+	writer.fertilizer = 11.0
 	writer.coins = 6.0
 	writer.army = {"shambler_russet": 3}
 	host.expect(bool(Workers.assign(cat, writer, "guard", "shambler_russet", 1).ok), "a guard can be assigned before saving")
@@ -126,16 +126,16 @@ static func _test_crew_and_lab(host) -> void:
 
 	var lab := Farm.new_game(cat)
 	lab.rebirths = 1
-	lab.brains = 80.0
+	lab.fertilizer = 80.0
 	lab.coins = 40.0
 	host.expect(Lab.can_research(cat, lab, "anchor"), "anchor can be researched at cost")
 	var first := Lab.research(cat, lab, "anchor")
 	host.expect(bool(first.ok), "research spends")
 	host.expect(bool(lab.unlocked.get("anchor", false)), "research unlocks the role")
-	host.expect_near(lab.brains, 40.0, "research spends the brains once")
+	host.expect_near(lab.fertilizer, 40.0, "research spends the fertilizer once")
 	host.expect_near(lab.coins, 20.0, "research spends the coins once")
 	Lab.research(cat, lab, "anchor")
-	host.expect_near(lab.brains, 40.0, "a second research does not spend brains")
+	host.expect_near(lab.fertilizer, 40.0, "a second research does not spend fertilizer")
 	host.expect_near(lab.coins, 20.0, "a second research does not spend coins")
 	host.expect(bool(lab.unlocked.get("anchor", false)), "the unlock sticks")
 	host.expect(not Lab.can_research(cat, lab, "anchor"), "a researched recipe cannot be researched again")
@@ -143,11 +143,11 @@ static func _test_crew_and_lab(host) -> void:
 	var blocked := Farm.new_game(cat)
 	blocked.unlocked.erase("plain_potato")
 	blocked.rebirths = 1
-	blocked.brains = 1000.0
+	blocked.fertilizer = 1000.0
 	blocked.coins = 1000.0
 	var denied := Lab.research(cat, blocked, "anchor")
 	host.expect(not bool(denied.ok), "a locked parent blocks research")
-	host.expect_near(blocked.brains, 1000.0, "a blocked recipe does not spend")
+	host.expect_near(blocked.fertilizer, 1000.0, "a blocked recipe does not spend")
 	host.expect(not bool(blocked.unlocked.get("anchor", false)), "a blocked recipe stays locked")
 
 	var crew := Farm.new_game(cat)
@@ -174,12 +174,12 @@ static func _test_crew_and_lab(host) -> void:
 	var grow0 := Farm.grow_duration(cat, scoop, str(scoop.plots[0].crop_id))
 	scoop.plots[0].elapsed = grow0
 	host.expect(Farm.is_ready(cat, scoop, 0), "the first plot is ready")
-	host.expect_near(scoop.brains, 0.0, "a ready plot stays unpicked before auto harvest unlocks")
+	host.expect_near(scoop.fertilizer, 0.0, "a ready plot stays unpicked before auto harvest unlocks")
 	Tutorial.finish(scoop)
 	Farm.advance(cat, scoop, 0.05)
 	var crop0 := str(scoop.plots[0].crop_id)
-	var first_pay := float(Farm.payout(cat, scoop, crop0).brains)
-	host.expect_near(scoop.brains, first_pay, "auto harvest pays the first ripe plot")
+	var first_pay := float(Farm.payout(cat, scoop, crop0).fertilizer)
+	host.expect_near(scoop.fertilizer, first_pay, "auto harvest pays the first ripe plot")
 	host.expect(not Farm.is_ready(cat, scoop, 0), "auto harvest clears the first plot")
 
 	var away := Farm.new_game(cat)
@@ -189,7 +189,7 @@ static func _test_crew_and_lab(host) -> void:
 	var report := Farm.apply_offline(cat, away, float(8 * 3600))
 	host.expect(bool(report.capped), "a multi-hour gap stays capped")
 	host.expect_near(float(report.applied_seconds), Farm.offline_cap(cat, away), "the gap stops at the offline cap")
-	host.expect_near(away.brains, float(expected.brains), "harvest workers do not add a second payout")
+	host.expect_near(away.fertilizer, float(expected.fertilizer), "harvest workers do not add a second payout")
 	host.expect_near(away.coins, float(expected.coins), "harvest workers do not add extra coins")
 
 	var seeded := Farm.new_game(cat)
@@ -219,7 +219,7 @@ static func _test_rebirth_and_regions(host) -> void:
 		return
 	var v3 := {
 		"version": 3,
-		"brains": 11.0,
+		"fertilizer": 11.0,
 		"coins": 4.0,
 		"saved_at": 20,
 		"upgrade_levels": {"extra_plot": 1},
@@ -235,11 +235,11 @@ static func _test_rebirth_and_regions(host) -> void:
 	host.expect(kept.eyes == 0 and kept.rebirths == 0, "a version 3 save has no rebirth")
 	host.expect(Workers.count(kept, "guard") == 0, "a migrated save drops crew assignments")
 	host.expect(bool(kept.unlocked.get("anchor", false)), "a version 3 save keeps the role unlock")
-	host.expect_near(kept.brains, 11.0, "a version 3 wallet keeps brains")
+	host.expect_near(kept.fertilizer, 11.0, "a version 3 wallet keeps fertilizer")
 	var fresh := Farm.new_game(cat)
 	host.expect(not Rebirth.perform(cat, fresh).ok, "a new life cannot rebirth")
 	host.expect(fresh.rebirths == 0, "a refused rebirth does not count")
-	fresh.run_brains = 20000000000.0
+	fresh.run_fertilizer = 20000000000.0
 	fresh.eyes = 2
 	host.expect(Rebirth.preview(cat, fresh) == 1, "the eye threshold banks one eye")
 	host.expect(bool(Rebirth.buy(cat, fresh, "pocket_eyes").ok), "pocket eyes can be bought")
@@ -260,11 +260,11 @@ static func _test_rebirth_and_regions(host) -> void:
 	host.expect(fresh.eyes == 1, "the banked eye is still there")
 	host.expect(Rebirth.level(fresh, "old_soil") == 1, "old soil survives the rebirth")
 	host.expect(Rebirth.level(fresh, "pocket_eyes") == 1, "pocket eyes survives the rebirth")
-	host.expect_near(fresh.brains, 25.0, "the next life starts with the pocket brains")
+	host.expect_near(fresh.fertilizer, 25.0, "the next life starts with the pocket fertilizer")
 	host.expect(fresh.grown == 0, "a rebirth clears the march gate")
 	host.expect(fresh.battle_wins.is_empty(), "a rebirth clears town wins")
 	host.expect(Workers.count(fresh, "guard") == 0, "a rebirth clears the crew")
-	host.expect_near(fresh.run_brains, 0.0, "a rebirth starts a new count")
+	host.expect_near(fresh.run_fertilizer, 0.0, "a rebirth starts a new count")
 	host.expect(not Rebirth.perform(cat, fresh).ok, "a second rebirth with no count does nothing")
 	host.expect(fresh.rebirths == 1, "the refused rebirth does not add another life")
 
@@ -344,13 +344,13 @@ static func _test_juice(host) -> void:
 	var scooped := Farm.collect_ready(plots_cat, ripe)
 	var rows: Array = scooped.plots
 	host.expect(rows.size() == 2, "two ripe plots return two plot entries")
-	var summed := float(rows[0].brains) + float(rows[1].brains)
-	host.expect_near(summed, float(scooped.brains), "plot entries sum to the collected brains")
+	var summed := float(rows[0].fertilizer) + float(rows[1].fertilizer)
+	host.expect_near(summed, float(scooped.fertilizer), "plot entries sum to the collected fertilizer")
 	host.expect(Farm.SAVE_VERSION >= 12, "save version is current")
 	for version in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]:
-		var loaded := Farm.from_dict(plots_cat, {"version": version, "brains": 4, "coins": 1, "plots": []})
+		var loaded := Farm.from_dict(plots_cat, {"version": version, "fertilizer": 4, "coins": 1, "plots": []})
 		host.expect(loaded != null, "version %d fixture loads" % version)
-		host.expect_near(loaded.brains, 4.0, "version %d keeps brains" % version)
+		host.expect_near(loaded.fertilizer, 4.0, "version %d keeps fertilizer" % version)
 		host.expect(not loaded.tutorial_done and loaded.tutorial_step == 0, "version %d restarts the guided tutorial" % version)
 		host.expect(loaded.tutorial_version == Tutorial.VERSION, "version %d adopts the tutorial version" % version)
 	var band := ShellLayout.name_box(28, "Shambler Russet")
@@ -444,7 +444,7 @@ static func _test_critic_ui(host) -> void:
 	farm.rebirths = 1
 	farm.unlocked["shambler_russet"] = true
 	farm.army["shambler_russet"] = 4
-	farm.brains = 200.0
+	farm.fertilizer = 200.0
 	farm.coins = 200.0
 	var lab := LabCard.new()
 	host.root.add_child(lab)
@@ -551,8 +551,8 @@ static func _test_playtest(host) -> void:
 			host.expect(sentence.contains(str(int(round(per * 100.0)))), "grow line uses per_level")
 		elif str(upgrade.effect) == "plot_slots":
 			host.expect(sentence == "One more plot.", "extra plot line")
-		elif str(upgrade.effect) == "brain_flat":
-			host.expect(sentence.contains("0.5"), "brain line uses per_level")
+		elif str(upgrade.effect) == "fertilizer_flat":
+			host.expect(sentence.contains("0.5"), "fertilizer line uses per_level")
 	for id in cat.upgrade_order:
 		var upgrade: Dictionary = cat.upgrades[id]
 		var line := UpgradeCopy.line(upgrade)
@@ -566,7 +566,7 @@ static func _test_playtest(host) -> void:
 	var again := Farm.from_dict(cat, Farm.to_dict(round_state))
 	host.expect(again != null and not again.tutorial_done and again.tutorial_step == 3, "a current save keeps the tutorial step")
 	host.expect(again.tutorial_version == Tutorial.VERSION, "a current save keeps the tutorial version")
-	var old := Farm.from_dict(cat, {"version": 4, "brains": 1, "coins": 1, "plots": []})
+	var old := Farm.from_dict(cat, {"version": 4, "fertilizer": 1, "coins": 1, "plots": []})
 	host.expect(old != null and not old.tutorial_done and old.tutorial_step == 0, "a version 4 save restarts the guided tutorial")
 
 
@@ -609,17 +609,17 @@ static func _test_tutorial(host) -> void:
 	Tutorial.ack_badge(collection_state, "collection")
 	host.expect(not Tutorial.badge_due(collection_state, "collection"), "the new badge is one time")
 	var offline := Farm.new_game(cat)
-	var before_brains: Variant = offline.brains
+	var before_fertilizer: Variant = offline.fertilizer
 	var report := Farm.apply_offline(cat, offline, 200.0)
 	host.expect(int(report.cycles) > 0, "offline time completes a cycle")
 	host.expect(offline.grown > 0 and offline.army.is_empty(), "offline harvest counts grown and leaves the pile empty")
-	host.expect(LogMoney.parse(offline.brains).gt(before_brains), "offline harvest still pays brains")
+	host.expect(LogMoney.parse(offline.fertilizer).gt(before_fertilizer), "offline harvest still pays fertilizer")
 	var full := Farm.new_game(cat)
 	Tutorial.finish(full)
-	var paid: Variant = full.brains
+	var paid: Variant = full.fertilizer
 	Farm.apply_offline(cat, full, 400.0)
 	host.expect(full.grown > 0 and full.army.is_empty(), "offline progress counts grown without a pile")
-	host.expect(LogMoney.parse(full.brains).gt(paid), "a full pile still pays brains and coins")
+	host.expect(LogMoney.parse(full.fertilizer).gt(paid), "a full pile still pays fertilizer and coins")
 	for id in cat.upgrade_order:
 		var upgrade: Dictionary = cat.upgrades[id]
 		var text := UpgradeInfo.shop(cat, state, upgrade)
@@ -636,7 +636,7 @@ static func _test_tutorial(host) -> void:
 				marker = "20%"
 			"offline_seconds":
 				marker = "1 hour"
-			"brain_flat", "coin_flat":
+			"fertilizer_flat", "coin_flat":
 				marker = "0.5"
 		host.expect(marker != "" and text.contains(marker), id + " info uses its effect numbers")
 	for id in cat.rebirth_order:
@@ -650,7 +650,7 @@ static func _test_tutorial(host) -> void:
 				marker = "50%"
 			"yield_mult":
 				marker = "20%"
-			"start_brains":
+			"start_fertilizer":
 				marker = "25"
 		host.expect(marker != "" and text.contains(marker), id + " info uses its effect numbers")
 	var lab_text := UpgradeInfo.lab(cat, "anchor")
@@ -658,21 +658,21 @@ static func _test_tutorial(host) -> void:
 	var mini := Farm.new_game(cat)
 	mini.tutorial_done = true
 	mini.rebirths = 1
-	mini.brains = 500.0
+	mini.fertilizer = 500.0
 	mini.coins = 500.0
 	Tutorial.consider_mini(cat, mini)
 	host.expect(mini.tutorial_mini == "lab", "the lab mini starts when a recipe is affordable")
 	host.expect(Tutorial.on_event(mini, "lab_opened"), "opening the lab advances the mini")
 	host.expect(Tutorial.on_event(mini, "researched"), "research finishes the lab mini")
 	host.expect(mini.lab_tutorial_done and mini.tutorial_mini == "", "the lab mini does not repeat")
-	mini.run_brains = 20000000000.0
+	mini.run_fertilizer = 20000000000.0
 	Tutorial.consider_mini(cat, mini)
 	host.expect(mini.tutorial_mini == "rebirth", "the rebirth mini starts when an eye is ready")
 	host.expect(not Tutorial.skip(mini), "a first-run mini cannot be skipped")
 	var broke := Farm.new_game(cat)
 	broke.tutorial_done = true
 	broke.rebirths = 1
-	broke.brains = 0.0
+	broke.fertilizer = 0.0
 	broke.coins = 0.0
 	Tutorial.consider_mini(cat, broke)
 	host.expect(broke.tutorial_mini == "lab", "the lab lesson starts once a parent is unlocked")
@@ -681,19 +681,19 @@ static func _test_tutorial(host) -> void:
 	Tutorial.sync_sim_hold(held)
 	var grow := Farm.grow_duration(cat, held, str(held.plots[0].crop_id))
 	held.plots[0]["elapsed"] = grow
-	var pay_before: Variant = held.brains
+	var pay_before: Variant = held.fertilizer
 	Farm.collect_plot(cat, held, 0)
-	host.expect(LogMoney.parse(held.brains).gt(LogMoney.parse(pay_before)), "wallet lesson pays when the player harvests")
+	host.expect(LogMoney.parse(held.fertilizer).gt(LogMoney.parse(pay_before)), "wallet lesson pays when the player harvests")
 	host.expect(not Farm.is_ready(cat, held, 0), "wallet lesson harvest clears the ripe plot")
 	held.tutorial_done = true
 	Tutorial.sync_sim_hold(held)
 	held.plots[0].elapsed = maxf(0.0, grow - 0.05)
-	var brains_before: Variant = held.brains
+	var fertilizer_before: Variant = held.fertilizer
 	Farm.advance(cat, held, 0.2)
-	host.expect(LogMoney.parse(held.brains).gt(brains_before), "auto harvest pays after the tutorial unlocks it")
+	host.expect(LogMoney.parse(held.fertilizer).gt(fertilizer_before), "auto harvest pays after the tutorial unlocks it")
 	var veteran := {
 		"version": 4,
-		"brains": 12,
+		"fertilizer": 12,
 		"coins": 4,
 		"grown": 6,
 		"army": {"shambler_russet": 2},
@@ -737,7 +737,7 @@ static func _test_crew_collection(host) -> void:
 	host.expect(bool(line.get("unlocked", false)), "collection marks the starter unlocked")
 	host.expect(str(line.get("shown", "")) == "Potato", "discovered collection name is Potato")
 	host.expect(saw_hidden, "collection includes a locked spud")
-	host.expect(str(line.get("help", "")).contains("brains"), "collection explains the harvest")
+	host.expect(str(line.get("help", "")).contains("fertilizer"), "collection explains the harvest")
 	host.expect(CrewInfo.collection_rarity_blurb() == "Rim color is the tier band. Pips count the step within a band.", "collection blurb names the tier color")
 
 
@@ -787,7 +787,7 @@ static func _test_pre_milestone_b_save(host) -> void:
 		return
 	var v8 := {
 		"version": 8,
-		"brains": 40.0,
+		"fertilizer": 40.0,
 		"coins": 12.0,
 		"grown": 18,
 		"army": {"shambler_russet": 6, "plain_potato": 2},
@@ -800,7 +800,7 @@ static func _test_pre_milestone_b_save(host) -> void:
 	}
 	var kept := Farm.from_dict(cat, v8)
 	host.expect(kept != null, "a version 8 save still loads")
-	host.expect(LogMoney.parse(kept.brains).eq_approx(40.0) and LogMoney.parse(kept.coins).eq_approx(12.0), "wallet totals survive migration")
+	host.expect(LogMoney.parse(kept.fertilizer).eq_approx(40.0) and LogMoney.parse(kept.coins).eq_approx(12.0), "wallet totals survive migration")
 	host.expect(kept.grown == 18, "grown counter survives migration")
 	host.expect(kept.army.is_empty(), "migration clears the pile")
 	host.expect(Workers.count(kept, "harvest") == 0, "migration clears harvest crew")
@@ -817,9 +817,9 @@ static func _test_auto_harvest_milestone_b(host) -> void:
 	Tutorial.finish(state)
 	var grow := Farm.grow_duration(cat, state, "plain_potato")
 	state.plots[0].elapsed = grow - 0.01
-	var brains: Variant = state.brains
+	var fertilizer: Variant = state.fertilizer
 	Farm.advance(cat, state, 0.05)
-	host.expect(LogMoney.parse(state.brains).gt(brains), "auto harvest pays the wallet")
+	host.expect(LogMoney.parse(state.fertilizer).gt(fertilizer), "auto harvest pays the wallet")
 	host.expect(state.grown >= 1 and state.army.is_empty(), "auto harvest counts grown and leaves the pile empty")
 	host.expect(str(state.plots[0].crop_id) == "plain_potato", "auto replant keeps the best crop")
 
@@ -833,13 +833,13 @@ static func _test_tutorial_sim_hold(host) -> void:
 	host.expect(not Farm.sim_hold(live), "a new game file keeps hold off until the farm syncs")
 	Tutorial.sync_sim_hold(live)
 	host.expect(Farm.sim_hold(live), "a fresh guided run holds sim on the farm")
-	var before_brains: Variant = live.brains
+	var before_fertilizer: Variant = live.fertilizer
 	var before_elapsed := float(live.plots[0].elapsed)
 	Farm.advance(cat, live, 60.0)
-	host.expect_near(live.brains, before_brains, "sim hold blocks farm advance")
+	host.expect_near(live.fertilizer, before_fertilizer, "sim hold blocks farm advance")
 	host.expect_near(float(live.plots[0].elapsed), before_elapsed, "sim hold blocks plot growth")
 	var offline := Farm.apply_offline(cat, live, 3600.0)
-	host.expect_near(float(offline.brains), 0.0, "sim hold blocks offline growth")
+	host.expect_near(float(offline.fertilizer), 0.0, "sim hold blocks offline growth")
 	Tutorial.finish(live)
 	host.expect(not Farm.sim_hold(live), "finishing the tutorial releases sim hold")
 	var grow := Farm.new_game(cat)
@@ -848,9 +848,9 @@ static func _test_tutorial_sim_hold(host) -> void:
 	host.expect(Farm.sim_hold(grow), "wallet lesson keeps sim hold until the tutorial ends")
 	var grow_time := Farm.grow_duration(cat, grow, str(grow.plots[0].crop_id))
 	grow.plots[0]["elapsed"] = grow_time
-	var brains_before: Variant = grow.brains
+	var fertilizer_before: Variant = grow.fertilizer
 	Tutorial.pulse_step_sim(cat, grow)
-	host.expect(LogMoney.parse(grow.brains).eq_approx(LogMoney.parse(brains_before)), "wallet pulse is gated during the tutorial")
+	host.expect(LogMoney.parse(grow.fertilizer).eq_approx(LogMoney.parse(fertilizer_before)), "wallet pulse is gated during the tutorial")
 	var mid := Farm.new_game(cat)
 	mid.tutorial_step = 0
 	mid.tutorial_done = false
@@ -934,7 +934,7 @@ static func _pt9_midgame_lab_state(cat: Catalog) -> FarmState:
 	var state := Farm.new_game(cat)
 	state.tutorial_done = true
 	state.rebirths = 1
-	state.brains = 800.0
+	state.fertilizer = 800.0
 	state.coins = 800.0
 	state.unlocked["plain_potato"] = true
 	state.unlocked["shambler_russet"] = true
@@ -1074,7 +1074,7 @@ static func _test_pt9_8_uniform_mounds(host) -> void:
 		"version": Farm.SAVE_VERSION,
 		"tutorial_version": Tutorial.VERSION,
 		"tutorial_done": true,
-		"brains": 0.0,
+		"fertilizer": 0.0,
 		"coins": 0.0,
 		"unlocked": {"plain_potato": true, "shambler_russet": true},
 		"plots": [
@@ -1096,14 +1096,14 @@ static func _test_pt9_8_uniform_mounds(host) -> void:
 	var crop_id := str(loaded.plots[0].crop_id)
 	baseline.plots[0].crop_id = crop_id
 	baseline.plots[0].elapsed = Farm.grow_duration(cat, baseline, crop_id)
-	var pay_before: Variant = baseline.brains
+	var pay_before: Variant = baseline.fertilizer
 	Farm.collect_plot(cat, baseline, 0)
-	var pay_gain := LogMoney.parse(baseline.brains).sub(pay_before).to_float()
+	var pay_gain := LogMoney.parse(baseline.fertilizer).sub(pay_before).to_float()
 	host.expect(pay_gain > 0.0, "PT9-8 ready mound pays a nonzero baseline")
 	loaded.plots[0].elapsed = Farm.grow_duration(cat, loaded, crop_id)
-	pay_before = loaded.brains
+	pay_before = loaded.fertilizer
 	Farm.collect_plot(cat, loaded, 0)
-	var loaded_gain := LogMoney.parse(loaded.brains).sub(pay_before).to_float()
+	var loaded_gain := LogMoney.parse(loaded.fertilizer).sub(pay_before).to_float()
 	host.expect(loaded_gain > 0.0, "PT9-8 ready mound pays a nonzero field")
 	host.expect_near(loaded_gain, pay_gain, "PT9-8 normalized field pays like baseline")
 
@@ -1130,7 +1130,7 @@ static func _test_pt9_7_mutation_lab_roster(host) -> void:
 	var state := Farm.new_game(cat)
 	state.rebirths = 1
 	state.tutorial_done = true
-	state.brains = 500.0
+	state.fertilizer = 500.0
 	state.coins = 500.0
 	state.unlocked["plain_potato"] = true
 	lab.open(cat, state, GameSettings.defaults())
@@ -1154,7 +1154,7 @@ static func _test_pt9_6_rebirth_tab_after_rebirth(host) -> void:
 		return
 	var lived := Farm.new_game(cat)
 	Tutorial.finish(lived)
-	lived.run_brains = 20000000000.0
+	lived.run_fertilizer = 20000000000.0
 	var rebirth := Rebirth.perform(cat, lived)
 	host.expect(bool(rebirth.ok), "PT9-6 case 1 perform rebirth banks an eye")
 	var view := FarmView.new()
@@ -1184,8 +1184,8 @@ static func _test_pt9_6_rebirth_tab_after_rebirth(host) -> void:
 		"tutorial_done": true,
 		"eyes": 2,
 		"rebirths": 0,
-		"run_brains": 0.0,
-		"brains": 1.0,
+		"run_fertilizer": 0.0,
+		"fertilizer": 1.0,
 		"coins": 1.0,
 		"plots": [{"crop_id": "plain_potato", "elapsed": 0.0}],
 		"unlocked": {"plain_potato": true},
@@ -1436,21 +1436,21 @@ static func _test_critic_visual_r1(host) -> void:
 		lab.queue_free()
 	host.expect(ShellScript.away_time_label(45.0) == "Counted under 1 min.", "J8 a short away does not say 0 min")
 	host.expect(ShellScript.away_time_label(480.0) == "Counted 8 min.", "J8 eight minutes stay eight minutes")
-	var away_text: String = ShellScript.away_body_text({"applied_seconds": 45.0, "capped": false, "brains": 8.0, "coins": 4.0, "cycles": 4}, "short")
+	var away_text: String = ShellScript.away_body_text({"applied_seconds": 45.0, "capped": false, "fertilizer": 8.0, "coins": 4.0, "cycles": 4}, "short")
 	host.expect(not away_text.contains("Counted 0"), "J8 away copy does not claim zero minutes")
 	host.expect(away_text.contains("Harvests 4"), "J8 away copy keeps the harvest count")
 	var grow := Farm.grow_duration(cat, state, Farm.field_crop_id(cat, state))
 	var paid := Farm.new_game(cat)
 	paid.plots[0].elapsed = grow
-	var before: Variant = paid.brains
+	var before: Variant = paid.fertilizer
 	Farm.collect_plot(cat, paid, 0)
-	var gain := LogMoney.parse(paid.brains).sub(before).to_float()
+	var gain := LogMoney.parse(paid.fertilizer).sub(before).to_float()
 	var baseline := Farm.new_game(cat)
 	baseline.plots[0].elapsed = grow
-	var base_before: Variant = baseline.brains
+	var base_before: Variant = baseline.fertilizer
 	Farm.collect_plot(cat, baseline, 0)
 	host.expect(gain > 0.0, "J9 a ready mound pays more than zero got %.2f" % gain)
-	host.expect(is_equal_approx(gain, LogMoney.parse(baseline.brains).sub(base_before).to_float()), "J9 mound payout matches baseline")
+	host.expect(is_equal_approx(gain, LogMoney.parse(baseline.fertilizer).sub(base_before).to_float()), "J9 mound payout matches baseline")
 	var icon_src := FileAccess.get_file_as_string("res://scripts/branding/app_icon.gd")
 	host.expect(icon_src.contains("has_method(\"set_icon\")"), "J10 headless windows skip set_icon")
 	AppIcon.apply_window_icon(host.root)
@@ -1491,7 +1491,7 @@ static func _same_tex(a: Texture2D, b: Texture2D) -> bool:
 static func _rebirth_dev_copy(card: Node) -> bool:
 	for node in card.find_children("*", "Label", true, false):
 		var text := (node as Label).text
-		if text.find("bank 0") >= 0 or text.find("Brains counted") >= 0 or text.find("would bank") >= 0:
+		if text.find("bank 0") >= 0 or text.find("Fertilizer counted") >= 0 or text.find("would bank") >= 0:
 			return true
 	return false
 
@@ -1583,7 +1583,7 @@ static func _test_pt10_critic_r2(host) -> void:
 	Tutorial.finish(state)
 	state.rebirths = 1
 	state.unlocked["anchor"] = true
-	state.brains = 900.0
+	state.fertilizer = 900.0
 	state.coins = 900.0
 	var lab := LabCard.new()
 	host.root.add_child(lab)
@@ -1594,7 +1594,7 @@ static func _test_pt10_critic_r2(host) -> void:
 	host.expect(found_tag != null and found_tag.text == "Found", "PT10 found lab row shows a Found tag")
 	var block_anchor := lab.find_child("Block_anchor", true, false) as Label
 	host.expect(block_anchor == null or not block_anchor.visible, "PT10 found row hides the yellow block line")
-	state.brains = 1.0
+	state.fertilizer = 1.0
 	state.coins = 1.0
 	lab.open(cat, state, GameSettings.defaults())
 	var block := lab.find_child("Block_cannonball", true, false) as Label
@@ -1615,7 +1615,7 @@ static func _test_pt10_critic_r2(host) -> void:
 			var zoom := portrait.custom_minimum_size.x / frame.custom_minimum_size.x
 			var fill := zoom * fraction
 			host.expect(fill >= 0.65 and fill <= 0.8, "PT10 lab portrait fills about 70 percent got %.2f" % fill)
-	state.brains = 1.0
+	state.fertilizer = 1.0
 	state.coins = 1.0
 	lab.open(cat, state, GameSettings.defaults())
 	var research := lab.find_child("Research_wizzle", true, false) as Button
@@ -1660,12 +1660,12 @@ static func _test_pt10_critic_r2(host) -> void:
 	rebirth.open(cat, zero, GameSettings.defaults())
 	host.expect(not _rebirth_dev_copy(rebirth), "PT10 a zero life hides the bank sentence")
 	host.expect(_rebirth_has_eyes(rebirth), "PT10 a zero life still shows eyes")
-	zero.run_brains = 100.0
+	zero.run_fertilizer = 100.0
 	rebirth.open(cat, zero, GameSettings.defaults())
 	host.expect(not _rebirth_dev_copy(rebirth), "PT10 a short life does not say bank 0")
-	zero.run_brains = 20000000000.0
+	zero.run_fertilizer = 20000000000.0
 	rebirth.open(cat, zero, GameSettings.defaults())
-	host.expect(not _rebirth_dev_copy(rebirth), "PT10 a banked life drops the counted-brains line")
+	host.expect(not _rebirth_dev_copy(rebirth), "PT10 a banked life drops the counted-fertilizer line")
 	var banked := false
 	for node in rebirth.find_children("*", "Label", true, false):
 		if (node as Label).text.find("total after rebirth") >= 0 or (node as Label).text.find("+1 eye") >= 0:
@@ -1866,7 +1866,7 @@ static func _test_lab_list_sort_and_found_tag(host) -> void:
 	state.unlocked["anchor"] = true
 	state.unlocked["brick"] = true
 	state.unlocked["cannonball"] = true
-	state.brains = 500.0
+	state.fertilizer = 500.0
 	state.coins = 500.0
 	var lab := LabCard.new()
 	host.root.add_child(lab)
@@ -1908,7 +1908,7 @@ static func _test_v10_migration_folds_retired_crew(host) -> void:
 		return
 	var payload := {
 		"version": 9,
-		"brains": 5.0,
+		"fertilizer": 5.0,
 		"coins": 3.0,
 		"unlocked": {"plain_potato": true, "grave_crumble": true},
 		"crew": {"harvest": {"grave_crumble": 1, "plain_potato": 1}},
@@ -1927,7 +1927,7 @@ static func _test_v10_migration_folds_retired_crew(host) -> void:
 static func _refund_for(cat: Catalog, crop_id: String, count: int) -> Vector2:
 	var id := crop_id if cat.crops.has(crop_id) else "plain_potato"
 	var crop: Dictionary = cat.crops[id]
-	return Vector2(float(crop.get("brains", 0.0)) * float(count), float(crop.get("coins", 0.0)) * float(count))
+	return Vector2(float(crop.get("fertilizer", 0.0)) * float(count), float(crop.get("coins", 0.0)) * float(count))
 
 
 static func _test_v11_migration_refunds_raid_stock(host) -> void:
@@ -1936,7 +1936,7 @@ static func _test_v11_migration_refunds_raid_stock(host) -> void:
 		return
 	var payload := {
 		"version": 10,
-		"brains": 20.0,
+		"fertilizer": 20.0,
 		"coins": 8.0,
 		"grown": 0,
 		"unlocked": {"plain_potato": true},
@@ -1949,13 +1949,13 @@ static func _test_v11_migration_refunds_raid_stock(host) -> void:
 	host.expect(loaded != null, "a version 10 save with a pile and a march loads")
 	if loaded == null:
 		return
-	var brains := 20.0
+	var fertilizer := 20.0
 	var coins := 8.0
 	for row in [["shambler_russet", 2], ["not_a_crop", 1], ["plain_potato", 3], ["anchor", 1]]:
 		var pay := _refund_for(cat, str(row[0]), int(row[1]))
-		brains += pay.x
+		fertilizer += pay.x
 		coins += pay.y
-	host.expect_near(loaded.brains, brains, "v11 refunds pile and squad brains")
+	host.expect_near(loaded.fertilizer, fertilizer, "v11 refunds pile and squad fertilizer")
 	host.expect_near(loaded.coins, coins, "v11 refunds pile and squad coins")
 	host.expect(loaded.army.is_empty() and loaded.active_raid == null, "v11 clears the pile and the march")
 	host.expect_near(loaded.raid_wait, 0.0, "v11 clears walk home")
@@ -1965,7 +1965,7 @@ static func _test_v11_migration_refunds_raid_stock(host) -> void:
 	host.expect(bool(loaded.unlocked.get("anchor", false)), "v11 unlocks a refunded role")
 	var saved := Farm.to_dict(loaded)
 	var again := Farm.from_dict(cat, saved)
-	host.expect(again != null and LogMoney.parse(again.brains).eq_approx(loaded.brains) and LogMoney.parse(again.coins).eq_approx(loaded.coins), "saving after migration does not pay the pile twice")
+	host.expect(again != null and LogMoney.parse(again.fertilizer).eq_approx(loaded.fertilizer) and LogMoney.parse(again.coins).eq_approx(loaded.coins), "saving after migration does not pay the pile twice")
 
 
 static func _test_v9_migration_refunds_folded_raid_stock(host) -> void:
@@ -1974,7 +1974,7 @@ static func _test_v9_migration_refunds_folded_raid_stock(host) -> void:
 		return
 	var payload := {
 		"version": 9,
-		"brains": 5.0,
+		"fertilizer": 5.0,
 		"coins": 3.0,
 		"grown": 0,
 		"unlocked": {"plain_potato": true, "tart_rot": true},
@@ -1986,7 +1986,7 @@ static func _test_v9_migration_refunds_folded_raid_stock(host) -> void:
 	if loaded == null:
 		return
 	var pay := _refund_for(cat, "plain_potato", 5)
-	host.expect_near(loaded.brains, 5.0 + pay.x, "folded raid stock refunds as plain potato brains")
+	host.expect_near(loaded.fertilizer, 5.0 + pay.x, "folded raid stock refunds as plain potato fertilizer")
 	host.expect_near(loaded.coins, 3.0 + pay.y, "folded raid stock refunds as plain potato coins")
 	host.expect(loaded.army.is_empty() and loaded.active_raid == null, "v9 raid stock is cleared after the refund")
 	host.expect(_migration_unit_total(loaded) == 0, "refunded raid units leave the roster maps")
@@ -2002,7 +2002,7 @@ static func _test_save_v9_retired_migration(host) -> void:
 		unlocked[str(id)] = true
 	var payload := {
 		"version": 9,
-		"brains": 5.0,
+		"fertilizer": 5.0,
 		"coins": 3.0,
 		"unlocked": unlocked,
 		"army": {"sleepy_russet": 2, "red_rot": 1},
@@ -2022,7 +2022,7 @@ static func _test_save_v9_retired_migration(host) -> void:
 	for plot in loaded.plots:
 		host.expect(str(plot.crop_id) == "plain_potato", "migration rewrites plots to plain_potato")
 	var pay := _refund_for(cat, "plain_potato", 6)
-	host.expect_near(loaded.brains, 5.0 + pay.x, "combined fixture refunds folded pile and squad")
+	host.expect_near(loaded.fertilizer, 5.0 + pay.x, "combined fixture refunds folded pile and squad")
 	host.expect_near(loaded.coins, 3.0 + pay.y, "combined fixture refunds folded pile and squad coins")
 	host.expect(loaded.army.is_empty() and loaded.active_raid == null, "combined fixture clears raid stock")
 	var harvest = loaded.crew.get("harvest", {})
@@ -2037,27 +2037,27 @@ static func _test_v12_log_money(host) -> void:
 		return
 	var loaded := Farm.from_dict(cat, {
 		"version": 11,
-		"brains": 42.0,
+		"fertilizer": 42.0,
 		"coins": 7.0,
 		"grown": 3,
-		"run_brains": 99.0,
+		"run_fertilizer": 99.0,
 	})
 	host.expect(loaded != null, "a version 11 wallet loads into v12")
 	if loaded == null:
 		return
-	host.expect(LogMoney.parse(loaded.brains).eq_approx(42.0), "v12 keeps a v11 brain total")
+	host.expect(LogMoney.parse(loaded.fertilizer).eq_approx(42.0), "v12 keeps a v11 fertilizer total")
 	host.expect(LogMoney.parse(loaded.coins).eq_approx(7.0), "v12 keeps a v11 coin total")
-	host.expect(LogMoney.parse(loaded.run_brains).eq_approx(99.0), "v12 keeps a v11 life total")
+	host.expect(LogMoney.parse(loaded.run_fertilizer).eq_approx(99.0), "v12 keeps a v11 life total")
 	host.expect(loaded.farm_tier_index == 0, "a v11 save starts on Potato")
 	host.expect(LogMoney.parse(loaded.farm_value).gt(8.0), "a v11 harvest count becomes farm value")
 	host.expect(bool(loaded.unlocked.get("specs", false)), "v11 harvest progress still finds Specs")
 	host.expect(not bool(loaded.unlocked.get("cannonball", false)), "v11 harvest progress does not skip to Cannonball")
-	loaded.brains = LogMoney.from_parts(1.0, 30)
+	loaded.fertilizer = LogMoney.from_parts(1.0, 30)
 	var saved := Farm.to_dict(loaded)
 	host.expect(int(saved.get("version", 0)) == Farm.SAVE_VERSION, "the save writes the current version")
-	host.expect(typeof(saved.get("brains", null)) == TYPE_DICTIONARY, "brains save as significand and exponent")
+	host.expect(typeof(saved.get("fertilizer", null)) == TYPE_DICTIONARY, "fertilizer save as significand and exponent")
 	var again := Farm.from_dict(cat, saved)
-	host.expect(again != null and LogMoney.parse(again.brains).exp == 30 and is_equal_approx(LogMoney.parse(again.brains).sig, 1.0), "1e30 survives a save round trip")
+	host.expect(again != null and LogMoney.parse(again.fertilizer).exp == 30 and is_equal_approx(LogMoney.parse(again.fertilizer).sig, 1.0), "1e30 survives a save round trip")
 	host.expect(again != null and LogMoney.parse(again.farm_value).eq_approx(loaded.farm_value), "farm value survives a save round trip")
 
 
@@ -2067,10 +2067,10 @@ static func _test_v12_large_grown_cap(host) -> void:
 		return
 	var loaded := Farm.from_dict(cat, {
 		"version": 11,
-		"brains": 1.0,
+		"fertilizer": 1.0,
 		"coins": 1.0,
 		"grown": 8000,
-		"run_brains": 0.0,
+		"run_fertilizer": 0.0,
 	})
 	host.expect(loaded != null, "a large v11 grown count loads into v12")
 	if loaded == null:

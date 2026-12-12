@@ -6,7 +6,7 @@ const EFFECTS: PackedStringArray = [
 	"grow_speed",
 	"yield_mult",
 	"offline_seconds",
-	"brain_flat",
+	"fertilizer_flat",
 	"coin_flat",
 ]
 const RARITIES: PackedStringArray = ["common", "uncommon", "rare"]
@@ -152,7 +152,7 @@ func roster_name(crop_id: String) -> String:
 
 
 static func _validate_rules(rules_in: Dictionary) -> String:
-	for key in ["starting_plots", "max_plots", "base_offline_seconds", "autosave_seconds", "starting_brains", "starting_coins", "plot_crop_pattern"]:
+	for key in ["starting_plots", "max_plots", "base_offline_seconds", "autosave_seconds", "starting_fertilizer", "starting_coins", "plot_crop_pattern"]:
 		if not rules_in.has(key):
 			return "rules missing " + key
 	if typeof(rules_in.plot_crop_pattern) != TYPE_ARRAY:
@@ -192,7 +192,7 @@ static func _take_crops(cat: Catalog, rows: Array) -> String:
 			"id": id,
 			"name": str(row.get("name", id)),
 			"grow_seconds": grow,
-			"brains": float(row.get("brains", 0)),
+			"fertilizer": float(row.get("fertilizer", 0)),
 			"coins": float(row.get("coins", 0)),
 			"rarity": rarity,
 			"portrait": portrait,
@@ -254,9 +254,9 @@ static func _take_mutations(cat: Catalog, rows: Array) -> String:
 		var cost = row.get("cost", null)
 		if typeof(cost) != TYPE_DICTIONARY:
 			return "recipe " + id + " has a bad cost"
-		var brains := float(cost.get("brains", -1))
+		var fertilizer := float(cost.get("fertilizer", -1))
 		var coins := float(cost.get("coins", -1))
-		if brains < 0.0 or coins < 0.0:
+		if fertilizer < 0.0 or coins < 0.0:
 			return "recipe " + id + " has a bad cost"
 		var rarity := str(row.get("rarity", ""))
 		if not RARITIES.has(rarity):
@@ -269,7 +269,7 @@ static func _take_mutations(cat: Catalog, rows: Array) -> String:
 			"id": id,
 			"verb": verb,
 			"parents": parents,
-			"brains": brains,
+			"fertilizer": fertilizer,
 			"coins": coins,
 			"rarity": rarity,
 			"trait": trait_name,
@@ -294,7 +294,7 @@ static func _take_upgrades(cat: Catalog, rows: Array) -> String:
 		if not EFFECTS.has(effect):
 			return "unknown effect " + effect
 		var currency := str(row.get("currency", ""))
-		if currency != "brains" and currency != "coins":
+		if currency != "fertilizer" and currency != "coins":
 			return "upgrade " + id + " has a bad currency"
 		var growth := float(row.get("cost_growth", 0))
 		if growth <= 0.0:
@@ -344,7 +344,7 @@ static func _take_rebirth(cat: Catalog, rows: Array) -> String:
 		cat.rebirth_order.append(id)
 	if not rows.is_empty():
 		var rules = cat.rules.get("rebirth", null)
-		if typeof(rules) != TYPE_DICTIONARY or float(rules.get("brains_per_eye", 0)) <= 0.0 or float(rules.get("min_brains", -1)) < 0.0:
+		if typeof(rules) != TYPE_DICTIONARY or float(rules.get("fertilizer_per_eye", 0)) <= 0.0 or float(rules.get("min_fertilizer", -1)) < 0.0:
 			return "rebirth rules are missing"
 	return ""
 

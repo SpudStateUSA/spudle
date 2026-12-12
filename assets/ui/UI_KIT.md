@@ -18,7 +18,7 @@ Chunky rounded cartoon UI that matches F1c. Panels are dark soil-brown with a 3 
 | Growth bar | #7fc24a |
 | XP / coin / legendary | #ffe14d (coin shade #d9a521) |
 | Rarity frames | bone #b8b2a6, green #7fc24a, blue #4aa3df, violet #b77be6, gold #ffe14d |
-| Brain pink (icon) | #e17d86 |
+| Fertilizer brown (icon base / highlight / shade) | #c08850 / #e2b57f / #a06e40 |
 
 ## Font
 **Lilita One** (Google Fonts, SIL Open Font License 1.1, free to embed in a commercial game). File: `ui/LilitaOne-Regular.ttf`. Use it for titles and buttons with a #150801 outline (Godot: Label `outline_size` 4–6 at 1080p). For small body text, pair it with **Nunito** (OFL) if Lilita feels cramped below about 16 px.
@@ -28,9 +28,9 @@ Chunky rounded cartoon UI that matches F1c. Panels are dark soil-brown with a 3 
 - Panel: dark center, beveled frame, corner rivets (9-slice)
 - Tooltip: cream #f8efda box with a pointer and ink outline
 - Bars: health, growth, XP (outlined dark track plus fill)
-- 8 round icons: gear, sprout, brain, flask, shield, fist, crew, map pin
+- 8 round icons: gear, sprout, fertilizer, flask, shield, fist, crew, map pin
 - Coin: gold potato-shaped token with a sprout emblem
-- Mockup extras: resource pills (coin/brain/seed), rarity cards, slider, toggle, arrow selector, ability slot with cooldown overlay, title banner
+- Mockup extras: resource pills (coin/fertilizer/seed), rarity cards, slider, toggle, arrow selector, ability slot with cooldown overlay, title banner
 
 ## Path to Godot (later)
 1. Redraw or clean up each part as a flat vector (SVG/Inkscape). Export at 4K-base scale (2x of 1080p) as PNG and let `canvas_items` stretch handle 1080p/1440p/4K.

@@ -3,7 +3,7 @@
     "id": "plain_potato",
     "name": "Potato",
     "grow_seconds": 80,
-    "brains": 3.25,
+    "fertilizer": 3.25,
     "coins": 5.0,
     "rarity": "common"
   },
@@ -11,7 +11,7 @@
     "id": "specs",
     "name": "Specs",
     "grow_seconds": 80,
-    "brains": 16.25,
+    "fertilizer": 16.25,
     "coins": 25.0,
     "rarity": "uncommon"
   },
@@ -19,7 +19,7 @@
     "id": "cannonball",
     "name": "Cannonball",
     "grow_seconds": 80,
-    "brains": 81.25,
+    "fertilizer": 81.25,
     "coins": 125.0,
     "rarity": "uncommon"
   },
@@ -27,7 +27,7 @@
     "id": "ember",
     "name": "Ember",
     "grow_seconds": 80,
-    "brains": 406.25,
+    "fertilizer": 406.25,
     "coins": 625.0,
     "rarity": "uncommon"
   },
@@ -35,7 +35,7 @@
     "id": "brick",
     "name": "Brick",
     "grow_seconds": 80,
-    "brains": 2031.25,
+    "fertilizer": 2031.25,
     "coins": 3125.0,
     "rarity": "uncommon"
   },
@@ -43,7 +43,7 @@
     "id": "deputy",
     "name": "Deputy",
     "grow_seconds": 80,
-    "brains": 10156.25,
+    "fertilizer": 10156.25,
     "coins": 15625.0,
     "rarity": "uncommon"
   },
@@ -51,7 +51,7 @@
     "id": "anchor",
     "name": "Anchor",
     "grow_seconds": 80,
-    "brains": 50781.25,
+    "fertilizer": 50781.25,
     "coins": 78125.0,
     "rarity": "uncommon"
   },
@@ -59,7 +59,7 @@
     "id": "diggs",
     "name": "Diggs",
     "grow_seconds": 80,
-    "brains": 253906.25,
+    "fertilizer": 253906.25,
     "coins": 390625.0,
     "rarity": "uncommon"
   },
@@ -67,7 +67,7 @@
     "id": "patch",
     "name": "Patch",
     "grow_seconds": 80,
-    "brains": 1269531.25,
+    "fertilizer": 1269531.25,
     "coins": 1953125.0,
     "rarity": "uncommon"
   },
@@ -75,7 +75,7 @@
     "id": "tempo",
     "name": "Tempo",
     "grow_seconds": 80,
-    "brains": 6347656.25,
+    "fertilizer": 6347656.25,
     "coins": 9765625.0,
     "rarity": "uncommon"
   },
@@ -83,7 +83,7 @@
     "id": "riff",
     "name": "Riff",
     "grow_seconds": 80,
-    "brains": 31738281.25,
+    "fertilizer": 31738281.25,
     "coins": 48828125.0,
     "rarity": "uncommon"
   },
@@ -91,7 +91,7 @@
     "id": "doc",
     "name": "Doc",
     "grow_seconds": 80,
-    "brains": 158691406.25,
+    "fertilizer": 158691406.25,
     "coins": 244140625.0,
     "rarity": "uncommon"
   },
@@ -99,7 +99,7 @@
     "id": "souffle",
     "name": "Souffl\u00e9",
     "grow_seconds": 80,
-    "brains": 793457031.25,
+    "fertilizer": 793457031.25,
     "coins": 1220703125.0,
     "rarity": "uncommon"
   },
@@ -107,7 +107,7 @@
     "id": "caped_russet",
     "name": "Caped Russet",
     "grow_seconds": 80,
-    "brains": 3967285156.25,
+    "fertilizer": 3967285156.25,
     "coins": 6103515625.0,
     "rarity": "uncommon"
   },
@@ -115,7 +115,7 @@
     "id": "spudnik",
     "name": "Spudnik",
     "grow_seconds": 80,
-    "brains": 19836425781.25,
+    "fertilizer": 19836425781.25,
     "coins": 30517578125.0,
     "rarity": "uncommon"
   },
@@ -123,7 +123,7 @@
     "id": "wizzle",
     "name": "Wizzle",
     "grow_seconds": 80,
-    "brains": 99182128906.25,
+    "fertilizer": 99182128906.25,
     "coins": 152587890625.0,
     "rarity": "uncommon"
   },
@@ -131,7 +131,7 @@
     "id": "shambler_russet",
     "name": "Shambler Russet",
     "grow_seconds": 80,
-    "brains": 495910644531.25,
+    "fertilizer": 495910644531.25,
     "coins": 762939453125.0,
     "rarity": "common"
   }

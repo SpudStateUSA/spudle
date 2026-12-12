@@ -31,7 +31,7 @@ RGBA PNGs at **2x**. Ink #150801. Strokes: 6 px outer and glyph, 4 px inner rims
 | `controls/slider_knob.png` | 64×64 | HSlider grabber / grabber_highlight |
 | `controls/toggle_off.png` | 192×96 | CheckButton checked/unchecked (96×48 @1x) |
 | `controls/toggle_on.png` | 192×96 | CheckButton checked/unchecked (96×48 @1x) |
-| `icons/glyph_brain.png` | 128×128 | bare glyph for counters and inline icons |
+| `icons/glyph_fertilizer.png` | 128×128 | bare glyph for counters and inline icons |
 | `icons/glyph_coin.png` | 128×128 | bare glyph for counters and inline icons |
 | `icons/glyph_crew.png` | 128×128 | bare glyph for counters and inline icons |
 | `icons/glyph_fist.png` | 128×128 | bare glyph for counters and inline icons |
@@ -41,7 +41,7 @@ RGBA PNGs at **2x**. Ink #150801. Strokes: 6 px outer and glyph, 4 px inner rims
 | `icons/glyph_seed.png` | 128×128 | bare glyph for counters and inline icons |
 | `icons/glyph_shield.png` | 128×128 | bare glyph for counters and inline icons |
 | `icons/glyph_sprout.png` | 128×128 | bare glyph for counters and inline icons |
-| `icons/icon_brain.png` | 128×128 | TextureButton / HUD round button |
+| `icons/icon_fertilizer.png` | 128×128 | Super Fertilizer shop badge (gold ring on sack) |
 | `icons/icon_coin.png` | 128×128 | TextureButton / HUD round button |
 | `icons/icon_crew.png` | 128×128 | TextureButton / HUD round button |
 | `icons/icon_fist.png` | 128×128 | TextureButton / HUD round button |

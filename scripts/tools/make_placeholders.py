@@ -320,14 +320,6 @@ def diamond(w, h):
     return img
 
 
-def brain():
-    img = blank(64, 64)
-    ellipse(img, 32, 34, 26, 22, (168, 96, 112, 255))
-    ellipse(img, 24, 30, 10, 8, (196, 130, 142, 255))
-    ellipse(img, 40, 32, 9, 7, (150, 78, 96, 255))
-    return img
-
-
 def coin():
     img = blank(64, 64)
     disc(img, 32, 32, 24, (196, 156, 78, 255))
@@ -368,7 +360,6 @@ def main() -> None:
     ICONS.mkdir(parents=True, exist_ok=True)
     ANIMS.mkdir(parents=True, exist_ok=True)
     write_png(ICONS / "soil.png", diamond(512, 256))
-    write_png(ICONS / "brain.png", brain())
     write_png(ICONS / "coin.png", coin())
     drawn = {}
     sheet = None

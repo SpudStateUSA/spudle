@@ -65,7 +65,7 @@
   "locked_fill": "4a3828",
   "crop": {
     "grow_seconds": 240,
-    "brains": 0,
+    "fertilizer": 0,
     "coins": 0,
     "rarity": "uncommon",
     "family": "russet"

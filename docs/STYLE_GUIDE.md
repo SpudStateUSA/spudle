@@ -36,7 +36,7 @@ k-means on the foreground pixels only (16 clusters). "% fg" is the share of non-
 | Under-eye (zombie bag) | `#625c2e` | 2.9 | n/a |
 | Patch / sprout green | `#6e802f` | 1.7 | n/a |
 | Bite flesh (cream) | `#e9d3ab` | 2.7 | 1.0 (`#efd5a6`) |
-| Brain pink | `#e17d86` | 1.4 | 0.7 (`#dc7f84`) |
+| Fertilizer brown (base / highlight / shade) | `#c08850` / `#e2b57f` / `#a06e40` | 6.06 / 4.50 / 5.78 vs HUD `#1a120b` | 4.23 / 3.14 / 4.03 vs badge `#3a2a1c` |
 | Soil light | `#805529` | n/a | 15.1 |
 | Soil mid | `#734d25` | n/a | 20.5 |
 | Soil dark / furrow | `#61411f` / `#53381a` | n/a | 17.9 / 11.9 |
@@ -81,7 +81,7 @@ Measured with arms clear of the body (cheer and startled), at source px:
 - **Mouth:** a wide D-shaped grin. The interior is dark `#2d1202` with a pink tongue, and there are **2 square teeth with a gap**. Never more than 2 teeth on screen. No crooked fangs and no drool.
 - **Stitches:** one short cross-stitch line of 3–4 Xs, in outline ink.
 - **Patch:** one square `#6e802f` patch with stitch ticks, on the lower right.
-- **Bite:** a notch in the head outline with rounded tooth scallops, a cream `#e9d3ab` rim, and a pink brain nested inside, sitting below the original outline. It is not a brain sitting on top like a hat (that was F1b).
+- **Bite:** a notch in the head outline with rounded tooth scallops, a cream `#e9d3ab` rim, and a pink fertilizer nested inside, sitting below the original outline. It is not a fertilizer sitting on top like a hat (that was F1b).
 - **Banned:** blood, pools, drips, exposed guts or bone, realistic wounds, veins, warts, ooze, slime, eyeballs on stalks, and extra eyes.
 
 ## 7. View angles
@@ -111,7 +111,7 @@ Measured with arms clear of the body (cheer and startled), at source px:
 - **Stone plot border or square plot:** F2_tile, D_tile. Square or blocky plots: A, B, C tiles.
 - **Dark, moody bg or rim light:** D, E1, E2.
 - **Monster or humanoid body** (hulking torso, clawed hands, toothy maw): A, B, C, D, E1.
-- **Brain sitting on top like a hat:** F1b [per prompts.md; not re-viewed].
+- **Fertilizer sitting on top like a hat:** F1b [per prompts.md; not re-viewed].
 
 ## 11. Bite-to-right-eye gap: call
 The gap is measured edge-to-edge, from the cream or pink bite region to the sclera of the viewer-right eye:
@@ -135,7 +135,7 @@ The cause: in cheer and startled the round eye opens taller (sclera 30 px high v
 4. Dominant skin within ΔE ≤ 8 of `#b5772f` [proposed tolerance]. There is no green skin.
 5. Body H:W is 1.3–1.6 (master 1.43) [proposed band].
 6. Eye sclera width is 16–22% of body width, and spacing is 30–36%.
-7. Asymmetry is intact: droop eye with a bag on the viewer-left, round eye on the right, stitches on the left, patch on the right, bite upper right with the brain inside.
+7. Asymmetry is intact: droop eye with a bag on the viewer-left, round eye on the right, stitches on the left, patch on the right, bite upper right with the fertilizer inside.
 8. Teeth ≤ 2. No blood, gore, ooze, warts, veins or extra eyes.
 9. Bite-to-eye gap ≥ 12% of body width.
 10. Silhouette at 64 px reads as pear + sprout + limbs.

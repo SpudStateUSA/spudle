@@ -14,8 +14,9 @@ const TooltipWrap = preload("res://scripts/ui/tooltip_wrap.gd")
 const CrewInfo = preload("res://scripts/ui/crew_info.gd")
 const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 const CropLadderProof = preload("res://scripts/tools/crop_ladder_proof.gd")
+const SuperFertilizerIconStack = preload("res://scripts/ui/super_fertilizer_icon_stack.gd")
 
-const MIN_TOTAL_PASSED := 6995
+const MIN_TOTAL_PASSED := 7007
 
 const SUITE_SCRIPT_PATHS := [
 	"res://scripts/tests/suites/economy_tests.gd",
@@ -150,6 +151,8 @@ func _process(delta: float) -> bool:
 	if _ptfix_live != null:
 		if _ptfix_live_warmup > 0:
 			_ptfix_live_warmup -= 1
+			if _ptfix_live_warmup == 0:
+				_rebind_ptfix_live_tutorial_state()
 			return false
 		_ptfix_live_left -= 1
 		if _ptfix_live_left > 0:
@@ -225,7 +228,7 @@ func _process(delta: float) -> bool:
 	_assert_rebirth_confirm_cancel(_chrome)
 	_assert_destructive_confirm_polish(_chrome)
 	_assert_shop_max_label_overflow(_chrome)
-	_assert_tutorial_gray_matter_one_level(_chrome)
+	_assert_tutorial_super_fertilizer_one_level(_chrome)
 	_assert_shop_batch_no_confirm_5x(_chrome)
 	_assert_shop_batch_defaults_max(_chrome)
 	_assert_tutorial_next()
@@ -512,7 +515,7 @@ func _run() -> void:
 	_verify_critical_scripts()
 	_verify_suite_scripts()
 	_run_suite(EconomyTests, "EconomyTests", 100)
-	_run_suite(SaveGameTests, "SaveGameTests", 43)
+	_run_suite(SaveGameTests, "SaveGameTests", 45)
 	_run_suite(SettingsTests, "SettingsTests", 40)
 	_run_suite(AnimationTests, "AnimationTests", 20)
 	_run_suite(MetaTests, "MetaTests", 400)
@@ -643,6 +646,18 @@ func queue_ptfix_main_raid_badge() -> void:
 	_ptfix_main_wait = 4
 
 
+func _rebind_ptfix_live_tutorial_state() -> void:
+	if _ptfix_live == null:
+		return
+	var cat: Catalog = _ptfix_live.get("catalog") as Catalog
+	if cat == null or cat.error != "":
+		return
+	var fresh := Farm.new_game(cat)
+	Tutorial.sync_sim_hold(fresh)
+	_ptfix_live.set("state", fresh)
+	_ptfix_live.set("_wallet_baseline", null)
+
+
 func begin_ptfix_live_tutorial() -> void:
 	var path := "user://ptfix_live_tutorial.json"
 	if FileAccess.file_exists(path):
@@ -682,21 +697,21 @@ func fixture() -> Catalog:
 		"max_plots": 6,
 		"base_offline_seconds": 100.0,
 		"autosave_seconds": 15.0,
-		"starting_brains": 0.0,
+		"starting_fertilizer": 0.0,
 		"starting_coins": 0.0,
 		"plot_crop_pattern": ["spud_a"],
 		"crew_stock_cap": 24,
 	}
 	var crops: Array = [
-		{"id": "spud_a", "name": "A", "grow_seconds": 10.0, "brains": 2.0, "coins": 1.0},
-		{"id": "spud_b", "name": "B", "grow_seconds": 5.0, "brains": 1.0, "coins": 4.0},
+		{"id": "spud_a", "name": "A", "grow_seconds": 10.0, "fertilizer": 2.0, "coins": 1.0},
+		{"id": "spud_b", "name": "B", "grow_seconds": 5.0, "fertilizer": 1.0, "coins": 4.0},
 	]
 	var upgrades: Array = [
 		{"id": "plots", "name": "Plots", "description": "more", "currency": "coins", "base_cost": 10.0, "cost_growth": 2.0, "max_level": 2, "effect": "plot_slots", "per_level": 1.0},
-		{"id": "speed", "name": "Speed", "description": "faster", "currency": "brains", "base_cost": 5.0, "cost_growth": 3.0, "max_level": 0, "effect": "grow_speed", "per_level": 1.0},
+		{"id": "speed", "name": "Speed", "description": "faster", "currency": "fertilizer", "base_cost": 5.0, "cost_growth": 3.0, "max_level": 0, "effect": "grow_speed", "per_level": 1.0},
 		{"id": "yield", "name": "Yield", "description": "more", "currency": "coins", "base_cost": 8.0, "cost_growth": 2.0, "max_level": 0, "effect": "yield_mult", "per_level": 1.0},
-		{"id": "nap", "name": "Nap", "description": "cap", "currency": "brains", "base_cost": 4.0, "cost_growth": 2.0, "max_level": 3, "effect": "offline_seconds", "per_level": 50.0},
-		{"id": "gray", "name": "Gray", "description": "brains", "currency": "brains", "base_cost": 100.0, "cost_growth": 2.0, "max_level": 0, "effect": "brain_flat", "per_level": 1.0},
+		{"id": "nap", "name": "Nap", "description": "cap", "currency": "fertilizer", "base_cost": 4.0, "cost_growth": 2.0, "max_level": 3, "effect": "offline_seconds", "per_level": 50.0},
+		{"id": "gray", "name": "Gray", "description": "fertilizer", "currency": "fertilizer", "base_cost": 100.0, "cost_growth": 2.0, "max_level": 0, "effect": "fertilizer_flat", "per_level": 1.0},
 		{"id": "lint", "name": "Lint", "description": "coins", "currency": "coins", "base_cost": 100.0, "cost_growth": 2.0, "max_level": 0, "effect": "coin_flat", "per_level": 2.0},
 	]
 	return Catalog.from_parts(rules, crops, upgrades, [], [], [], [])
@@ -867,14 +882,16 @@ func _assert_shell_chrome(main: Node) -> void:
 		expect(column.get_children().find(status) < column.get_children().find(host), "status is below the HUD and above the field")
 	var bottom := main.find_child("BottomBar", true, false)
 	expect(bottom != null and bottom.find_child("Status", true, false) == null, "status is not in the button bar")
-	var brain := main.find_child("BrainIcon", true, false) as TextureRect
+	var fertilizer := main.find_child("FertilizerIcon", true, false) as TextureRect
 	var coin := main.find_child("CoinIcon", true, false) as TextureRect
-	expect(brain != null and coin != null and brain.get_parent() == coin.get_parent(), "brain and coin icons share the resource row")
-	if brain != null and coin != null and brain.get_parent() == coin.get_parent():
-		var row := brain.get_parent().get_children()
-		var brain_at := row.find(brain)
+	expect(fertilizer != null and coin != null and fertilizer.get_parent() == coin.get_parent(), "fertilizer and coin icons share the resource row")
+	if fertilizer != null and fertilizer.texture != null:
+		expect(str(fertilizer.texture.resource_path).ends_with("glyph_fertilizer.png"), "HUD fertilizer icon uses glyph_fertilizer")
+	if fertilizer != null and coin != null and fertilizer.get_parent() == coin.get_parent():
+		var row := fertilizer.get_parent().get_children()
+		var fertilizer_at := row.find(fertilizer)
 		var coin_at := row.find(coin)
-		expect(row[brain_at + 1] is Label, "one count sits between the brain icon and the coin icon")
+		expect(row[fertilizer_at + 1] is Label, "one count sits between the fertilizer icon and the coin icon")
 		expect(row[coin_at + 1] is Label, "the coin icon has its own count")
 		var coin_count := row[coin_at + 1] as Label
 		expect(coin_count.get_theme_color("font_color").is_equal_approx(Color("ffe14d")), "coin count is gold")
@@ -952,7 +969,7 @@ func _capped_offline_wallet(cat: Catalog, state: FarmState, seconds: float) -> D
 	var cap := Farm.offline_cap(cat, state)
 	if applied > cap:
 		applied = cap
-	var brains := 0.0
+	var fertilizer := 0.0
 	var coins := 0.0
 	for plot in state.plots:
 		var grow := Farm.grow_duration(cat, state, str(plot.crop_id))
@@ -960,9 +977,9 @@ func _capped_offline_wallet(cat: Catalog, state: FarmState, seconds: float) -> D
 			continue
 		var gained := int(floor((float(plot.elapsed) + applied) / grow))
 		var pay := Farm.payout(cat, state, str(plot.crop_id))
-		brains += float(pay.brains) * float(gained)
+		fertilizer += float(pay.fertilizer) * float(gained)
 		coins += float(pay.coins) * float(gained)
-	return {"brains": brains, "coins": coins}
+	return {"fertilizer": fertilizer, "coins": coins}
 
 
 
@@ -1290,7 +1307,7 @@ func _pt8_iso_stage_plots(cat: Catalog, state: FarmState, stage: String) -> void
 	if stage == "mid":
 		while Farm.plot_count(cat, state) < 8:
 			if not Farm.can_buy(cat, state, "extra_plot"):
-				state.brains = LogMoney.parse(state.brains).add(1.0e12)
+				state.fertilizer = LogMoney.parse(state.fertilizer).add(1.0e12)
 				state.coins = LogMoney.parse(state.coins).add(1.0e12)
 			var r := Farm.buy(cat, state, "extra_plot")
 			if not bool(r.ok):
@@ -1610,13 +1627,13 @@ func _assert_harvest_popup() -> void:
 	var cat := fixture()
 	var state := Farm.new_game(cat)
 	state.coins = 1000.0
-	var settings := GameSettings.defaults()
-	settings.reduced_flashing = true
+	var quiet_settings := GameSettings.defaults()
+	quiet_settings.reduced_flashing = true
 	var view := FarmView.new()
 	root.add_child(view)
 	view.theme = ShellTheme.build(28)
 	view.size = Vector2(1920, 1080)
-	view.setup(cat, state, settings)
+	view.setup(cat, state, quiet_settings)
 	var field := view.find_child("IsoField", true, false) as Control
 	if field != null:
 		field.size = Vector2(1200, 800)
@@ -1628,7 +1645,7 @@ func _assert_harvest_popup() -> void:
 		var previous := view.find_child("HarvestPopup", true, false)
 		if previous != null:
 			previous.free()
-		view.show_scoop([{"index": plot_index, "brains": 4.0, "coins": 2.0}], settings)
+		view.show_scoop([{"index": plot_index, "fertilizer": 4.0, "coins": 2.0}], quiet_settings)
 		var popup := view.find_child("HarvestPopup", true, false) as Control
 		var plot := view.plot_nodes[plot_index] as Control
 		expect(popup != null and plot != null, "harvest popup spawns on the clicked plot")
@@ -1652,25 +1669,27 @@ func _assert_harvest_popup() -> void:
 						for label in inner.get_children():
 							if label is Label:
 								lines.append(label as Label)
-		expect(lines.size() == 2, "harvest popup splits brains and coins")
+		expect(lines.size() == 2, "harvest popup splits fertilizer and coins")
 		if lines.size() == 2:
-			var brains := lines[0]
+			var fertilizer := lines[0]
 			var coins := lines[1]
-			expect(brains.get_theme_color("font_color").is_equal_approx(Color("e17d86")), "brains popup is pink")
+			expect(fertilizer.get_theme_color("font_color").is_equal_approx(Color("c08850")), "fertilizer popup is brown")
 			expect(coins.get_theme_color("font_color").is_equal_approx(Color("ffe14d")), "coins popup is gold")
-			expect(brains.get_theme_constant("outline_size") == 4, "harvest popup outline is 4px")
+			expect(fertilizer.get_theme_constant("outline_size") == 4, "harvest popup outline is 4px")
 	view.queue_free()
 	var shipped := Catalog.load_dir("res://data")
 	expect(shipped.error == "", "shop proof catalog loads")
 	var shop_state := Farm.new_game(shipped)
 	shop_state.coins = 8.0
+	var motion_settings := GameSettings.defaults()
+	motion_settings.reduced_flashing = false
 	var shop_view := FarmView.new()
 	root.add_child(shop_view)
 	shop_view.theme = ShellTheme.build(28)
 	shop_view.size = Vector2(1920, 1080)
-	shop_view.setup(shipped, shop_state, settings)
+	shop_view.setup(shipped, shop_state, motion_settings)
 	shop_view.refresh()
-	var pricey := shop_view.find_child("Buy_extra_gray_matter", true, false) as Button
+	var pricey := shop_view.find_child("Buy_super_fertilizer", true, false) as Button
 	expect(pricey != null and pricey.disabled, "an unaffordable upgrade is disabled")
 	if pricey != null:
 		var pricey_box := pricey.get_theme_stylebox("disabled") as StyleBoxFlat
@@ -1695,7 +1714,7 @@ func _assert_harvest_popup() -> void:
 			"maxed shop price uses the locked dimmer face"
 		)
 	shop_state.coins = 200.0
-	shop_state.brains = 0.0
+	shop_state.fertilizer = 0.0
 	expect(Farm.can_buy(shipped, shop_state, "extra_plot"), "200 coins can buy extra plot")
 	shop_view.refresh()
 	var buy := shop_view.find_child("Buy_extra_plot", true, false) as Button
@@ -1732,6 +1751,39 @@ func _assert_harvest_popup() -> void:
 		var row_buy := shop_view.find_child("Buy_%s" % id, true, false) as Button
 		expect(row_buy != null, "shop price button exists for " + id)
 		expect(is_equal_approx(row.custom_minimum_size.y, FarmView.SHOP_ROW), "shop row height is 88px for " + id)
+		if id == "super_fertilizer":
+			var stack := row.find_child("SuperFertilizerIconStack", true, false) as Control
+			var badge := stack.find_child("ShopIcon", true, false) as Control if stack != null else row.find_child("ShopIcon", true, false) as Control
+			var glow := row.find_child("SuperFertilizerGlow", true, false) as CanvasItem
+			expect(glow != null, "Super Fertilizer shop row has SuperFertilizerGlow")
+			if glow != null:
+				expect(stack != null, "Super Fertilizer row has icon stack")
+				expect(glow.get_parent() == stack, "SuperFertilizerGlow lives in icon stack")
+				expect(stack is SuperFertilizerIconStack, "Super Fertilizer icon stack draws halo")
+				expect(glow.mouse_filter == Control.MOUSE_FILTER_IGNORE, "SuperFertilizerGlow ignores the mouse")
+				expect(glow.has_meta("super_fertilizer_pulse_tween"), "SuperFertilizerGlow runs a pulse tween when motion is allowed")
+				var pulse := glow.get_meta("super_fertilizer_pulse_tween") as Tween
+				expect(pulse != null and pulse.is_valid(), "SuperFertilizerGlow pulse tween is valid")
+				var halo_stack := stack as SuperFertilizerIconStack
+				var min_a := halo_stack.halo_alpha
+				var max_a := halo_stack.halo_alpha
+				if pulse != null:
+					for step in range(120):
+						pulse.custom_step(0.05)
+						min_a = minf(min_a, halo_stack.halo_alpha)
+						max_a = maxf(max_a, halo_stack.halo_alpha)
+				expect(min_a >= 0.16 and max_a <= 0.4, "SuperFertilizerGlow alpha stays within pulse band got %s..%s" % [min_a, max_a])
+				expect(max_a - min_a >= 0.08, "SuperFertilizerGlow pulse spans alpha got %s..%s" % [min_a, max_a])
+				row.force_update_transform()
+				if badge != null:
+					_assert_super_fertilizer_glow_halos_badge(badge, glow)
+				var inset := row.find_child("SuperFertilizerGlowInset", true, false) as Control
+				expect(inset != null, "Super Fertilizer row has glow inset spacer")
+				if inset != null:
+					expect(
+						is_equal_approx(inset.custom_minimum_size.x, FarmView.SUPER_FERTILIZER_GLOW_HALO),
+						"Super Fertilizer glow inset matches halo reach"
+					)
 		var name_label := row.find_child("ShopTitleLine", true, false)
 		if name_label == null:
 			for child in row.get_children():
@@ -1740,7 +1792,82 @@ func _assert_harvest_popup() -> void:
 					break
 		if name_label is Label:
 			expect(not (name_label as Label).text.contains("…"), "shop name is not ellipsized for " + id)
+	_assert_super_fertilizer_glow_clipped(shop_view, "1920x1080")
+	shop_view.size = Vector2(1280, 720)
+	shop_view.refresh()
+	_assert_super_fertilizer_glow_clipped(shop_view, "1280x720")
+	shop_view.size = Vector2(1920, 1080)
+	shop_view.refresh()
+	var glow_settings := GameSettings.new()
+	glow_settings.reduced_flashing = true
+	var glow_view := FarmView.new()
+	root.add_child(glow_view)
+	glow_view.theme = ShellTheme.build(28)
+	glow_view.size = Vector2(1920, 1080)
+	glow_view.setup(shipped, shop_state, glow_settings)
+	glow_view.refresh()
+	var glow_row := glow_view.find_child("Upgrade_super_fertilizer", true, false) as Control
+	if glow_row != null:
+		var reduced_glow := glow_row.find_child("SuperFertilizerGlow", true, false) as CanvasItem
+		expect(reduced_glow != null, "reduced flashing Super Fertilizer row still has glow node")
+		if reduced_glow != null:
+			var reduced_stack := glow_row.find_child("SuperFertilizerIconStack", true, false) as SuperFertilizerIconStack
+			expect(reduced_stack != null and is_equal_approx(reduced_stack.halo_alpha, 0.28), "reduced flashing glow uses static alpha 0.28")
+			expect(not reduced_glow.has_meta("super_fertilizer_pulse_tween"), "reduced flashing SuperFertilizerGlow has no pulse tween")
+	glow_view.queue_free()
 	_pending_shop = shop_view
+
+
+func _shop_clip_rect_for(node: CanvasItem) -> Rect2:
+	var control := node as Control
+	while control != null:
+		if control.clip_contents:
+			control.force_update_transform()
+			return control.get_global_rect()
+		control = control.get_parent() as Control
+	return Rect2()
+
+
+func _rect_inside(inner: Rect2, outer: Rect2) -> bool:
+	const EPS := 0.75
+	return inner.position.x >= outer.position.x - EPS \
+		and inner.position.y >= outer.position.y - EPS \
+		and inner.end.x <= outer.end.x + EPS \
+		and inner.end.y <= outer.end.y + EPS
+
+
+func _assert_super_fertilizer_glow_halos_badge(badge: Control, glow: CanvasItem) -> void:
+	const MIN_PAD := 6.0
+	const EPS := 0.75
+	if glow is Control:
+		(glow as Control).force_update_transform()
+	badge.force_update_transform()
+	var badge_rect := badge.get_global_rect()
+	var glow_rect: Rect2 = glow.get_global_rect()
+	expect(glow_rect.position.x <= badge_rect.position.x - MIN_PAD + EPS, "SuperFertilizerGlow extends left of badge")
+	expect(glow_rect.position.y <= badge_rect.position.y - MIN_PAD + EPS, "SuperFertilizerGlow extends above badge")
+	expect(glow_rect.end.x >= badge_rect.end.x + MIN_PAD - EPS, "SuperFertilizerGlow extends right of badge")
+	expect(glow_rect.end.y >= badge_rect.end.y + MIN_PAD - EPS, "SuperFertilizerGlow extends below badge")
+
+
+func _assert_super_fertilizer_glow_clipped(view: FarmView, label: String) -> void:
+	view.force_update_transform()
+	var row := view.find_child("Upgrade_super_fertilizer", true, false) as Control
+	expect(row != null, "super fertilizer row for glow clip at " + label)
+	if row == null:
+		return
+	var stack := row.find_child("SuperFertilizerIconStack", true, false) as Control
+	var badge := stack.find_child("ShopIcon", true, false) as Control if stack != null else null
+	var glow := row.find_child("SuperFertilizerGlow", true, false) as CanvasItem
+	expect(glow != null, "super fertilizer glow for clip at " + label)
+	if glow == null or badge == null:
+		return
+	if glow is Control:
+		(glow as Control).force_update_transform()
+	var glow_rect: Rect2 = glow.get_global_rect()
+	var clip_rect: Rect2 = _shop_clip_rect_for(glow)
+	expect(clip_rect.size.x > 1.0 and clip_rect.size.y > 1.0, "glow clip ancestor at " + label)
+	expect(_rect_inside(glow_rect, clip_rect), "SuperFertilizerGlow inside clip at " + label + " glow=" + str(glow_rect) + " clip=" + str(clip_rect))
 
 
 func _assert_shop_layout_viewport(view: FarmView) -> void:
@@ -1786,8 +1913,10 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 		expect(local_end <= row_w - FarmView.SHOP_ROW_TAIL + 1.0, "price button clears scroll right edge for " + id)
 		if aligned_x < 0.0:
 			aligned_x = local_end
-		elif not str(button.text).begins_with("Need "):
+		elif not str(button.text).begins_with("Need ") and id != "super_fertilizer":
 			expect(absf(local_end - aligned_x) <= 1.5, "price buttons share a right edge for " + id)
+		elif id == "super_fertilizer" and not str(button.text).begins_with("Need "):
+			expect(local_end <= row_w - FarmView.SHOP_ROW_TAIL + 1.0, "Super Fertilizer price sits on row right margin")
 		var rect := button.get_global_rect()
 		var icon := row.find_child("ShopIcon", true, false) as Control
 		var text_col := row.find_child("ShopTextColumn", true, false) as Control
@@ -1887,7 +2016,7 @@ func _assert_shop_no_confirm_large(main: Node) -> void:
 	Tutorial.finish(state)
 	settings.hold_to_confirm = false
 	state.upgrade_levels.erase("faster_rot")
-	state.brains = 1.0e12
+	state.fertilizer = 1.0e12
 	settings.confirm_large_spend = true
 	settings.large_spend_threshold = 1.0
 	var quote := Farm.quote_batch(catalog, state, "faster_rot", 0, true)
@@ -1921,10 +2050,10 @@ func _assert_shop_max_one_click_wallet(main: Node) -> void:
 	Tutorial.finish(state)
 	settings.hold_to_confirm = false
 	state.upgrade_levels.erase("faster_rot")
-	state.brains = 5000.0
+	state.fertilizer = 5000.0
 	var quote := Farm.quote_batch(catalog, state, "faster_rot", 0, true)
 	var total := float(quote.total_cost)
-	var brains_before := LogMoney.parse(state.brains)
+	var fertilizer_before := LogMoney.parse(state.fertilizer)
 	var batch := main.find_child("ShopBatchOption", true, false) as OptionButton
 	if batch != null:
 		batch.selected = 4
@@ -1940,7 +2069,7 @@ func _assert_shop_max_one_click_wallet(main: Node) -> void:
 		expect(label.contains(str(int(quote.quantity))), "max buy button shows level count")
 		expect(label.contains(BigNumber.format_shop(total, settings.number_format)), "max buy button shows batch total")
 		buy.pressed.emit()
-	expect_near(float(LogMoney.parse(state.brains).to_float()), float(brains_before.to_float()) - total, "max buy debits quoted total")
+	expect_near(float(LogMoney.parse(state.fertilizer).to_float()), float(fertilizer_before.to_float()) - total, "max buy debits quoted total")
 
 
 func _assert_upgrade_farm_confirm_cancel(main: Node) -> void:
@@ -1954,7 +2083,7 @@ func _assert_upgrade_farm_confirm_cancel(main: Node) -> void:
 	Tutorial.finish(state)
 	state.farm_tier_index = 0
 	state.farm_value = CropLadder.upgrade_goal(1)
-	state.brains = 800.0
+	state.fertilizer = 800.0
 	state.coins = 1200.0
 	var view_setup: FarmView = main.get("view") as FarmView
 	var settings_setup: GameSettings = main.get("settings") as GameSettings
@@ -1962,7 +2091,7 @@ func _assert_upgrade_farm_confirm_cancel(main: Node) -> void:
 		view_setup.setup(catalog, state, settings_setup)
 		view_setup.refresh()
 	var tier_before := state.farm_tier_index
-	var brains_before: Variant = state.brains
+	var fertilizer_before: Variant = state.fertilizer
 	expect(Farm.can_upgrade_farm(catalog, state), "farm upgrade confirm pose is ready")
 	if main.has_method("_show_notice"):
 		main.call("_show_notice", "Still farming.")
@@ -1990,7 +2119,7 @@ func _assert_upgrade_farm_confirm_cancel(main: Node) -> void:
 		expect(no.focus_mode != Control.FOCUS_NONE, "keep it can take focus on destructive confirm")
 		no.pressed.emit()
 	expect(state.farm_tier_index == tier_before, "cancelled farm upgrade keeps tier")
-	expect_near(state.brains, brains_before, "cancelled farm upgrade keeps wallet")
+	expect_near(state.fertilizer, fertilizer_before, "cancelled farm upgrade keeps wallet")
 	if notice_before != null:
 		expect(notice_before.visible, "notice returns after farm upgrade confirm cancel")
 
@@ -2012,7 +2141,7 @@ func _assert_confirm_deferred_finds(main: Node) -> void:
 	expect(find_open != null and find_open.visible, "ember find shows before confirm")
 	state.farm_tier_index = 0
 	state.farm_value = CropLadder.upgrade_goal(1)
-	state.brains = 800.0
+	state.fertilizer = 800.0
 	state.coins = 1200.0
 	var view: FarmView = main.get("view") as FarmView
 	if view != null:
@@ -2061,7 +2190,7 @@ func _assert_hold_buy_respects_batch(main: Node) -> void:
 	settings.hold_to_confirm = true
 	settings.shop_batch_index = 4
 	state.upgrade_levels.erase("faster_rot")
-	state.brains = 1.0e12
+	state.fertilizer = 1.0e12
 	var quote := Farm.quote_batch(catalog, state, "faster_rot", 0, true)
 	var batch := main.find_child("ShopBatchOption", true, false) as OptionButton
 	if batch != null:
@@ -2087,9 +2216,9 @@ func _assert_rebirth_confirm_cancel(main: Node) -> void:
 	if catalog == null or state == null:
 		return
 	Tutorial.finish(state)
-	state.run_brains = LogMoney.parse(2.5e10)
+	state.run_fertilizer = LogMoney.parse(2.5e10)
 	state.coins = 4200.0
-	state.brains = 8800.0
+	state.fertilizer = 8800.0
 	var fmt := "short"
 	var settings: GameSettings = main.get("settings") as GameSettings
 	if settings != null:
@@ -2125,10 +2254,10 @@ func _assert_rebirth_confirm_cancel(main: Node) -> void:
 		var copy := str(detail.text)
 		expect(copy.begins_with("+"), "rebirth confirm leads with eye gain")
 		expect(copy.contains("you'll have"), "rebirth confirm states total eyes after")
-		expect(copy.contains("You lose") and copy.contains("run brains"), "rebirth confirm states run brains lost")
-		expect(copy.contains(BigNumber.format(LogMoney.parse(state.run_brains).to_float(), fmt)), "rebirth confirm shows run brain amount")
+		expect(copy.contains("You lose") and copy.contains("run fertilizer"), "rebirth confirm states run fertilizer lost")
+		expect(copy.contains(BigNumber.format(LogMoney.parse(state.run_fertilizer).to_float(), fmt)), "rebirth confirm shows run fertilizer amount")
 		expect(copy.contains(BigNumber.format_shop(4200.0, fmt)), "rebirth confirm states coins lost")
-		expect(copy.contains(BigNumber.format(8800.0, fmt)), "rebirth confirm states in-hand brains lost")
+		expect(copy.contains(BigNumber.format(8800.0, fmt)), "rebirth confirm states in-hand fertilizer lost")
 		expect(copy.contains("Field and shop levels reset to Potato"), "rebirth confirm states field and shop reset")
 		expect(str(detail.text).contains("collection stay"), "rebirth confirm keeps collection")
 		expect(str(detail.text).find("collection reset") < 0, "rebirth confirm does not reset collection")
@@ -2151,7 +2280,7 @@ func _assert_rebirth_confirm_cancel(main: Node) -> void:
 	expect(state.farm_tier_index == tier_before, "cancelled rebirth keeps field tier")
 
 
-func _assert_tutorial_gray_matter_one_level(main: Node) -> void:
+func _assert_tutorial_super_fertilizer_one_level(main: Node) -> void:
 	if not main.has_method("_enter_farm"):
 		return
 	main.call("_enter_farm")
@@ -2170,7 +2299,7 @@ func _assert_tutorial_gray_matter_one_level(main: Node) -> void:
 	var view: FarmView = main.get("view") as FarmView
 	if view != null:
 		view.setup(catalog, state, settings)
-	state.brains = 10000.0
+	state.fertilizer = 10000.0
 	state.coins = 10000.0
 	settings.shop_batch_index = 4
 	var batch := main.find_child("ShopBatchOption", true, false) as OptionButton
@@ -2179,13 +2308,13 @@ func _assert_tutorial_gray_matter_one_level(main: Node) -> void:
 		batch.item_selected.emit(4)
 	if view != null:
 		view.refresh()
-	var lv_before := Farm.level(state, "extra_gray_matter")
-	var buy := main.find_child("Buy_extra_gray_matter", true, false) as Button
+	var lv_before := Farm.level(state, "super_fertilizer")
+	var buy := main.find_child("Buy_super_fertilizer", true, false) as Button
 	if buy != null:
 		buy.pressed.emit()
 	var confirm := main.find_child("ConfirmSpend", true, false) as CanvasItem
-	expect(confirm == null or not confirm.visible, "tutorial gray matter buy skips confirm")
-	expect(Farm.level(state, "extra_gray_matter") == lv_before + 1, "tutorial gray matter buys exactly one level")
+	expect(confirm == null or not confirm.visible, "tutorial Super Fertilizer buy skips confirm")
+	expect(Farm.level(state, "super_fertilizer") == lv_before + 1, "tutorial Super Fertilizer buys exactly one level")
 
 
 func _assert_destructive_confirm_polish(main: Node) -> void:
@@ -2214,7 +2343,7 @@ func _assert_shop_max_label_overflow(main: Node) -> void:
 	Tutorial.finish(state)
 	settings.hold_to_confirm = false
 	settings.shop_batch_index = 4
-	state.brains = 1.2e9
+	state.fertilizer = 1.2e9
 	state.upgrade_levels.erase("faster_rot")
 	var quote := Farm.quote_batch(catalog, state, "faster_rot", 0, true)
 	expect(int(quote.quantity) >= 1, "overflow test needs a multi max batch")
@@ -2250,7 +2379,7 @@ func _assert_shop_max_label_overflow(main: Node) -> void:
 			)
 		var want := BigNumber.format_shop(float(quote.total_cost), settings.number_format)
 		expect(buy.text.contains(want), "long max label shows full batch cost %s got %s" % [want, buy.text])
-	state.brains = 0.5
+	state.fertilizer = 0.5
 	state.coins = 0.0
 	state.upgrade_levels.erase("faster_rot")
 	settings.shop_batch_index = 4
@@ -2327,7 +2456,7 @@ func _assert_shop_batch_no_confirm_5x(main: Node) -> void:
 	Tutorial.finish(state)
 	settings.hold_to_confirm = false
 	state.upgrade_levels.erase("faster_rot")
-	state.brains = 99999.0
+	state.fertilizer = 99999.0
 	settings.confirm_large_spend = true
 	settings.large_spend_threshold = 1000.0
 	var quote5 := Farm.quote_batch(catalog, state, "faster_rot", 5, false)
@@ -2362,7 +2491,7 @@ func _assert_shop_batch_confirm_off_max(main: Node) -> void:
 		return
 	Tutorial.finish(state)
 	state.upgrade_levels.erase("faster_rot")
-	state.brains = 99999.0
+	state.fertilizer = 99999.0
 	var max_quote := Farm.quote_batch(catalog, state, "faster_rot", 0, true)
 	var max_qty := int(max_quote.quantity)
 	expect(max_qty > 1, "max batch quotes multiple levels")
@@ -2729,7 +2858,7 @@ func _assert_round5(host: Node) -> void:
 	if shell_state != null and cat.error == "":
 		shell_state.tutorial_done = true
 		shell_state.rebirths = 0
-		shell_state.run_brains = 0.0
+		shell_state.run_fertilizer = 0.0
 		if view != null:
 			view.refresh()
 	for tab in [collection, lab, rebirth]:
@@ -2751,7 +2880,7 @@ func _assert_round5(host: Node) -> void:
 	var muted := rebirth.get_theme_stylebox("disabled") as StyleBoxFlat
 	expect(muted != null and muted.bg_color.is_equal_approx(ShellTheme.NAV_LOCKED), "muted nav fill clears the plate")
 	expect(not muted.bg_color.is_equal_approx(nav_fill), "muted nav is quieter than the enabled fill")
-	expect(rebirth.tooltip_text.contains("brains"), "the muted rebirth tooltip is the lock reason")
+	expect(rebirth.tooltip_text.contains("fertilizer"), "the muted rebirth tooltip is the lock reason")
 	_assert_flat_buttons(host)
 	_assert_labels_fit(host)
 

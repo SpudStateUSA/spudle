@@ -283,7 +283,7 @@ func crop_ladder_proof_harvest_chip() -> void:
 		state.plots[0].elapsed = grow
 	view.refresh()
 	view.show_scoop(
-		[{"index": 0, "brains": 120.0, "coins": 80.0, "crop_id": crop}],
+		[{"index": 0, "fertilizer": 120.0, "coins": 80.0, "crop_id": crop}],
 		settings,
 	)
 
@@ -326,7 +326,7 @@ func apply_window_size(size: Vector2i) -> void:
 
 
 func _enter_farm() -> void:
-	_wallet_baseline = null if state == null else LogMoney.parse(state.brains)
+	_wallet_baseline = null if state == null else LogMoney.parse(state.fertilizer)
 	if _screen == "farm":
 		if view != null:
 			view.refresh()
@@ -520,7 +520,7 @@ func pose_tutorial(step_id: String) -> void:
 			state.lab_tutorial_done = false
 			state.tutorial_mini = "lab"
 			state.tutorial_focus = "anchor"
-			state.brains = LogMoney.larger(state.brains, 200.0)
+			state.fertilizer = LogMoney.larger(state.fertilizer, 200.0)
 			state.coins = LogMoney.larger(state.coins, 200.0)
 			state.tutorial_mini_step = 0 if step_id == "lab_open" else 1
 		elif step_id.begins_with("rebirth"):
@@ -528,8 +528,8 @@ func pose_tutorial(step_id: String) -> void:
 			state.tutorial_mini = "rebirth"
 			var eye_line: float = 20000000000.0
 			if catalog != null and catalog.rules.has("rebirth"):
-				eye_line = float(catalog.rules.rebirth.get("min_brains", eye_line))
-			state.run_brains = LogMoney.larger(state.run_brains, eye_line)
+				eye_line = float(catalog.rules.rebirth.get("min_fertilizer", eye_line))
+			state.run_fertilizer = LogMoney.larger(state.run_fertilizer, eye_line)
 			state.tutorial_mini_step = 0 if step_id == "rebirth_open" else 1
 	state.tutorial_setup = ""
 	_apply_tutorial_setup()
@@ -591,7 +591,7 @@ func pose_bottom_nav() -> void:
 	_hide_cards()
 	view.dismiss_upgrade_info()
 	Tutorial.finish(state)
-	state.run_brains = 0.0
+	state.run_fertilizer = 0.0
 	for system in Tutorial.SYSTEMS:
 		Tutorial.ack_badge(state, system)
 	if menu != null:
@@ -620,7 +620,7 @@ func pose_gated_nav() -> void:
 	state.rebirth_tutorial_done = false
 	state.nav_force_locked = true
 	state.grown = 0
-	state.brains = float(catalog.rules.starting_brains)
+	state.fertilizer = float(catalog.rules.starting_fertilizer)
 	state.coins = float(catalog.rules.starting_coins)
 	state.upgrade_levels = {}
 	state.crew = {}
@@ -650,7 +650,7 @@ func pose_offline_welcome() -> void:
 	_show_away({
 		"applied_seconds": 3600.0,
 		"capped": false,
-		"brains": 12.0,
+		"fertilizer": 12.0,
 		"coins": 8.0,
 		"cycles": 3,
 	})
@@ -673,7 +673,7 @@ func pose_away_minutes() -> void:
 	away_body.text = away_body_text({
 		"applied_seconds": 480.0,
 		"capped": false,
-		"brains": 8.0,
+		"fertilizer": 8.0,
 		"coins": 4.0,
 		"cycles": 4,
 	}, format_name)
@@ -717,7 +717,7 @@ func pose_spend_confirm() -> void:
 		confirm.visible = false
 	settings.confirm_large_spend = true
 	settings.large_spend_threshold = 1.0
-	state.brains = 1.0e15
+	state.fertilizer = 1.0e15
 	state.coins = 1.0e15
 	state.upgrade_levels.erase("faster_rot")
 	view.refresh()
@@ -743,7 +743,7 @@ func pose_shop_batch_5x_no_confirm() -> void:
 		confirm.visible = false
 	settings.confirm_large_spend = true
 	settings.large_spend_threshold = 1000.0
-	state.brains = 1.0e15
+	state.fertilizer = 1.0e15
 	state.coins = 1.0e15
 	state.upgrade_levels.erase("faster_rot")
 	var batch := view.find_child("ShopBatchOption", true, false) as OptionButton
@@ -773,7 +773,7 @@ func pose_shop_max_confirm_off() -> void:
 	if confirm != null:
 		confirm.visible = false
 	settings.confirm_large_spend = false
-	state.brains = 1.0e15
+	state.fertilizer = 1.0e15
 	state.coins = 1.0e15
 	state.upgrade_levels.erase("faster_rot")
 	var batch := view.find_child("ShopBatchOption", true, false) as OptionButton
@@ -797,7 +797,7 @@ func pose_shop_max_batch_button() -> void:
 	if confirm != null:
 		confirm.visible = false
 	settings.shop_batch_index = 4
-	state.brains = 5000.0
+	state.fertilizer = 5000.0
 	state.coins = 5000.0
 	state.upgrade_levels.erase("faster_rot")
 	_apply_shop_batch_from_view()
@@ -816,7 +816,7 @@ func pose_shop_unaffordable_max() -> void:
 		confirm.visible = false
 	settings.shop_batch_index = 4
 	settings.hold_to_confirm = false
-	state.brains = 0.5
+	state.fertilizer = 0.5
 	state.coins = 0.0
 	state.upgrade_levels.erase("faster_rot")
 	_apply_shop_batch_from_view()
@@ -835,7 +835,7 @@ func pose_shop_unaffordable_1x() -> void:
 		confirm.visible = false
 	settings.shop_batch_index = 0
 	settings.hold_to_confirm = false
-	state.brains = 0.5
+	state.fertilizer = 0.5
 	state.coins = 0.0
 	state.upgrade_levels.erase("faster_rot")
 	_apply_shop_batch_from_view()
@@ -854,7 +854,7 @@ func pose_shop_long_max_label() -> void:
 		confirm.visible = false
 	settings.shop_batch_index = 4
 	settings.hold_to_confirm = false
-	state.brains = 9.5e8
+	state.fertilizer = 9.5e8
 	state.upgrade_levels.erase("faster_rot")
 	_apply_shop_batch_from_view()
 	view.refresh()
@@ -870,7 +870,7 @@ func pose_upgrade_farm_confirm_cancelled() -> void:
 	state.tutorial_mini = ""
 	state.farm_tier_index = 0
 	state.farm_value = CropLadder.upgrade_goal(1)
-	state.brains = 900.0
+	state.fertilizer = 900.0
 	state.coins = 1100.0
 	view.refresh()
 	_sync_tutorial_after_pose()
@@ -884,7 +884,7 @@ func pose_rebirth_confirm_cancelled() -> void:
 	Tutorial.reset_shot(state)
 	state.tutorial_done = true
 	state.tutorial_mini = ""
-	state.run_brains = LogMoney.parse(2.5e10)
+	state.run_fertilizer = LogMoney.parse(2.5e10)
 	view.refresh()
 	_open_rebirth()
 	_on_rebirth_now_requested()
@@ -900,7 +900,7 @@ func pose_upgrade_farm_confirm_find_mid() -> void:
 	state.pending_finds = PackedStringArray(["specs"])
 	state.farm_tier_index = 0
 	state.farm_value = CropLadder.upgrade_goal(1)
-	state.brains = 900.0
+	state.fertilizer = 900.0
 	state.coins = 1100.0
 	view.refresh()
 	_sync_tutorial_after_pose()
@@ -918,7 +918,7 @@ func pose_upgrade_farm_confirm_find_open() -> void:
 	_present_finds()
 	state.farm_tier_index = 0
 	state.farm_value = CropLadder.upgrade_goal(1)
-	state.brains = 900.0
+	state.fertilizer = 900.0
 	state.coins = 1100.0
 	view.refresh()
 	_sync_tutorial_after_pose()
@@ -955,7 +955,7 @@ func pose_shop_mixed_price_rows() -> void:
 	if confirm != null:
 		confirm.visible = false
 	state.coins = 200.0
-	state.brains = 1.0e6
+	state.fertilizer = 1.0e6
 	state.upgrade_levels["faster_rot"] = 68
 	state.upgrade_levels["longer_nap"] = 8
 	view.refresh()
@@ -979,7 +979,7 @@ func pose_spend_confirm_max() -> void:
 		confirm.visible = false
 	settings.confirm_large_spend = true
 	settings.large_spend_threshold = 0.01
-	state.brains = 1.0e15
+	state.fertilizer = 1.0e15
 	state.coins = 1.0e15
 	state.upgrade_levels.erase("faster_rot")
 	var batch := view.find_child("ShopBatchOption", true, false) as OptionButton
@@ -1070,8 +1070,8 @@ func _sync_tutorial_impl(run_tutorial_automation: bool) -> void:
 	_apply_tutorial_setup()
 	var step := Tutorial.current(state)
 	if not step.is_empty() and str(step.get("id", "")) == "buy_upgrade":
-		if not Farm.can_buy(catalog, state, "extra_gray_matter"):
-			_grant_cost("extra_gray_matter")
+		if not Farm.can_buy(catalog, state, "super_fertilizer"):
+			_grant_cost("super_fertilizer")
 	if run_tutorial_automation and Tutorial.automation_allowed(state):
 		Tutorial.consider_mini(catalog, state)
 	if step.is_empty():
@@ -1141,7 +1141,7 @@ func _apply_tutorial_setup() -> void:
 		"speed_all":
 			_ripen_plots(true)
 		"grant_upgrade":
-			_grant_cost("extra_gray_matter")
+			_grant_cost("super_fertilizer")
 		"grant_plot":
 			_grant_cost("extra_plot")
 		"grant_research":
@@ -1175,8 +1175,8 @@ func _grant_cost(id: String) -> void:
 	if price < 0.0:
 		return
 	var upgrade: Dictionary = catalog.upgrades[id]
-	if str(upgrade.get("currency", "")) == "brains":
-		state.brains = LogMoney.larger(state.brains, price)
+	if str(upgrade.get("currency", "")) == "fertilizer":
+		state.fertilizer = LogMoney.larger(state.fertilizer, price)
 	else:
 		state.coins = LogMoney.larger(state.coins, price)
 
@@ -1185,7 +1185,7 @@ func _grant_research() -> void:
 	if recipe_id == "" or not catalog.mutations.has(recipe_id):
 		return
 	var recipe: Dictionary = catalog.mutations[recipe_id]
-	state.brains = LogMoney.larger(state.brains, float(recipe.get("brains", 0)))
+	state.fertilizer = LogMoney.larger(state.fertilizer, float(recipe.get("fertilizer", 0)))
 	state.coins = LogMoney.larger(state.coins, float(recipe.get("coins", 0)))
 
 
@@ -1193,12 +1193,12 @@ func _note_wallet_gain() -> void:
 	if state == null:
 		return
 	if _wallet_baseline == null:
-		_wallet_baseline = LogMoney.parse(state.brains)
+		_wallet_baseline = LogMoney.parse(state.fertilizer)
 		return
-	if LogMoney.parse(state.brains).gt(LogMoney.parse(_wallet_baseline).add(0.0001)):
+	if LogMoney.parse(state.fertilizer).gt(LogMoney.parse(_wallet_baseline).add(0.0001)):
 		if Tutorial.automation_allowed(state) or str(Tutorial.current(state).get("event", "")) == "wallet_updated":
 			_note_tutorial("wallet_updated")
-	_wallet_baseline = LogMoney.larger(_wallet_baseline, state.brains)
+	_wallet_baseline = LogMoney.larger(_wallet_baseline, state.fertilizer)
 
 
 func _tutorial_allows(event_name: String) -> bool:
@@ -1445,7 +1445,7 @@ func _on_collect(index: int) -> void:
 		return
 	view.show_scoop([{
 		"index": index,
-		"brains": float(result.brains),
+		"fertilizer": float(result.fertilizer),
 		"coins": float(result.coins),
 		"crop_id": str(result.crop_id),
 	}], settings)
@@ -1529,11 +1529,11 @@ func _on_rebirth_now_requested() -> void:
 		rebirth_card.visible = false
 	var word := "eye" if gain == 1 else "eyes"
 	var fmt := "short" if settings == null else settings.number_format
-	var run_brains_fmt := BigNumber.format(LogMoney.parse(state.run_brains).to_float(), fmt)
+	var run_fertilizer_fmt := BigNumber.format(LogMoney.parse(state.run_fertilizer).to_float(), fmt)
 	var coins_fmt := BigNumber.format_shop(LogMoney.parse(state.coins).to_float(), fmt)
-	var wallet_brains_fmt := BigNumber.format(LogMoney.parse(state.brains).to_float(), fmt)
-	var starter_brains := float(catalog.rules.starting_brains) + Rebirth.effect_total(catalog, state, "start_brains")
-	var wallet_after_fmt := BigNumber.format(maxf(0.0, starter_brains), fmt)
+	var wallet_fertilizer_fmt := BigNumber.format(LogMoney.parse(state.fertilizer).to_float(), fmt)
+	var starter_fertilizer := float(catalog.rules.starting_fertilizer) + Rebirth.effect_total(catalog, state, "start_fertilizer")
+	var wallet_after_fmt := BigNumber.format(maxf(0.0, starter_fertilizer), fmt)
 	var total_eyes := state.eyes + gain
 	confirm_body.text = "Rebirth now?"
 	confirm_icon.visible = false
@@ -1542,10 +1542,10 @@ func _on_rebirth_now_requested() -> void:
 		confirm_icon_row.visible = false
 	var eye_gain := "+%d %s (you'll have %d)." % [gain, word, total_eyes]
 	confirm_detail.text = (
-		"%s You lose %s run brains, %s brains and %s coins. "
+		"%s You lose %s run fertilizer, %s fertilizer and %s coins. "
 		+ "Field and shop levels reset to Potato. "
 		+ "Eyes, rebirth upgrades, and your collection stay."
-	) % [eye_gain, run_brains_fmt, wallet_brains_fmt, coins_fmt]
+	) % [eye_gain, run_fertilizer_fmt, wallet_fertilizer_fmt, coins_fmt]
 	confirm_cost.visible = false
 	_set_confirm_actions("Keep it", "Rebirth now", true)
 	_suppress_farm_modals_for_confirm()
@@ -1693,7 +1693,7 @@ static func away_body_text(report: Dictionary, number_format: String, offline_ca
 	if bool(report.get("capped", false)):
 		cap_note = " The nap hit its cap."
 	lines.append("%s%s" % [away_time_label(float(report.get("applied_seconds", 0.0))), cap_note])
-	lines.append("Brains +%s" % BigNumber.format(float(report.get("brains", 0.0)), number_format))
+	lines.append("Fertilizer +%s" % BigNumber.format(float(report.get("fertilizer", 0.0)), number_format))
 	lines.append("Coins +%s" % BigNumber.format(float(report.get("coins", 0.0)), number_format))
 	lines.append("Harvests %s" % str(report.get("cycles", 0)))
 	return "\n".join(lines)

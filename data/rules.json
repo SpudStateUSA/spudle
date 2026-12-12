@@ -3,12 +3,12 @@
   "max_plots": 12,
   "base_offline_seconds": 7200,
   "autosave_seconds": 15,
-  "starting_brains": 0,
+  "starting_fertilizer": 0,
   "starting_coins": 0,
   "plot_crop_pattern": ["plain_potato"],
   "crew_stock_cap": 24,
   "rebirth": {
-    "brains_per_eye": 20000000000,
-    "min_brains": 20000000000
+    "fertilizer_per_eye": 20000000000,
+    "min_fertilizer": 20000000000
   }
 }

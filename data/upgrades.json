@@ -14,7 +14,7 @@
     "id": "faster_rot",
     "name": "Fast rot",
     "description": "Grows 15% faster.",
-    "currency": "brains",
+    "currency": "fertilizer",
     "base_cost": 50,
     "cost_growth": 1.18,
     "max_level": 0,
@@ -36,7 +36,7 @@
     "id": "longer_nap",
     "name": "Deep nap",
     "description": "+1 hour away.",
-    "currency": "brains",
+    "currency": "fertilizer",
     "base_cost": 90,
     "cost_growth": 1.18,
     "max_level": 8,
@@ -44,14 +44,14 @@
     "per_level": 3600
   },
   {
-    "id": "extra_gray_matter",
-    "name": "Gray matter",
-    "description": "+0.5 brains per crop.",
-    "currency": "brains",
+    "id": "super_fertilizer",
+    "name": "Super Fertilizer",
+    "description": "+0.5 fertilizer per crop.",
+    "currency": "fertilizer",
     "base_cost": 30,
     "cost_growth": 1.18,
     "max_level": 0,
-    "effect": "brain_flat",
+    "effect": "fertilizer_flat",
     "per_level": 0.5
   },
   {

@@ -208,7 +208,7 @@ func _boot_shell() -> void:
 	var payload := {
 		"version": Farm.SAVE_VERSION,
 		"saved_at": now - 7200,
-		"brains": 24.0,
+		"fertilizer": 24.0,
 		"coins": 16.0,
 		"grown": 4,
 		"tutorial_done": true,

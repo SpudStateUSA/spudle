@@ -255,7 +255,7 @@ static func apply(cat: Catalog) -> String:
 				"id": id,
 				"name": str(row.get("name", id)),
 				"grow_seconds": float(crop_defaults.get("grow_seconds", 240)),
-				"brains": float(crop_defaults.get("brains", 0)),
+				"fertilizer": float(crop_defaults.get("fertilizer", 0)),
 				"coins": float(crop_defaults.get("coins", 0)),
 				"rarity": str(crop_defaults.get("rarity", "uncommon")),
 				"portrait": bust_path(id),
