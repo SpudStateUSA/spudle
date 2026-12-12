@@ -4,10 +4,10 @@ class_name Rebirth
 const EFFECTS: PackedStringArray = [
 	"grow_speed",
 	"yield_mult",
-	"brain_flat",
+	"fertilizer_flat",
 	"coin_flat",
 	"offline_seconds",
-	"start_brains",
+	"start_fertilizer",
 ]
 
 
@@ -15,9 +15,9 @@ static func preview(catalog: Catalog, state: FarmState) -> int:
 	var rules = catalog.rules.get("rebirth", null)
 	if typeof(rules) != TYPE_DICTIONARY:
 		return 0
-	var per := float(rules.get("brains_per_eye", 0))
-	var minimum := float(rules.get("min_brains", per))
-	var run := LogMoney.parse(state.run_brains)
+	var per := float(rules.get("fertilizer_per_eye", 0))
+	var minimum := float(rules.get("min_fertilizer", per))
+	var run := LogMoney.parse(state.run_fertilizer)
 	if per <= 0.0 or run.lt(minimum):
 		return 0
 	var lg := 0.5 * (run.log10_value() - (log(per) / log(10.0)))
@@ -36,11 +36,11 @@ static func nav_soft_lock(catalog: Catalog, state: FarmState) -> bool:
 	return preview(catalog, state) < 1
 
 
-static func note(state: FarmState, brains) -> void:
-	var earned := LogMoney.parse(brains)
+static func note(state: FarmState, fertilizer) -> void:
+	var earned := LogMoney.parse(fertilizer)
 	if earned.sig <= 0.0:
 		return
-	state.run_brains = LogMoney.parse(state.run_brains).add(earned)
+	state.run_fertilizer = LogMoney.parse(state.run_fertilizer).add(earned)
 
 
 static func level(state: FarmState, id: String) -> int:

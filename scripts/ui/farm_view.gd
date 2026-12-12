@@ -11,7 +11,7 @@ signal settings_requested
 signal save_transfer_requested
 
 const PLOT_SCENE := preload("res://scenes/plot.tscn")
-const BRAIN_TEX := preload("res://assets/ui/icons/glyph_brain.png")
+const FERTILIZER_TEX := preload("res://assets/ui/icons/glyph_fertilizer.png")
 const COIN_TEX := preload("res://assets/ui/icons/glyph_coin.png")
 const SEED_TEX := preload("res://assets/ui/icons/glyph_seed.png")
 const GEAR_TEX := preload("res://assets/ui/icons/icon_gear.png")
@@ -64,7 +64,7 @@ const UPGRADE_ICONS := {
 	"faster_rot": "res://assets/ui/icons/icon_sprout.png",
 	"fatter_yield": "res://assets/ui/icons/icon_sprout.png",
 	"longer_nap": "res://assets/ui/icons/icon_shield.png",
-	"extra_gray_matter": "res://assets/ui/icons/icon_brain.png",
+	"super_fertilizer": "res://assets/ui/icons/icon_fertilizer.png",
 	"pocket_lint": "res://assets/ui/icons/icon_coin.png",
 }
 
@@ -73,7 +73,7 @@ var state: FarmState
 var settings: GameSettings
 var plot_nodes: Array = []
 var money_label: Label
-var brain_count: Label
+var fertilizer_count: Label
 var coin_count: Label
 var eye_count: Label
 var resource_pill: PanelContainer
@@ -96,7 +96,7 @@ var shake_inner: Control
 var _bar: HBoxContainer
 var _nav_plate: Panel
 var _nav_selected := ""
-var brain_icon: TextureRect
+var fertilizer_icon: TextureRect
 var coin_icon: TextureRect
 var _numbers: Array[Control] = []
 var _flights := 0
@@ -150,7 +150,7 @@ func pose_for_shot() -> void:
 		var grow := Farm.grow_duration(catalog, state, str(plot.crop_id))
 		var marks: Array[float] = [0.2, 0.45, 0.75, 1.0]
 		plot.elapsed = grow * marks[i % marks.size()]
-	state.brains = 2480.0
+	state.fertilizer = 2480.0
 	state.coins = 1360.0
 	refresh()
 
@@ -187,8 +187,8 @@ func show_scoop(plots: Array, scoop_settings: GameSettings) -> void:
 		_spawn_number(index, Gain.parsed(row), mode, motion)
 		if not motion:
 			continue
-		if float(row.get("brains", 0.0)) > 0.0:
-			_fly(index, BRAIN_TEX, brain_icon)
+		if float(row.get("fertilizer", 0.0)) > 0.0:
+			_fly(index, FERTILIZER_TEX, fertilizer_icon)
 		if float(row.get("coins", 0.0)) > 0.0:
 			_fly(index, COIN_TEX, coin_icon)
 	shake(GameSettings.allows_shake(scoop_settings))
@@ -215,16 +215,16 @@ func punch_wallet() -> void:
 func refresh() -> void:
 	if catalog == null or state == null or settings == null:
 		return
-	var brains := BigNumber.format(state.brains, settings.number_format)
+	var fertilizer := BigNumber.format(state.fertilizer, settings.number_format)
 	var coins := BigNumber.format(state.coins, settings.number_format)
-	brain_count.text = brains
+	fertilizer_count.text = fertilizer
 	coin_count.text = coins
 	eye_count.text = str(state.eyes)
 	if resource_pill != null and resource_pill.get_child_count() > 0:
 		var counts := resource_pill.get_child(0) as HBoxContainer
 		if counts != null:
 			TierFrame.ensure_hud_ring(counts, Farm.field_crop_id(catalog, state), settings.colorblind)
-	money_label.text = "Brains %s    Coins %s    Eyes %d" % [brains, coins, state.eyes]
+	money_label.text = "Fertilizer %s    Coins %s    Eyes %d" % [fertilizer, coins, state.eyes]
 	var count := Farm.plot_count(catalog, state)
 	if count != _plot_sig:
 		_rebuild_plots()
@@ -314,10 +314,10 @@ func _build() -> void:
 	counts.alignment = BoxContainer.ALIGNMENT_CENTER
 	counts.add_theme_constant_override("separation", 8)
 	resource_pill.add_child(counts)
-	brain_icon = _hud_icon("BrainIcon", BRAIN_TEX)
-	counts.add_child(brain_icon)
-	brain_count = _hud_count("BrainCount", Color("f8efda"))
-	counts.add_child(brain_count)
+	fertilizer_icon = _hud_icon("FertilizerIcon", FERTILIZER_TEX)
+	counts.add_child(fertilizer_icon)
+	fertilizer_count = _hud_count("FertilizerCount", Color("f8efda"))
+	counts.add_child(fertilizer_count)
 	coin_icon = _hud_icon("CoinIcon", COIN_TEX)
 	counts.add_child(coin_icon)
 	coin_count = _hud_count("CoinCount", Color("ffe14d"))
@@ -326,8 +326,8 @@ func _build() -> void:
 	counts.add_child(eye_icon)
 	eye_count = _hud_count("EyeCount", Color("f8efda"))
 	counts.add_child(eye_count)
-	_tip(brain_icon, "Brains. Some upgrades and the lab take these.")
-	_tip(brain_count, "Brains. Some upgrades and the lab take these.")
+	_tip(fertilizer_icon, "Fertilizer. Some upgrades and the lab take this.")
+	_tip(fertilizer_count, "Fertilizer. Some upgrades and the lab take this.")
 	_tip(coin_icon, "Coins. Plots and some upgrades take these.")
 	_tip(coin_count, "Coins. Plots and some upgrades take these.")
 	_tip(eye_icon, "Eyes. Rebirth banks these, and they stay.")
@@ -880,8 +880,8 @@ func _spawn_number(index: int, gain: Gain, mode: String, motion: bool) -> void:
 		bust.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		bust.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		stack.add_child(bust)
-	if gain.brains > 0.0:
-		stack.add_child(_gain_label("+%s brains" % BigNumber.format(gain.brains, mode), Color("e17d86")))
+	if gain.fertilizer > 0.0:
+		stack.add_child(_gain_label("+%s fertilizer" % BigNumber.format(gain.fertilizer, mode), Color("c08850")))
 	if gain.coins > 0.0:
 		stack.add_child(_gain_label("+%s coins" % BigNumber.format(gain.coins, mode), Color("ffe14d")))
 	if stack.get_child_count() == 0:
@@ -926,6 +926,40 @@ func _gain_label(text: String, color: Color) -> Label:
 	label.add_theme_color_override("font_outline_color", Color("150801"))
 	label.add_theme_constant_override("outline_size", 4)
 	return label
+
+
+func _attach_super_fertilizer_glow(badge: Control) -> void:
+	const PAD := 10.0
+	const SIZE := SHOP_BADGE + PAD * 2.0
+	var glow := TextureRect.new()
+	glow.name = "SuperFertilizerGlow"
+	glow.show_behind_parent = true
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	glow.custom_minimum_size = Vector2(SIZE, SIZE)
+	glow.size = Vector2(SIZE, SIZE)
+	glow.position = Vector2(-PAD, -PAD)
+	var grad := Gradient.new()
+	grad.set_color(0, Color("ffe14d"))
+	grad.set_color(1, Color("ffe14d", 0.0))
+	var radial := GradientTexture2D.new()
+	radial.gradient = grad
+	radial.fill = GradientTexture2D.FILL_RADIAL
+	radial.fill_from = Vector2(0.5, 0.5)
+	radial.fill_to = Vector2(0.5, 0.0)
+	radial.width = int(SIZE)
+	radial.height = int(SIZE)
+	glow.texture = radial
+	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	glow.stretch_mode = TextureRect.STRETCH_SCALE
+	badge.add_child(glow)
+	if settings != null and not GameSettings.allows_motion(settings):
+		glow.modulate.a = 0.25
+		return
+	glow.modulate.a = 0.15
+	var tween := glow.create_tween()
+	tween.set_loops()
+	tween.tween_property(glow, "modulate:a", 0.35, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(glow, "modulate:a", 0.15, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func _hud_icon(node_name: String, texture: Texture2D) -> TextureRect:
@@ -1038,6 +1072,8 @@ func _rebuild_shop() -> void:
 			return UpgradeInfo.shop(catalog, state, catalog.upgrades[upgrade_id])
 		)
 		row.add_child(badge)
+		if upgrade_id == "super_fertilizer":
+			_attach_super_fertilizer_glow(badge)
 		row.add_child(_shop_gap(SHOP_GAP))
 		var price_w := shop_price_width(_font_px())
 		var text_w := list_w - SHOP_BADGE - SHOP_GAP - price_w - SHOP_ROW_TAIL
@@ -1084,7 +1120,7 @@ func _rebuild_shop() -> void:
 		var ratio := 1.0
 		if price > 0.0:
 			var purse := str(upgrade.currency)
-			var have = state.brains if purse == "brains" else state.coins
+			var have = state.fertilizer if purse == "fertilizer" else state.coins
 			ratio = LogMoney.parse(have).ratio_clamped(batch_total if batch_qty > 0 else price)
 		var max_empty := max_batch and batch_qty < 1 and price >= 0.0
 		var one_empty := not max_batch and not can_buy and price >= 0.0
@@ -1102,7 +1138,7 @@ func _rebuild_shop() -> void:
 			var currency := str(upgrade.currency)
 			var batch_idx := 0 if _shop_batch_option == null else _shop_batch_option.selected
 			button.text = _shop_buy_button_label(batch_qty, batch_total, price, max_batch, can_buy, batch_idx)
-			button.icon = _trimmed_icon(BRAIN_TEX) if currency == "brains" else coin_glyph()
+			button.icon = _trimmed_icon(FERTILIZER_TEX) if currency == "fertilizer" else coin_glyph()
 			button.expand_icon = true
 		button.disabled = price < 0.0 or not Farm.can_buy(catalog, state, id)
 		button.tooltip_text = ""
@@ -1278,8 +1314,8 @@ func _style_nav() -> void:
 		if rebirth_locked:
 			var minimum := 15000
 			if catalog != null and catalog.rules.has("rebirth"):
-				minimum = int(catalog.rules.rebirth.get("min_brains", minimum))
-			rebirth_tip = "Need %s brains this life." % BigNumber.format(minimum)
+				minimum = int(catalog.rules.rebirth.get("min_fertilizer", minimum))
+			rebirth_tip = "Need %s fertilizer this life." % BigNumber.format(minimum)
 		_style_nav_button(rebirth, "rebirth", rebirth_tip)
 		var save_data := find_child("SaveDataButton", true, false) as Button
 		if save_data != null:
@@ -1728,7 +1764,7 @@ func _shop_signature() -> String:
 	parts.append(settings.number_format)
 	parts.append(str(settings.tooltips))
 	parts.append(str(settings.hold_to_confirm))
-	parts.append(BigNumber.format(state.brains, settings.number_format))
+	parts.append(BigNumber.format(state.fertilizer, settings.number_format))
 	parts.append(BigNumber.format(state.coins, settings.number_format))
 	parts.append(str(state.farm_tier_index))
 	parts.append(str(Farm.can_upgrade_farm(catalog, state)))

@@ -1,6 +1,6 @@
 # Spudle
 
-Spudle is an idle farm for Windows. You inherit a dead uncle's potato field. The soil brings the potatoes back as shambling spuds. They keep growing while the game is closed. Ripe plots pay brains and coins into the wallet. You spend those on questionable improvements.
+Spudle is an idle farm for Windows. You inherit a dead uncle's potato field. The soil brings the potatoes back as shambling spuds. They keep growing while the game is closed. Ripe plots pay fertilizer and coins into the wallet. You spend those on questionable improvements.
 
 This repository is the idle farm. Grow a crop, harvest into the wallet, buy improvements, open the collection, use the mutation lab, and rebirth. Rebirth banks eyes and permanent upgrades, then resets the field. The hero on the farm is the cutout rig in `assets/hero_rig`. A harvest, a buy, and a rebirth play a sound and a short motion. Reduced flashing turns the motion off. The sounds live in `assets/audio/sounds.tres`, one cue per event, on the Music, SFX, UI, and Ambience buses.
 
@@ -51,7 +51,7 @@ The process prints `OK` and exits 0 when the economy checks pass.
 godot --headless --path . --script res://scripts/sim/balance_sim.gd -- --hours 8
 ```
 
-The sim closes the game for five minutes at a time, banks the capped offline harvest, buys one affordable upgrade, and researches the cheapest recipe it can afford. It prints brains, coins, crew counts, and unlocked crops each hour. A second line shows one uninterrupted close for the same number of hours. The run is deterministic.
+The sim closes the game for five minutes at a time, banks the capped offline harvest, buys one affordable upgrade, and researches the cheapest recipe it can afford. It prints fertilizer, coins, crew counts, and unlocked crops each hour. A second line shows one uninterrupted close for the same number of hours. The run is deterministic.
 
 ## Export a Windows build
 
@@ -75,7 +75,7 @@ Each potato type in `data/zombie_types.json` points at animation strips. The far
 
 ## Harvest
 
-A ripe plot pays brains and coins into the wallet and adds one to the harvest count. That count unlocks collection finds. After the early tutorial, ripe plots collect on their own. You can still click a plot.
+A ripe plot pays fertilizer and coins into the wallet and adds one to the harvest count. That count unlocks collection finds. After the early tutorial, ripe plots collect on their own. You can still click a plot.
 
 The Controls tab lists harvest, shop, collection, lab, pause, and screenshot binds. Reduced flashing turns off the extra hit flash. Screen shake stays its own toggle.
 
@@ -85,7 +85,7 @@ The Controls tab lists harvest, shop, collection, lab, pause, and screenshot bin
 
 ## Mutation lab
 
-The lab opens after your first rebirth. Press M. The lab lists each recipe with its blurb, its cost, its rarity, and its trait. Research spends brains and coins once. The parent spuds have to be unlocked already. The new spud can then be planted. Doing it again does not spend.
+The lab opens after your first rebirth. Press M. The lab lists each recipe with its blurb, its cost, its rarity, and its trait. Research spends fertilizer and coins once. The parent spuds have to be unlocked already. The new spud can then be planted. Doing it again does not spend.
 
 ## Balance
 

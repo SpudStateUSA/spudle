@@ -23,4 +23,6 @@ if [ "$status" -ne 0 ]; then
 fi
 chmod +x scripts/tests/verify_no_old_name.sh
 scripts/tests/verify_no_old_name.sh
+chmod +x scripts/tests/verify_no_brain_terms.sh
+scripts/tests/verify_no_brain_terms.sh
 exit 0

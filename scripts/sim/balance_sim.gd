@@ -4,7 +4,7 @@ const BUY_ORDER: PackedStringArray = [
 	"extra_plot",
 	"fatter_yield",
 	"pocket_lint",
-	"extra_gray_matter",
+	"super_fertilizer",
 	"faster_rot",
 	"longer_nap",
 ]
@@ -38,7 +38,7 @@ func _checkins(cat: Catalog, hours: int) -> void:
 	var step := 300
 	var limit := hours * 3600
 	var t := 0
-	print("hour\tbrains\tcoins\tplots\tlevels\tcrew\tunlocked")
+	print("hour\tfertilizer\tcoins\tplots\tlevels\tcrew\tunlocked")
 	_print_row(cat, state, 0)
 	while t < limit:
 		Farm.apply_offline(cat, state, float(step))
@@ -55,12 +55,12 @@ func _closed(cat: Catalog, hours: int) -> void:
 	Tutorial.finish(state)
 	var report := Farm.apply_offline(cat, state, float(hours * 3600))
 	print(
-		"closed_hours=%d applied_seconds=%s capped=%s brains=%s coins=%s cycles=%s"
+		"closed_hours=%d applied_seconds=%s capped=%s fertilizer=%s coins=%s cycles=%s"
 		% [
 			hours,
 			str(report.applied_seconds),
 			str(report.capped),
-			BigNumber.format(float(report.brains)),
+			BigNumber.format(float(report.fertilizer)),
 			BigNumber.format(float(report.coins)),
 			str(report.cycles),
 		]
@@ -69,19 +69,19 @@ func _closed(cat: Catalog, hours: int) -> void:
 
 func _research_one(cat: Catalog, state: FarmState) -> void:
 	var chosen := ""
-	var brains := INF
+	var fertilizer := INF
 	var coins := INF
 	for id in cat.mutation_order:
 		if not Lab.can_research(cat, state, id):
 			continue
 		var recipe: Dictionary = cat.mutations[id]
-		var next_brains := float(recipe.brains)
+		var next_fertilizer := float(recipe.fertilizer)
 		var next_coins := float(recipe.coins)
-		var cheaper := next_brains < brains - 0.0001
-		var tie := is_equal_approx(next_brains, brains) and next_coins < coins - 0.0001
+		var cheaper := next_fertilizer < fertilizer - 0.0001
+		var tie := is_equal_approx(next_fertilizer, fertilizer) and next_coins < coins - 0.0001
 		if cheaper or tie:
 			chosen = id
-			brains = next_brains
+			fertilizer = next_fertilizer
 			coins = next_coins
 	if chosen != "":
 		Lab.research(cat, state, chosen)
@@ -114,19 +114,19 @@ func _rebirth_lives(cat: Catalog, hours: int) -> void:
 			_research_one(cat, state)
 			t += step
 			if t == 3600:
-				earned_h1 = LogMoney.parse(state.run_brains).to_float()
-			if hit < 0.0 and LogMoney.parse(state.brains).ge(threshold):
+				earned_h1 = LogMoney.parse(state.run_fertilizer).to_float()
+			if hit < 0.0 and LogMoney.parse(state.fertilizer).ge(threshold):
 				hit = float(t) / 3600.0
 		var gain := Rebirth.preview(cat, state)
 		print(
-			"life=%d hour_at_%d=%s brains_h1=%s brains=%s run_brains=%s eyes=%d rebirths=%d preview=%d soil=%d yield=%d"
+			"life=%d hour_at_%d=%s fertilizer_h1=%s fertilizer=%s run_fertilizer=%s eyes=%d rebirths=%d preview=%d soil=%d yield=%d"
 			% [
 				life,
 				int(threshold),
 				str(hit),
 				BigNumber.format(earned_h1),
-				BigNumber.format(state.brains),
-				BigNumber.format(state.run_brains),
+				BigNumber.format(state.fertilizer),
+				BigNumber.format(state.run_fertilizer),
 				state.eyes,
 				state.rebirths,
 				gain,
@@ -148,7 +148,7 @@ func _buy_rebirth(cat: Catalog, state: FarmState) -> void:
 		guard += 1
 		var bought := false
 		for id in cat.rebirth_order:
-			if str(cat.rebirth[id].effect) == "start_brains":
+			if str(cat.rebirth[id].effect) == "start_fertilizer":
 				continue
 			if Rebirth.can_buy(cat, state, id):
 				Rebirth.buy(cat, state, id)
@@ -173,7 +173,7 @@ func _print_row(cat: Catalog, state: FarmState, hour: int) -> void:
 		"%d\t%s\t%s\t%d\t%s\t%s\t%s"
 		% [
 			hour,
-			BigNumber.format(state.brains),
+			BigNumber.format(state.fertilizer),
 			BigNumber.format(state.coins),
 			Farm.plot_count(cat, state),
 			",".join(bits),

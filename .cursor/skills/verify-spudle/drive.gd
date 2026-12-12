@@ -359,9 +359,9 @@ func _process(_delta: float) -> bool:
 				main.call("_stamp_and_save")
 			_copy_save()
 			var saved := _save_dict()
-			var brains := LogMoney.parse(saved.get("brains", 0)).to_float()
+			var fertilizer := LogMoney.parse(saved.get("fertilizer", 0)).to_float()
 			var coins := LogMoney.parse(saved.get("coins", 0)).to_float()
-			if brains <= 0.0 and coins <= 0.0:
+			if fertilizer <= 0.0 and coins <= 0.0:
 				die("save wallet is still empty")
 			print("VERIFY harvest ok ", wallet_text())
 			if journey == "harvest":
@@ -572,9 +572,9 @@ func _prove_art() -> void:
 		die("title Play button is not on screen")
 	if shown("FarmView") or shown("Wallet"):
 		die("title boot is showing the farm")
-	var brain := main.find_child("BrainIcon", true, false) as TextureRect
-	if brain == null or brain.texture == null or not str(brain.texture.resource_path).ends_with("glyph_brain.png"):
-		die("brain HUD glyph is missing")
+	var fertilizer := main.find_child("FertilizerIcon", true, false) as TextureRect
+	if fertilizer == null or fertilizer.texture == null or not str(fertilizer.texture.resource_path).ends_with("glyph_fertilizer.png"):
+		die("fertilizer HUD glyph is missing")
 	var coin := main.find_child("CoinIcon", true, false) as TextureRect
 	if coin == null or coin.texture == null or not str(coin.texture.resource_path).ends_with("glyph_coin.png"):
 		die("coin HUD glyph is missing")
@@ -850,7 +850,7 @@ func status_text() -> String:
 
 
 func _amounts(text: String) -> Vector2:
-	return Vector2(_amount_after(text, "Brains"), _amount_after(text, "Coins"))
+	return Vector2(_amount_after(text, "Fertilizer"), _amount_after(text, "Coins"))
 
 
 func _amount_after(text: String, key: String) -> float:

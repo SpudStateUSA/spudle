@@ -209,7 +209,7 @@ static func apply(cat: Catalog) -> String:
 		if id == "" or not cat.crops.has(id):
 			return "ladder crop missing from catalog: " + id
 		var crop: Dictionary = cat.crops[id]
-		crop["brains"] = float(row.get("brains", 0.0))
+		crop["fertilizer"] = float(row.get("fertilizer", 0.0))
 		crop["coins"] = float(row.get("coins", 0.0))
 		crop["grow_seconds"] = float(row.get("grow_seconds", 0.0))
 		var shown := str(row.get("display_name", ""))

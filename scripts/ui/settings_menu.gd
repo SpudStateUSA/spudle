@@ -548,8 +548,8 @@ func _reset(label_text: String, on_reset: Callable, width: float = -1.0) -> void
 
 const HELP_LINES: Array[Dictionary] = [
 	{"icon": "res://assets/ui/icons/glyph_sprout.png", "text": FarmHint.PLAY_LINE},
-	{"icon": "res://assets/ui/icons/glyph_brain.png", "text": "Harvest fills your wallet automatically after the tutorial."},
-	{"icon": "res://assets/ui/icons/glyph_coin.png", "text": "Coins and brains buy upgrades and new plots."},
+	{"icon": "res://assets/ui/icons/glyph_fertilizer.png", "text": "Harvest fills your wallet automatically after the tutorial."},
+	{"icon": "res://assets/ui/icons/glyph_coin.png", "text": "Coins and fertilizer buy upgrades and new plots."},
 	{"icon": "res://assets/ui/icons/glyph_crew.png", "text": "Collection lists every potato type you have unlocked."},
 	{"icon": "res://assets/ui/icons/glyph_flask.png", "text": "The lab breeds crops. Rebirth keeps a few bonuses."},
 ]

@@ -36,19 +36,19 @@ static func buy_one(cat: Catalog, state: FarmState, order: PackedStringArray) ->
 
 static func research_one(cat: Catalog, state: FarmState) -> void:
 	var chosen := ""
-	var brains := INF
+	var fertilizer := INF
 	var coins := INF
 	for id in cat.mutation_order:
 		if not Lab.can_research(cat, state, id):
 			continue
 		var recipe: Dictionary = cat.mutations[id]
-		var next_brains := float(recipe.brains)
+		var next_fertilizer := float(recipe.fertilizer)
 		var next_coins := float(recipe.coins)
-		var cheaper := next_brains < brains - 0.0001
-		var tie := is_equal_approx(next_brains, brains) and next_coins < coins - 0.0001
+		var cheaper := next_fertilizer < fertilizer - 0.0001
+		var tie := is_equal_approx(next_fertilizer, fertilizer) and next_coins < coins - 0.0001
 		if cheaper or tie:
 			chosen = id
-			brains = next_brains
+			fertilizer = next_fertilizer
 			coins = next_coins
 	if chosen != "":
 		Lab.research(cat, state, chosen)
@@ -78,7 +78,7 @@ static func _buy_rebirth_upgrades(cat: Catalog, state: FarmState) -> void:
 		guard += 1
 		var bought := false
 		for id in cat.rebirth_order:
-			if str(cat.rebirth[id].effect) == "start_brains":
+			if str(cat.rebirth[id].effect) == "start_fertilizer":
 				continue
 			if Rebirth.can_buy(cat, state, id):
 				Rebirth.buy(cat, state, id)

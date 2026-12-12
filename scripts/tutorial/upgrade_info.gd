@@ -20,10 +20,10 @@ static func lab(catalog: Catalog, recipe_id: String) -> String:
 	var names: PackedStringArray = []
 	for parent_id in parents:
 		names.append(catalog.roster_name(str(parent_id)))
-	return "%s\n%s\nCosts %s brains and %s coins.\nParents: %s.\nLost on rebirth." % [
+	return "%s\n%s\nCosts %s fertilizer and %s coins.\nParents: %s.\nLost on rebirth." % [
 		catalog.roster_name(recipe_id),
 		str(recipe.get("blurb", "")),
-		_num(float(recipe.get("brains", 0))),
+		_num(float(recipe.get("fertilizer", 0))),
 		_num(float(recipe.get("coins", 0))),
 		", ".join(names),
 	]
@@ -59,12 +59,12 @@ static func _benefit(effect: String, per: float) -> String:
 			return "Each harvest pays %s%% more per level." % _num(per * 100.0)
 		"offline_seconds":
 			return "+%s hours of growth while you are away, per level." % _num(per / 3600.0)
-		"brain_flat":
-			return "+%s brains per crop, per level." % _num(per)
+		"fertilizer_flat":
+			return "+%s fertilizer per crop, per level." % _num(per)
 		"coin_flat":
 			return "+%s coins per crop, per level." % _num(per)
-		"start_brains":
-			return "The next life starts with %s extra brains per level." % _num(per)
+		"start_fertilizer":
+			return "The next life starts with %s extra fertilizer per level." % _num(per)
 		_:
 			return "Each level changes the farm."
 
@@ -81,16 +81,16 @@ static func _now(catalog: Catalog, state: FarmState, effect: String, per: float,
 			return "Level %d. A %s takes %ss now. The base grow time is %ss." % [
 				level, name, _num(live), _num(float(crop.get("grow_seconds", 0))),
 			]
-		"yield_mult", "brain_flat", "coin_flat":
+		"yield_mult", "fertilizer_flat", "coin_flat":
 			var pay := Farm.payout(catalog, state, crop_id)
-			return "Level %d is %s from this row. A %s pays %s brains and %s coins." % [
-				level, _row_amount(effect, per, level), name, _num(float(pay.brains)), _num(float(pay.coins)),
+			return "Level %d is %s from this row. A %s pays %s fertilizer and %s coins." % [
+				level, _row_amount(effect, per, level), name, _num(float(pay.fertilizer)), _num(float(pay.coins)),
 			]
 		"offline_seconds":
 			return "Level %d. Away growth is capped at %s hours." % [level, _num(Farm.offline_cap(catalog, state) / 3600.0)]
-		"start_brains":
-			var start := float(catalog.rules.get("starting_brains", 0)) + Farm.effect_total(catalog, state, "start_brains")
-			return "Level %d. The next life starts with %s brains." % [level, _num(start)]
+		"start_fertilizer":
+			var start := float(catalog.rules.get("starting_fertilizer", 0)) + Farm.effect_total(catalog, state, "start_fertilizer")
+			return "Level %d. The next life starts with %s fertilizer." % [level, _num(start)]
 		_:
 			return "Level %d." % level
 
@@ -109,16 +109,16 @@ static func _next(catalog: Catalog, state: FarmState, effect: String, per: float
 			var base := float(crop.get("grow_seconds", 0))
 			var seconds := base / maxf(0.05, Farm.grow_multiplier(catalog, state) + per)
 			return "Next level: %s%%, so a %s takes %ss." % [_num(upcoming * per * 100.0), name, _num(seconds)]
-		"yield_mult", "brain_flat", "coin_flat":
+		"yield_mult", "fertilizer_flat", "coin_flat":
 			var pay := _payout_plus(catalog, state, crop_id, effect, per)
-			return "Next level: %s. A %s would pay %s brains and %s coins." % [
+			return "Next level: %s. A %s would pay %s fertilizer and %s coins." % [
 				_row_amount(effect, per, upcoming), name, _num(pay.x), _num(pay.y),
 			]
 		"offline_seconds":
 			return "Next level: %s hours away." % _num((Farm.offline_cap(catalog, state) + per) / 3600.0)
-		"start_brains":
-			var start := float(catalog.rules.get("starting_brains", 0)) + Farm.effect_total(catalog, state, "start_brains") + per
-			return "Next level: the next life starts with %s brains." % _num(start)
+		"start_fertilizer":
+			var start := float(catalog.rules.get("starting_fertilizer", 0)) + Farm.effect_total(catalog, state, "start_fertilizer") + per
+			return "Next level: the next life starts with %s fertilizer." % _num(start)
 		_:
 			return "Next level: %d." % upcoming
 
@@ -128,22 +128,22 @@ static func _payout_plus(catalog: Catalog, state: FarmState, crop_id: String, ef
 		return Vector2.ZERO
 	var crop: Dictionary = catalog.crops[crop_id]
 	var mult := Farm.yield_multiplier(catalog, state)
-	var brains := Farm.effect_total(catalog, state, "brain_flat")
+	var fertilizer := Farm.effect_total(catalog, state, "fertilizer_flat")
 	var coins := Farm.effect_total(catalog, state, "coin_flat")
 	if effect == "yield_mult":
 		mult += per
-	elif effect == "brain_flat":
-		brains += per
+	elif effect == "fertilizer_flat":
+		fertilizer += per
 	elif effect == "coin_flat":
 		coins += per
 	return Vector2(
-		maxf(0.0, (float(crop.get("brains", 0)) + brains) * maxf(0.0, mult)),
+		maxf(0.0, (float(crop.get("fertilizer", 0)) + fertilizer) * maxf(0.0, mult)),
 		maxf(0.0, (float(crop.get("coins", 0)) + coins) * maxf(0.0, mult))
 	)
 
 
 static func _row_amount(effect: String, per: float, level: int) -> String:
-	if effect == "brain_flat" or effect == "coin_flat":
+	if effect == "fertilizer_flat" or effect == "coin_flat":
 		return _num(level * per)
 	return "%s%%" % _num(level * per * 100.0)
 

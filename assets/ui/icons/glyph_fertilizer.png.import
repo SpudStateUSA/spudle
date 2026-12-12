@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b1uddodr3ittj"
-path="res://.godot/imported/glyph_brain.png-6cf2e2a83d6dbc493396873cb6112ae1.ctex"
+uid="uid://dhm16h1rrdgax"
+path="res://.godot/imported/glyph_fertilizer.png-3cc1518ed73b6df3ca1b0fda453eed0a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/icons/glyph_brain.png"
-dest_files=["res://.godot/imported/glyph_brain.png-6cf2e2a83d6dbc493396873cb6112ae1.ctex"]
+source_file="res://assets/ui/icons/glyph_fertilizer.png"
+dest_files=["res://.godot/imported/glyph_fertilizer.png-3cc1518ed73b6df3ca1b0fda453eed0a.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

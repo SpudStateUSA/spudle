@@ -3,7 +3,7 @@
     "id": "anchor",
     "verb": "mutate",
     "parents": ["plain_potato"],
-    "cost": {"brains": 40, "coins": 20},
+    "cost": {"fertilizer": 40, "coins": 20},
     "rarity": "uncommon",
     "trait": "steady",
     "blurb": "Stays put without fuss."
@@ -12,7 +12,7 @@
     "id": "brick",
     "verb": "mutate",
     "parents": ["plain_potato"],
-    "cost": {"brains": 52, "coins": 28},
+    "cost": {"fertilizer": 52, "coins": 28},
     "rarity": "uncommon",
     "trait": "sturdy",
     "blurb": "Built like a cellar wall."
@@ -21,7 +21,7 @@
     "id": "cannonball",
     "verb": "mutate",
     "parents": ["plain_potato"],
-    "cost": {"brains": 64, "coins": 36},
+    "cost": {"fertilizer": 64, "coins": 36},
     "rarity": "uncommon",
     "trait": "heavy",
     "blurb": "Rolls in and stays."
@@ -30,7 +30,7 @@
     "id": "caped_russet",
     "verb": "mutate",
     "parents": ["plain_potato"],
-    "cost": {"brains": 76, "coins": 44},
+    "cost": {"fertilizer": 76, "coins": 44},
     "rarity": "uncommon",
     "trait": "bold",
     "blurb": "Cape flaps, morale up."
@@ -39,7 +39,7 @@
     "id": "deputy",
     "verb": "mutate",
     "parents": ["plain_potato"],
-    "cost": {"brains": 88, "coins": 52},
+    "cost": {"fertilizer": 88, "coins": 52},
     "rarity": "uncommon",
     "trait": "alert",
     "blurb": "Writes down who came by."
@@ -48,7 +48,7 @@
     "id": "diggs",
     "verb": "mutate",
     "parents": ["plain_potato"],
-    "cost": {"brains": 100, "coins": 60},
+    "cost": {"fertilizer": 100, "coins": 60},
     "rarity": "uncommon",
     "trait": "keen",
     "blurb": "Nose for trouble underground."
@@ -57,7 +57,7 @@
     "id": "doc",
     "verb": "mutate",
     "parents": ["plain_potato"],
-    "cost": {"brains": 112, "coins": 68},
+    "cost": {"fertilizer": 112, "coins": 68},
     "rarity": "uncommon",
     "trait": "calm",
     "blurb": "Patches holes in the pile."
@@ -66,7 +66,7 @@
     "id": "ember",
     "verb": "mutate",
     "parents": ["plain_potato"],
-    "cost": {"brains": 124, "coins": 76},
+    "cost": {"fertilizer": 124, "coins": 76},
     "rarity": "uncommon",
     "trait": "warm",
     "blurb": "Glows through cold nights."
@@ -75,7 +75,7 @@
     "id": "patch",
     "verb": "mutate",
     "parents": ["plain_potato"],
-    "cost": {"brains": 136, "coins": 84},
+    "cost": {"fertilizer": 136, "coins": 84},
     "rarity": "uncommon",
     "trait": "mended",
     "blurb": "Stitches gaps in the rows."
@@ -84,7 +84,7 @@
     "id": "riff",
     "verb": "mutate",
     "parents": ["plain_potato"],
-    "cost": {"brains": 148, "coins": 92},
+    "cost": {"fertilizer": 148, "coins": 92},
     "rarity": "uncommon",
     "trait": "loud",
     "blurb": "Keeps the field on beat."
@@ -93,7 +93,7 @@
     "id": "souffle",
     "verb": "mutate",
     "parents": ["plain_potato"],
-    "cost": {"brains": 160, "coins": 100},
+    "cost": {"fertilizer": 160, "coins": 100},
     "rarity": "rare",
     "trait": "puffy",
     "blurb": "Rises when the oven calls."
@@ -102,7 +102,7 @@
     "id": "specs",
     "verb": "mutate",
     "parents": ["plain_potato"],
-    "cost": {"brains": 172, "coins": 108},
+    "cost": {"fertilizer": 172, "coins": 108},
     "rarity": "uncommon",
     "trait": "sharp",
     "blurb": "Reads the fine print."
@@ -111,7 +111,7 @@
     "id": "spudnik",
     "verb": "mutate",
     "parents": ["plain_potato"],
-    "cost": {"brains": 184, "coins": 116},
+    "cost": {"fertilizer": 184, "coins": 116},
     "rarity": "rare",
     "trait": "orbital",
     "blurb": "Circles back with snacks."
@@ -120,7 +120,7 @@
     "id": "tempo",
     "verb": "mutate",
     "parents": ["plain_potato"],
-    "cost": {"brains": 196, "coins": 124},
+    "cost": {"fertilizer": 196, "coins": 124},
     "rarity": "uncommon",
     "trait": "swift",
     "blurb": "Sets the harvest metronome."
@@ -129,7 +129,7 @@
     "id": "wizzle",
     "verb": "mutate",
     "parents": ["plain_potato"],
-    "cost": {"brains": 208, "coins": 132},
+    "cost": {"fertilizer": 208, "coins": 132},
     "rarity": "rare",
     "trait": "whimsy",
     "blurb": "Confuses the crows."

@@ -1,6 +1,6 @@
 # Mutation lab
 
-The lab spends brains and coins once to unlock a catalog role. Anchor is the first recipe. After that it can be marched. A second purchase does not spend.
+The lab spends fertilizer and coins once to unlock a catalog role. Anchor is the first recipe. After that it can be marched. A second purchase does not spend.
 
 ## Sub-features
 

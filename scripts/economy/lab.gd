@@ -50,7 +50,7 @@ static func research(catalog: Catalog, state: FarmState, recipe_id: String) -> D
 		return {"ok": false, "reason": reason}
 	var recipe: Dictionary = catalog.mutations[recipe_id]
 	var mult := recipe_cost_mult(state)
-	state.brains = LogMoney.parse(state.brains).sub(float(recipe.brains) * mult).max_zero()
+	state.fertilizer = LogMoney.parse(state.fertilizer).sub(float(recipe.fertilizer) * mult).max_zero()
 	state.coins = LogMoney.parse(state.coins).sub(float(recipe.coins) * mult).max_zero()
 	state.unlocked[recipe_id] = true
 	RoleRoster.claim(catalog, state)
@@ -68,9 +68,9 @@ static func block(catalog: Catalog, state: FarmState, recipe_id: String) -> Stri
 		if not bool(state.unlocked.get(str(parent_id), false)):
 			return "The parent spuds are still locked."
 	var cost_mult := maxf(0.1, 1.0 + CropLadder.tier_effect_total(state, "lab_cost_mult"))
-	var brains_cost := float(recipe.brains) * cost_mult
+	var fertilizer_cost := float(recipe.fertilizer) * cost_mult
 	var coins_cost := float(recipe.coins) * cost_mult
-	if not LogMoney.parse(state.brains).ge(brains_cost) or not LogMoney.parse(state.coins).ge(coins_cost):
+	if not LogMoney.parse(state.fertilizer).ge(fertilizer_cost) or not LogMoney.parse(state.coins).ge(coins_cost):
 		return "That costs more than the dirt has coughed up."
 	return ""
 

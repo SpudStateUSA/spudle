@@ -151,7 +151,7 @@ func _hold_snapshot(state: FarmState) -> Dictionary:
 
 func _hold_unchanged(state: FarmState, snap: Dictionary) -> bool:
 	var now := Tutorial.sim_progress_snapshot(state)
-	for key in ["tutorial_step", "tutorial_done", "tutorial_mini", "tutorial_mini_step", "brains", "coins", "raid_wait", "grown"]:
+	for key in ["tutorial_step", "tutorial_done", "tutorial_mini", "tutorial_mini_step", "fertilizer", "coins", "raid_wait", "grown"]:
 		if now.get(key) != snap.get(key):
 			return false
 	if str(now.get("army", {})) != str(snap.get("army", {})):

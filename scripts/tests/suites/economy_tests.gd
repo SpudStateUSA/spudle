@@ -26,23 +26,23 @@ static func _test_growth_and_collect(host) -> void:
 	Farm.advance(cat, state, 3.0)
 	var early := Farm.collect_plot(cat, state, 0)
 	host.expect(not bool(early.ok), "unready plot pays nothing")
-	host.expect_near(state.brains, 0.0, "unready collect keeps brains")
+	host.expect_near(state.fertilizer, 0.0, "unready collect keeps fertilizer")
 	Farm.advance(cat, state, 7.0)
 	host.expect(Farm.is_ready(cat, state, 0), "plot is ready at its grow time")
 	var paid := Farm.collect_plot(cat, state, 0)
 	host.expect(bool(paid.ok), "ready plot collects")
-	host.expect_near(float(paid.brains), 2.0, "collect pays crop brains")
+	host.expect_near(float(paid.fertilizer), 2.0, "collect pays crop fertilizer")
 	host.expect_near(float(paid.coins), 1.0, "collect pays crop coins")
-	host.expect_near(state.brains, 2.0, "wallet receives brains")
+	host.expect_near(state.fertilizer, 2.0, "wallet receives fertilizer")
 	var again := Farm.collect_plot(cat, state, 0)
 	host.expect(not bool(again.ok), "second collect without growth pays nothing")
-	host.expect_near(state.brains, 2.0, "second collect does not double brains")
+	host.expect_near(state.fertilizer, 2.0, "second collect does not double fertilizer")
 	Farm.advance(cat, state, 10.0)
 	Farm.advance(cat, state, 50.0)
 	host.expect(Farm.is_ready(cat, state, 0), "online growth waits at ready")
 	var one := Farm.collect_plot(cat, state, 0)
 	var payout: Dictionary = Farm.payout(cat, state, str(state.plots[0].crop_id))
-	host.expect_near(float(one.brains), float(payout.brains), "waiting plot pays a single harvest")
+	host.expect_near(float(one.fertilizer), float(payout.fertilizer), "waiting plot pays a single harvest")
 
 
 static func _test_costs_and_effects(host) -> void:
@@ -72,7 +72,7 @@ static func _test_costs_and_effects(host) -> void:
 	host.expect(Farm.level(state, "plots") == 2, "maxed level stays")
 
 	var speed := Farm.new_game(cat)
-	speed.brains = 5.0
+	speed.fertilizer = 5.0
 	host.expect_near(Farm.grow_duration(cat, speed, "spud_a"), 10.0, "base grow duration")
 	host.expect(bool(Farm.buy(cat, speed, "speed").ok), "speed upgrade buys")
 	host.expect_near(Farm.grow_duration(cat, speed, "spud_a"), 5.0, "speed upgrade halves grow time")
@@ -81,12 +81,12 @@ static func _test_costs_and_effects(host) -> void:
 
 	var rich := Farm.new_game(cat)
 	rich.coins = 8.0
-	rich.brains = 100.0
+	rich.fertilizer = 100.0
 	Farm.buy(cat, rich, "yield")
 	Farm.buy(cat, rich, "gray")
 	Farm.advance(cat, rich, 10.0)
 	var paid := Farm.collect_plot(cat, rich, 0)
-	host.expect_near(float(paid.brains), 6.0, "flat brains are multiplied by yield")
+	host.expect_near(float(paid.fertilizer), 6.0, "flat fertilizer are multiplied by yield")
 	host.expect_near(float(paid.coins), 2.0, "yield doubles coin payout")
 
 
@@ -98,11 +98,11 @@ static func _test_offline_cap(host) -> void:
 	host.expect_near(float(report.applied_seconds), 100.0, "offline apply stops at the cap")
 	var expected: Dictionary = host._capped_offline_wallet(cat, state, 100.0)
 	host.expect(int(report.cycles) >= 1, "capped offline completes cycles")
-	host.expect_near(float(report.brains), float(expected.brains), "capped offline brains")
+	host.expect_near(float(report.fertilizer), float(expected.fertilizer), "capped offline fertilizer")
 	host.expect_near(float(report.coins), float(expected.coins), "capped offline coins")
-	host.expect_near(state.brains, float(expected.brains), "offline brains land in the wallet")
+	host.expect_near(state.fertilizer, float(expected.fertilizer), "offline fertilizer land in the wallet")
 	var longer := Farm.new_game(cat)
-	longer.brains = 4.0
+	longer.fertilizer = 4.0
 	Farm.buy(cat, longer, "nap")
 	host.expect_near(Farm.offline_cap(cat, longer), 150.0, "nap upgrade raises the cap")
 	var raised := Farm.apply_offline(cat, longer, 1000.0)
@@ -115,11 +115,11 @@ static func _test_resume_is_stable(host) -> void:
 	state.saved_at = 1000
 	var first := Farm.resume(cat, state, 1030)
 	host.expect(int(first.cycles) > 0, "resume banks the gap")
-	var brains: Variant = state.brains
+	var fertilizer: Variant = state.fertilizer
 	var coins: Variant = state.coins
 	var second := Farm.resume(cat, state, 1030)
 	host.expect(int(second.cycles) == 0, "resume at the same timestamp banks nothing")
-	host.expect_near(state.brains, brains, "second resume keeps brains")
+	host.expect_near(state.fertilizer, fertilizer, "second resume keeps fertilizer")
 	host.expect_near(state.coins, coins, "second resume keeps coins")
 	host.expect(state.saved_at == 1030, "resume stamps the timestamp it applied")
 
@@ -127,7 +127,7 @@ static func _test_resume_is_stable(host) -> void:
 static func _test_save_round_trip(host) -> void:
 	var cat: Catalog = host.fixture()
 	var state := Farm.new_game(cat)
-	state.brains = 12.5
+	state.fertilizer = 12.5
 	state.coins = 3.0
 	state.saved_at = 50
 	state.upgrade_levels["plots"] = 1
@@ -141,17 +141,17 @@ static func _test_save_round_trip(host) -> void:
 	host.expect(FileAccess.file_exists(path), "save file exists")
 	host.expect(not FileAccess.file_exists(path + ".tmp"), "temp save is not left behind")
 	var loaded := SaveGame.load_or_new(cat, path)
-	host.expect_near(loaded.brains, 12.5, "load keeps brains")
+	host.expect_near(loaded.fertilizer, 12.5, "load keeps fertilizer")
 	host.expect_near(loaded.coins, 3.0, "load keeps coins")
 	host.expect(loaded.saved_at == 50, "load keeps timestamp")
 	host.expect(Farm.level(loaded, "plots") == 1, "load keeps upgrade level")
 	host.expect_near(float(loaded.plots[0].elapsed), 4.25, "load keeps plot progress")
-	loaded.brains = 99.0
+	loaded.fertilizer = 99.0
 	host.expect(SaveGame.write(loaded, path), "second save writes")
 	var again := SaveGame.load_or_new(cat, path)
-	host.expect_near(again.brains, 99.0, "second save replaces the first")
+	host.expect_near(again.fertilizer, 99.0, "second save replaces the first")
 	host.expect_near(again.coins, 3.0, "second save keeps coins")
-	var junk := {"version": 99, "brains": 5}
+	var junk := {"version": 99, "fertilizer": 5}
 	var rejected = Farm.from_dict(cat, junk)
 	host.expect(rejected == null, "unknown save version is rejected")
 	DirAccess.remove_absolute(path)
@@ -163,13 +163,13 @@ static func _test_bad_catalog(host) -> void:
 		"max_plots": 2,
 		"base_offline_seconds": 10.0,
 		"autosave_seconds": 15.0,
-		"starting_brains": 0.0,
+		"starting_fertilizer": 0.0,
 		"starting_coins": 0.0,
 		"plot_crop_pattern": ["spud_a"],
 		"crew_stock_cap": 24,
 	}
 	var crops: Array = [
-		{"id": "spud_a", "name": "A", "grow_seconds": 10.0, "brains": 1.0, "coins": 1.0},
+		{"id": "spud_a", "name": "A", "grow_seconds": 10.0, "fertilizer": 1.0, "coins": 1.0},
 	]
 	var bad: Array = [
 		{"id": "nope", "name": "Nope", "description": "", "currency": "coins", "base_cost": 1.0, "cost_growth": 1.5, "max_level": 0, "effect": "battle_damage", "per_level": 1.0},
@@ -177,7 +177,7 @@ static func _test_bad_catalog(host) -> void:
 	var cat := Catalog.from_parts(rules, crops, bad, [], [], [], [])
 	host.expect(cat.error.begins_with("unknown effect"), "unknown effect is rejected")
 	var dup_crops: Array = crops.duplicate(true)
-	dup_crops.append({"id": "spud_a", "name": "A2", "grow_seconds": 4.0, "brains": 1.0, "coins": 1.0})
+	dup_crops.append({"id": "spud_a", "name": "A2", "grow_seconds": 4.0, "fertilizer": 1.0, "coins": 1.0})
 	var dup := Catalog.from_parts(rules, dup_crops, [
 		{"id": "ok", "name": "Ok", "description": "", "currency": "coins", "base_cost": 1.0, "cost_growth": 1.5, "max_level": 0, "effect": "coin_flat", "per_level": 1.0},
 	], [], [], [], [])
@@ -226,7 +226,7 @@ static func _test_number_modes(host) -> void:
 static func _test_upgrade_batch(host) -> void:
 	var cat: Catalog = host.fixture()
 	var state := Farm.new_game(cat)
-	state.brains = 1e9
+	state.fertilizer = 1e9
 	var single := Farm.cost(cat, state, "speed")
 	host.expect(single > 0.0, "batch fixture has a speed price")
 	var quote5 := Farm.quote_batch(cat, state, "speed", 5, false)
@@ -236,18 +236,18 @@ static func _test_upgrade_batch(host) -> void:
 	for _i in 5:
 		var price := Farm.cost(cat, sim, "speed")
 		sim_cost += price
-		sim.brains = LogMoney.parse(sim.brains).sub(price)
+		sim.fertilizer = LogMoney.parse(sim.fertilizer).sub(price)
 		sim.upgrade_levels["speed"] = Farm.level(sim, "speed") + 1
 	host.expect_near(float(quote5.total_cost), sim_cost, "batch quote sums the cost curve")
 	var poor := Farm.new_game(cat)
 	var bumped := poor.clone()
 	bumped.upgrade_levels["speed"] = 1
 	var second := Farm.cost(cat, bumped, "speed")
-	poor.brains = single + second - 0.01
+	poor.fertilizer = single + second - 0.01
 	var partial := Farm.quote_batch(cat, poor, "speed", 5, false)
 	host.expect(int(partial.quantity) == 1, "batch stops when funds run out")
 	poor = Farm.new_game(cat)
-	poor.brains = single + second + 0.01
+	poor.fertilizer = single + second + 0.01
 	partial = Farm.quote_batch(cat, poor, "speed", 5, false)
 	host.expect(int(partial.quantity) == 2, "batch buys two when two are affordable")
 	var bought := Farm.buy_batch(cat, poor, "speed", 5, false)
@@ -259,11 +259,11 @@ static func _test_upgrade_batch(host) -> void:
 	var max_q := Farm.quote_batch(cat, maxed, "plots", 0, true)
 	host.expect(int(max_q.quantity) == cap_lv, "max buys through the level cap")
 	var max_buyer := Farm.new_game(cat)
-	max_buyer.brains = 1e12
+	max_buyer.fertilizer = 1e12
 	var max_quote := Farm.quote_batch(cat, max_buyer, "speed", 0, true)
 	var max_qty := int(max_quote.quantity)
 	host.expect(max_qty > 5, "max quote returns many levels")
-	var brains_before: Variant = max_buyer.brains
+	var fertilizer_before: Variant = max_buyer.fertilizer
 	var lv_before := Farm.level(max_buyer, "speed")
 	var max_purchase := Farm.buy_batch(cat, max_buyer, "speed", max_qty, false)
 	host.expect(int(max_purchase.quantity) == max_qty, "buy uses the max quote quantity exactly")
@@ -273,7 +273,7 @@ static func _test_upgrade_batch(host) -> void:
 static func _test_batch_max_quote_matches_mode(host) -> void:
 	var cat: Catalog = host.fixture()
 	var state := Farm.new_game(cat)
-	state.brains = 1e9
+	state.fertilizer = 1e9
 	var five := Farm.quote_batch(cat, state, "speed", 5, false)
 	var maxed := Farm.quote_batch(cat, state, "speed", 0, true)
 	host.expect(int(maxed.quantity) > int(five.quantity), "max mode quotes more than 5x")
@@ -297,12 +297,12 @@ static func _test_rarity_no_economy_bonus(host) -> void:
 	host.expect_near(common, float(cat.crops.shambler_russet.grow_seconds), "common grow ignores rarity")
 	host.expect_near(uncommon, float(cat.crops.anchor.grow_seconds), "uncommon grow ignores rarity")
 	host.expect(
-		float(cat.crops.shambler_russet.brains) != float(cat.crops.anchor.brains)
+		float(cat.crops.shambler_russet.fertilizer) != float(cat.crops.anchor.fertilizer)
 			or str(cat.crops.shambler_russet.rarity) != str(cat.crops.anchor.rarity),
 		"fixture crops differ by design"
 	)
-	host.expect_near(float(pay_a.brains), float(cat.crops.shambler_russet.brains), "common pay uses crop brains only")
-	host.expect_near(float(pay_b.brains), float(cat.crops.anchor.brains), "uncommon pay uses crop brains only")
+	host.expect_near(float(pay_a.fertilizer), float(cat.crops.shambler_russet.fertilizer), "common pay uses crop fertilizer only")
+	host.expect_near(float(pay_b.fertilizer), float(cat.crops.anchor.fertilizer), "uncommon pay uses crop fertilizer only")
 
 
 static func _test_harvest_one_per_worker(host) -> void:
@@ -344,7 +344,7 @@ static func _test_log_money_and_upgrade(host) -> void:
 	host.expect(str(state.plots[0].crop_id) == "specs", "plots replant onto the new crop")
 	host.expect(int(state.upgrade_levels.get("faster_rot", 0)) == 2, "upgrade farm keeps shop levels")
 	host.expect(int(state.rebirth_levels.get("old_soil", 0)) == 1, "upgrade farm keeps rebirth levels")
-	host.expect(LogMoney.parse(state.brains).eq_approx(0.0), "upgrade farm resets brains")
+	host.expect(LogMoney.parse(state.fertilizer).eq_approx(0.0), "upgrade farm resets fertilizer")
 	host.expect(LogMoney.parse(state.farm_value).eq_approx(0.0), "upgrade farm resets the shelf meter")
 	host.expect(bool(state.unlocked.get("specs", false)), "upgrade farm puts the new crop on the shelf")
 	var ladder: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/crop_ladder.json"))
@@ -358,7 +358,7 @@ static func _test_log_money_and_upgrade(host) -> void:
 	for row in ladder.get("tiers", []):
 		var id := str(row.get("crop_id", ""))
 		var crop: Dictionary = by_id.get(id, {})
-		host.expect(is_equal_approx(float(crop.get("brains", -1)), float(row.get("brains", -2))), id + " brains match the ladder")
+		host.expect(is_equal_approx(float(crop.get("fertilizer", -1)), float(row.get("fertilizer", -2))), id + " fertilizer match the ladder")
 		host.expect(is_equal_approx(float(crop.get("coins", -1)), float(row.get("coins", -2))), id + " coins match the ladder")
 
 

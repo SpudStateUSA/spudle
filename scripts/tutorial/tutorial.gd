@@ -16,16 +16,16 @@ const STEPS: Array[Dictionary] = [
 	{
 		"id": "wallet_gain",
 		"title": "Harvest pays out",
-		"body": "Ripe plots pay brains and coins straight to your wallet.\nTap a ripe plot to scoop it in.",
+		"body": "Ripe plots pay fertilizer and coins straight to your wallet.\nTap a ripe plot to scoop it in.",
 		"target": "ResourcePill",
 		"event": "wallet_updated",
 		"setup": "speed_all",
 	},
 	{
 		"id": "buy_upgrade",
-		"title": "Spend a brain",
-		"body": "Upgrades change how the farm works.\nGray matter is paid for. Buy it.",
-		"target": "Buy_extra_gray_matter",
+		"title": "Spend a fertilizer",
+		"body": "Upgrades change how the farm works.\nSuper Fertilizer is paid for. Buy it.",
+		"target": "Buy_super_fertilizer",
 		"event": "bought_upgrade",
 		"setup": "grant_upgrade",
 	},
@@ -39,7 +39,7 @@ const STEPS: Array[Dictionary] = [
 	{
 		"id": "rebirth_preview",
 		"title": "Rebirth preview",
-		"body": "Later you can spend this life's brains for eyes.\nYou'll return stronger — the field resets.",
+		"body": "Later you can spend this life's fertilizer for eyes.\nYou'll return stronger — the field resets.",
 		"target": "RebirthButton",
 		"event": "acknowledge",
 	},
@@ -254,10 +254,10 @@ static func pulse_step_sim(catalog: Catalog, state: FarmState) -> void:
 			state.ripened_plots.clear()
 			on_event(state, "plot_ripe")
 	elif id == "wallet_gain" and event == "wallet_updated":
-		var brains_before: Variant = state.brains
+		var fertilizer_before: Variant = state.fertilizer
 		_pulse_plots_to_ripe(catalog, state, Farm.plot_count(catalog, state))
 		Farm.advance(catalog, state, 0.25, true)
-		if LogMoney.parse(state.brains).gt(LogMoney.parse(brains_before).add(0.001)):
+		if LogMoney.parse(state.fertilizer).gt(LogMoney.parse(fertilizer_before).add(0.001)):
 			on_event(state, "wallet_updated")
 
 
@@ -282,7 +282,7 @@ static func sim_progress_snapshot(state: FarmState) -> Dictionary:
 		"tutorial_done": state.tutorial_done,
 		"tutorial_mini": state.tutorial_mini,
 		"tutorial_mini_step": state.tutorial_mini_step,
-		"brains": LogMoney.parse(state.brains).to_dict(),
+		"fertilizer": LogMoney.parse(state.fertilizer).to_dict(),
 		"coins": LogMoney.parse(state.coins).to_dict(),
 		"plots": state.plots.duplicate(true),
 		"grown": state.grown,

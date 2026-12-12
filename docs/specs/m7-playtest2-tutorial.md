@@ -22,7 +22,7 @@ Spud and first-time players on Windows at 1080p or 1440p.
      3. Click a ripe plot to scoop it.
      4. Scooped spuds join your pile. This is your army.
      5. Scoop all the ripe ones at once.
-     6. Coins and brains. Buy your first upgrade (enough is granted to afford it).
+     6. Coins and fertilizer. Buy your first upgrade (enough is granted to afford it).
      7. Buy a plot.
      8. The crew: put a spud on Scoop duty, and see it scoop for you.
      9. Raids: open Raid, pick a town, add fighters, March.
@@ -36,7 +36,7 @@ Spud and first-time players on Windows at 1080p or 1440p.
 2. **Systems unlock in order.** The Raid, Crew, Lab and Rebirth buttons stay hidden until their tutorial step (or unlock), then appear with a one-time "New" badge and a one-line tip.
 3. **A "How to play" card** in the pause menu: the loop in 6 lines with icons, a tooltip on every bottom-nav button and resource, and one line on each system.
 4. **The Scoop button (PT2-1).** Hand-scooping is the early game. When Scoop duty can cover every plot, the button changes to a disabled "Crew is scooping" chip.
-5. **Bug: harvests while away (PT2-1).** apply_offline pays brains and coins but adds nothing to the pile. Make it add spuds the same way scooping does, respecting the pile cap. Regression test.
+5. **Bug: harvests while away (PT2-1).** apply_offline pays fertilizer and coins but adds nothing to the pile. Make it add spuds the same way scooping does, respecting the pile cap. Regression test.
 6. **Upgrade info (PT2-4).** Remove the tooltip on the whole upgrade row (farm_view.gd:667, row_copy.gd:17, which today just repeats `description`). **Do not add a new (i) icon.** Use the **existing round upgrade icon** at the left of each row (green circular badge with sprout) as the **only** hover and keyboard-focus target; hovering or focusing that icon shows a panel that explains the gameplay benefit with live numbers: the effect, the current and next level (e.g. "Plots finish 15% faster per level. Level 2: 30%, so a Russet takes 34s instead of 48s. Next level: 45%."), the max level, and whether it lasts through a rebirth. Text is generated from the `effect` and `per_level` values in data/upgrades.json, so it always matches the real math. Unit tests check every effect type. The same pattern applies to lab and rebirth rows using **their existing row icons**. Reference crop: coordinator handoff screenshot (not in repo); see `docs/proof/m7/` shop and tutorial proofs.
 7. **Simplify:** look over the systems with Critic, and cut or merge anything that doesn't pull its weight. Propose each cut in the PR, and don't remove a system without Spud's OK.
 

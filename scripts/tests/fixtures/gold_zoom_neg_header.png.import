@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c4qopi4mffb1b"
-path="res://.godot/imported/icon_brain.png-292fa1d0a2da362a5e67abd8de8c9464.ctex"
+uid="uid://dcafk2e53jdvi"
+path="res://.godot/imported/gold_zoom_neg_header.png-450c9807ecd48a95029e73f4d21bc9a9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/icons/icon_brain.png"
-dest_files=["res://.godot/imported/icon_brain.png-292fa1d0a2da362a5e67abd8de8c9464.ctex"]
+source_file="res://scripts/tests/fixtures/gold_zoom_neg_header.png"
+dest_files=["res://.godot/imported/gold_zoom_neg_header.png-450c9807ecd48a95029e73f4d21bc9a9.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

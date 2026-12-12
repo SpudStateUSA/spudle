@@ -57,7 +57,7 @@ The harness loads `res://scenes/main.tscn` and uses the buttons a player sees. G
 
 Stable handles:
 
-- `SettingsButton`, `Wallet`, `Status`, `TitleWordmark`, `PauseTitle`, `BrainIcon`, `CoinIcon`, `QuitButton`
+- `SettingsButton`, `Wallet`, `Status`, `TitleWordmark`, `PauseTitle`, `FertilizerIcon`, `CoinIcon`, `QuitButton`
 - Plot buttons under `IsoField`. A ripe plot plays the `ready` animation on `PotatoSprite`.
 - `Buy_<upgrade id>` in the shop
 - `SettingsMenu`, `Tab_audio`, `Tab_video`, `Tab_controls`, `Tab_gameplay`, `Tab_accessibility`, `SettingsClose`, `Resolution`

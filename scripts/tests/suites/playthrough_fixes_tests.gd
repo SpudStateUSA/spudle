@@ -59,7 +59,7 @@ static func _test_shambler_persists_rebirth(host) -> void:
 	var state := Farm.new_game(cat)
 	state.unlocked["shambler_russet"] = true
 	state.unlocked["specs"] = true
-	state.run_brains = 20000000000.0
+	state.run_fertilizer = 20000000000.0
 	host.expect(bool(Rebirth.perform(cat, state).ok), "rebirth succeeds")
 	host.expect(bool(state.unlocked.get("shambler_russet", false)), "shambler stays unlocked after rebirth")
 	host.expect(bool(state.unlocked.get("specs", false)), "specs stays unlocked after rebirth")
@@ -365,12 +365,12 @@ static func _test_tutorial_idle_stays_on_step_one(host) -> void:
 	var state := Farm.new_game(cat)
 	Tutorial.sync_sim_hold(state)
 	host.expect(state.tutorial_step == 0, "idle fresh save stays on tutorial step 0")
-	var brains_before: Variant = state.brains
+	var fertilizer_before: Variant = state.fertilizer
 	for _i in 120:
 		Farm.advance(cat, state, 0.25)
 	host.expect(state.tutorial_step == 0, "sim idle does not advance the tutorial beat")
 	host.expect(state.upgrade_levels.is_empty(), "idle fresh save buys no upgrades")
-	host.expect(LogMoney.parse(state.brains).eq_approx(LogMoney.parse(brains_before)), "idle fresh save wallet unchanged")
+	host.expect(LogMoney.parse(state.fertilizer).eq_approx(LogMoney.parse(fertilizer_before)), "idle fresh save wallet unchanged")
 	Tutorial.pulse_step_sim(cat, state)
 	host.expect(state.tutorial_step == 0, "pulse sim is gated while the tutorial runs")
 
@@ -393,11 +393,11 @@ static func _test_tutorial_sim_no_auto_events_on_hold(host) -> void:
 	var wallet := Farm.new_game(cat)
 	wallet.tutorial_step = 1
 	Tutorial.sync_sim_hold(wallet)
-	var brains_before: Variant = wallet.brains
+	var fertilizer_before: Variant = wallet.fertilizer
 	Tutorial.pulse_step_sim(cat, wallet)
 	host.expect(wallet.tutorial_step == 1, "pulse sim does not wallet_updated-advance on sim_hold")
 	host.expect(
-		LogMoney.parse(wallet.brains).eq_approx(LogMoney.parse(brains_before)),
+		LogMoney.parse(wallet.fertilizer).eq_approx(LogMoney.parse(fertilizer_before)),
 		"pulse sim does not auto-pay the wallet lesson"
 	)
 	var settings := GameSettings.defaults()
@@ -453,9 +453,9 @@ static func _apply_tutorial_setup_kind(cat: Catalog, state: FarmState, setup: St
 				plot["elapsed"] = grow
 				state.plots[i] = plot
 		"grant_upgrade":
-			var price := Farm.cost(cat, state, "extra_gray_matter")
+			var price := Farm.cost(cat, state, "super_fertilizer")
 			if price >= 0.0:
-				state.brains = LogMoney.larger(state.brains, price)
+				state.fertilizer = LogMoney.larger(state.fertilizer, price)
 
 
 static func _assert_coach_clear_at_size(host, cat: Catalog, size: Vector2, step_index: int) -> void:
@@ -522,17 +522,17 @@ static func _test_tutorial_player_step_order(host) -> void:
 	state.tutorial_setup = ""
 	Tutorial.take_setup(state)
 	state.plots[0]["elapsed"] = grow_time
-	var pay_before: Variant = state.brains
+	var pay_before: Variant = state.fertilizer
 	Farm.collect_plot(cat, state, 0)
-	host.expect(LogMoney.parse(state.brains).gt(LogMoney.parse(pay_before)), "harvest pays during wallet beat")
+	host.expect(LogMoney.parse(state.fertilizer).gt(LogMoney.parse(pay_before)), "harvest pays during wallet beat")
 	host.expect(Tutorial.on_event(state, "wallet_updated"), "wallet_updated advances the wallet beat")
 	host.expect(str(Tutorial.current(state).get("id", "")) == "buy_upgrade", "buy_upgrade follows wallet_gain")
 	state.tutorial_setup = ""
 	Tutorial.take_setup(state)
-	var price := Farm.cost(cat, state, "extra_gray_matter")
+	var price := Farm.cost(cat, state, "super_fertilizer")
 	if price >= 0.0:
-		state.brains = LogMoney.larger(state.brains, price)
-	host.expect(bool(Farm.buy(cat, state, "extra_gray_matter").get("ok", false)), "buy_upgrade spends a brain")
+		state.fertilizer = LogMoney.larger(state.fertilizer, price)
+	host.expect(bool(Farm.buy(cat, state, "super_fertilizer").get("ok", false)), "buy_upgrade spends a fertilizer")
 	host.expect(Tutorial.on_event(state, "bought_upgrade"), "bought_upgrade advances the shop beat")
 
 
@@ -577,10 +577,10 @@ static func _advance_main_tutorial_through_shop(cat: Catalog, state: FarmState) 
 	Tutorial.on_event(state, "wallet_updated")
 	state.tutorial_setup = ""
 	Tutorial.take_setup(state)
-	var price := Farm.cost(cat, state, "extra_gray_matter")
+	var price := Farm.cost(cat, state, "super_fertilizer")
 	if price >= 0.0:
-		state.brains = LogMoney.larger(state.brains, price)
-	Farm.buy(cat, state, "extra_gray_matter")
+		state.fertilizer = LogMoney.larger(state.fertilizer, price)
+	Farm.buy(cat, state, "super_fertilizer")
 	Tutorial.on_event(state, "bought_upgrade")
 
 
