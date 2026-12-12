@@ -191,6 +191,9 @@ func _farm_view_ancestor() -> FarmView:
 	while node != null:
 		if node is FarmView:
 			return node as FarmView
+		for child in node.get_children():
+			if child is FarmView:
+				return child as FarmView
 		node = node.get_parent()
 	return null
 
@@ -288,7 +291,7 @@ func _place(target: Control) -> void:
 	_dim_top.position = Vector2.ZERO
 	_dim_top.size = Vector2(width, y0)
 	_dim_bottom.position = Vector2(0, y1)
-	_dim_bottom.size = Vector2(width, maxi(0, bottom_end - y1))
+	_dim_bottom.size = Vector2(width, maxi(0, height - y1))
 	_dim_left.position = Vector2(0, y0)
 	_dim_left.size = Vector2(x0, y1 - y0)
 	_dim_right.position = Vector2(x1, y0)
@@ -356,6 +359,20 @@ func _card_position_fits(pos: Vector2, card_size: Vector2, hole: Rect2, width: f
 	return true
 
 
+func _shop_panel_local() -> Rect2:
+	var farm := _farm_view_ancestor()
+	if farm != null and farm.has_method("shop_panel_local_rect"):
+		return farm.shop_panel_local_rect()
+	return Rect2()
+
+
+func _card_clear_of_shop(pos: Vector2, card_size: Vector2) -> bool:
+	var shop := _shop_panel_local()
+	if shop.size.x < 4.0 or shop.size.y < 4.0:
+		return true
+	return not Rect2(pos, card_size).intersects(shop, false)
+
+
 func _pick_card_position(bounds_size: Vector2, card_size: Vector2, hole: Rect2) -> Vector2:
 	const CARD_PAD := 48.0
 	const GAP := 12.0
@@ -366,6 +383,12 @@ func _pick_card_position(bounds_size: Vector2, card_size: Vector2, hole: Rect2) 
 		nav_top = _nav_dock_local.position.y
 
 	var candidates: Array[Vector2] = []
+	var shop := _shop_panel_local()
+	if shop.size.x > 4.0:
+		var left_x := clampf(shop.position.x - card_size.x - GAP, GAP, width - card_size.x - GAP)
+		candidates.append(Vector2(left_x, GAP))
+		candidates.append(Vector2(left_x, nav_top - card_size.y - GAP))
+		candidates.append(Vector2(left_x, hole.get_center().y - card_size.y * 0.5))
 	candidates.append(Vector2(CARD_PAD, GAP))
 	candidates.append(Vector2(width - card_size.x - CARD_PAD, GAP))
 	candidates.append(
@@ -382,7 +405,7 @@ func _pick_card_position(bounds_size: Vector2, card_size: Vector2, hole: Rect2) 
 			Vector2(clampf(hole.get_center().x - card_size.x * 0.5, GAP, width - card_size.x - GAP), below)
 		)
 	for pos in candidates:
-		if _card_position_fits(pos, card_size, hole, width, nav_top):
+		if _card_position_fits(pos, card_size, hole, width, nav_top) and _card_clear_of_shop(pos, card_size):
 			return pos
 	if hole.size.y > 1.0:
 		var above_y := hole.position.y - card_size.y - GAP

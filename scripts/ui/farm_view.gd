@@ -34,6 +34,12 @@ static var _coin_glyph: Texture2D
 const SHOP_BADGE := 48.0
 const SUPER_FERTILIZER_GLOW_HALO := 9.0
 const SHOP_GAP := 8.0
+const SHOP_SUPER_ROW_TAIL := 5.0
+const NAV_HINT_BACKING := Color(21.0 / 255.0, 8.0 / 255.0, 1.0 / 255.0, 0.85)
+const NAV_HINT_PAD_H := 6.0
+const NAV_HINT_PAD_V := 3.0
+const NAV_HINT_RADIUS := 4.0
+const NAV_HINT_MS := 3600
 const TAB_W := 160.0
 const NAV_GAP := 16.0
 const NAV_BOTTOM := 48.0
@@ -41,6 +47,7 @@ const NAV_TIP_GAP := 8.0
 const NAV_BAR_H := 48.0
 const FARM_FRAME_MARGIN := 28
 const FARM_SOIL_PAD_DESIGN := 21.0
+var _nav_hint_until_ms := 0
 
 
 static func shop_inner_width() -> float:
@@ -82,6 +89,7 @@ var resource_pill: PanelContainer
 var info_panel: InfoPanel
 var _pinned_upgrade := ""
 var _rebuilding_shop := false
+var _nav_hint_plate: Panel
 var _nav_tip: Label
 var status_label: Label
 var shop_box: VBoxContainer
@@ -196,6 +204,28 @@ func show_scoop(plots: Array, scoop_settings: GameSettings) -> void:
 	shake(GameSettings.allows_shake(scoop_settings))
 	if motion and _flights == 0:
 		punch_wallet()
+
+
+func pulse_shop_upgrade(id: String, level_after: int) -> void:
+	var row := find_child("Upgrade_%s" % id, true, false) as CanvasItem
+	if row == null:
+		return
+	var level := row.find_child("ShopLevel", true, false) as Label
+	if level != null:
+		level.text = "Lv %d" % level_after
+		level.pivot_offset = level.size * 0.5
+		if level.pivot_offset == Vector2.ZERO:
+			level.pivot_offset = Vector2(22, 11)
+		if settings == null or not settings.reduced_flashing:
+			var tween := create_tween()
+			tween.tween_property(level, "scale", Vector2(1.2, 1.2), 0.12)
+			tween.tween_property(level, "scale", Vector2.ONE, 0.12)
+	if settings != null and settings.reduced_flashing:
+		return
+	if row is CanvasItem:
+		var flash := create_tween()
+		flash.tween_property(row, "modulate", Color(1.4, 1.35, 1.1), 0.12)
+		flash.tween_property(row, "modulate", Color.WHITE, 0.25)
 
 
 func punch_wallet() -> void:
@@ -462,17 +492,17 @@ func _build() -> void:
 	var collection := Button.new()
 	collection.name = "CollectionButton"
 	collection.text = "Collection"
-	collection.pressed.connect(func() -> void: crew_requested.emit())
+	collection.pressed.connect(func() -> void: _on_nav_pressed("collection", crew_requested))
 	_bar.add_child(collection)
 	var lab := Button.new()
 	lab.name = "LabButton"
 	lab.text = "Lab"
-	lab.pressed.connect(func() -> void: lab_requested.emit())
+	lab.pressed.connect(func() -> void: _on_nav_pressed("lab", lab_requested))
 	_bar.add_child(lab)
 	var rebirth := Button.new()
 	rebirth.name = "RebirthButton"
 	rebirth.text = "Rebirth"
-	rebirth.pressed.connect(func() -> void: rebirth_requested.emit())
+	rebirth.pressed.connect(func() -> void: _on_nav_pressed("rebirth", rebirth_requested))
 	_bar.add_child(rebirth)
 	var save_data := Button.new()
 	save_data.name = "SaveDataButton"
@@ -480,14 +510,29 @@ func _build() -> void:
 	save_data.custom_minimum_size = Vector2(TAB_W, 48)
 	save_data.pressed.connect(func() -> void: save_transfer_requested.emit())
 	_bar.add_child(save_data)
+	_nav_hint_plate = Panel.new()
+	_nav_hint_plate.name = "NavHintPlate"
+	_nav_hint_plate.visible = false
+	_nav_hint_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_nav_hint_plate.z_index = 11
+	var hint_back := StyleBoxFlat.new()
+	hint_back.bg_color = NAV_HINT_BACKING
+	hint_back.set_corner_radius_all(int(NAV_HINT_RADIUS))
+	hint_back.set_content_margin(SIDE_LEFT, int(NAV_HINT_PAD_H))
+	hint_back.set_content_margin(SIDE_RIGHT, int(NAV_HINT_PAD_H))
+	hint_back.set_content_margin(SIDE_TOP, int(NAV_HINT_PAD_V))
+	hint_back.set_content_margin(SIDE_BOTTOM, int(NAV_HINT_PAD_V))
+	_nav_hint_plate.add_theme_stylebox_override("panel", hint_back)
+	add_child(_nav_hint_plate)
 	_nav_tip = Label.new()
 	_nav_tip.name = "NavTip"
-	_nav_tip.visible = false
+	_nav_tip.visible = true
 	_nav_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_nav_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_nav_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_nav_tip.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ShellTheme.style_body(_nav_tip, ShellTheme.BODY_SM, false, Color("ffe14d"))
-	add_child(_nav_tip)
+	_nav_hint_plate.add_child(_nav_tip)
 	resized.connect(_layout_nav)
 	_style_nav()
 	var settings_button := Button.new()
@@ -1063,10 +1108,13 @@ func _rebuild_shop() -> void:
 			return UpgradeInfo.shop(catalog, state, catalog.upgrades[upgrade_id])
 		)
 		var icon_w := SHOP_BADGE
+		var icon_gap := SHOP_GAP
+		var row_tail := SHOP_ROW_TAIL
 		if upgrade_id == "super_fertilizer":
 			var halo := SUPER_FERTILIZER_GLOW_HALO
-			icon_w = halo + SHOP_BADGE + halo * 2.0
 			var extent := SHOP_BADGE + halo * 2.0
+			icon_w = halo + extent
+			row_tail = SHOP_SUPER_ROW_TAIL
 			var inset := Control.new()
 			inset.name = "SuperFertilizerGlowInset"
 			inset.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1082,9 +1130,9 @@ func _rebuild_shop() -> void:
 			_attach_super_fertilizer_glow(stack, badge)
 		else:
 			row.add_child(badge)
-		row.add_child(_shop_gap(SHOP_GAP))
+		row.add_child(_shop_gap(icon_gap))
 		var price_w := shop_price_width(_font_px())
-		var text_w := list_w - icon_w - SHOP_GAP - price_w - SHOP_ROW_TAIL
+		var text_w := list_w - icon_w - icon_gap - price_w - row_tail
 		var text_col := VBoxContainer.new()
 		text_col.name = "ShopTextColumn"
 		text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1156,9 +1204,10 @@ func _rebuild_shop() -> void:
 		else:
 			button.pressed.connect(_on_buy.bind(id))
 		row.add_child(button)
-		row.add_child(_shop_gap(SHOP_ROW_TAIL))
+		row.add_child(_shop_gap(row_tail))
 		shop_box.add_child(row)
 		row.name = "Upgrade_%s" % str(id)
+		button.set_meta("shop_currency", str(upgrade.currency))
 		_fit_price_button(button)
 	_rebuilding_shop = false
 
@@ -1191,7 +1240,10 @@ func _fit_price_button(button: Button) -> void:
 	button.clip_contents = true
 	button.clip_text = false
 	button.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-	ShellTheme.paint(button, "price")
+	var currency := ""
+	if button.has_meta("shop_currency"):
+		currency = str(button.get_meta("shop_currency"))
+	ShellTheme.paint_shop_price(button, currency)
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var icon_gap := 6
 	if get_viewport() != null and get_viewport().get_visible_rect().size.x >= 2550.0:
@@ -1309,6 +1361,7 @@ func set_nav_selected(which: String) -> void:
 
 
 func _style_nav() -> void:
+	_tick_nav_hint()
 	var sig := _nav_signature(false)
 	if sig != _nav_sig or _nav_sig == "":
 		_nav_sig = sig
@@ -1317,23 +1370,34 @@ func _style_nav() -> void:
 		var rebirth := find_child("RebirthButton", true, false) as Button
 		var rebirth_locked := catalog == null or state == null or Rebirth.nav_soft_lock(catalog, state)
 		_style_nav_button(collection, "collection", "Spuds you have unlocked.")
-		_style_nav_button(lab, "lab", "Breed a new crop.")
+		_style_nav_button(lab, "lab", "Research new spuds.")
 		var rebirth_tip := "Start over and keep a few bonuses."
 		if rebirth_locked:
-			var minimum := 15000
-			if catalog != null and catalog.rules.has("rebirth"):
-				minimum = int(catalog.rules.rebirth.get("min_fertilizer", minimum))
-			rebirth_tip = "Need %s fertilizer this life." % BigNumber.format(minimum)
+			rebirth_tip = Tutorial.rebirth_soft_lock_reason(catalog)
 		_style_nav_button(rebirth, "rebirth", rebirth_tip)
 		var save_data := find_child("SaveDataButton", true, false) as Button
 		if save_data != null:
 			ShellTheme.paint(save_data, "nav", "Save data", false)
 			save_data.custom_minimum_size = Vector2(TAB_W, 48)
-		if _nav_tip != null:
-			var fresh := "" if state == null else Tutorial.fresh_tip(state)
-			_nav_tip.text = fresh
-			_nav_tip.visible = fresh != ""
 	_layout_nav()
+
+
+func _tick_nav_hint() -> void:
+	if _nav_tip == null:
+		return
+	if _nav_hint_until_ms > 0:
+		if Time.get_ticks_msec() < _nav_hint_until_ms:
+			return
+		_nav_hint_until_ms = 0
+		_nav_tip.text = ""
+		if _nav_hint_plate != null:
+			_nav_hint_plate.visible = false
+		return
+	if state != null:
+		var fresh := Tutorial.fresh_tip(state)
+		_nav_tip.text = fresh
+		if _nav_hint_plate != null:
+			_nav_hint_plate.visible = fresh != ""
 
 
 func _any_ready() -> bool:
@@ -1394,7 +1458,7 @@ func _mute_nav(button: Button) -> void:
 		button.add_theme_stylebox_override(state_name, box.duplicate())
 		button.add_theme_color_override(
 			"font_color" if state_name == "normal" else "font_%s_color" % state_name,
-			Color("b3a18c")
+			Color("f0e2c8")
 		)
 
 
@@ -1426,27 +1490,39 @@ func _layout_nav() -> void:
 	var width := _bar.get_combined_minimum_size().x
 	var bar_h := NAV_BAR_H
 	var tip_h := 0.0
-	if _nav_tip != null and _nav_tip.visible:
-		tip_h = _nav_tip_band_height(width)
+	if _nav_hint_plate != null and _nav_hint_plate.visible:
+		tip_h = _nav_hint_band_height(width)
 	_bar.position = Vector2(local.x + maxf(0.0, (field_rect.size.x - width) * 0.5), size.y - NAV_BOTTOM - bar_h)
 	_bar.size = Vector2(width, bar_h)
 	if _nav_plate != null:
 		var pad := 8.0
 		_nav_plate.position = _bar.position - Vector2(pad, pad)
 		_nav_plate.size = Vector2(width + pad * 2.0, bar_h + pad * 2.0)
-	if _nav_tip != null and _nav_tip.visible:
+	if _nav_hint_plate != null and _nav_hint_plate.visible:
+		var plate_size := Vector2(_nav_hint_plate_width(width), tip_h)
 		var tip_y := _bar.position.y - NAV_TIP_GAP - tip_h
-		_nav_tip.position = Vector2(_bar.position.x, tip_y)
-		_nav_tip.size = Vector2(width, tip_h)
+		_nav_hint_plate.position = Vector2(_bar.position.x + maxf(0.0, (width - plate_size.x) * 0.5), tip_y)
+		_nav_hint_plate.size = plate_size
 
 
 func nav_tip_rect() -> Rect2:
-	if _nav_tip == null or not _nav_tip.visible:
+	if _nav_hint_plate == null or not _nav_hint_plate.visible:
 		return Rect2()
-	return Rect2(_nav_tip.position, _nav_tip.size)
+	return Rect2(_nav_hint_plate.position, _nav_hint_plate.size)
 
 
-func _nav_tip_band_height(width: float) -> float:
+func _nav_hint_plate_width(bar_width: float) -> float:
+	if _nav_tip == null or _nav_tip.text == "":
+		return bar_width
+	var font := _nav_tip.get_theme_font("font")
+	var font_size := _nav_tip.get_theme_font_size("font_size")
+	if font == null:
+		return bar_width
+	var text_w := font.get_string_size(_nav_tip.text, HORIZONTAL_ALIGNMENT_CENTER, -1, font_size).x
+	return minf(bar_width, text_w + NAV_HINT_PAD_H * 2.0)
+
+
+func _nav_hint_band_height(width: float) -> float:
 	if _nav_tip == null or _nav_tip.text == "" or width < 1.0:
 		return 0.0
 	var line_h := float(_font_px()) + 4.0
@@ -1458,7 +1534,7 @@ func _nav_tip_band_height(width: float) -> float:
 	var text_size := font.get_multiline_string_size(
 		_nav_tip.text, HORIZONTAL_ALIGNMENT_CENTER, inner, font_size
 	)
-	return maxf(text_size.y, line_h)
+	return maxf(text_size.y, line_h) + NAV_HINT_PAD_V * 2.0
 
 
 func bottom_bar_rect() -> Rect2:
@@ -1504,6 +1580,34 @@ func _shop_scroll_view_height() -> float:
 	if view_h >= 8.0:
 		return view_h
 	return maxf(160.0, size.y - 200.0)
+
+
+func shop_panel_local_rect() -> Rect2:
+	var panel := find_child("ShopPanel", true, false) as Control
+	if panel == null:
+		return Rect2()
+	var origin := global_position
+	return Rect2(panel.global_position - origin, panel.size)
+
+
+func show_nav_hint(text: String) -> void:
+	if _nav_tip == null:
+		return
+	_nav_tip.text = text
+	if _nav_hint_plate != null:
+		_nav_hint_plate.visible = text != ""
+	_nav_tip.z_index = 1
+	_nav_tip.modulate = Color.WHITE
+	_nav_tip.self_modulate = Color.WHITE
+	var ink := Color("ffe14d")
+	var settings := _nav_tip.label_settings
+	if settings == null:
+		settings = LabelSettings.new()
+		_nav_tip.label_settings = settings
+	settings.font_color = ink
+	_nav_tip.add_theme_color_override("font_color", ink)
+	_nav_hint_until_ms = Time.get_ticks_msec() + NAV_HINT_MS
+	_layout_nav()
 
 
 func tutorial_target_global_rect(target: Control) -> Rect2:
@@ -1576,6 +1680,19 @@ func _crew_covers_plots() -> bool:
 	return false
 
 
+func _on_nav_pressed(system: String, signal_ref: Signal) -> void:
+	if catalog == null or state == null:
+		signal_ref.emit()
+		return
+	if not Tutorial.nav_unlocked(state, system):
+		show_nav_hint(Tutorial.nav_lock_reason(catalog, state, system))
+		return
+	if system == "rebirth" and Rebirth.nav_soft_lock(catalog, state):
+		show_nav_hint(Tutorial.rebirth_soft_lock_reason(catalog))
+		return
+	signal_ref.emit()
+
+
 func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> void:
 	if button == null or catalog == null or state == null:
 		return
@@ -1587,15 +1704,16 @@ func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> 
 	if system == "rebirth":
 		soft_lock = Rebirth.nav_soft_lock(catalog, state)
 	button.visible = true
+	button.focus_mode = Control.FOCUS_ALL
 	if not nav_ok:
-		button.disabled = true
+		button.disabled = false
 		ShellTheme.paint(button, "nav", button.text, true)
 		_mute_nav(button)
 		_tip(button, Tutorial.nav_lock_reason(catalog, state, system))
 		_mark_new(button, false)
 		return
 	if soft_lock:
-		button.disabled = true
+		button.disabled = false
 		ShellTheme.paint(button, "nav", button.text, true)
 		_mute_nav(button)
 		_tip(button, tip_unlocked)

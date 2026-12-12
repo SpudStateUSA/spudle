@@ -9,7 +9,11 @@ fi
 mkdir -p build
 LOG=build/run_tests.log
 set +e
-"$GODOT" --headless --path . --script res://scripts/tests/run_tests.gd 2>&1 | tee "$LOG"
+if command -v xvfb-run >/dev/null 2>&1; then
+	xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --path . --script res://scripts/tests/run_tests.gd 2>&1 | tee "$LOG"
+else
+	"$GODOT" --headless --path . --script res://scripts/tests/run_tests.gd 2>&1 | tee "$LOG"
+fi
 status=${PIPESTATUS[0]}
 set -e
 chmod +x scripts/tests/harness_log_guard.sh

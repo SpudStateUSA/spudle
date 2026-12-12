@@ -10,13 +10,14 @@ const SaveGameTests = preload("res://scripts/tests/suites/save_game_tests.gd")
 const PlaythroughFixesTests = preload("res://scripts/tests/suites/playthrough_fixes_tests.gd")
 const TitleArtTests = preload("res://scripts/tests/suites/title_art_tests.gd")
 const FarmArtR4Tests = preload("res://scripts/tests/suites/farm_art_r4_tests.gd")
+const UiPolishTests = preload("res://scripts/tests/suites/ui_polish_tests.gd")
 const TooltipWrap = preload("res://scripts/ui/tooltip_wrap.gd")
 const CrewInfo = preload("res://scripts/ui/crew_info.gd")
 const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 const CropLadderProof = preload("res://scripts/tools/crop_ladder_proof.gd")
 const SuperFertilizerIconStack = preload("res://scripts/ui/super_fertilizer_icon_stack.gd")
 
-const MIN_TOTAL_PASSED := 7007
+const MIN_TOTAL_PASSED := 7905
 
 const SUITE_SCRIPT_PATHS := [
 	"res://scripts/tests/suites/economy_tests.gd",
@@ -29,6 +30,7 @@ const SUITE_SCRIPT_PATHS := [
 	"res://scripts/tests/suites/role_tests.gd",
 	"res://scripts/tests/suites/farm_art_r4_tests.gd",
 	"res://scripts/tests/suites/potato_sprite_r3_tests.gd",
+	"res://scripts/tests/suites/ui_polish_tests.gd",
 ]
 
 var passed := 0
@@ -40,6 +42,9 @@ var _play = null
 var _play_started := false
 var _boot_modal = null
 var _away_layout_play = null
+var _how_to_play = null
+var _rebirth_coach_play = null
+var _find_notice_play = null
 var _pending_shop: FarmView = null
 var _pending_crew: CrewCard = null
 var _pending_collection: Array = []
@@ -179,6 +184,21 @@ func _process(delta: float) -> bool:
 	if _away_layout_play != null:
 		if _away_layout_play.tick(delta):
 			_away_layout_play = null
+			_start_how_to_play_layout_play()
+		return false
+	if _how_to_play != null:
+		if _how_to_play.tick(delta):
+			_how_to_play = null
+			_start_rebirth_coach_play()
+		return false
+	if _rebirth_coach_play != null:
+		if _rebirth_coach_play.tick(delta):
+			_rebirth_coach_play = null
+			_start_find_notice_play()
+		return false
+	if _find_notice_play != null:
+		if _find_notice_play.tick(delta):
+			_find_notice_play = null
 			_start_tutorial_play()
 		return false
 	if _play != null:
@@ -298,6 +318,36 @@ func _start_away_save_modal_layout_play() -> void:
 		return
 	_away_layout_play = script.new()
 	_away_layout_play.setup(self)
+
+
+func _start_how_to_play_layout_play() -> void:
+	var script: GDScript = load("res://scripts/tests/how_to_play_layout_play.gd")
+	if script == null:
+		expect(false, "how to play layout play script loads")
+		_start_rebirth_coach_play()
+		return
+	_how_to_play = script.new()
+	_how_to_play.setup(self)
+
+
+func _start_rebirth_coach_play() -> void:
+	var script: GDScript = load("res://scripts/tests/rebirth_coach_play.gd")
+	if script == null:
+		expect(false, "rebirth coach play script loads")
+		_start_tutorial_play()
+		return
+	_rebirth_coach_play = script.new()
+	_rebirth_coach_play.setup(self)
+
+
+func _start_find_notice_play() -> void:
+	var script: GDScript = load("res://scripts/tests/find_notice_play.gd")
+	if script == null:
+		expect(false, "find notice play script loads")
+		_start_tutorial_play()
+		return
+	_find_notice_play = script.new()
+	_find_notice_play.setup(self)
 
 
 func _start_tutorial_play() -> void:
@@ -524,6 +574,7 @@ func _run() -> void:
 	_run_suite(FarmArtR4Tests, "FarmArtR4Tests", 50)
 	_run_suite(RoleTests, "RoleTests", 750)
 	_run_suite(PotatoSpriteR3Tests, "PotatoSpriteR3Tests", 27)
+	_run_suite(UiPolishTests, "UiPolishTests", 22)
 	_assert_crew_tooltip_wrap()
 
 
@@ -1724,7 +1775,7 @@ func _assert_harvest_popup() -> void:
 		expect(buy.text.find("Buy") < 0, "shop price button does not say Buy")
 		expect(buy.custom_minimum_size.y <= 40.5 and buy.custom_minimum_size.x >= 104.0, "shop price button is the price tier")
 		var face := buy.get_theme_stylebox("normal") as StyleBoxFlat
-		expect(face != null and face.bg_color.is_equal_approx(ShellTheme.PRICE_FACE), "shop price face is one #8a7f6c fill")
+		expect(face != null and face.bg_color.is_equal_approx(Color("426e20")), "affordable shop price uses green fill")
 		expect(
 			face != null and not face.bg_color.is_equal_approx(ShellTheme.PRICE_FACE_LOCKED),
 			"affordable shop price is not the locked dimmer face"
@@ -1784,6 +1835,8 @@ func _assert_harvest_popup() -> void:
 						is_equal_approx(inset.custom_minimum_size.x, FarmView.SUPER_FERTILIZER_GLOW_HALO),
 						"Super Fertilizer glow inset matches halo reach"
 					)
+				if inset != null and stack != null:
+					expect(stack.get_parent() == row, "Super Fertilizer icon stack follows the glow inset")
 		var name_label := row.find_child("ShopTitleLine", true, false)
 		if name_label == null:
 			for child in row.get_children():
@@ -1891,6 +1944,7 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 	var price_w := FarmView.shop_price_width(view._font_px())
 	var text_budget := FarmView.shop_text_width(view._font_px())
 	var aligned_x := -1.0
+	var ref_text_x := -1.0
 	for id in view.catalog.upgrade_order:
 		var row := view.find_child("Upgrade_%s" % id, true, false) as Control
 		var button := view.find_child("Buy_%s" % id, true, false) as Button
@@ -1908,15 +1962,16 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 		if button.text != "Maxed" and button.text.find(".") >= 0:
 			expect(false, "shop price has no decimal for " + id + " got " + button.text)
 		expect(button.position.x + button.size.x <= row_w + 1.0, "price inside row for " + id)
-		expect(button.position.x + button.size.x <= row_w - FarmView.SHOP_ROW_TAIL + 1.0, "price has row right margin for " + id)
+		var row_tail := FarmView.SHOP_SUPER_ROW_TAIL if id == "super_fertilizer" else FarmView.SHOP_ROW_TAIL
+		expect(button.position.x + button.size.x <= row_w - row_tail + 1.0, "price has row right margin for " + id)
 		var local_end := button.position.x + button.size.x
-		expect(local_end <= row_w - FarmView.SHOP_ROW_TAIL + 1.0, "price button clears scroll right edge for " + id)
+		expect(local_end <= row_w - row_tail + 1.0, "price button clears scroll right edge for " + id)
 		if aligned_x < 0.0:
 			aligned_x = local_end
 		elif not str(button.text).begins_with("Need ") and id != "super_fertilizer":
 			expect(absf(local_end - aligned_x) <= 1.5, "price buttons share a right edge for " + id)
 		elif id == "super_fertilizer" and not str(button.text).begins_with("Need "):
-			expect(local_end <= row_w - FarmView.SHOP_ROW_TAIL + 1.0, "Super Fertilizer price sits on row right margin")
+			expect(local_end <= row_w - FarmView.SHOP_SUPER_ROW_TAIL + 1.0, "Super Fertilizer price sits on row right margin")
 		var rect := button.get_global_rect()
 		var icon := row.find_child("ShopIcon", true, false) as Control
 		var text_col := row.find_child("ShopTextColumn", true, false) as Control
@@ -1952,7 +2007,28 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 						expect(effect.text == UpgradeCopy.line(view.catalog.upgrades[id]), "shop effect comes from the upgrade numbers for " + id)
 						var effect_font := effect.get_theme_font("font")
 						var effect_need := effect_font.get_string_size(effect.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-						expect(effect_need <= text_col.size.x + 1.0, "shop effect fits one line for " + id)
+						var effect_w := effect.size.x
+						if effect_w < 1.0:
+							effect_w = effect.get_rect().size.x
+						expect(effect_need <= effect_w + 1.0, "shop effect fits one line for %s need %.1f label %.1f" % [id, effect_need, effect_w])
+		if id == "super_fertilizer":
+			var ref_effect_x := float(view.get_meta(&"shop_ref_effect_x", -1.0))
+			var effect_row := row.find_child("ShopEffect", true, false) as Label
+			if effect_row != null and ref_effect_x >= 0.0:
+				if row is Container:
+					(row as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
+				row.force_update_transform()
+				effect_row.force_update_transform()
+				var effect_left := effect_row.get_global_rect().position.x
+				expect(absf(effect_left - ref_effect_x) <= 1.0, "super fertilizer effect left aligns with other rows got %.1f ref %.1f" % [effect_left, ref_effect_x])
+		elif id == "extra_plot":
+			if row is Container:
+				(row as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
+			row.force_update_transform()
+			var effect_row := row.find_child("ShopEffect", true, false) as Label
+			if effect_row != null:
+				effect_row.force_update_transform()
+				view.set_meta(&"shop_ref_effect_x", effect_row.get_global_rect().position.x)
 
 
 func _assert_tutorial_next() -> void:
@@ -2165,8 +2241,12 @@ func _assert_confirm_deferred_finds(main: Node) -> void:
 	main.call("_show_notice", "Still queued.")
 	state.pending_finds = PackedStringArray(["specs"])
 	main.call("_process", 0.016)
-	climb.pressed.emit()
-	expect(confirm.visible, "confirm reopens for second deferral check")
+	climb = main.find_child("UpgradeFarmButton", true, false) as Button
+	expect(climb != null and is_instance_valid(climb), "upgrade farm button survives confirm cycle")
+	if climb != null:
+		climb.pressed.emit()
+	confirm = main.find_child("ConfirmSpend", true, false) as CanvasItem
+	expect(confirm != null and confirm.visible, "confirm reopens for second deferral check")
 	expect(not find_open.visible, "notice hides while confirm open again")
 	var keep := main.find_child("ConfirmNo", true, false) as Button
 	if keep != null:
@@ -2234,7 +2314,7 @@ func _assert_rebirth_confirm_cancel(main: Node) -> void:
 	if rebirth != null:
 		for label in rebirth.find_children("", "Label", true, false):
 			var text := str((label as Label).text)
-			if text.contains("shop levels") and text.contains("collection stay"):
+			if text.contains(RebirthCopy.RESETS) and text.contains(RebirthCopy.STAYS):
 				copy_ok = true
 				break
 	expect(copy_ok, "rebirth card copy matches confirm reset wording")
@@ -2258,8 +2338,8 @@ func _assert_rebirth_confirm_cancel(main: Node) -> void:
 		expect(copy.contains(BigNumber.format(LogMoney.parse(state.run_fertilizer).to_float(), fmt)), "rebirth confirm shows run fertilizer amount")
 		expect(copy.contains(BigNumber.format_shop(4200.0, fmt)), "rebirth confirm states coins lost")
 		expect(copy.contains(BigNumber.format(8800.0, fmt)), "rebirth confirm states in-hand fertilizer lost")
-		expect(copy.contains("Field and shop levels reset to Potato"), "rebirth confirm states field and shop reset")
-		expect(str(detail.text).contains("collection stay"), "rebirth confirm keeps collection")
+		expect(copy.contains(RebirthCopy.RESETS), "rebirth confirm states resets list")
+		expect(copy.contains(RebirthCopy.STAYS), "rebirth confirm states stays list")
 		expect(str(detail.text).find("collection reset") < 0, "rebirth confirm does not reset collection")
 	var title := main.find_child("ConfirmTitle", true, false) as Label
 	if detail != null and title != null and title.label_settings != null:
@@ -2876,7 +2956,7 @@ func _assert_round5(host: Node) -> void:
 		expect(selected.is_equal_approx(nav_fill), "a selected nav button keeps the enabled fill")
 		expect(collection.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "enabled nav label is bone")
 		view.set_nav_selected("")
-	expect(rebirth.disabled, "rebirth is disabled until this life can bank an eye")
+	expect(not rebirth.disabled and rebirth.icon != null, "rebirth stays clickable with a lock glyph until this life can bank an eye")
 	var muted := rebirth.get_theme_stylebox("disabled") as StyleBoxFlat
 	expect(muted != null and muted.bg_color.is_equal_approx(ShellTheme.NAV_LOCKED), "muted nav fill clears the plate")
 	expect(not muted.bg_color.is_equal_approx(nav_fill), "muted nav is quieter than the enabled fill")

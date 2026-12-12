@@ -5,7 +5,6 @@ const OPEN_PATH := "res://assets/ui/logo/potato_open.png"
 const BLINK_PATH := "res://assets/ui/logo/potato_blink.png"
 const WORDMARK_PATH := "res://assets/ui/logo/potato_wordmark.png"
 const VERIFY_FARM_DOC := "res://.cursor/skills/verify-spudle/features/farm.md"
-const FARM_PLATE_SHA := "07e0359648d74d7f87199706892ae1b3eab0aa43e5030a83d27ed5575543a729"
 const FRAME_MARGIN := 28
 const FRAME_INK := Color("1c1814")
 
@@ -20,6 +19,7 @@ static func run_all(host) -> void:
 	_assert_verify_farm_feature_map(host)
 	_assert_logo_motion(host)
 	_assert_tier_plate_and_blink(host)
+	_assert_plot_spacing(host)
 
 
 static func _assert_iso_patterns(host) -> void:
@@ -278,4 +278,35 @@ static func _assert_tier_plate_and_blink(host) -> void:
 			host.expect(str(potato.texture.resource_path).ends_with("potato_blink.png"), "blink at %s" % str(window))
 			logo._on_blink_close_done()
 			host.expect(str(potato.texture.resource_path).ends_with("potato_open.png"), "open restored at %s" % str(window))
+		view.queue_free()
+
+
+static func _assert_plot_spacing(host) -> void:
+	var shipped := Catalog.load_dir("res://data")
+	if shipped.error != "":
+		return
+	const MASTER := "res://assets/placeholders/potato_plain_potato_master_r3.png"
+	var master := load(MASTER) as Texture2D
+	var sprite_span := 176.0 + 6.0 * ShellLayout.potato_scale()
+	if master != null:
+		sprite_span = maxf(sprite_span, float(master.get_width()) * ShellLayout.potato_scale() * 0.34)
+	for window in [Vector2(1024, 576), Vector2(1280, 720), Vector2(1920, 1080)]:
+		var plot_count := 12 if window == Vector2(1280, 720) else 6
+		var farm := Farm.new_game(shipped)
+		_stage_plot_count(shipped, farm, plot_count)
+		var view := FarmView.new()
+		host.root.add_child(view)
+		view.theme = ShellTheme.build(28)
+		view.size = window
+		view.setup(shipped, farm, GameSettings.defaults())
+		_layout_probe(view, window, host)
+		var step := ShellLayout.pitch(ShellLayout.mound_box())
+		var min_gap := INF
+		host.expect(view.plot_nodes.size() >= plot_count, "spacing farm has %d plots at %s" % [plot_count, str(window)])
+		for i in view.plot_nodes.size():
+			var a := (view.plot_nodes[i] as Control).get_global_rect().get_center()
+			for j in range(i + 1, view.plot_nodes.size()):
+				min_gap = minf(min_gap, a.distance_to((view.plot_nodes[j] as Control).get_global_rect().get_center()))
+		host.expect(min_gap >= step.x * 0.4, "plot centers keep a gap at %s (%.1f)" % [str(window), min_gap])
+		host.expect(min_gap >= sprite_span * 0.45, "plot gap clears r3 sprite width at %s" % str(window))
 		view.queue_free()

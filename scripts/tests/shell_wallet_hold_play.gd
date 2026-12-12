@@ -75,8 +75,8 @@ func tick(_delta: float) -> bool:
 			expect.call(grow_state.tutorial_step == 0, "shell starts on grow beat")
 			shell.set("_wallet_baseline", LogMoney.parse(grow_state.fertilizer))
 			grow_state.fertilizer = LogMoney.larger(grow_state.fertilizer, 100.0)
-			shell.call("_note_wallet_gain")
-			expect.call(grow_state.tutorial_step == 0, "shell _note_wallet_gain does not advance grow on sim_hold")
+			shell.call("_process", 0.05)
+			expect.call(grow_state.tutorial_step == 0, "shell _process keeps the grow beat while sim hold is on")
 			expect.call(str(Tutorial.current(grow_state).get("id", "")) == "grow", "grow beat unchanged after wallet note")
 			var grow_time := Farm.grow_duration(catalog, grow_state, str(grow_state.plots[0].crop_id))
 			grow_state.plots[0]["elapsed"] = grow_time
@@ -97,6 +97,8 @@ func tick(_delta: float) -> bool:
 			var grow_time := Farm.grow_duration(catalog, wallet_state, str(wallet_state.plots[0].crop_id))
 			wallet_state.plots[0]["elapsed"] = grow_time
 			expect.call(Farm.is_ready(catalog, wallet_state, 0), "wallet setup ripens plot 0")
+			shell.call("_process", 0.2)
+			expect.call(wallet_state.tutorial_step == 1, "shell _process stays on the wallet beat during sim hold")
 			shell.set("_wallet_baseline", LogMoney.parse(wallet_state.fertilizer))
 			shell.call("_on_collect", 0)
 			expect.call(wallet_state.tutorial_step == 2, "shell harvest wallet path advances on wallet beat")

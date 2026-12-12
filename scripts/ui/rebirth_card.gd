@@ -21,6 +21,7 @@ var _scroll: ScrollContainer
 var _fade: TextureRect
 var _info: InfoPanel
 var _grown_height := 0.0
+var _coach_actions_locked := false
 
 
 func open(next_catalog: Catalog, next_state: FarmState, next_settings: GameSettings) -> void:
@@ -123,6 +124,49 @@ func _build() -> void:
 	row.add_child(_do)
 
 
+func _paint_coach_disabled(button: Button, tier: String, label: String) -> void:
+	if button == null:
+		return
+	button.disabled = false
+	button.icon = null
+	ShellTheme.paint(button, tier, label, false)
+	if tier == "primary":
+		ShellTheme.paint_rebirth_now(button, false)
+	var sized := button.custom_minimum_size
+	var normal := button.get_theme_stylebox("normal") as StyleBoxFlat
+	button.disabled = true
+	button.icon = null
+	button.custom_minimum_size = sized
+	if normal != null:
+		var muted := normal.duplicate() as StyleBoxFlat
+		muted.bg_color = Color("8a7f6c")
+		button.add_theme_stylebox_override("disabled", muted)
+
+
+func set_coach_actions_visible(show_row: bool) -> void:
+	var row := find_child("RebirthActions", true, false) as CanvasItem
+	if row != null:
+		row.visible = show_row
+		if show_row:
+			set_coach_actions_locked(false)
+
+
+func set_coach_actions_locked(locked: bool) -> void:
+	_coach_actions_locked = locked
+	var row := find_child("RebirthActions", true, false) as CanvasItem
+	var back := find_child("RebirthClose", true, false) as Button
+	if row != null:
+		row.visible = true
+	if locked:
+		_paint_coach_disabled(back, "secondary", "Keep it")
+		_paint_coach_disabled(_do, "primary", "Rebirth now")
+	elif back != null:
+		back.disabled = false
+		ShellTheme.paint(back, "secondary", "Keep it", false)
+	if catalog != null and state != null:
+		_fill()
+
+
 func _sync_list_layout() -> void:
 	if not visible:
 		return
@@ -153,10 +197,12 @@ func _fill() -> void:
 	_gain.text = _life_line(state.eyes, gain, state.run_fertilizer)
 	_do.disabled = gain < 1
 	ShellTheme.paint(_do, "primary", "Rebirth now", gain < 1)
-	_note.text = (
-		"The field and shop levels reset to Potato. "
-		+ "Eyes, rebirth upgrades, and your collection stay."
-	)
+	ShellTheme.paint_rebirth_now(_do, gain < 1)
+	if _coach_actions_locked:
+		var keep := find_child("RebirthClose", true, false) as Button
+		_paint_coach_disabled(keep, "secondary", "Keep it")
+		_paint_coach_disabled(_do, "primary", "Rebirth now")
+	_note.text = RebirthCopy.card_note()
 	for id in catalog.rebirth_order:
 		var offer := RowCopy.rebirth(catalog, state, id, false)
 		var block := HBoxContainer.new()

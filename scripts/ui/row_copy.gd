@@ -12,7 +12,7 @@ class Offer:
 static func shop(catalog: Catalog, state: FarmState, id: String, tooltips: bool, mode: String) -> Offer:
 	var offer := Offer.new()
 	var upgrade: Dictionary = catalog.upgrades[id]
-	offer.title = "%s  lv %d" % [str(upgrade.name), Farm.level(state, id)]
+	offer.title = "%s  Lv %d" % [str(upgrade.name), Farm.level(state, id)]
 	offer.body = UpgradeCopy.line(upgrade)
 	offer.tip = ""
 	var price := Farm.cost(catalog, state, id)
@@ -29,7 +29,7 @@ static func shop(catalog: Catalog, state: FarmState, id: String, tooltips: bool,
 static func rebirth(catalog: Catalog, state: FarmState, id: String, tooltips: bool) -> Offer:
 	var offer := Offer.new()
 	var row: Dictionary = catalog.rebirth[id]
-	offer.title = "%s  lv %d" % [str(row.name), Rebirth.level(state, id)]
+	offer.title = "%s  Lv %d" % [str(row.name), Rebirth.level(state, id)]
 	offer.body = str(row.description)
 	offer.tip = ""
 	var price := Rebirth.cost(catalog, state, id)

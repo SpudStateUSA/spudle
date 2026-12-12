@@ -2,7 +2,7 @@
   {
     "id": "old_soil",
     "name": "Old soil",
-    "description": "Plots finish sooner. This stays after a rebirth.",
+    "description": "Plots finish sooner.",
     "base_cost": 1,
     "cost_growth": 2,
     "max_level": 5,
@@ -12,7 +12,7 @@
   {
     "id": "remembered_yield",
     "name": "Remembered yield",
-    "description": "Each harvest pays more. This stays after a rebirth.",
+    "description": "Each harvest pays more.",
     "base_cost": 1,
     "cost_growth": 2,
     "max_level": 5,

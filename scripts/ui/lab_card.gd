@@ -7,6 +7,7 @@ signal closed
 signal changed
 
 const LIST_FADE := 24.0
+const INFO_BADGE_TOOLTIP := "Details"
 const PORTRAIT_PX := 96
 const FOUND_MUTED := Color("8a7f6c")
 
@@ -50,7 +51,12 @@ func _process(_delta: float) -> void:
 		var button := find_child("Research_" + id, true, false) as Button
 		if button != null:
 			button.disabled = reason != ""
-			ShellTheme.paint(button, "small_primary" if reason == "" else "small", "Research", reason != "")
+			ShellTheme.paint(
+				button,
+				"secondary" if reason != "" else "primary",
+				_research_button_label(id),
+				reason != ""
+			)
 		var lock := find_child("Block_" + id, true, false) as Label
 		if lock == null:
 			continue
@@ -83,12 +89,12 @@ func _build() -> void:
 	_card.add_child(column)
 	var title := Label.new()
 	title.name = "LabHeader"
-	title.text = "Mutation lab"
+	title.text = "Lab"
 	ShellTheme.style_panel_header(title)
 	column.add_child(title)
 	var purpose := Label.new()
 	purpose.name = "LabPurpose"
-	purpose.text = "The lab only unlocks new potatoes you have not found yet."
+	purpose.text = "Research only unlocks spuds you have not found yet."
 	purpose.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ShellTheme.style_body(purpose, ShellTheme.BODY_SM, false, Color("b3a18c"))
 	column.add_child(purpose)
@@ -146,7 +152,7 @@ func _fill() -> void:
 	if catalog.mutation_order.is_empty():
 		var empty := Label.new()
 		empty.theme_type_variation = "LockLine"
-		empty.text = "The book has no recipes."
+		empty.text = "No research lines yet."
 		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		empty.clip_text = false
 		_list.add_child(empty)
@@ -160,7 +166,7 @@ func _fill() -> void:
 	if not open_left:
 		var calm := Label.new()
 		calm.name = "LabAllFound"
-		calm.text = "All potatoes found."
+		calm.text = "All spuds found."
 		calm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		ShellTheme.style_body(calm, ShellTheme.BODY_SM, false, Color("b3a18c"))
 		_list.add_child(calm)
@@ -202,6 +208,7 @@ func _fill() -> void:
 		InfoPanel.bind(badge, self, _info, func() -> String:
 			return UpgradeInfo.lab(catalog, recipe_key)
 		)
+		badge.tooltip_text = INFO_BADGE_TOOLTIP
 		title_row.add_child(badge)
 		if found:
 			var tag := Label.new()
@@ -214,9 +221,15 @@ func _fill() -> void:
 			var reason := Lab.display_block(catalog, state, row_id)
 			var button := Button.new()
 			button.name = "Research_" + row_id
+			button.size_flags_horizontal = Control.SIZE_SHRINK_END
 			button.disabled = reason != ""
 			button.pressed.connect(_research.bind(row_id))
-			ShellTheme.paint(button, "small_primary" if reason == "" else "small", "Research", reason != "")
+			ShellTheme.paint(
+				button,
+				"secondary" if reason != "" else "primary",
+				_research_button_label(row_id),
+				reason != ""
+			)
 			title_row.add_child(button)
 		var blurb := Label.new()
 		blurb.text = str(recipe.blurb)
@@ -228,12 +241,7 @@ func _fill() -> void:
 		if found:
 			cost.text = "Found in your collection."
 		else:
-			cost.text = "%d fertilizer, %d coins. %s · %s" % [
-				int(recipe.fertilizer),
-				int(recipe.coins),
-				str(recipe.rarity).capitalize(),
-				str(recipe.trait).capitalize(),
-			]
+			cost.text = "%s · %s" % [str(recipe.rarity).capitalize(), str(recipe.trait).capitalize()]
 		cost.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		cost.clip_text = false
 		ShellTheme.style_body(cost, ShellTheme.BODY_SM, false, Color("f0e2c8"))
@@ -271,15 +279,15 @@ func layout_lists() -> void:
 	if size.y > 200.0:
 		box.y = minf(box.y, size.y - 48.0)
 	var host_h := _list_host.size.y if _list_host != null else 0.0
-	var allocated := host_h > 80.0 and host_h <= box.y + 1.0
 	var avail := maxf(float(PORTRAIT_PX), box.y - 220.0 - LIST_FADE)
-	if allocated:
-		avail = maxf(avail, host_h - LIST_FADE)
+	if host_h > 80.0:
+		avail = maxf(float(PORTRAIT_PX), host_h - LIST_FADE)
 	var span := ShellLayout.snapped_row_span(heights, 10.0, avail)
-	if allocated:
-		span = minf(span, maxf(float(PORTRAIT_PX), host_h - LIST_FADE))
-	_scroll.custom_minimum_size.y = span
-	_scroll.size.y = span
+	var view_h := span
+	if host_h > 80.0:
+		view_h = maxf(float(PORTRAIT_PX), host_h - LIST_FADE)
+	_scroll.custom_minimum_size.y = view_h
+	_scroll.size.y = view_h
 
 
 func _place_list_fade() -> void:
@@ -319,6 +327,15 @@ func _fit_card() -> void:
 	_card.offset_top = -box.y * 0.5
 	_card.offset_bottom = box.y * 0.5
 	_card.custom_minimum_size = box
+
+
+func _research_button_label(row_id: String) -> String:
+	var recipe: Dictionary = catalog.mutations.get(row_id, {})
+	if recipe.is_empty():
+		return "Research"
+	var fert := int(recipe.get("fertilizer", 0))
+	var coins := int(recipe.get("coins", 0))
+	return "Research · %d fertilizer · %d coins" % [fert, coins]
 
 
 func _research(recipe_id: String) -> void:

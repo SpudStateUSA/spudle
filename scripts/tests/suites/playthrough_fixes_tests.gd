@@ -172,7 +172,7 @@ static func _test_tutorial_nav_all_locked_step1(host) -> void:
 	for pair in [["CollectionButton", "collection"], ["LabButton", "lab"], ["RebirthButton", "rebirth"]]:
 		var btn := view.find_child(str(pair[0]), true, false) as Button
 		var system := str(pair[1])
-		host.expect(btn != null and btn.disabled, "tutorial step 1 keeps %s disabled" % system)
+		host.expect(btn != null and not btn.disabled, "tutorial step 1 keeps %s clickable for hints" % system)
 		if btn != null:
 			host.expect(btn.icon != null, "tutorial step 1 shows lock on %s" % system)
 			host.expect(not Tutorial.nav_unlocked(state, system), "%s stays locked on step 1" % system)
@@ -273,7 +273,7 @@ static func _test_rebirth_nav_soft_lock_no_new(host) -> void:
 	view.setup(cat, state, GameSettings.defaults())
 	view.refresh()
 	var rebirth := view.find_child("RebirthButton", true, false) as Button
-	host.expect(rebirth != null and rebirth.disabled and rebirth.icon != null, "soft locked rebirth shows lock glyph")
+	host.expect(rebirth != null and not rebirth.disabled and rebirth.icon != null, "soft locked rebirth shows lock glyph and stays clickable")
 	var mark := rebirth.find_child("NewBadge", true, false) as CanvasItem
 	host.expect(mark == null or not mark.visible, "soft locked rebirth has no New badge")
 	view.free()
@@ -297,7 +297,7 @@ static func _test_nav_lock_glyph_only_when_locked(host) -> void:
 	var collection := view.find_child("CollectionButton", true, false) as Button
 	var lab := view.find_child("LabButton", true, false) as Button
 	host.expect(collection != null and not collection.disabled, "unlocked collection is clickable")
-	host.expect(lab != null and lab.disabled, "locked lab stays disabled")
+	host.expect(lab != null and not lab.disabled, "locked lab stays clickable for hints")
 	if collection != null:
 		host.expect(collection.icon == null or str(collection.icon.resource_path).find("lock") < 0, "unlocked collection has no lock glyph")
 	if lab != null:
