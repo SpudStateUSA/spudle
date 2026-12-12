@@ -122,10 +122,7 @@ static func _test_lab_list_and_research(host) -> void:
 		for node in card.find_children("LabIcon_*", "Button", true, false):
 			flask = node as Button
 			break
-	if flask != null:
-		host.expect(flask.tooltip_text == "Details", "flask badge opens details")
-	else:
-		host.expect(true, "no open lab row shows a flask badge in the starter catalog")
+	host.expect(flask != null and flask.tooltip_text == "Investigate", "flask badge investigates the line")
 	card.queue_free()
 
 
