@@ -532,7 +532,7 @@ static func _test_tutorial_player_step_order(host) -> void:
 	var price := Farm.cost(cat, state, "super_fertilizer")
 	if price >= 0.0:
 		state.fertilizer = LogMoney.larger(state.fertilizer, price)
-	host.expect(bool(Farm.buy(cat, state, "super_fertilizer").get("ok", false)), "buy_upgrade spends a fertilizer")
+	host.expect(bool(Farm.buy(cat, state, "super_fertilizer").get("ok", false)), "buy_upgrade spends fertilizer")
 	host.expect(Tutorial.on_event(state, "bought_upgrade"), "bought_upgrade advances the shop beat")
 
 

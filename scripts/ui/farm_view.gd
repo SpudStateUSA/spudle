@@ -929,25 +929,28 @@ func _gain_label(text: String, color: Color) -> Label:
 
 
 func _attach_super_fertilizer_glow(badge: Control) -> void:
-	const PAD := 10.0
-	const SIZE := SHOP_BADGE + PAD * 2.0
+	const PAD_X := 6.0
+	var w := SHOP_BADGE + PAD_X
+	var h := SHOP_BADGE
 	var glow := TextureRect.new()
 	glow.name = "SuperFertilizerGlow"
 	glow.show_behind_parent = true
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	glow.custom_minimum_size = Vector2(SIZE, SIZE)
-	glow.size = Vector2(SIZE, SIZE)
-	glow.position = Vector2(-PAD, -PAD)
+	glow.custom_minimum_size = Vector2(w, h)
+	glow.size = Vector2(w, h)
+	glow.position = Vector2(0.0, 0.0)
 	var grad := Gradient.new()
 	grad.set_color(0, Color("ffe14d"))
 	grad.set_color(1, Color("ffe14d", 0.0))
 	var radial := GradientTexture2D.new()
 	radial.gradient = grad
 	radial.fill = GradientTexture2D.FILL_RADIAL
-	radial.fill_from = Vector2(0.5, 0.5)
-	radial.fill_to = Vector2(0.5, 0.0)
-	radial.width = int(SIZE)
-	radial.height = int(SIZE)
+	var cx := (SHOP_BADGE * 0.5) / w
+	var cy := 0.5
+	radial.fill_from = Vector2(cx, cy)
+	radial.fill_to = Vector2(cx - 0.48, cy)
+	radial.width = int(w)
+	radial.height = int(h)
 	glow.texture = radial
 	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	glow.stretch_mode = TextureRect.STRETCH_SCALE
@@ -957,6 +960,7 @@ func _attach_super_fertilizer_glow(badge: Control) -> void:
 		return
 	glow.modulate.a = 0.15
 	var tween := glow.create_tween()
+	glow.set_meta(&"super_fertilizer_pulse_tween", tween)
 	tween.set_loops()
 	tween.tween_property(glow, "modulate:a", 0.35, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(glow, "modulate:a", 0.15, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)

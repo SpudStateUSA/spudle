@@ -1626,13 +1626,13 @@ func _assert_harvest_popup() -> void:
 	var cat := fixture()
 	var state := Farm.new_game(cat)
 	state.coins = 1000.0
-	var settings := GameSettings.defaults()
-	settings.reduced_flashing = true
+	var quiet_settings := GameSettings.defaults()
+	quiet_settings.reduced_flashing = true
 	var view := FarmView.new()
 	root.add_child(view)
 	view.theme = ShellTheme.build(28)
 	view.size = Vector2(1920, 1080)
-	view.setup(cat, state, settings)
+	view.setup(cat, state, quiet_settings)
 	var field := view.find_child("IsoField", true, false) as Control
 	if field != null:
 		field.size = Vector2(1200, 800)
@@ -1644,7 +1644,7 @@ func _assert_harvest_popup() -> void:
 		var previous := view.find_child("HarvestPopup", true, false)
 		if previous != null:
 			previous.free()
-		view.show_scoop([{"index": plot_index, "fertilizer": 4.0, "coins": 2.0}], settings)
+		view.show_scoop([{"index": plot_index, "fertilizer": 4.0, "coins": 2.0}], quiet_settings)
 		var popup := view.find_child("HarvestPopup", true, false) as Control
 		var plot := view.plot_nodes[plot_index] as Control
 		expect(popup != null and plot != null, "harvest popup spawns on the clicked plot")
@@ -1680,11 +1680,13 @@ func _assert_harvest_popup() -> void:
 	expect(shipped.error == "", "shop proof catalog loads")
 	var shop_state := Farm.new_game(shipped)
 	shop_state.coins = 8.0
+	var motion_settings := GameSettings.defaults()
+	motion_settings.reduced_flashing = false
 	var shop_view := FarmView.new()
 	root.add_child(shop_view)
 	shop_view.theme = ShellTheme.build(28)
 	shop_view.size = Vector2(1920, 1080)
-	shop_view.setup(shipped, shop_state, settings)
+	shop_view.setup(shipped, shop_state, motion_settings)
 	shop_view.refresh()
 	var pricey := shop_view.find_child("Buy_super_fertilizer", true, false) as Button
 	expect(pricey != null and pricey.disabled, "an unaffordable upgrade is disabled")
@@ -1755,13 +1757,18 @@ func _assert_harvest_popup() -> void:
 			if glow != null:
 				expect(glow.show_behind_parent, "SuperFertilizerGlow sits behind the badge")
 				expect(glow.mouse_filter == Control.MOUSE_FILTER_IGNORE, "SuperFertilizerGlow ignores the mouse")
+				expect(glow.has_meta("super_fertilizer_pulse_tween"), "SuperFertilizerGlow runs a pulse tween when motion is allowed")
+				var pulse := glow.get_meta("super_fertilizer_pulse_tween") as Tween
+				expect(pulse != null and pulse.is_valid(), "SuperFertilizerGlow pulse tween is valid")
 				var min_a := glow.modulate.a
 				var max_a := glow.modulate.a
-				for step in range(40):
-					OS.delay_msec(50)
-					min_a = minf(min_a, glow.modulate.a)
-					max_a = maxf(max_a, glow.modulate.a)
+				if pulse != null:
+					for step in range(120):
+						pulse.custom_step(0.05)
+						min_a = minf(min_a, glow.modulate.a)
+						max_a = maxf(max_a, glow.modulate.a)
 				expect(min_a >= 0.14 and max_a <= 0.36, "SuperFertilizerGlow alpha stays within 0.15-0.35 got %s..%s" % [min_a, max_a])
+				expect(max_a - min_a >= 0.08, "SuperFertilizerGlow pulse spans alpha got %s..%s" % [min_a, max_a])
 		var name_label := row.find_child("ShopTitleLine", true, false)
 		if name_label == null:
 			for child in row.get_children():
@@ -1770,6 +1777,12 @@ func _assert_harvest_popup() -> void:
 					break
 		if name_label is Label:
 			expect(not (name_label as Label).text.contains("…"), "shop name is not ellipsized for " + id)
+	_assert_super_fertilizer_glow_clipped(shop_view, "1920x1080")
+	shop_view.size = Vector2(1280, 720)
+	shop_view.refresh()
+	_assert_super_fertilizer_glow_clipped(shop_view, "1280x720")
+	shop_view.size = Vector2(1920, 1080)
+	shop_view.refresh()
 	var glow_settings := GameSettings.new()
 	glow_settings.reduced_flashing = true
 	var glow_view := FarmView.new()
@@ -1785,8 +1798,46 @@ func _assert_harvest_popup() -> void:
 		expect(reduced_glow != null, "reduced flashing Super Fertilizer row still has glow node")
 		if reduced_glow != null:
 			expect(is_equal_approx(reduced_glow.modulate.a, 0.25), "reduced flashing glow uses static alpha 0.25")
+			expect(not reduced_glow.has_meta("super_fertilizer_pulse_tween"), "reduced flashing SuperFertilizerGlow has no pulse tween")
 	glow_view.queue_free()
 	_pending_shop = shop_view
+
+
+func _shop_clip_rect_for(node: CanvasItem) -> Rect2:
+	var control := node as Control
+	while control != null:
+		if control.clip_contents:
+			control.force_update_transform()
+			return control.get_global_rect()
+		control = control.get_parent() as Control
+	return Rect2()
+
+
+func _rect_inside(inner: Rect2, outer: Rect2) -> bool:
+	const EPS := 0.75
+	return inner.position.x >= outer.position.x - EPS \
+		and inner.position.y >= outer.position.y - EPS \
+		and inner.end.x <= outer.end.x + EPS \
+		and inner.end.y <= outer.end.y + EPS
+
+
+func _assert_super_fertilizer_glow_clipped(view: FarmView, label: String) -> void:
+	view.force_update_transform()
+	var row := view.find_child("Upgrade_super_fertilizer", true, false) as Control
+	expect(row != null, "super fertilizer row for glow clip at " + label)
+	if row == null:
+		return
+	var badge := row.find_child("ShopIcon", true, false) as Control
+	var glow := badge.find_child("SuperFertilizerGlow", true, false) as CanvasItem if badge != null else null
+	expect(glow != null, "super fertilizer glow for clip at " + label)
+	if glow == null:
+		return
+	if glow is Control:
+		(glow as Control).force_update_transform()
+	var glow_rect: Rect2 = glow.get_global_rect()
+	var clip_rect: Rect2 = _shop_clip_rect_for(glow)
+	expect(clip_rect.size.x > 1.0 and clip_rect.size.y > 1.0, "glow clip ancestor at " + label)
+	expect(_rect_inside(glow_rect, clip_rect), "SuperFertilizerGlow inside clip at " + label + " glow=" + str(glow_rect) + " clip=" + str(clip_rect))
 
 
 func _assert_shop_layout_viewport(view: FarmView) -> void:

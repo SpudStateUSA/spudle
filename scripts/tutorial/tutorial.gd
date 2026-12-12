@@ -23,7 +23,7 @@ const STEPS: Array[Dictionary] = [
 	},
 	{
 		"id": "buy_upgrade",
-		"title": "Spend a fertilizer",
+		"title": "Spend fertilizer",
 		"body": "Upgrades change how the farm works.\nSuper Fertilizer is paid for. Buy it.",
 		"target": "Buy_super_fertilizer",
 		"event": "bought_upgrade",
