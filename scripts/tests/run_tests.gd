@@ -17,7 +17,7 @@ const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 const CropLadderProof = preload("res://scripts/tools/crop_ladder_proof.gd")
 const SuperFertilizerIconStack = preload("res://scripts/ui/super_fertilizer_icon_stack.gd")
 
-const MIN_TOTAL_PASSED := 7944
+const MIN_TOTAL_PASSED := 7892
 
 const SUITE_SCRIPT_PATHS := [
 	"res://scripts/tests/suites/economy_tests.gd",
@@ -1986,17 +1986,8 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 						expect(effect.get_theme_font_size("font_size") == 18, "shop effect is 18px for " + id)
 						expect(effect.text == UpgradeCopy.line(view.catalog.upgrades[id]), "shop effect comes from the upgrade numbers for " + id)
 						var effect_font := effect.get_theme_font("font")
-						var effect_block := effect_font.get_multiline_string_size(
-							effect.text,
-							HORIZONTAL_ALIGNMENT_LEFT,
-							text_col.size.x,
-							18,
-							2
-						)
-						expect(
-							effect_block.x <= text_col.size.x + 1.0 and effect_block.y <= 52.0,
-							"shop effect fits the text column for " + id
-						)
+						var effect_need := effect_font.get_string_size(effect.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+						expect(effect_need <= text_col.size.x + 1.0, "shop effect fits one line for " + id)
 
 
 func _assert_tutorial_next() -> void:

@@ -85,13 +85,19 @@ func _assert_stay_coach() -> void:
 	var actions := shell.find_child("RebirthActions", true, false) as CanvasItem
 	expect.call(card != null and card.visible, "rebirth card stays open for what stays coach")
 	expect.call(guide != null and guide.visible, "what stays coach shows with the card open")
-	expect.call(actions != null and not actions.visible, "rebirth actions hide during stays coach")
+	var keep := shell.find_child("RebirthClose", true, false) as BaseButton
+	var rebirth_now := shell.find_child("DoRebirth", true, false) as BaseButton
+	expect.call(actions != null and actions.visible, "rebirth actions stay visible during stays coach")
+	expect.call(keep != null and keep.visible and keep.disabled, "keep it is disabled during stays coach")
+	expect.call(rebirth_now != null and rebirth_now.visible and rebirth_now.disabled, "rebirth now is disabled during stays coach")
 
 
 func _assert_actions_back(path: String) -> void:
 	var actions := shell.find_child("RebirthActions", true, false) as CanvasItem
+	var keep := shell.find_child("RebirthClose", true, false) as BaseButton
 	var rebirth_now := shell.find_child("DoRebirth", true, false) as BaseButton
 	expect.call(actions != null and actions.visible, "rebirth actions return after %s on what stays" % path)
+	expect.call(keep != null and keep.visible and not keep.disabled, "keep it is enabled after %s" % path)
 	expect.call(rebirth_now != null and rebirth_now.visible and not rebirth_now.disabled, "rebirth now is pressable after %s" % path)
 
 

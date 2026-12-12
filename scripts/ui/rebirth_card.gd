@@ -21,6 +21,7 @@ var _scroll: ScrollContainer
 var _fade: TextureRect
 var _info: InfoPanel
 var _grown_height := 0.0
+var _coach_actions_locked := false
 
 
 func open(next_catalog: Catalog, next_state: FarmState, next_settings: GameSettings) -> void:
@@ -127,6 +128,29 @@ func set_coach_actions_visible(show_row: bool) -> void:
 	var row := find_child("RebirthActions", true, false) as CanvasItem
 	if row != null:
 		row.visible = show_row
+		if show_row:
+			set_coach_actions_locked(false)
+
+
+func set_coach_actions_locked(locked: bool) -> void:
+	_coach_actions_locked = locked
+	var row := find_child("RebirthActions", true, false) as CanvasItem
+	var back := find_child("RebirthClose", true, false) as Button
+	if row != null:
+		row.visible = true
+	if locked:
+		if back != null:
+			back.disabled = true
+			ShellTheme.paint(back, "secondary", "Keep it", true)
+		if _do != null:
+			_do.disabled = true
+			ShellTheme.paint(_do, "primary", "Rebirth now", true)
+			ShellTheme.paint_rebirth_now(_do, true)
+	elif back != null:
+		back.disabled = false
+		ShellTheme.paint(back, "secondary", "Keep it", false)
+	if catalog != null and state != null:
+		_fill()
 
 
 func _sync_list_layout() -> void:
@@ -160,6 +184,15 @@ func _fill() -> void:
 	_do.disabled = gain < 1
 	ShellTheme.paint(_do, "primary", "Rebirth now", gain < 1)
 	ShellTheme.paint_rebirth_now(_do, gain < 1)
+	if _coach_actions_locked:
+		var keep := find_child("RebirthClose", true, false) as Button
+		if keep != null:
+			keep.disabled = true
+			ShellTheme.paint(keep, "secondary", "Keep it", true)
+		if _do != null:
+			_do.disabled = true
+			ShellTheme.paint(_do, "primary", "Rebirth now", true)
+			ShellTheme.paint_rebirth_now(_do, true)
 	_note.text = RebirthCopy.card_note()
 	for id in catalog.rebirth_order:
 		var offer := RowCopy.rebirth(catalog, state, id, false)

@@ -489,6 +489,7 @@ func skip_tutorial() -> void:
 	if view != null:
 		view.refresh()
 	_sync_tutorial()
+	_flush_deferred_finds()
 	_stamp_and_save()
 
 
@@ -1353,6 +1354,7 @@ func _on_tutorial_skip() -> void:
 		if view != null:
 			view.refresh()
 		_sync_tutorial()
+		_flush_deferred_finds()
 		_stamp_and_save()
 
 
@@ -2121,7 +2123,10 @@ func _sync_rebirth_action_row() -> void:
 		state.tutorial_mini == "rebirth"
 		and str(step.get("id", "")) == "rebirth_stay"
 	)
-	rebirth_card.set_coach_actions_visible(not hide_actions)
+	if hide_actions:
+		rebirth_card.set_coach_actions_locked(true)
+	else:
+		rebirth_card.set_coach_actions_locked(false)
 
 
 func _rebirth_coach_keeps_card() -> bool:
@@ -2246,6 +2251,9 @@ func _build_notice(overlay: CanvasLayer) -> void:
 	find_title.name = "FindTitle"
 	find_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	find_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	find_title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	find_title.clip_text = false
+	ShellTheme.style_sized(find_title, 28, Color("f8efda"), true)
 	find_row.add_child(find_title)
 	box.add_child(find_row)
 	notice_body = Label.new()
@@ -2276,6 +2284,7 @@ func _show_notice(text: String) -> void:
 
 
 func _show_find(text: String, role_id: String) -> void:
+	_clear_notice_dialog_reflow()
 	notice_body.visible = false
 	find_row.visible = true
 	find_title.text = text
@@ -2299,7 +2308,8 @@ func _show_find(text: String, role_id: String) -> void:
 		button_h = fine.custom_minimum_size.y
 		button_w = maxf(fine.custom_minimum_size.x, 1.0)
 	var width := maxf(row_w, button_w) + 56.0
-	var height := 56.0 + 72.0 + 8.0 + button_h
+	var pad := ShellLayout.dialog_margin(_font_px()) * 2.0
+	var height := pad + 72.0 + 8.0 + button_h
 	notice_card.custom_minimum_size = Vector2(width, height)
 	find_row.custom_minimum_size = Vector2(row_w, 72.0)
 	find_row.size = Vector2(row_w, 72.0)
@@ -2307,8 +2317,7 @@ func _show_find(text: String, role_id: String) -> void:
 	if notice_card != null:
 		notice_card.visible = true
 	notice.visible = true
-	ShellLayout.center_on(notice_card, width)
-	PanelMotion.reveal(notice_card, settings)
+	_present_dialog(notice_card)
 	_cue(SoundTable.PANEL)
 	if state != null:
 		state.collection_focus = role_id
@@ -2327,6 +2336,9 @@ func _present_finds() -> void:
 	if away != null and away.visible:
 		return
 	if not Tutorial.allows_find_modal(state):
+		for id in state.pending_finds:
+			_enqueue_deferred_find(str(id))
+		state.pending_finds = PackedStringArray()
 		return
 	if _confirm_dialog_open():
 		for id in state.pending_finds:
@@ -2513,8 +2525,18 @@ func _reflow_dialog_card_by_id(card_id: int, area: Rect2) -> void:
 	_reflow_dialog_card(card, area)
 
 
+func _clear_notice_dialog_reflow() -> void:
+	if notice_card == null:
+		return
+	for key in notice_card.get_meta_list():
+		if str(key).begins_with("dialog_reflow_queued_"):
+			notice_card.remove_meta(key)
+
+
 func _reflow_dialog_card(card: Panel, area: Rect2) -> void:
 	if card == null or not card.visible:
+		return
+	if card == notice_card and find_row != null and find_row.visible:
 		return
 	var pad := ShellLayout.dialog_margin(_font_px())
 	var width := ShellLayout.reading_width(_font_px())

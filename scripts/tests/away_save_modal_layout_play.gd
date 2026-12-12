@@ -17,6 +17,7 @@ var size_i := 0
 var last_click := 0
 var _away_block_checked := false
 var _phase_frames := 0
+var _title_settings_asserted := false
 
 
 func setup(host: SceneTree) -> void:
@@ -40,15 +41,20 @@ func tick(delta: float) -> bool:
 		"boot":
 			if _phase_frames > 3:
 				phase = "enter_farm"
+				_title_settings_asserted = false
 				_reset_phase_timer()
 		"enter_farm":
 			if str(shell.get("_screen")) == "title":
 				if not _is_shown("SettingsMenu"):
 					_click_named("SettingsButton")
 					return false
-				expect.call(_is_shown("SettingsMenu"), "settings (Specs) open on title before farm at %s" % str(SIZES[size_i]))
-				if failed:
-					return true
+				if not _title_settings_asserted:
+					if _phase_frames < 2:
+						return false
+					expect.call(_is_shown("SettingsMenu"), "settings (Specs) open on title before farm at %s" % str(SIZES[size_i]))
+					_title_settings_asserted = true
+					if failed:
+						return true
 				_click_named("PlayButton")
 				return false
 			if str(shell.get("_screen")) != "farm":
@@ -227,6 +233,7 @@ func _boot_shell() -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(JSON.stringify(payload, "\t"))
 	file.close()
+	_title_settings_asserted = false
 	shell = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	shell.name = "LayoutPlayShell"
 	root.add_child(shell)

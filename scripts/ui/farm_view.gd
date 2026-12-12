@@ -32,7 +32,7 @@ const SHOP_PRICE_W_EXTRA := 6.0
 const SHOP_PRICE_H := 40.0
 static var _coin_glyph: Texture2D
 const SHOP_BADGE := 48.0
-const SUPER_FERTILIZER_GLOW_HALO := 9.0
+const SUPER_FERTILIZER_GLOW_HALO := 6.0
 const SHOP_GAP := 8.0
 const TAB_W := 160.0
 const NAV_GAP := 16.0
@@ -1556,6 +1556,7 @@ func show_nav_hint(text: String) -> void:
 		return
 	_nav_tip.text = text
 	_nav_tip.visible = text != ""
+	_nav_tip.add_theme_color_override("font_color", Color("ffe14d"))
 	_nav_hint_until_ms = Time.get_ticks_msec() + 3000
 	_layout_nav()
 
