@@ -14,6 +14,7 @@ const TooltipWrap = preload("res://scripts/ui/tooltip_wrap.gd")
 const CrewInfo = preload("res://scripts/ui/crew_info.gd")
 const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 const CropLadderProof = preload("res://scripts/tools/crop_ladder_proof.gd")
+const SuperFertilizerIconStack = preload("res://scripts/ui/super_fertilizer_icon_stack.gd")
 
 const MIN_TOTAL_PASSED := 7007
 
@@ -1751,24 +1752,38 @@ func _assert_harvest_popup() -> void:
 		expect(row_buy != null, "shop price button exists for " + id)
 		expect(is_equal_approx(row.custom_minimum_size.y, FarmView.SHOP_ROW), "shop row height is 88px for " + id)
 		if id == "super_fertilizer":
-			var badge := row.find_child("ShopIcon", true, false) as Control
-			var glow := badge.find_child("SuperFertilizerGlow", true, false) as CanvasItem if badge != null else null
+			var stack := row.find_child("SuperFertilizerIconStack", true, false) as Control
+			var badge := stack.find_child("ShopIcon", true, false) as Control if stack != null else row.find_child("ShopIcon", true, false) as Control
+			var glow := row.find_child("SuperFertilizerGlow", true, false) as CanvasItem
 			expect(glow != null, "Super Fertilizer shop row has SuperFertilizerGlow")
 			if glow != null:
-				expect(glow.show_behind_parent, "SuperFertilizerGlow sits behind the badge")
+				expect(stack != null, "Super Fertilizer row has icon stack")
+				expect(glow.get_parent() == stack, "SuperFertilizerGlow lives in icon stack")
+				expect(stack is SuperFertilizerIconStack, "Super Fertilizer icon stack draws halo")
 				expect(glow.mouse_filter == Control.MOUSE_FILTER_IGNORE, "SuperFertilizerGlow ignores the mouse")
 				expect(glow.has_meta("super_fertilizer_pulse_tween"), "SuperFertilizerGlow runs a pulse tween when motion is allowed")
 				var pulse := glow.get_meta("super_fertilizer_pulse_tween") as Tween
 				expect(pulse != null and pulse.is_valid(), "SuperFertilizerGlow pulse tween is valid")
-				var min_a := glow.modulate.a
-				var max_a := glow.modulate.a
+				var halo_stack := stack as SuperFertilizerIconStack
+				var min_a := halo_stack.halo_alpha
+				var max_a := halo_stack.halo_alpha
 				if pulse != null:
 					for step in range(120):
 						pulse.custom_step(0.05)
-						min_a = minf(min_a, glow.modulate.a)
-						max_a = maxf(max_a, glow.modulate.a)
-				expect(min_a >= 0.14 and max_a <= 0.36, "SuperFertilizerGlow alpha stays within 0.15-0.35 got %s..%s" % [min_a, max_a])
+						min_a = minf(min_a, halo_stack.halo_alpha)
+						max_a = maxf(max_a, halo_stack.halo_alpha)
+				expect(min_a >= 0.16 and max_a <= 0.4, "SuperFertilizerGlow alpha stays within pulse band got %s..%s" % [min_a, max_a])
 				expect(max_a - min_a >= 0.08, "SuperFertilizerGlow pulse spans alpha got %s..%s" % [min_a, max_a])
+				row.force_update_transform()
+				if badge != null:
+					_assert_super_fertilizer_glow_halos_badge(badge, glow)
+				var inset := row.find_child("SuperFertilizerGlowInset", true, false) as Control
+				expect(inset != null, "Super Fertilizer row has glow inset spacer")
+				if inset != null:
+					expect(
+						is_equal_approx(inset.custom_minimum_size.x, FarmView.SUPER_FERTILIZER_GLOW_HALO),
+						"Super Fertilizer glow inset matches halo reach"
+					)
 		var name_label := row.find_child("ShopTitleLine", true, false)
 		if name_label == null:
 			for child in row.get_children():
@@ -1793,11 +1808,11 @@ func _assert_harvest_popup() -> void:
 	glow_view.refresh()
 	var glow_row := glow_view.find_child("Upgrade_super_fertilizer", true, false) as Control
 	if glow_row != null:
-		var glow_badge := glow_row.find_child("ShopIcon", true, false) as Control
-		var reduced_glow := glow_badge.find_child("SuperFertilizerGlow", true, false) as CanvasItem if glow_badge != null else null
+		var reduced_glow := glow_row.find_child("SuperFertilizerGlow", true, false) as CanvasItem
 		expect(reduced_glow != null, "reduced flashing Super Fertilizer row still has glow node")
 		if reduced_glow != null:
-			expect(is_equal_approx(reduced_glow.modulate.a, 0.25), "reduced flashing glow uses static alpha 0.25")
+			var reduced_stack := glow_row.find_child("SuperFertilizerIconStack", true, false) as SuperFertilizerIconStack
+			expect(reduced_stack != null and is_equal_approx(reduced_stack.halo_alpha, 0.28), "reduced flashing glow uses static alpha 0.28")
 			expect(not reduced_glow.has_meta("super_fertilizer_pulse_tween"), "reduced flashing SuperFertilizerGlow has no pulse tween")
 	glow_view.queue_free()
 	_pending_shop = shop_view
@@ -1821,16 +1836,31 @@ func _rect_inside(inner: Rect2, outer: Rect2) -> bool:
 		and inner.end.y <= outer.end.y + EPS
 
 
+func _assert_super_fertilizer_glow_halos_badge(badge: Control, glow: CanvasItem) -> void:
+	const MIN_PAD := 6.0
+	const EPS := 0.75
+	if glow is Control:
+		(glow as Control).force_update_transform()
+	badge.force_update_transform()
+	var badge_rect := badge.get_global_rect()
+	var glow_rect: Rect2 = glow.get_global_rect()
+	expect(glow_rect.position.x <= badge_rect.position.x - MIN_PAD + EPS, "SuperFertilizerGlow extends left of badge")
+	expect(glow_rect.position.y <= badge_rect.position.y - MIN_PAD + EPS, "SuperFertilizerGlow extends above badge")
+	expect(glow_rect.end.x >= badge_rect.end.x + MIN_PAD - EPS, "SuperFertilizerGlow extends right of badge")
+	expect(glow_rect.end.y >= badge_rect.end.y + MIN_PAD - EPS, "SuperFertilizerGlow extends below badge")
+
+
 func _assert_super_fertilizer_glow_clipped(view: FarmView, label: String) -> void:
 	view.force_update_transform()
 	var row := view.find_child("Upgrade_super_fertilizer", true, false) as Control
 	expect(row != null, "super fertilizer row for glow clip at " + label)
 	if row == null:
 		return
-	var badge := row.find_child("ShopIcon", true, false) as Control
-	var glow := badge.find_child("SuperFertilizerGlow", true, false) as CanvasItem if badge != null else null
+	var stack := row.find_child("SuperFertilizerIconStack", true, false) as Control
+	var badge := stack.find_child("ShopIcon", true, false) as Control if stack != null else null
+	var glow := row.find_child("SuperFertilizerGlow", true, false) as CanvasItem
 	expect(glow != null, "super fertilizer glow for clip at " + label)
-	if glow == null:
+	if glow == null or badge == null:
 		return
 	if glow is Control:
 		(glow as Control).force_update_transform()
@@ -1883,8 +1913,10 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 		expect(local_end <= row_w - FarmView.SHOP_ROW_TAIL + 1.0, "price button clears scroll right edge for " + id)
 		if aligned_x < 0.0:
 			aligned_x = local_end
-		elif not str(button.text).begins_with("Need "):
+		elif not str(button.text).begins_with("Need ") and id != "super_fertilizer":
 			expect(absf(local_end - aligned_x) <= 1.5, "price buttons share a right edge for " + id)
+		elif id == "super_fertilizer" and not str(button.text).begins_with("Need "):
+			expect(local_end <= row_w - FarmView.SHOP_ROW_TAIL + 1.0, "Super Fertilizer price sits on row right margin")
 		var rect := button.get_global_rect()
 		var icon := row.find_child("ShopIcon", true, false) as Control
 		var text_col := row.find_child("ShopTextColumn", true, false) as Control

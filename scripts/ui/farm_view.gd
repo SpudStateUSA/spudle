@@ -19,6 +19,7 @@ const PILL_TEX := preload("res://assets/ui/controls/resource_pill.png")
 const FLASK_TEX := preload("res://assets/ui/icons/icon_flask.png")
 const SHIELD_TEX := preload("res://assets/ui/icons/icon_shield.png")
 const FARM_BG_PATH := "res://assets/farm/farm_background.png"
+const SuperFertilizerIconStack := preload("res://scripts/ui/super_fertilizer_icon_stack.gd")
 const SHOP_FADE := 24.0
 const SHOP_ROW := 88.0
 const SHOP_ROW_GAP := 8.0
@@ -31,6 +32,7 @@ const SHOP_PRICE_W_EXTRA := 6.0
 const SHOP_PRICE_H := 40.0
 static var _coin_glyph: Texture2D
 const SHOP_BADGE := 48.0
+const SUPER_FERTILIZER_GLOW_HALO := 9.0
 const SHOP_GAP := 8.0
 const TAB_W := 160.0
 const NAV_GAP := 16.0
@@ -928,42 +930,27 @@ func _gain_label(text: String, color: Color) -> Label:
 	return label
 
 
-func _attach_super_fertilizer_glow(badge: Control) -> void:
-	const PAD_X := 6.0
-	var w := SHOP_BADGE + PAD_X
-	var h := SHOP_BADGE
-	var glow := TextureRect.new()
+func _attach_super_fertilizer_glow(host: SuperFertilizerIconStack, badge: Control) -> void:
+	var halo := SUPER_FERTILIZER_GLOW_HALO
+	badge.position = Vector2(halo, halo)
+	badge.size = Vector2(SHOP_BADGE, SHOP_BADGE)
+	host.add_child(badge)
+	var glow := Control.new()
 	glow.name = "SuperFertilizerGlow"
-	glow.show_behind_parent = true
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	glow.custom_minimum_size = Vector2(w, h)
-	glow.size = Vector2(w, h)
-	glow.position = Vector2(0.0, 0.0)
-	var grad := Gradient.new()
-	grad.set_color(0, Color("ffe14d"))
-	grad.set_color(1, Color("ffe14d", 0.0))
-	var radial := GradientTexture2D.new()
-	radial.gradient = grad
-	radial.fill = GradientTexture2D.FILL_RADIAL
-	var cx := (SHOP_BADGE * 0.5) / w
-	var cy := 0.5
-	radial.fill_from = Vector2(cx, cy)
-	radial.fill_to = Vector2(cx - 0.48, cy)
-	radial.width = int(w)
-	radial.height = int(h)
-	glow.texture = radial
-	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	glow.stretch_mode = TextureRect.STRETCH_SCALE
-	badge.add_child(glow)
+	glow.custom_minimum_size = Vector2(SHOP_BADGE + halo * 2.0, SHOP_BADGE + halo * 2.0)
+	glow.size = glow.custom_minimum_size
+	glow.set_meta(&"halo_stack", host)
+	host.add_child(glow)
 	if settings != null and not GameSettings.allows_motion(settings):
-		glow.modulate.a = 0.25
+		host.halo_alpha = 0.28
 		return
-	glow.modulate.a = 0.15
+	host.halo_alpha = 0.18
 	var tween := glow.create_tween()
 	glow.set_meta(&"super_fertilizer_pulse_tween", tween)
 	tween.set_loops()
-	tween.tween_property(glow, "modulate:a", 0.35, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_property(glow, "modulate:a", 0.15, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(host, "halo_alpha", 0.38, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(host, "halo_alpha", 0.18, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func _hud_icon(node_name: String, texture: Texture2D) -> TextureRect:
@@ -1061,7 +1048,8 @@ func _rebuild_shop() -> void:
 		var level_n := Farm.level(state, id)
 		var row := HBoxContainer.new()
 		row.name = "Upgrade_%s" % id
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		var upgrade_id := str(id)
+		row.alignment = BoxContainer.ALIGNMENT_BEGIN if upgrade_id == "super_fertilizer" else BoxContainer.ALIGNMENT_CENTER
 		row.add_theme_constant_override("separation", 0)
 		row.custom_minimum_size = Vector2(list_w, SHOP_ROW)
 		row.clip_contents = true
@@ -1071,16 +1059,32 @@ func _rebuild_shop() -> void:
 		var badge := InfoPanel.badge(load(str(UPGRADE_ICONS.get(id, UPGRADE_ICONS["extra_plot"]))) as Texture2D, "ShopIcon")
 		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		var upgrade_id := str(id)
 		InfoPanel.bind(badge, self, info_panel, func() -> String:
 			return UpgradeInfo.shop(catalog, state, catalog.upgrades[upgrade_id])
 		)
-		row.add_child(badge)
+		var icon_w := SHOP_BADGE
 		if upgrade_id == "super_fertilizer":
-			_attach_super_fertilizer_glow(badge)
+			var halo := SUPER_FERTILIZER_GLOW_HALO
+			icon_w = halo + SHOP_BADGE + halo * 2.0
+			var extent := SHOP_BADGE + halo * 2.0
+			var inset := Control.new()
+			inset.name = "SuperFertilizerGlowInset"
+			inset.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			inset.custom_minimum_size = Vector2(halo, 0.0)
+			row.add_child(inset)
+			var stack := SuperFertilizerIconStack.new()
+			stack.name = "SuperFertilizerIconStack"
+			stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			stack.custom_minimum_size = Vector2(extent, extent)
+			stack.size = Vector2(extent, extent)
+			stack.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(stack)
+			_attach_super_fertilizer_glow(stack, badge)
+		else:
+			row.add_child(badge)
 		row.add_child(_shop_gap(SHOP_GAP))
 		var price_w := shop_price_width(_font_px())
-		var text_w := list_w - SHOP_BADGE - SHOP_GAP - price_w - SHOP_ROW_TAIL
+		var text_w := list_w - icon_w - SHOP_GAP - price_w - SHOP_ROW_TAIL
 		var text_col := VBoxContainer.new()
 		text_col.name = "ShopTextColumn"
 		text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
