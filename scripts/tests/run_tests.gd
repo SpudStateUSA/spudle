@@ -17,7 +17,7 @@ const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 const CropLadderProof = preload("res://scripts/tools/crop_ladder_proof.gd")
 const SuperFertilizerIconStack = preload("res://scripts/ui/super_fertilizer_icon_stack.gd")
 
-const MIN_TOTAL_PASSED := 7892
+const MIN_TOTAL_PASSED := 7896
 
 const SUITE_SCRIPT_PATHS := [
 	"res://scripts/tests/suites/economy_tests.gd",
@@ -44,6 +44,7 @@ var _boot_modal = null
 var _away_layout_play = null
 var _how_to_play = null
 var _rebirth_coach_play = null
+var _find_notice_play = null
 var _pending_shop: FarmView = null
 var _pending_crew: CrewCard = null
 var _pending_collection: Array = []
@@ -193,6 +194,11 @@ func _process(delta: float) -> bool:
 	if _rebirth_coach_play != null:
 		if _rebirth_coach_play.tick(delta):
 			_rebirth_coach_play = null
+			_start_find_notice_play()
+		return false
+	if _find_notice_play != null:
+		if _find_notice_play.tick(delta):
+			_find_notice_play = null
 			_start_tutorial_play()
 		return false
 	if _play != null:
@@ -332,6 +338,16 @@ func _start_rebirth_coach_play() -> void:
 		return
 	_rebirth_coach_play = script.new()
 	_rebirth_coach_play.setup(self)
+
+
+func _start_find_notice_play() -> void:
+	var script: GDScript = load("res://scripts/tests/find_notice_play.gd")
+	if script == null:
+		expect(false, "find notice play script loads")
+		_start_tutorial_play()
+		return
+	_find_notice_play = script.new()
+	_find_notice_play.setup(self)
 
 
 func _start_tutorial_play() -> void:
@@ -1987,7 +2003,10 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 						expect(effect.text == UpgradeCopy.line(view.catalog.upgrades[id]), "shop effect comes from the upgrade numbers for " + id)
 						var effect_font := effect.get_theme_font("font")
 						var effect_need := effect_font.get_string_size(effect.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-						expect(effect_need <= text_col.size.x + 1.0, "shop effect fits one line for " + id)
+						var effect_w := effect.size.x
+						if effect_w < 1.0:
+							effect_w = effect.get_rect().size.x
+						expect(effect_need <= effect_w + 1.0, "shop effect fits one line for %s need %.1f label %.1f" % [id, effect_need, effect_w])
 
 
 func _assert_tutorial_next() -> void:

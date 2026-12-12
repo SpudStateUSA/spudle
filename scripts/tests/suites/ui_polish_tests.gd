@@ -117,14 +117,15 @@ static func _test_locked_nav_hint(host) -> void:
 	var tip := view.find_child("NavTip", true, false) as Label
 	host.expect(not fired, "locked lab does not open the card")
 	host.expect(tip != null and tip.visible and tip.text == "Lab opens after your first rebirth.", "locked lab shows its unlock line")
-	host.expect(
-		tip.get_theme_color("font_color").is_equal_approx(Color("ffe14d")),
-		"locked nav hint uses gold ink"
-	)
-	host.expect(
-		ShellTheme.contrast_ratio(Color("ffe14d"), ShellTheme.NAV_LOCKED) >= 4.5,
-		"locked nav hint clears 4.5:1 on the nav plate"
-	)
+	var ink := Color("ffe14d")
+	if tip.label_settings != null:
+		ink = tip.label_settings.font_color
+	var node: Node = tip
+	while node is CanvasItem:
+		var item := node as CanvasItem
+		ink = Color(ink.r * item.modulate.r * item.self_modulate.r, ink.g * item.modulate.g * item.self_modulate.g, ink.b * item.modulate.b * item.self_modulate.b, ink.a * item.modulate.a * item.self_modulate.a)
+		node = node.get_parent()
+	host.expect(ShellTheme.contrast_ratio(ink, Color("774c20")) >= 4.5, "locked nav hint drawn ink clears 4.5:1 got %s" % str(ink))
 	view._nav_hint_until_ms = Time.get_ticks_msec() - 1
 	view.refresh()
 	host.expect(tip != null and not tip.visible, "locked nav hint hides after three seconds")

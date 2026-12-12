@@ -7,6 +7,8 @@ var failed := false
 var phase := "done_path"
 var age := 0.0
 var _frames := 0
+var _coach_keep := Rect2()
+var _coach_now := Rect2()
 
 
 func setup(host: SceneTree) -> void:
@@ -37,6 +39,7 @@ func tick(delta: float) -> bool:
 			if _frames < 4:
 				return false
 			_assert_stay_coach()
+			_shot("rebirth-coach-locked")
 			var next := shell.find_child("TutorialNext", true, false) as BaseButton
 			if next == null or not next.visible:
 				return false
@@ -47,6 +50,7 @@ func tick(delta: float) -> bool:
 			if _frames < 2:
 				return false
 			_assert_actions_back("done")
+			_shot("rebirth-coach-after-done")
 			_teardown_shell()
 			_boot_shell()
 			phase = "skip_path"
@@ -90,6 +94,13 @@ func _assert_stay_coach() -> void:
 	expect.call(actions != null and actions.visible, "rebirth actions stay visible during stays coach")
 	expect.call(keep != null and keep.visible and keep.disabled, "keep it is disabled during stays coach")
 	expect.call(rebirth_now != null and rebirth_now.visible and rebirth_now.disabled, "rebirth now is disabled during stays coach")
+	var keep_btn := keep as Button
+	var now_btn := rebirth_now as Button
+	expect.call(keep_btn != null and keep_btn.icon == null and now_btn != null and now_btn.icon == null, "coach lock does not add a lock icon")
+	if keep != null:
+		_coach_keep = keep.get_global_rect()
+	if rebirth_now != null:
+		_coach_now = rebirth_now.get_global_rect()
 
 
 func _assert_actions_back(path: String) -> void:
@@ -99,6 +110,11 @@ func _assert_actions_back(path: String) -> void:
 	expect.call(actions != null and actions.visible, "rebirth actions return after %s on what stays" % path)
 	expect.call(keep != null and keep.visible and not keep.disabled, "keep it is enabled after %s" % path)
 	expect.call(rebirth_now != null and rebirth_now.visible and not rebirth_now.disabled, "rebirth now is pressable after %s" % path)
+	if path == "done" and keep != null and rebirth_now != null:
+		var keep_now := keep.get_global_rect()
+		var now_now := rebirth_now.get_global_rect()
+		expect.call(keep_now.is_equal_approx(_coach_keep), "keep it rect matches the coach position after done coach %s after %s" % [_coach_keep, keep_now])
+		expect.call(now_now.is_equal_approx(_coach_now), "rebirth now rect matches the coach position after done coach %s after %s" % [_coach_now, now_now])
 
 
 func _boot_shell() -> void:
@@ -111,6 +127,7 @@ func _boot_shell() -> void:
 	var settings: GameSettings = shell.get("settings") as GameSettings
 	if settings != null:
 		settings.hold_to_confirm = false
+		settings.reduced_flashing = true
 
 
 func _teardown_shell() -> void:
@@ -122,6 +139,20 @@ func _teardown_shell() -> void:
 
 func _reset_frames() -> void:
 	_frames = 0
+
+
+func _shot(label: String) -> void:
+	var vp := shell.get_viewport()
+	if vp == null:
+		return
+	var tex := vp.get_texture()
+	if tex == null:
+		return
+	var image := tex.get_image()
+	if image == null or image.get_width() < 2:
+		return
+	DirAccess.make_dir_recursive_absolute("/tmp/spud-r5")
+	image.save_png("/tmp/spud-r5/%s.png" % label)
 
 
 func _fail(msg: String) -> void:

@@ -12,7 +12,6 @@ static func run_all(host) -> void:
 	_test_stage_finds(host)
 	_test_every_find_is_reachable(host)
 	_test_find_notice(host)
-	_test_find_notice_skip_matches_done(host)
 	_test_lab_keeps_wizzle(host)
 	_test_collection_top(host)
 	_test_field_stays_shared(host)
@@ -509,7 +508,7 @@ static func _test_find_notice(host) -> void:
 		box_h = card.custom_minimum_size.y
 		if box_h < 1.0:
 			box_h = card.offset_bottom - card.offset_top
-	host.expect(box_h > 72.0 and box_h <= 260.0, "the find notice hugs its content got %.0f" % box_h)
+	host.expect(box_h > 72.0 and box_h <= 200.0, "the find notice hugs its content got %.0f" % box_h)
 	shell.call("_show_notice", "Nothing is attacking. Yet.")
 	var body := shell.get("notice_body") as Label
 	var find_row := layer.find_child("FindRow", true, false) as Control
@@ -522,101 +521,6 @@ static func _test_find_notice(host) -> void:
 		host.expect(notice_h >= 80.0 and notice_h < 270.0, "other notices size to content got %.0f" % notice_h)
 	layer.queue_free()
 	shell.free()
-
-
-static func _test_find_notice_skip_matches_done(host) -> void:
-	var cat := Catalog.load_dir("res://data")
-	host.expect(cat.error == "", "find skip/done catalog loads " + cat.error)
-	if cat.error != "":
-		return
-	var done_layout := _specs_find_layout(host, "done")
-	var skip_layout := _specs_find_layout(host, "skip")
-	if not bool(done_layout.get("ok", false)) or not bool(skip_layout.get("ok", false)):
-		return
-	host.expect((done_layout.rect as Rect2).is_equal_approx(skip_layout.rect as Rect2), "skip find notice matches done card rect")
-	host.expect(done_layout.title_lines == skip_layout.title_lines, "skip find title line count matches done")
-	host.expect(int(done_layout.title_lines) == 1, "specs find title stays on one line got %d" % int(done_layout.title_lines))
-	host.expect((done_layout.fine_rect as Rect2).is_equal_approx(skip_layout.fine_rect as Rect2), "skip fine button matches done placement")
-	host.expect(_fine_inside_card(done_layout.fine_rect as Rect2, done_layout.card_rect as Rect2), "done fine sits inside the frame")
-	host.expect(_fine_inside_card(skip_layout.fine_rect as Rect2, skip_layout.card_rect as Rect2), "skip fine sits inside the frame")
-
-
-static func _specs_find_layout(host, path: String) -> Dictionary:
-	var cat := Catalog.load_dir("res://data")
-	if cat.error != "":
-		return {"ok": false}
-	var shell: Node = (load("res://scenes/main.tscn") as PackedScene).instantiate()
-	var state := Farm.new_game(cat)
-	shell.set("catalog", cat)
-	shell.set("state", state)
-	shell.set("settings", GameSettings.defaults())
-	shell.theme = ShellTheme.build(28)
-	var layer := CanvasLayer.new()
-	shell.call("_build_notice", layer)
-	host.root.add_child(layer)
-	shell.call("apply_window_size", Vector2i(1280, 720))
-	state.pending_finds = PackedStringArray(["specs"])
-	if path == "done":
-		Tutorial.finish(state)
-		shell.call("_present_finds")
-	else:
-		shell.call("_present_finds")
-		host.expect(shell.get("_deferred_finds").size() > 0, "specs find defers until tutorial ends")
-		shell.call("skip_tutorial")
-	for _frame in 3:
-		shell.call("_process", 0.016)
-	var find_row := layer.find_child("FindRow", true, false) as Control
-	if find_row != null:
-		find_row.notification(Container.NOTIFICATION_SORT_CHILDREN)
-	var notice := layer.find_child("LaterNotice", true, false) as Control
-	var card := shell.get("notice_card") as Control
-	var title := layer.find_child("FindTitle", true, false) as Label
-	var fine := layer.find_child("Fine", true, false) as Control
-	if notice == null or not notice.visible or card == null or title == null or fine == null:
-		host.expect(false, "specs find notice builds on the %s path" % path)
-		layer.queue_free()
-		shell.queue_free()
-		return {"ok": false}
-	var font := title.get_theme_font("font")
-	var px := title.get_theme_font_size("font_size")
-	if font == null:
-		font = ThemeDB.fallback_font
-	var layout := {
-		"ok": true,
-		"rect": card.get_global_rect(),
-		"card_rect": card.get_global_rect(),
-		"fine_rect": fine.get_global_rect(),
-		"title_lines": _find_title_line_count(title, font, px),
-	}
-	layer.queue_free()
-	shell.queue_free()
-	return layout
-
-
-static func _find_title_line_count(title: Label, font: Font, px: int) -> int:
-	var one_h := font.get_height(px)
-	if one_h < 1.0:
-		one_h = font.get_string_size("Ag", HORIZONTAL_ALIGNMENT_LEFT, -1, px).y
-	var wrap_w := title.size.x
-	if wrap_w < 1.0:
-		wrap_w = title.custom_minimum_size.x
-	if wrap_w < 1.0:
-		wrap_w = -1
-	var block := font.get_string_size(title.text, HORIZONTAL_ALIGNMENT_LEFT, wrap_w, px)
-	var block_h := maxf(title.get_rect().size.y, block.y)
-	return maxi(1, int(round(block_h / maxf(1.0, one_h))))
-
-
-static func _fine_inside_card(fine: Rect2, card: Rect2) -> bool:
-	if card.size.x < 1.0 or card.size.y < 1.0:
-		return false
-	var inset := 2.0
-	return (
-		fine.position.x >= card.position.x - inset
-		and fine.position.y >= card.position.y - inset
-		and fine.end.x <= card.end.x + inset
-		and fine.end.y <= card.end.y + inset
-	)
 
 
 static func _frame(path: String, index: int) -> Image:

@@ -2251,9 +2251,6 @@ func _build_notice(overlay: CanvasLayer) -> void:
 	find_title.name = "FindTitle"
 	find_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	find_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	find_title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	find_title.clip_text = false
-	ShellTheme.style_sized(find_title, 28, Color("f8efda"), true)
 	find_row.add_child(find_title)
 	box.add_child(find_row)
 	notice_body = Label.new()
@@ -2288,6 +2285,7 @@ func _show_find(text: String, role_id: String) -> void:
 	notice_body.visible = false
 	find_row.visible = true
 	find_title.text = text
+	find_title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	for child in find_art.get_children():
 		find_art.remove_child(child)
 		child.queue_free()
@@ -2308,8 +2306,7 @@ func _show_find(text: String, role_id: String) -> void:
 		button_h = fine.custom_minimum_size.y
 		button_w = maxf(fine.custom_minimum_size.x, 1.0)
 	var width := maxf(row_w, button_w) + 56.0
-	var pad := ShellLayout.dialog_margin(_font_px()) * 2.0
-	var height := pad + 72.0 + 8.0 + button_h
+	var height := 56.0 + 72.0 + 8.0 + button_h
 	notice_card.custom_minimum_size = Vector2(width, height)
 	find_row.custom_minimum_size = Vector2(row_w, 72.0)
 	find_row.size = Vector2(row_w, 72.0)
@@ -2317,7 +2314,8 @@ func _show_find(text: String, role_id: String) -> void:
 	if notice_card != null:
 		notice_card.visible = true
 	notice.visible = true
-	_present_dialog(notice_card)
+	ShellLayout.center_on(notice_card, width)
+	PanelMotion.reveal(notice_card, settings)
 	_cue(SoundTable.PANEL)
 	if state != null:
 		state.collection_focus = role_id
