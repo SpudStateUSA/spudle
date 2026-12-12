@@ -65,7 +65,7 @@ The preset lives in `export_presets.cfg`. The executable is written to `build/` 
 
 ## Settings
 
-Open **Settings** or press Esc. Audio, video, controls, gameplay, and accessibility each have their own tab and a reset button. The file is `user://settings.cfg`. The farm save is a different file, still named `user://spudpocalypse_save.json` from an earlier title.
+Open **Settings** or press Esc. Audio, video, controls, gameplay, and accessibility each have their own tab and a reset button. The file is `user://settings.cfg`. The farm save is a different file, `user://spudle_save.json`.
 
 Audio sliders drive the Master, Music, SFX, UI, and Ambience buses. Video includes window mode, resolution up to the monitor, VSync, an FPS cap, integer scaling, UI scale, screen shake, and reduced flashing. Controls can be rebound. Gameplay covers the number format, autosave, hold-to-confirm shop buys, shop batch size (1×–Max), the away summary, and tooltips. Routine shop buys do not use a spend confirm; farm upgrade and rebirth always confirm first.
 

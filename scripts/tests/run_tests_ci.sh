@@ -18,4 +18,9 @@ if ! scripts/tests/harness_log_guard.sh "$LOG"; then
 	grep -E '^SCRIPT ERROR:|^   at: .*Parse Error|Failed to load script' "$LOG" || true
 	exit 1
 fi
-exit "$status"
+if [ "$status" -ne 0 ]; then
+	exit "$status"
+fi
+chmod +x scripts/tests/verify_no_old_name.sh
+scripts/tests/verify_no_old_name.sh
+exit 0

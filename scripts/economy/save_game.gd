@@ -1,9 +1,7 @@
 extends RefCounted
 class_name SaveGame
 
-const UserDataCompat = preload("res://scripts/economy/user_data_compat.gd")
-
-const DEFAULT_PATH := "user://spudpocalypse_save.json"
+const DEFAULT_PATH := "user://spudle_save.json"
 const BACKUP_SUFFIXES := [".bak", ".bak.1", ".bak.2"]
 
 static var last_recovery_path := ""
@@ -111,15 +109,6 @@ static func read_dict(path: String = "") -> Variant:
 	if save_family_present(path):
 		push_warning("SaveGame: destination save exists but none of primary/tmp/backups parsed at %s" % path)
 		return null
-	if path == DEFAULT_PATH and not save_family_present(DEFAULT_PATH):
-		for legacy in [
-			UserDataCompat.legacy_save_absolute(),
-			UserDataCompat.legacy_save_absolute() + ".bak",
-		]:
-			var legacy_data = _parse_file(legacy)
-			if legacy_data is Dictionary:
-				push_warning("SaveGame: loaded save from legacy path %s" % legacy)
-				return legacy_data
 	return null
 
 

@@ -21,7 +21,7 @@ This directory is the maintained source for verifying what a player can do in Sp
 ## Proof and skip reporting
 
 - Capture the action and the state it caused.
-- A wallet change is proved from the `Wallet` label and from `user://spudpocalypse_save.json`.
+- A wallet change is proved from the `Wallet` label and from `user://spudle_save.json`.
 - A screenshot must be the requested window size in pixels.
 - Record the feature id and the size in the artifact name.
 - An unreachable path reports the control that was missing and the precondition that failed.

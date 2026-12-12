@@ -1,8 +1,8 @@
 # M7 Playtest 6 evidence
 
-## verify-spudpocalypse
+## verify-spudle
 
-- Ran `bash .cursor/skills/verify-spudpocalypse/drive.sh doctor` → **VERIFY doctor OK** (see terminal output; Mesa/llvmpipe warns that VSync mode cannot be changed).
+- Ran `bash .cursor/skills/verify-spudle/drive.sh doctor` → **VERIFY doctor OK** (see terminal output; Mesa/llvmpipe warns that VSync mode cannot be changed).
 
 ## PT6-1 — FPS cap and VSync
 
@@ -28,7 +28,7 @@
 
 ## Export smoke
 
-- Updated `export-smoke.log` from a local **export-release Linux** binary with `SPUD_EXPORT_CHECK=1 timeout 12 ./build/Spudpocalypse.x86_64 --headless --audio-driver Dummy` (same shape as CI **export-windows** grep). Log includes the `export_smoke: SPUD_EXPORT_CHECK finished...` line; expect **no** `ERROR:` lines except the known **resources still in use at exit** message if that line appears in the captured stderr.
+- Updated `export-smoke.log` from a local **export-release Linux** binary with `SPUD_EXPORT_CHECK=1 timeout 12 ./build/Spudle.x86_64 --headless --audio-driver Dummy` (same shape as CI **export-windows** grep). Log includes the `export_smoke: SPUD_EXPORT_CHECK finished...` line; expect **no** `ERROR:` lines except the known **resources still in use at exit** message if that line appears in the captured stderr.
 
 ## Save format
 

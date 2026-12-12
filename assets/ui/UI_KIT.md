@@ -41,6 +41,6 @@ Chunky rounded cartoon UI that matches F1c. Panels are dark soil-brown with a 3 
 6. Icons are 64 px (128 px @4K) on a shared round badge, so one atlas.
 
 ## Self-review (one pass)
-- Fixed: farm title misspelled "Spudzpocalypse" (re-lettered in Lilita One); stray "16:9" text on a battle ability slot (replaced with a 3s cooldown).
+- Fixed: farm title misspelled (old name with a z) (re-lettered in Lilita One); stray "16:9" text on a battle ability slot (replaced with a 3s cooldown).
 - OK: warm-ink outlines on panels, buttons, icons. Accents never touch skin directly. Big labels are readable at phone size.
 - Known mismatches for the cut-out stage: the pause mockup background is a semi-painterly farm (it's only a blurred backdrop, but the real one should be our F1c farm). Several in-panel outlines are thinner than 3 px. The farm mockup's plot spuds are squat, not slim; that's character art, not UI. The weed enemy is a bit gross-leaning (rough roots, open mouth), so tone it down in the sprite batch. The pause title uses a different green shade than the buttons, so lock it to #7fc24a.
