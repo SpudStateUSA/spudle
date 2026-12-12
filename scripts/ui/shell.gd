@@ -2605,11 +2605,14 @@ func _cue(event: StringName) -> void:
 
 
 func _track_pointer() -> void:
+	var vp := get_viewport()
+	if vp == null:
+		return
 	if _hover != null and not is_instance_valid(_hover):
 		_hover = null
 	if _pressed != null and not is_instance_valid(_pressed):
 		_pressed = null
-	var under := get_viewport().gui_get_hovered_control() as BaseButton
+	var under := vp.gui_get_hovered_control() as BaseButton
 	if under == _hover:
 		return
 	if _hover != null and _hover != _pressed:
@@ -2647,7 +2650,10 @@ func _input(event: InputEvent) -> void:
 	if mouse.button_index != MOUSE_BUTTON_LEFT:
 		return
 	if mouse.pressed:
-		var under := get_viewport().gui_get_hovered_control() as BaseButton
+		var vp := get_viewport()
+		if vp == null:
+			return
+		var under := vp.gui_get_hovered_control() as BaseButton
 		if under == null or under.disabled:
 			return
 		_pressed = under
