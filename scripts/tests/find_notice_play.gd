@@ -1,5 +1,7 @@
 extends RefCounted
 
+const NavHintContrast = preload("res://scripts/tests/nav_hint_contrast.gd")
+
 var expect: Callable
 var root: Window
 var shell: Node
@@ -7,6 +9,7 @@ var failed := false
 var phase := "boot_done"
 var age := 0.0
 var _frames := 0
+var _hint_probe: SubViewport = null
 
 
 func setup(host: SceneTree) -> void:
@@ -28,16 +31,26 @@ func tick(_delta: float) -> bool:
 	_frames += 1
 	match phase:
 		"boot_done":
-			if _frames < 4:
+			if _frames < 8:
 				return false
 			var state = shell.get("state")
 			Tutorial.finish(state)
+			var notice_ctl := shell.get("notice") as Control
+			if notice_ctl != null:
+				notice_ctl.visible = false
 			state.pending_finds = PackedStringArray(["specs"])
 			shell.call("_present_finds")
 			phase = "assert_done"
 			_frames = 0
 		"assert_done":
 			if _frames < 3:
+				return false
+			var card := shell.get("notice_card") as Control
+			if card != null and card.has_meta("center_wait") and _frames < 36:
+				return false
+			if shell.find_child("PortraitFrame_specs", true, false) == null and _frames < 36:
+				return false
+			if _frames < 12:
 				return false
 			_assert_find("done")
 			_shot("find-done")
@@ -58,7 +71,10 @@ func tick(_delta: float) -> bool:
 			phase = "assert_skip"
 			_frames = 0
 		"assert_skip":
-			if _frames < 6:
+			var skip_card := shell.get("notice_card") as Control
+			if skip_card != null and skip_card.has_meta("center_wait") and _frames < 36:
+				return false
+			if _frames < 12:
 				return false
 			_assert_find("skip")
 			_shot("find-skip")
@@ -72,6 +88,7 @@ func tick(_delta: float) -> bool:
 			Tutorial.finish(state)
 			state.rebirths = 0
 			shell.set("_screen", "farm")
+			shell.call("_enter_farm")
 			var view = shell.get("view")
 			if view != null:
 				view.call("refresh")
@@ -81,10 +98,21 @@ func tick(_delta: float) -> bool:
 			phase = "assert_hint"
 			_frames = 0
 		"assert_hint":
-			if _frames < 3:
+			if _frames < 4:
+				return false
+			var tip0 := shell.find_child("NavTip", true, false) as Label
+			if tip0 == null or not tip0.visible:
+				return false
+			if _hint_probe == null:
+				_hint_probe = NavHintContrast.mount_probe(shell, tip0)
+				return false
+			if _frames < 10:
 				return false
 			_assert_hint()
 			_shot("nav-hint")
+			if _hint_probe != null and is_instance_valid(_hint_probe):
+				_hint_probe.queue_free()
+			_hint_probe = null
 			_teardown()
 			return true
 	return false
@@ -105,23 +133,26 @@ func _assert_find(path: String) -> void:
 	var portrait: Control = null
 	if art != null:
 		portrait = art.find_child("PortraitFrame_specs", true, false) as Control
-	expect.call(notice != null and notice.visible, "specs find notice is open on the %s path" % path)
+	var find_row := shell.find_child("FindRow", true, false) as Control
+	expect.call(
+		notice != null and notice.visible and find_row != null and find_row.visible,
+		"specs find notice is open on the %s path" % path
+	)
 	if card == null or title == null or fine == null or portrait == null:
 		expect.call(false, "specs find notice builds on the %s path" % path)
 		return
 	var card_rect := card.get_global_rect()
-	var inner := ShellLayout.panel_frame_inner_rect(card as Panel)
 	var title_lines := title.get_line_count()
 	expect.call(title_lines == 1, "%s find title stays on one line got %d" % [path, title_lines])
-	expect.call(card_rect.size.x <= 380.0, "%s find card width %.0f" % [path, card_rect.size.x])
-	expect.call(card_rect.size.y <= 200.0 and card_rect.size.y > 72.0, "%s find card hugs content got %.0f" % [path, card_rect.size.y])
-	var port := portrait.get_global_rect()
-	var corner := Rect2(inner.position, Vector2(36, 36))
-	expect.call(port.intersects(corner), "%s portrait overlaps the card corner" % path)
-	expect.call(
-		port.position.x - inner.position.x < 24.0 and port.position.y - inner.position.y < 24.0,
-		"%s portrait sits on the top-left corner" % path
-	)
+	expect.call(absf(card_rect.size.x - 372.0) <= 12.0, "%s find card width %.0f" % [path, card_rect.size.x])
+	expect.call(absf(card_rect.size.y - 184.0) <= 16.0, "%s find card hugs content got %.0f" % [path, card_rect.size.y])
+	if art != null and title != null:
+		art.force_update_transform()
+		title.force_update_transform()
+		expect.call(
+			art.position.x + art.size.x <= title.position.x + 4.0,
+			"%s bust sits left of the title" % path
+		)
 	var fine_rect := fine.get_global_rect()
 	expect.call(
 		fine_rect.position.x >= card_rect.position.x - 1.0
@@ -134,52 +165,24 @@ func _assert_find(path: String) -> void:
 
 func _assert_hint() -> void:
 	var tip := shell.find_child("NavTip", true, false) as Label
-	expect.call(tip != null and tip.visible and tip.text == "Lab opens after your first rebirth.", "locked lab shows its unlock line on the farm")
-	if tip == null:
+	var plate := shell.find_child("NavHintPlate", true, false) as Panel
+	expect.call(
+		tip != null and plate != null and plate.visible and tip.text == "Lab opens after your first rebirth.",
+		"locked lab shows its unlock line on the farm"
+	)
+	if tip == null or plate == null:
 		return
-	var ink := tip.label_settings.font_color if tip.label_settings != null else tip.get_theme_color("font_color")
-	var node: Node = tip
-	while node is CanvasItem:
-		var item := node as CanvasItem
-		ink = Color(
-			ink.r * item.modulate.r * item.self_modulate.r,
-			ink.g * item.modulate.g * item.self_modulate.g,
-			ink.b * item.modulate.b * item.self_modulate.b,
-			ink.a * item.modulate.a * item.self_modulate.a
-		)
-		node = node.get_parent()
-	var image := root.get_texture().get_image()
-	var bg := Color("774c20")
+	var image: Image = NavHintContrast.probe_image(_hint_probe)
+	if image == null or image.get_width() <= 2:
+		var vp := shell.get_viewport()
+		if vp != null:
+			var tex := vp.get_texture()
+			if tex != null:
+				image = tex.get_image()
+	expect.call(image != null and image.get_width() > 2, "locked nav hint render for contrast")
 	if image != null:
-		var rect := tip.get_global_rect()
-		var sample := Vector2i(int(rect.position.x) + 4, int(rect.position.y) - 6)
-		sample.x = clampi(sample.x, 0, image.get_width() - 1)
-		sample.y = clampi(sample.y, 0, image.get_height() - 1)
-		bg = image.get_pixel(sample.x, sample.y)
-	if ink.a < 0.999:
-		ink = Color(
-			ink.r * ink.a + bg.r * (1.0 - ink.a),
-			ink.g * ink.a + bg.g * (1.0 - ink.a),
-			ink.b * ink.a + bg.b * (1.0 - ink.a),
-			1.0
-		)
-	expect.call(ShellTheme.contrast_ratio(ink, bg) >= 4.5, "locked nav hint drawn ink clears 4.5:1 ink %s on %s" % [ink, bg])
-	if image != null:
-		var rect := tip.get_global_rect()
-		var glyph := bg
-		var best := -1.0
-		var x0 := clampi(int(rect.position.x), 0, image.get_width() - 1)
-		var x1 := clampi(int(rect.end.x), 0, image.get_width())
-		var y0 := clampi(int(rect.position.y), 0, image.get_height() - 1)
-		var y1 := clampi(int(rect.end.y), 0, image.get_height())
-		for y in range(y0, y1, 2):
-			for x in range(x0, x1, 2):
-				var px := image.get_pixel(x, y)
-				var lum := px.r * 0.2126 + px.g * 0.7152 + px.b * 0.0722
-				if lum > best:
-					best = lum
-					glyph = px
-		expect.call(ShellTheme.contrast_ratio(glyph, bg) >= 4.5, "locked nav hint pixels clear 4.5:1 glyph %s on %s" % [glyph, bg])
+		var ratio: float = NavHintContrast.stroke_median_contrast(image, tip, plate)
+		expect.call(ratio >= 4.5, "locked nav hint median stroke clears 4.5:1 on backing got %.2f" % ratio)
 
 
 func _boot(tag: String) -> void:
@@ -201,6 +204,9 @@ func _boot(tag: String) -> void:
 
 
 func _teardown() -> void:
+	if _hint_probe != null and is_instance_valid(_hint_probe):
+		_hint_probe.queue_free()
+	_hint_probe = null
 	if shell != null and is_instance_valid(shell):
 		shell.queue_free()
 	shell = null
@@ -216,8 +222,8 @@ func _shot(label: String) -> void:
 	var image := tex.get_image()
 	if image == null or image.get_width() < 2:
 		return
-	DirAccess.make_dir_recursive_absolute("/tmp/spud-r5")
-	image.save_png("/tmp/spud-r5/%s.png" % label)
+	DirAccess.make_dir_recursive_absolute("/tmp/spud-r7")
+	image.save_png("/tmp/spud-r7/%s.png" % label)
 
 
 func _fail(msg: String) -> void:

@@ -2284,10 +2284,6 @@ func _show_find(text: String, role_id: String) -> void:
 	_clear_notice_dialog_reflow()
 	notice_body.visible = false
 	find_row.visible = true
-	var find_box := find_row.get_parent() as VBoxContainer
-	if find_box != null:
-		find_box.alignment = BoxContainer.ALIGNMENT_BEGIN
-	find_row.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	find_title.text = text
 	find_title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	for child in find_art.get_children():
@@ -2348,11 +2344,7 @@ func _present_finds() -> void:
 		state.pending_finds = PackedStringArray()
 		return
 	if notice != null and notice.visible:
-		if find_row != null and find_row.visible:
-			return
-		notice.visible = false
-		if notice_card != null:
-			notice_card.visible = false
+		return
 	if notice == null or find_row == null:
 		return
 	var crop_id := str(state.pending_finds[0])

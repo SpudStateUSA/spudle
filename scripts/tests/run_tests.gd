@@ -17,7 +17,7 @@ const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 const CropLadderProof = preload("res://scripts/tools/crop_ladder_proof.gd")
 const SuperFertilizerIconStack = preload("res://scripts/ui/super_fertilizer_icon_stack.gd")
 
-const MIN_TOTAL_PASSED := 7904
+const MIN_TOTAL_PASSED := 7905
 
 const SUITE_SCRIPT_PATHS := [
 	"res://scripts/tests/suites/economy_tests.gd",
@@ -574,7 +574,7 @@ func _run() -> void:
 	_run_suite(FarmArtR4Tests, "FarmArtR4Tests", 50)
 	_run_suite(RoleTests, "RoleTests", 750)
 	_run_suite(PotatoSpriteR3Tests, "PotatoSpriteR3Tests", 27)
-	_run_suite(UiPolishTests, "UiPolishTests", 20)
+	_run_suite(UiPolishTests, "UiPolishTests", 22)
 	_assert_crew_tooltip_wrap()
 
 
@@ -1832,9 +1832,11 @@ func _assert_harvest_popup() -> void:
 				expect(inset != null, "Super Fertilizer row has glow inset spacer")
 				if inset != null:
 					expect(
-						is_equal_approx(inset.custom_minimum_size.x, 0.0),
-						"Super Fertilizer glow inset yields column width to the effect line"
+						is_equal_approx(inset.custom_minimum_size.x, FarmView.SUPER_FERTILIZER_GLOW_HALO),
+						"Super Fertilizer glow inset matches halo reach"
 					)
+				if inset != null and stack != null:
+					expect(stack.get_parent() == row, "Super Fertilizer icon stack follows the glow inset")
 		var name_label := row.find_child("ShopTitleLine", true, false)
 		if name_label == null:
 			for child in row.get_children():
@@ -1942,6 +1944,7 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 	var price_w := FarmView.shop_price_width(view._font_px())
 	var text_budget := FarmView.shop_text_width(view._font_px())
 	var aligned_x := -1.0
+	var ref_text_x := -1.0
 	for id in view.catalog.upgrade_order:
 		var row := view.find_child("Upgrade_%s" % id, true, false) as Control
 		var button := view.find_child("Buy_%s" % id, true, false) as Button
@@ -1959,15 +1962,16 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 		if button.text != "Maxed" and button.text.find(".") >= 0:
 			expect(false, "shop price has no decimal for " + id + " got " + button.text)
 		expect(button.position.x + button.size.x <= row_w + 1.0, "price inside row for " + id)
-		expect(button.position.x + button.size.x <= row_w - FarmView.SHOP_ROW_TAIL + 1.0, "price has row right margin for " + id)
+		var row_tail := FarmView.SHOP_SUPER_ROW_TAIL if id == "super_fertilizer" else FarmView.SHOP_ROW_TAIL
+		expect(button.position.x + button.size.x <= row_w - row_tail + 1.0, "price has row right margin for " + id)
 		var local_end := button.position.x + button.size.x
-		expect(local_end <= row_w - FarmView.SHOP_ROW_TAIL + 1.0, "price button clears scroll right edge for " + id)
+		expect(local_end <= row_w - row_tail + 1.0, "price button clears scroll right edge for " + id)
 		if aligned_x < 0.0:
 			aligned_x = local_end
 		elif not str(button.text).begins_with("Need ") and id != "super_fertilizer":
 			expect(absf(local_end - aligned_x) <= 1.5, "price buttons share a right edge for " + id)
 		elif id == "super_fertilizer" and not str(button.text).begins_with("Need "):
-			expect(local_end <= row_w - FarmView.SHOP_ROW_TAIL + 1.0, "Super Fertilizer price sits on row right margin")
+			expect(local_end <= row_w - FarmView.SHOP_SUPER_ROW_TAIL + 1.0, "Super Fertilizer price sits on row right margin")
 		var rect := button.get_global_rect()
 		var icon := row.find_child("ShopIcon", true, false) as Control
 		var text_col := row.find_child("ShopTextColumn", true, false) as Control
@@ -2007,6 +2011,24 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 						if effect_w < 1.0:
 							effect_w = effect.get_rect().size.x
 						expect(effect_need <= effect_w + 1.0, "shop effect fits one line for %s need %.1f label %.1f" % [id, effect_need, effect_w])
+		if id == "super_fertilizer":
+			var ref_effect_x := float(view.get_meta(&"shop_ref_effect_x", -1.0))
+			var effect_row := row.find_child("ShopEffect", true, false) as Label
+			if effect_row != null and ref_effect_x >= 0.0:
+				if row is Container:
+					(row as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
+				row.force_update_transform()
+				effect_row.force_update_transform()
+				var effect_left := effect_row.get_global_rect().position.x
+				expect(absf(effect_left - ref_effect_x) <= 1.0, "super fertilizer effect left aligns with other rows got %.1f ref %.1f" % [effect_left, ref_effect_x])
+		elif id == "extra_plot":
+			if row is Container:
+				(row as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
+			row.force_update_transform()
+			var effect_row := row.find_child("ShopEffect", true, false) as Label
+			if effect_row != null:
+				effect_row.force_update_transform()
+				view.set_meta(&"shop_ref_effect_x", effect_row.get_global_rect().position.x)
 
 
 func _assert_tutorial_next() -> void:
@@ -2219,8 +2241,12 @@ func _assert_confirm_deferred_finds(main: Node) -> void:
 	main.call("_show_notice", "Still queued.")
 	state.pending_finds = PackedStringArray(["specs"])
 	main.call("_process", 0.016)
-	climb.pressed.emit()
-	expect(confirm.visible, "confirm reopens for second deferral check")
+	climb = main.find_child("UpgradeFarmButton", true, false) as Button
+	expect(climb != null and is_instance_valid(climb), "upgrade farm button survives confirm cycle")
+	if climb != null:
+		climb.pressed.emit()
+	confirm = main.find_child("ConfirmSpend", true, false) as CanvasItem
+	expect(confirm != null and confirm.visible, "confirm reopens for second deferral check")
 	expect(not find_open.visible, "notice hides while confirm open again")
 	var keep := main.find_child("ConfirmNo", true, false) as Button
 	if keep != null:
