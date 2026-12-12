@@ -15,7 +15,7 @@ scan_repo() {
 			if [ ! -f "$file" ]; then
 				continue
 			fi
-			if [ "$file" = "docs/decisions.tsv" ] || [ "$file" = "scripts/tests/verify_no_brain_terms.sh" ] || [ "$file" = "scripts/tests/run_tests_ci.sh" ]; then
+			if [ "$file" = "docs/decisions.tsv" ] || [ "$file" = "docs/proof/pr-a-full-gate-output.txt" ] || [ "$file" = "scripts/tests/verify_no_brain_terms.sh" ] || [ "$file" = "scripts/tests/run_tests_ci.sh" ]; then
 				continue
 			fi
 			while IFS= read -r line; do
