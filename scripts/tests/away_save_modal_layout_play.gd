@@ -152,6 +152,15 @@ func _reset_phase_timer() -> void:
 	_phase_frames = 0
 
 
+func _find_shell(from: Node) -> Control:
+	var n: Node = from
+	while n != null:
+		if n.has_method("confirm_layout_area") and n is Control:
+			return n as Control
+		n = n.get_parent()
+	return null
+
+
 func _assert_card_layout(card: Panel, label: String, size: Vector2i) -> void:
 	if card == null:
 		expect.call(false, "%s missing at %s" % [label, str(size)])
@@ -163,8 +172,9 @@ func _assert_card_layout(card: Panel, label: String, size: Vector2i) -> void:
 	var frame := card.get_theme_stylebox("panel") as StyleBox
 	expect.call(frame != null, "%s panel frame at %s" % [label, str(size)])
 	expect.call(card.is_visible_in_tree(), "%s visible at %s" % [label, str(size)])
-	var vp := card.get_viewport().get_visible_rect()
-	var vp_center := vp.position + vp.size * 0.5
+	var shell := _find_shell(card)
+	var vp_size := shell.size if shell != null and shell.size.x > 1.0 else card.get_viewport().get_visible_rect().size
+	var vp_center := vp_size * 0.5
 	var card_center := rect.get_center()
 	expect.call(absf(card_center.x - vp_center.x) <= 8.0, "%s centered x at %s got %.1f want %.1f" % [label, str(size), card_center.x, vp_center.x])
 	expect.call(absf(card_center.y - vp_center.y) <= 14.0, "%s centered y at %s got %.1f want %.1f" % [label, str(size), card_center.y, vp_center.y])

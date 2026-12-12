@@ -291,9 +291,7 @@ func _fill_video() -> void:
 		changed.emit()
 	)
 	_labeled("FPS cap", fps)
-	_slider("UI scale", (settings.ui_scale - 0.75) / 1.25, func(v: float) -> void:
-		settings.ui_scale = 0.75 + v * 1.25
-	)
+	_ui_scale_slider()
 	_check("Screen shake", settings.screen_shake, func(v: bool) -> void: settings.screen_shake = v)
 	_check("Reduced flashing", settings.reduced_flashing, func(v: bool) -> void: settings.reduced_flashing = v)
 	_reset("Reset video", func() -> void: GameSettings.reset_video(settings), 280.0)
@@ -333,7 +331,7 @@ func _fill_gameplay() -> void:
 	var fmt := OptionButton.new()
 	fmt.name = "NumberFormat"
 	for format_name in GameSettings.FORMATS:
-		fmt.add_item(format_name.capitalize())
+		fmt.add_item(GameSettings.number_format_label(format_name))
 	fmt.select(GameSettings.FORMATS.find(settings.number_format))
 	fmt.item_selected.connect(func(idx: int) -> void:
 		settings.number_format = GameSettings.FORMATS[idx]
@@ -416,16 +414,39 @@ func _listen(action: String) -> void:
 	call_deferred("_fill")
 
 
-func _slider(label_text: String, value: float, on_change: Callable) -> void:
+func _ui_scale_slider() -> void:
 	var row := HBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", 16)
 	var label := Label.new()
-	label.text = label_text
+	label.text = "UI scale"
 	label.custom_minimum_size = Vector2(ROW_LABEL_W, 0)
-	label.clip_text = false
 	label.add_theme_color_override("font_color", Color("f0e2c8"))
 	row.add_child(label)
+	var slider := HSlider.new()
+	slider.min_value = 0.0
+	slider.max_value = 1.0
+	slider.step = 0.05
+	var t := (settings.ui_scale - 0.75) / 0.75
+	slider.value = clampf(t, 0.0, 1.0)
+	slider.custom_minimum_size.y = 32.0
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var readout := Label.new()
+	readout.text = "%d%%" % int(round(settings.ui_scale * 100.0))
+	readout.custom_minimum_size = Vector2(52, 0)
+	readout.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	readout.add_theme_color_override("font_color", Color("b3a18c"))
+	row.add_child(slider)
+	row.add_child(readout)
+	slider.value_changed.connect(func(v: float) -> void:
+		settings.ui_scale = GameSettings.snap_ui_scale(0.75 + v * 0.75)
+		readout.text = "%d%%" % int(round(settings.ui_scale * 100.0))
+		changed.emit()
+	)
+	content.add_child(row)
+
+
+func _slider(label_text: String, value: float, on_change: Callable) -> void:
 	var slider := HSlider.new()
 	slider.min_value = 0.0
 	slider.max_value = 1.0
@@ -433,19 +454,11 @@ func _slider(label_text: String, value: float, on_change: Callable) -> void:
 	slider.value = clampf(value, 0.0, 1.0)
 	slider.custom_minimum_size.y = 32.0
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var readout := Label.new()
-	readout.text = "%d%%" % int(round(slider.value * 100.0))
-	readout.custom_minimum_size = Vector2(48, 0)
-	readout.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	readout.add_theme_color_override("font_color", Color("b3a18c"))
-	row.add_child(slider)
-	row.add_child(readout)
 	slider.value_changed.connect(func(v: float) -> void:
-		readout.text = "%d%%" % int(round(v * 100.0))
 		on_change.call(v)
 		changed.emit()
 	)
-	content.add_child(row)
+	_labeled(label_text, slider)
 
 
 func _check(label_text: String, value: bool, on_change: Callable) -> void:

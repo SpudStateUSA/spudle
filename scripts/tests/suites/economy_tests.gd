@@ -15,7 +15,8 @@ static func _test_format(host) -> void:
 	host.expect(BigNumber.format(LogMoney.from_parts(1.0, 18)) == "1.00Q", "format quintillion suffix")
 	host.expect(BigNumber.format(LogMoney.from_parts(1.0, 21)) == "1.00s", "format sextillion suffix")
 	host.expect(BigNumber.format(LogMoney.from_parts(1.0, 24)) == "1.00S", "format septillion suffix")
-	host.expect(BigNumber.format(LogMoney.from_parts(1.0, 30)) == "1.00e30", "format past the suffix list")
+	host.expect(BigNumber.format(LogMoney.from_parts(1.0, 30)) == "1.00e30", "format short past suffix list uses scientific")
+	host.expect(BigNumber.format(LogMoney.from_parts(1.0, 30), "letters") == "1.00ab", "format letters at 1e30")
 
 
 static func _test_growth_and_collect(host) -> void:
@@ -220,6 +221,38 @@ static func _test_number_modes(host) -> void:
 	host.expect(BigNumber.format(0.0, "scientific") == "0", "scientific zero")
 	host.expect(BigNumber.format(-1500.0, "scientific") == "-1.50e3", "scientific negative")
 	host.expect(BigNumber.format(1500.0) == "1.50K", "default format stays short")
+
+
+static func _test_notation_matrix(host) -> void:
+	var modes := ["short", "letters", "scientific", "engineering"]
+	for exp in range(3, 61, 3):
+		var money := LogMoney.from_parts(1.0, exp)
+		for mode in modes:
+			var wallet := BigNumber.format(money, mode)
+			host.expect(wallet != "", "format %s at 1e%d" % [mode, exp])
+			var shop := BigNumber.format_shop(money, mode)
+			host.expect(shop != "", "format_shop %s at 1e%d" % [mode, exp])
+	host.expect(
+		BigNumber.format(LogMoney.from_parts(9.999, 26), "letters") == "1.00aa",
+		"999.9 S rolls to 1 aa in letters"
+	)
+	host.expect(
+		BigNumber.format(LogMoney.from_parts(9.999, 26), "short") == "1.00e27",
+		"999.9 S rolls to scientific in short mode"
+	)
+	host.expect(BigNumber.format(LogMoney.from_parts(1.5, 3), "letters") == "1.50K", "letters below 1e27 matches short")
+	host.expect(BigNumber.format_shop(LogMoney.from_parts(1.5, 27), "letters") == "2aa", "letters shop at 1e27")
+	host.expect(BigNumber.format_shop(1500.0, "letters") == "2K", "letters shop below 1e27")
+	var path := "/tmp/spudle-settings-format.cfg"
+	DirAccess.remove_absolute(path)
+	GameSettings.save_to(GameSettings.defaults(), path)
+	var cfg := ConfigFile.new()
+	cfg.load(path)
+	cfg.set_value("gameplay", "number_format", "nope")
+	cfg.save(path)
+	var after := GameSettings.load_from(path)
+	host.expect(after.number_format == "short", "unknown saved format falls back to short")
+	DirAccess.remove_absolute(path)
 
 
 
@@ -467,6 +500,7 @@ static func run_all(host) -> void:
 	_test_bad_catalog(host)
 	_test_shipped_catalog(host)
 	_test_number_modes(host)
+	_test_notation_matrix(host)
 	_test_upgrade_batch(host)
 	_test_batch_max_quote_matches_mode(host)
 	_test_rarity_no_economy_bonus(host)

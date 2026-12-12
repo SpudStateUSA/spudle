@@ -28,6 +28,7 @@ var _wordmark: TextureRect
 var _play: Button
 var _settings: Button
 var _quit: Button
+var _ui_scale := 1.0
 
 
 func _ready() -> void:
@@ -76,6 +77,12 @@ func layout_for_viewport(size: Vector2) -> void:
 	_layout_all(size)
 
 
+## Buttons grow with [param scale] and stay anchored to the screen; the title art does not scale.
+func set_ui_scale(scale: float) -> void:
+	_ui_scale = scale
+	_layout_all()
+
+
 static func viewport_scale(viewport: Vector2) -> float:
 	return viewport.y / WORDMARK_REF_H
 
@@ -95,10 +102,10 @@ func wordmark_layout_rect(viewport: Vector2) -> Rect2:
 	return Rect2((viewport.x - w) * 0.5, top, w, th)
 
 
-static func play_layout_rect(viewport: Vector2) -> Rect2:
+static func play_layout_rect(viewport: Vector2, ui_scale: float = 1.0) -> Rect2:
 	var scale := viewport_scale(viewport)
-	var w := PLAY_BASE_W * scale
-	var h := PLAY_BASE_H * scale
+	var w := PLAY_BASE_W * scale * ui_scale
+	var h := PLAY_BASE_H * scale * ui_scale
 	var bottom := viewport.y * 0.95
 	var top := bottom - h
 	top = maxf(top, PLAY_SLOT_TOP_Y * scale)
@@ -126,12 +133,12 @@ static func secondary_size_estimates(viewport: Vector2) -> Array:
 	return [Vector2(132.0 * scale, h), Vector2(168.0 * scale, h)]
 
 
-static func secondary_layout_rects(viewport: Vector2, settings_size: Vector2, quit_size: Vector2) -> Array:
+static func secondary_layout_rects(viewport: Vector2, settings_size: Vector2, quit_size: Vector2, ui_scale: float = 1.0) -> Array:
 	var margin_x := viewport.x * 0.05
 	var bottom := viewport.y * 0.95
-	var gap := SECONDARY_GAP_BASE * viewport_scale(viewport)
+	var gap := SECONDARY_GAP_BASE * viewport_scale(viewport) * ui_scale
 	var right := viewport.x - margin_x
-	var play := play_layout_rect(viewport)
+	var play := play_layout_rect(viewport, ui_scale)
 	var quit_rect := Rect2(right - quit_size.x, bottom - quit_size.y, quit_size.x, quit_size.y)
 	var settings_rect := Rect2(
 		right - quit_size.x - gap - settings_size.x,
@@ -212,19 +219,20 @@ func _layout_all(size: Vector2 = Vector2.ZERO) -> void:
 	var vp := size if size.y >= 1.0 else get_viewport_rect().size
 	if vp.y < 1.0:
 		return
-	var scale := viewport_scale(vp)
+	var button_scale := viewport_scale(vp) * _ui_scale
 	var word_rect := wordmark_layout_rect(vp)
 	_wordmark.position = word_rect.position
 	_wordmark.size = word_rect.size
 	_wordmark.custom_minimum_size = word_rect.size
-	_style_play(scale)
-	_style_secondary(_settings, "Settings", scale)
-	_style_secondary(_quit, "Quit game", scale)
-	_place_button(_play, play_layout_rect(vp))
+	_style_play(button_scale)
+	_style_secondary(_settings, "Settings", button_scale)
+	_style_secondary(_quit, "Quit game", button_scale)
+	_place_button(_play, play_layout_rect(vp, _ui_scale))
 	var secondary := secondary_layout_rects(
 		vp,
 		_settings.get_combined_minimum_size(),
-		_quit.get_combined_minimum_size()
+		_quit.get_combined_minimum_size(),
+		_ui_scale
 	)
 	_place_button(_settings, secondary[0])
 	_place_button(_quit, secondary[1])

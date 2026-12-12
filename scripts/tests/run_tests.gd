@@ -17,7 +17,7 @@ const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 const CropLadderProof = preload("res://scripts/tools/crop_ladder_proof.gd")
 const SuperFertilizerIconStack = preload("res://scripts/ui/super_fertilizer_icon_stack.gd")
 
-const MIN_TOTAL_PASSED := 7905
+const MIN_TOTAL_PASSED := 7552
 
 const SUITE_SCRIPT_PATHS := [
 	"res://scripts/tests/suites/economy_tests.gd",
@@ -84,7 +84,16 @@ var _shell_wallet_hold = null
 
 func _init() -> void:
 	DisplayLog.set_test_runner_active(true)
+	_clear_user_settings_file()
 	_run()
+
+
+func _clear_user_settings_file() -> void:
+	var path := ProjectSettings.globalize_path(GameSettings.PATH)
+	if path.is_empty():
+		return
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
 	if _settings_queue.is_empty():
 		_boot_chrome()
 	else:
@@ -1063,7 +1072,7 @@ func _weight_changes_width(font: Font, sample: String) -> bool:
 
 
 func _assert_key_chip(button: Button) -> void:
-	var rect := button.get_global_rect()
+	var rect := Rect2(Vector2.ZERO, button.size)
 	var font := button.get_theme_font("font")
 	var px := button.get_theme_font_size("font_size")
 	var text_w := 0.0

@@ -3,6 +3,9 @@ class_name DisplayScale
 
 const BASE := Vector2i(1920, 1080)
 const FONT := 28
+const UI_SCALE_MIN := 0.75
+const UI_SCALE_MAX := 1.5
+const UI_SCALE_STEP := 0.05
 
 const PRESETS: Array[Vector2i] = [
 	Vector2i(1280, 720),
@@ -38,7 +41,7 @@ static func resolutions_for(native: Vector2i) -> Array[Vector2i]:
 	return found
 
 
-static func font_size(ui_scale: float, text_size: String, screen_scale: float) -> int:
+static func font_size(text_size: String, screen_scale: float) -> int:
 	var text := 1.0
 	if text_size == "small":
 		text = 0.85
@@ -47,5 +50,28 @@ static func font_size(ui_scale: float, text_size: String, screen_scale: float) -
 	var dpi := screen_scale
 	if dpi < 0.5:
 		dpi = 1.0
-	var px := int(round(float(FONT) * maxf(0.5, ui_scale) * text * dpi))
+	var px := int(round(float(FONT) * text * dpi))
 	return maxi(16, px)
+
+
+static func snap_ui_scale(value: float) -> float:
+	return snappedf(clampf(value, UI_SCALE_MIN, UI_SCALE_MAX), UI_SCALE_STEP)
+
+
+# A host spans the whole screen, so it must ignore the mouse or it eats clicks meant for the farm.
+static func ui_scale_host(node_name: String) -> Control:
+	var host := Control.new()
+	host.name = node_name
+	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	host.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	return host
+
+
+static func configure_ui_scale_host(host: Control, ui_scale: float, area: Vector2) -> void:
+	if host == null:
+		return
+	var s := snap_ui_scale(ui_scale)
+	host.position = Vector2.ZERO
+	host.scale = Vector2(s, s)
+	if area.x >= 1.0 and area.y >= 1.0:
+		host.size = area / s
