@@ -114,7 +114,7 @@ const SHOP_BATCH_WANTS := [1, 5, 20, 100]
 
 ## Background: when present, `res://assets/farm/farm_background.png` is drawn in `FarmBackground`
 ## under the frame margin with `STRETCH_KEEP_ASPECT_COVERED` across the full window (clipped to the
-## frame content rect). The 2560×1440 file is model-upscaled from the painted 1280×720 plate.
+## frame content rect). The 2560×1440 file is native painted; see `assets/farm/README.md`.
 func setup(next_catalog: Catalog, next_state: FarmState, next_settings: GameSettings) -> void:
 	catalog = next_catalog
 	state = next_state

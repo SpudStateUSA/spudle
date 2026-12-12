@@ -5,7 +5,7 @@ const OPEN_PATH := "res://assets/ui/logo/potato_open.png"
 const BLINK_PATH := "res://assets/ui/logo/potato_blink.png"
 const WORDMARK_PATH := "res://assets/ui/logo/potato_wordmark.png"
 const VERIFY_FARM_DOC := "res://.cursor/skills/verify-spudle/features/farm.md"
-const FARM_PLATE_SHA := "b79ba30d271c86b2c06c66e7eb9defe06d14b0527806c4214338c959061711c3"
+const FARM_PLATE_SHA := "07e0359648d74d7f87199706892ae1b3eab0aa43e5030a83d27ed5575543a729"
 const FRAME_MARGIN := 28
 const FRAME_INK := Color("1c1814")
 
@@ -216,7 +216,7 @@ static func _assert_verify_farm_feature_map(host) -> void:
 	if not FileAccess.file_exists(path):
 		return
 	var text := FileAccess.get_file_as_string(path)
-	for needle in ["2560", "PlateClip", "LogoMark", "iso_row_pattern", "b79ba30d", "centered"]:
+	for needle in ["2560", "PlateClip", "LogoMark", "iso_row_pattern", "07e03596", "centered", "native painted"]:
 		host.expect(text.find(needle) >= 0, "farm.md mentions " + needle)
 
 

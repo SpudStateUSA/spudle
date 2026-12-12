@@ -1228,7 +1228,7 @@ func _assert_farm_plate_resource() -> void:
 	var tex := load(path) as Texture2D
 	expect(tex != null, "farm plate loads as Texture2D when present")
 	if tex != null:
-		expect(tex.get_width() == 2560 and tex.get_height() == 1440, "farm plate is upscaled 2560×1440 when present")
+		expect(tex.get_width() == 2560 and tex.get_height() == 1440, "farm plate is native painted 2560×1440 when present")
 
 
 func _assert_iso_hits() -> void:

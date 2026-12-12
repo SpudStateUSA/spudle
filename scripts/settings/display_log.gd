@@ -83,21 +83,24 @@ static func _format_line(settings: GameSettings, window: Window, tag: String, ma
 	var actual_res := port.window_get_size()
 	var ds_mode := port.window_get_mode()
 	var borderless := SettingsApply.borderless_active()
+	var outer := DisplayLayout.outer_rect(port)
 	var vp_size := Vector2.ZERO
 	if window != null:
 		var viewport := window.get_viewport()
 		if viewport != null:
 			vp_size = viewport.get_visible_rect().size
 	var mode_tag := ""
-	if not DisplayLayout.mode_satisfied(settings.window_mode, ds_mode, borderless):
+	if not DisplayLayout.mode_satisfied(settings.window_mode, port, screen_idx):
 		mode_tag = " | MISMATCH"
 	return (
 		"tag=%s req_mode=%s req_res=%s actual_res=%s frame_margin=%d%s "
 		% [tag, settings.window_mode, str(settings.resolution), str(actual_res), margin_px, mode_tag]
-		+ "win_pos=%s win_size=%s ds_mode=%d borderless=%s "
+		+ "win_pos=%s win_size=%s outer_pos=%s outer_size=%s ds_mode=%d borderless=%s "
 		% [
 			str(win_pos),
 			str(actual_res),
+			str(outer.position),
+			str(outer.size),
 			ds_mode,
 			str(borderless),
 		]
@@ -112,6 +115,12 @@ static func _borderless_settle(settings: GameSettings, window: Window) -> bool:
 	if settings == null or settings.window_mode != "borderless":
 		return false
 	var port := DisplayServerPort.get_port()
+	var screen_idx := DisplayLayout.pick_screen_index(
+		port.window_get_current_screen(),
+		port.get_screen_count()
+	)
+	if DisplayLayout.borderless_rect_satisfied(port, screen_idx):
+		return false
 	var want_mode := DisplayLayout.display_server_mode("borderless")
 	if port.window_get_mode() == want_mode:
 		return false

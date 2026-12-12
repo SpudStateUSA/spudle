@@ -8,7 +8,7 @@ The code is fully AI-coded. Many in-game pictures are art created with Grok; oth
 
 **Built with Grok.**
 
-Source code is under the MIT License (Copyright 2026 Jeremy Peterson). Art, logos, title art, audio, and other creative assets are **not** under MIT; see `LICENSE`.
+Source code is under the MIT License (Copyright 2026 Spud). Art, logos, title art, audio, and other creative assets are **not** under MIT; see `LICENSE`.
 
 The playable name is `GameTitle.NAME` in `scripts/game_title.gd`. The Godot project name and the Windows export product name use the same word. Change those together if the title changes.
 
