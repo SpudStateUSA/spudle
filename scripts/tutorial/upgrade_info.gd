@@ -72,7 +72,7 @@ static func _benefit(effect: String, per: float) -> String:
 static func _now(catalog: Catalog, state: FarmState, effect: String, per: float, level: int) -> String:
 	var crop := _example(catalog)
 	var crop_id := str(crop.get("id", ""))
-	var name := str(crop.get("name", "A crop"))
+	var name := str(crop.get("name", "A spud"))
 	match effect:
 		"plot_slots":
 			return "Level %d. You have %d plots." % [level, Farm.plot_count(catalog, state)]
@@ -98,7 +98,7 @@ static func _now(catalog: Catalog, state: FarmState, effect: String, per: float,
 static func _next(catalog: Catalog, state: FarmState, effect: String, per: float, level: int) -> String:
 	var crop := _example(catalog)
 	var crop_id := str(crop.get("id", ""))
-	var name := str(crop.get("name", "A crop"))
+	var name := str(crop.get("name", "A spud"))
 	var upcoming := level + 1
 	match effect:
 		"plot_slots":

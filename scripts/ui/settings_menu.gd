@@ -37,6 +37,12 @@ func setup(next_settings: GameSettings, native_size: Vector2i) -> void:
 	show_tab("audio")
 
 
+func set_pause_context(context: String) -> void:
+	var pause := find_child("PauseTitle", true, false) as Label
+	if pause != null:
+		pause.text = "Settings" if context == "title" else "PAUSED"
+
+
 func show_tab(name: String) -> void:
 	if not TABS.has(name):
 		return
@@ -327,7 +333,7 @@ func _fill_gameplay() -> void:
 	var fmt := OptionButton.new()
 	fmt.name = "NumberFormat"
 	for format_name in GameSettings.FORMATS:
-		fmt.add_item(format_name)
+		fmt.add_item(format_name.capitalize())
 	fmt.select(GameSettings.FORMATS.find(settings.number_format))
 	fmt.item_selected.connect(func(idx: int) -> void:
 		settings.number_format = GameSettings.FORMATS[idx]
@@ -346,7 +352,7 @@ func _fill_accessibility() -> void:
 	var text := OptionButton.new()
 	text.name = "TextSize"
 	for size_name in GameSettings.TEXT_SIZES:
-		text.add_item(size_name)
+		text.add_item(size_name.capitalize())
 	text.select(GameSettings.TEXT_SIZES.find(settings.text_size))
 	text.item_selected.connect(func(idx: int) -> void:
 		settings.text_size = GameSettings.TEXT_SIZES[idx]
@@ -363,7 +369,7 @@ func _bind_label(action: String) -> String:
 		"open_workers":
 			return "Open the crew"
 		"open_mutation_lab":
-			return "Open the mutation lab"
+			return "Open the lab"
 		_:
 			var words := action.replace("_", " ")
 			if words == "":
@@ -411,6 +417,15 @@ func _listen(action: String) -> void:
 
 
 func _slider(label_text: String, value: float, on_change: Callable) -> void:
+	var row := HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 16)
+	var label := Label.new()
+	label.text = label_text
+	label.custom_minimum_size = Vector2(ROW_LABEL_W, 0)
+	label.clip_text = false
+	label.add_theme_color_override("font_color", Color("f0e2c8"))
+	row.add_child(label)
 	var slider := HSlider.new()
 	slider.min_value = 0.0
 	slider.max_value = 1.0
@@ -418,11 +433,19 @@ func _slider(label_text: String, value: float, on_change: Callable) -> void:
 	slider.value = clampf(value, 0.0, 1.0)
 	slider.custom_minimum_size.y = 32.0
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var readout := Label.new()
+	readout.text = "%d%%" % int(round(slider.value * 100.0))
+	readout.custom_minimum_size = Vector2(48, 0)
+	readout.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	readout.add_theme_color_override("font_color", Color("b3a18c"))
+	row.add_child(slider)
+	row.add_child(readout)
 	slider.value_changed.connect(func(v: float) -> void:
+		readout.text = "%d%%" % int(round(v * 100.0))
 		on_change.call(v)
 		changed.emit()
 	)
-	_labeled(label_text, slider)
+	content.add_child(row)
 
 
 func _check(label_text: String, value: bool, on_change: Callable) -> void:
@@ -479,6 +502,13 @@ func _paint_tabs() -> void:
 
 func _paint_tab_button(button: Button, active: bool = false) -> void:
 	ShellTheme.paint(button, "tab_on" if active else "tab", button.text)
+	if not active:
+		for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+			var box := button.get_theme_stylebox(state_name) as StyleBoxFlat
+			if box == null:
+				continue
+			box.border_color = Color("9a7550")
+			box.set_border_width_all(1)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.custom_minimum_size.y = maxf(button.custom_minimum_size.y, 40.0)
 
@@ -548,10 +578,11 @@ func _reset(label_text: String, on_reset: Callable, width: float = -1.0) -> void
 
 const HELP_LINES: Array[Dictionary] = [
 	{"icon": "res://assets/ui/icons/glyph_sprout.png", "text": FarmHint.PLAY_LINE},
-	{"icon": "res://assets/ui/icons/glyph_fertilizer.png", "text": "Harvest fills your wallet automatically after the tutorial."},
+	{"icon": "res://assets/ui/icons/glyph_fertilizer.png", "text": "Fertilizer pays out when you harvest ripe spuds."},
 	{"icon": "res://assets/ui/icons/glyph_coin.png", "text": "Coins and fertilizer buy upgrades and new plots."},
-	{"icon": "res://assets/ui/icons/glyph_crew.png", "text": "Collection lists every potato type you have unlocked."},
-	{"icon": "res://assets/ui/icons/glyph_flask.png", "text": "The lab breeds crops. Rebirth keeps a few bonuses."},
+	{"icon": "res://assets/ui/icons/glyph_shield.png", "text": "Eyes bank across rebirths and unlock permanent bonuses."},
+	{"icon": "res://assets/ui/icons/glyph_crew.png", "text": "Collection lists every spud type you have unlocked."},
+	{"icon": "res://assets/ui/icons/glyph_flask.png", "text": "Research new spuds in the lab. Rebirth keeps a few bonuses."},
 ]
 
 
@@ -573,6 +604,7 @@ func _open_help() -> void:
 	if existing != null:
 		existing.visible = true
 		existing.z_index = 20
+		_fit_how_to(existing.find_child("HowToPanel", true, false) as Control, existing.find_child("HowToColumn", true, false) as Control)
 		return
 	var card := Control.new()
 	card.name = "HowToCard"
@@ -587,23 +619,13 @@ func _open_help() -> void:
 	card.add_child(dim)
 	var panel := PanelContainer.new()
 	panel.name = "HowToPanel"
-	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.offset_left = -360
-	panel.offset_top = -280
-	panel.offset_right = 360
-	panel.offset_bottom = 280
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color("2a1d12")
-	box.border_color = Color("150801")
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(10)
-	box.content_margin_left = 24
-	box.content_margin_right = 24
-	box.content_margin_top = 20
-	box.content_margin_bottom = 20
-	panel.add_theme_stylebox_override("panel", box)
+	if _card != null:
+		var frame := _card.get_theme_stylebox("panel")
+		if frame != null:
+			panel.add_theme_stylebox_override("panel", frame.duplicate())
 	card.add_child(panel)
 	var column := VBoxContainer.new()
+	column.name = "HowToColumn"
 	column.add_theme_constant_override("separation", 12)
 	panel.add_child(column)
 	var title := Label.new()
@@ -630,7 +652,7 @@ func _open_help() -> void:
 		column.add_child(row)
 	var back := Button.new()
 	back.name = "HowToClose"
-	ShellTheme.paint(back, "primary", "Back")
+	ShellTheme.paint(back, "secondary", "Back")
 	back.pressed.connect(func() -> void:
 		card.visible = false
 		if _card != null:
@@ -638,3 +660,35 @@ func _open_help() -> void:
 		_set_pause_title_visible(true)
 	)
 	column.add_child(back)
+	_fit_how_to(panel, column)
+
+
+func _fit_how_to(panel: Control, column: Control) -> void:
+	if panel == null or column == null:
+		return
+	var view := get_viewport_rect().size
+	var inner_w := minf(520.0, maxf(280.0, view.x - 160.0))
+	column.custom_minimum_size.x = inner_w
+	for row in column.get_children():
+		if not row is HBoxContainer:
+			continue
+		for child in row.get_children():
+			if child is Label:
+				(child as Label).custom_minimum_size.x = maxf(160.0, inner_w - 40.0)
+	var inner := column.get_combined_minimum_size()
+	var pad := Vector2(80, 80)
+	var style := panel.get_theme_stylebox("panel")
+	if style != null:
+		pad = Vector2(
+			style.content_margin_left + style.content_margin_right,
+			style.content_margin_top + style.content_margin_bottom
+		)
+	var box := inner + pad
+	box.x = minf(box.x, maxf(320.0, view.x - 48.0))
+	box.y = minf(box.y, maxf(240.0, view.y - 48.0))
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.offset_left = -box.x * 0.5
+	panel.offset_top = -box.y * 0.5
+	panel.offset_right = box.x * 0.5
+	panel.offset_bottom = box.y * 0.5
+	panel.custom_minimum_size = box

@@ -35,7 +35,7 @@
   {
     "id": "longer_nap",
     "name": "Deep nap",
-    "description": "+1 hour away.",
+    "description": "Away earnings cap +1 h.",
     "currency": "fertilizer",
     "base_cost": 90,
     "cost_growth": 1.18,

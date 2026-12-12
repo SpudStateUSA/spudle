@@ -464,13 +464,13 @@ static func _test_critic_ui(host) -> void:
 	if research != null and research.disabled:
 		research = lab.find_child("Research_brick", true, false) as Button
 	host.expect(research != null and research.get_theme_stylebox("normal") is StyleBoxFlat, "research is a flat button")
-	host.expect(research != null and research.custom_minimum_size.y <= 36.5, "research is the small tier")
+	host.expect(research != null and research.custom_minimum_size.y >= 44.0, "research is the standard button height")
 	host.expect(research != null and research.size_flags_horizontal == Control.SIZE_SHRINK_CENTER, "research button does not stretch full width")
 	host.expect(research != null and research.get_theme_color("font_color").is_equal_approx(Color("f8efda")), "research label uses bone")
 	var crew_title := lab.find_child("PanelHeader", true, false)
 	for node in lab.find_children("*", "Label", true, false):
 		var label := node as Label
-		if label.text == "Mutation lab":
+		if label.text == "Lab":
 			host.expect(label.get_theme_font_size("font_size") == 28, "lab header is 28px")
 			host.expect(label.label_settings != null and label.label_settings.font_size == 28, "lab header label settings are 28px")
 			var lab_font: Font = label.label_settings.font if label.label_settings != null else null
@@ -643,6 +643,7 @@ static func _test_tutorial(host) -> void:
 		var row: Dictionary = cat.rebirth[id]
 		var text := UpgradeInfo.rebirth(cat, state, row)
 		host.expect(text.contains("Stays after a rebirth."), id + " stays after a rebirth")
+		host.expect(not str(row.get("description", "")).contains("This stays after a rebirth."), id + " description does not repeat the stays sentence")
 		host.expect(text.contains("Level"), id + " info names the level")
 		var marker := ""
 		match str(row.get("effect", "")):
@@ -668,7 +669,7 @@ static func _test_tutorial(host) -> void:
 	mini.run_fertilizer = 20000000000.0
 	Tutorial.consider_mini(cat, mini)
 	host.expect(mini.tutorial_mini == "rebirth", "the rebirth mini starts when an eye is ready")
-	host.expect(not Tutorial.skip(mini), "a first-run mini cannot be skipped")
+	host.expect(Tutorial.skip(mini), "a first-run mini can be skipped")
 	var broke := Farm.new_game(cat)
 	broke.tutorial_done = true
 	broke.rebirths = 1
@@ -1277,8 +1278,9 @@ static func _test_critic_visual_r1(host) -> void:
 		host.expect(btn.custom_minimum_size.x > 120.0 and btn.custom_minimum_size.y > 40.0, "J1 %s is larger than 120x40 at 1920 got %s" % [nm, str(btn.custom_minimum_size)])
 		var box := btn.get_theme_stylebox("normal") as StyleBoxFlat
 		host.expect(box != null and box.border_width_left == 2 and box.border_color.is_equal_approx(Color("150801")), "J1 %s has the 2px ink border" % nm)
-		if box != null and plate_box != null:
-			host.expect(_contrast(box.bg_color, plate_box.bg_color) >= 3.0, "J1 %s fill clears 3:1 on the plate got %.2f" % [nm, _contrast(box.bg_color, plate_box.bg_color)])
+		if box != null:
+			var ink := Color("f8efda")
+			host.expect(_contrast(ink, box.bg_color) >= 4.5, "J1 %s ink clears 4.5:1 on the fill got %.2f" % [nm, _contrast(ink, box.bg_color)])
 	view.queue_free()
 	var locked_state := Farm.new_game(cat)
 	var locked_view := FarmView.new()
@@ -1292,7 +1294,8 @@ static func _test_critic_visual_r1(host) -> void:
 	var locked_btn := locked_view.find_child("CollectionButton", true, false) as Button
 	if locked_btn != null and locked_plate_box != null:
 		var locked_box := locked_btn.get_theme_stylebox("disabled") as StyleBoxFlat
-		host.expect(locked_box != null and _contrast(locked_box.bg_color, locked_plate_box.bg_color) >= 3.0, "J1 locked nav fill clears 3:1 on the plate")
+		host.expect(locked_box != null and locked_box.bg_color.is_equal_approx(ShellTheme.NAV_LOCKED), "J1 locked nav uses the muted fill")
+		host.expect(locked_box != null and _contrast(Color("f0e2c8"), locked_box.bg_color) >= 4.5, "J1 locked nav ink clears 4.5:1")
 	locked_view.queue_free()
 	var overlay := TutorialOverlay.new()
 	host.root.add_child(overlay)

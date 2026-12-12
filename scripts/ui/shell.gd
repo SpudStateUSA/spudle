@@ -143,10 +143,7 @@ func _ready() -> void:
 		call_deferred("_try_show_pending_away")
 		call_deferred("_sync_tutorial")
 	)
-	menu.quit_requested.connect(func() -> void:
-		_stamp_and_save()
-		get_tree().quit()
-	)
+	menu.quit_requested.connect(_on_quit_requested)
 	menu.changed.connect(_on_settings_changed)
 	menu.replay_requested.connect(_on_replay_tutorial)
 	crew_card = CrewCard.new()
@@ -305,6 +302,7 @@ func open_settings_tab(tab_name: String) -> void:
 	confirm.visible = false
 	notice.visible = false
 	menu.visible = true
+	menu.set_pause_context("farm" if _screen == "farm" else "title")
 	menu.show_tab(tab_name)
 	_raise_pause()
 	_reveal_settings()
@@ -1087,6 +1085,12 @@ func _sync_tutorial_impl(run_tutorial_automation: bool) -> void:
 	if view != null:
 		guide.set_nav_dock_rect(view.get_nav_dock_global_rect())
 	guide.follow(step, where.x, where.y, Tutorial.skip_allowed(state), target)
+	if rebirth_card != null:
+		var hide_actions := (
+			state.tutorial_mini == "rebirth"
+			and str(step.get("id", "")) == "rebirth_stay"
+		)
+		rebirth_card.set_coach_actions_visible(not hide_actions)
 	_try_show_pending_away()
 
 
@@ -1542,10 +1546,9 @@ func _on_rebirth_now_requested() -> void:
 		confirm_icon_row.visible = false
 	var eye_gain := "+%d %s (you'll have %d)." % [gain, word, total_eyes]
 	confirm_detail.text = (
-		"%s You lose %s run fertilizer, %s fertilizer and %s coins. "
-		+ "Field and shop levels reset to Potato. "
-		+ "Eyes, rebirth upgrades, and your collection stay."
-	) % [eye_gain, run_fertilizer_fmt, wallet_fertilizer_fmt, coins_fmt]
+		"%s You lose %s run fertilizer, %s fertilizer and %s coins.%s"
+		% [eye_gain, run_fertilizer_fmt, wallet_fertilizer_fmt, coins_fmt, RebirthCopy.confirm_loss_suffix()]
+	)
 	confirm_cost.visible = false
 	_set_confirm_actions("Keep it", "Rebirth now", true)
 	_suppress_farm_modals_for_confirm()
@@ -1572,9 +1575,11 @@ func _commit_buy(id: String) -> void:
 		view.set_status("That costs more than the dirt has coughed up.")
 		return
 	_cue(SoundTable.BUY)
-	view.punch_wallet()
 	var bought := int(result.get("quantity", 1))
 	var after := Farm.level(state, id)
+	view.punch_wallet()
+	if view.has_method("pulse_shop_upgrade"):
+		view.pulse_shop_upgrade(id, after)
 	if bought <= 1:
 		view.set_status("%s is now level %d." % [str(catalog.upgrades[id].name), after])
 	else:
@@ -1638,11 +1643,27 @@ func _apply_imported_save(imported: FarmState) -> void:
 		view.refresh()
 
 
+func _on_quit_requested() -> void:
+	if menu != null:
+		menu.visible = false
+	pending_confirm_action = "quit"
+	confirm_body.text = "Quit Spudle?"
+	confirm_detail.text = "Progress is saved."
+	confirm_icon.visible = false
+	if confirm_icon_row != null:
+		confirm_icon_row.visible = false
+	confirm_cost.visible = false
+	_set_confirm_actions("No", "Yes", false)
+	_set_confirm_visible(true)
+	_present_dialog(confirm_card)
+
+
 func _toggle_settings() -> void:
 	menu.visible = not menu.visible
 	if save_transfer_popup != null:
 		save_transfer_popup.visible = false
 	if menu.visible:
+		menu.set_pause_context("farm" if _screen == "farm" else "title")
 		menu.show_tab(menu.tab)
 		_raise_pause()
 		_reveal_settings()
@@ -1762,7 +1783,7 @@ func _build_away(overlay: CanvasLayer) -> void:
 	box.add_child(away_body)
 	var dismiss := Button.new()
 	dismiss.name = "AwayDismiss"
-	ShellTheme.paint(dismiss, "primary", "Back to farm")
+	ShellTheme.paint(dismiss, "secondary", "Back to farm")
 	dismiss.pressed.connect(_on_away_dismiss)
 	box.add_child(dismiss)
 
@@ -1973,6 +1994,9 @@ func _on_confirm_yes() -> void:
 				_pending_import_state = null
 				if save_transfer_status != null:
 					save_transfer_status.text = "Import applied."
+		"quit":
+			_stamp_and_save()
+			get_tree().quit()
 
 
 func _build_offer(overlay: CanvasLayer) -> void:
@@ -2124,7 +2148,7 @@ func _build_notice(overlay: CanvasLayer) -> void:
 	box.add_child(notice_body)
 	var close := Button.new()
 	close.name = "Fine"
-	ShellTheme.paint(close, "primary", "Fine")
+	ShellTheme.paint(close, "secondary", "Fine")
 	close.pressed.connect(func() -> void:
 		notice.visible = false
 		_present_finds()
@@ -2292,7 +2316,12 @@ func _present_dialog(card: Control) -> void:
 		_apply_dialog_card_height(confirm_card, width, pad)
 		ShellLayout.center_in_area(confirm_card, width, confirm_layout_area())
 		_queue_confirm_reflow()
-	elif card == away_card or card == save_transfer_card:
+	elif (
+		card == away_card
+		or card == save_transfer_card
+		or card == notice_card
+		or card == offer_card
+	):
 		_apply_dialog_card_height(card, width, pad)
 		var viewport_area := _shell_viewport_rect()
 		ShellLayout.center_in_area(card, width, viewport_area)

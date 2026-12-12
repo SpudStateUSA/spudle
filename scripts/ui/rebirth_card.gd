@@ -123,6 +123,12 @@ func _build() -> void:
 	row.add_child(_do)
 
 
+func set_coach_actions_visible(show_row: bool) -> void:
+	var row := find_child("RebirthActions", true, false) as CanvasItem
+	if row != null:
+		row.visible = show_row
+
+
 func _sync_list_layout() -> void:
 	if not visible:
 		return
@@ -153,10 +159,8 @@ func _fill() -> void:
 	_gain.text = _life_line(state.eyes, gain, state.run_fertilizer)
 	_do.disabled = gain < 1
 	ShellTheme.paint(_do, "primary", "Rebirth now", gain < 1)
-	_note.text = (
-		"The field and shop levels reset to Potato. "
-		+ "Eyes, rebirth upgrades, and your collection stay."
-	)
+	ShellTheme.paint_rebirth_now(_do, gain < 1)
+	_note.text = RebirthCopy.card_note()
 	for id in catalog.rebirth_order:
 		var offer := RowCopy.rebirth(catalog, state, id, false)
 		var block := HBoxContainer.new()

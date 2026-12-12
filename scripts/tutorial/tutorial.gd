@@ -24,7 +24,7 @@ const STEPS: Array[Dictionary] = [
 	{
 		"id": "buy_upgrade",
 		"title": "Spend fertilizer",
-		"body": "Upgrades change how the farm works.\nSuper Fertilizer is paid for. Buy it.",
+		"body": "Upgrades change how the farm works.\nYou can afford Super Fertilizer. Buy it.",
 		"target": "Buy_super_fertilizer",
 		"event": "bought_upgrade",
 		"setup": "grant_upgrade",
@@ -49,14 +49,14 @@ const LAB_STEPS: Array[Dictionary] = [
 	{
 		"id": "lab_open",
 		"title": "The lab is open",
-		"body": "You can pay for a recipe.\nOpen the lab.",
+		"body": "You can afford a research line.\nOpen the lab.",
 		"target": "LabButton",
 		"event": "lab_opened",
 	},
 	{
 		"id": "lab_research",
 		"title": "Research",
-		"body": "The lab buys role spuds you have not found yet.\nThis one is paid for. Research it.",
+		"body": "Research buys role spuds you have not found yet.\nYou can afford this one. Research it.",
 		"target": "Research_anchor",
 		"event": "researched",
 		"setup": "grant_research",
@@ -74,15 +74,15 @@ const REBIRTH_STEPS: Array[Dictionary] = [
 	{
 		"id": "rebirth_stay",
 		"title": "What stays",
-		"body": "These bonuses survive a rebirth.\nThe field and the lab do not.",
+		"body": RebirthCopy.COACH_STAYS,
 		"target": "RebirthIcon_old_soil",
 		"event": "acknowledge",
 	},
 ]
 
 const TIPS := {
-	"collection": "Collection: every potato type you have unlocked.",
-	"lab": "Lab: breed new crops (after your first rebirth).",
+	"collection": "Collection: every spud type you have unlocked.",
+	"lab": "Lab: research new spuds (after your first rebirth).",
 	"rebirth": "Rebirth: bank eyes; a few upgrades carry over.",
 }
 
@@ -304,11 +304,7 @@ static func back(state: FarmState) -> void:
 
 
 static func skip_allowed(state: FarmState) -> bool:
-	if state == null or not active(state):
-		return false
-	if state.tutorial_mini != "":
-		return state.tutorial_replay
-	return true
+	return state != null and active(state)
 
 
 static func skip(state: FarmState) -> bool:
@@ -624,6 +620,6 @@ static func nav_lock_reason(_catalog: Catalog, state: FarmState, system: String)
 		"rebirth":
 			return "Unlocks after you've seen your collection."
 		"lab":
-			return "Unlocks after your first rebirth."
+			return "Lab opens after your first rebirth."
 		_:
 			return ""

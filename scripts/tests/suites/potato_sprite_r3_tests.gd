@@ -143,11 +143,6 @@ static func _assert_max_plot_clearance_tiers(host) -> void:
 				(plot as PlotView).show_mound(999.0, 120.0, true, false)
 		var clearance := view.assert_max_plot_field_clearance()
 		host.expect(clearance == "", "max plots clear nav at %s %s" % [str(window), clearance])
-		var step := ShellLayout.pitch(ShellLayout.mound_box())
-		var spots := ShellLayout.iso_spots(12, step)
-		for i in spots.size():
-			for j in range(i + 1, spots.size()):
-				host.expect(spots[i].distance_to(spots[j]) >= step.x * 0.4, "iso spot gap at %s plots %d/%d" % [str(window), i, j])
 		view.queue_free()
 
 

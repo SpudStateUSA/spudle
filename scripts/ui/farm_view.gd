@@ -198,6 +198,28 @@ func show_scoop(plots: Array, scoop_settings: GameSettings) -> void:
 		punch_wallet()
 
 
+func pulse_shop_upgrade(id: String, level_after: int) -> void:
+	var row := find_child("Upgrade_%s" % id, true, false) as CanvasItem
+	if row == null:
+		return
+	var level := row.find_child("ShopLevel", true, false) as Label
+	if level != null:
+		level.text = "Lv %d" % level_after
+		level.pivot_offset = level.size * 0.5
+		if level.pivot_offset == Vector2.ZERO:
+			level.pivot_offset = Vector2(22, 11)
+		if settings == null or not settings.reduced_flashing:
+			var tween := create_tween()
+			tween.tween_property(level, "scale", Vector2(1.2, 1.2), 0.12)
+			tween.tween_property(level, "scale", Vector2.ONE, 0.12)
+	if settings != null and settings.reduced_flashing:
+		return
+	if row is CanvasItem:
+		var flash := create_tween()
+		flash.tween_property(row, "modulate", Color(1.4, 1.35, 1.1), 0.12)
+		flash.tween_property(row, "modulate", Color.WHITE, 0.25)
+
+
 func punch_wallet() -> void:
 	var target: Control = resource_pill if resource_pill != null else money_label
 	if target == null or not GameSettings.allows_motion(settings):
@@ -462,17 +484,17 @@ func _build() -> void:
 	var collection := Button.new()
 	collection.name = "CollectionButton"
 	collection.text = "Collection"
-	collection.pressed.connect(func() -> void: crew_requested.emit())
+	collection.pressed.connect(func() -> void: _on_nav_pressed("collection", crew_requested))
 	_bar.add_child(collection)
 	var lab := Button.new()
 	lab.name = "LabButton"
 	lab.text = "Lab"
-	lab.pressed.connect(func() -> void: lab_requested.emit())
+	lab.pressed.connect(func() -> void: _on_nav_pressed("lab", lab_requested))
 	_bar.add_child(lab)
 	var rebirth := Button.new()
 	rebirth.name = "RebirthButton"
 	rebirth.text = "Rebirth"
-	rebirth.pressed.connect(func() -> void: rebirth_requested.emit())
+	rebirth.pressed.connect(func() -> void: _on_nav_pressed("rebirth", rebirth_requested))
 	_bar.add_child(rebirth)
 	var save_data := Button.new()
 	save_data.name = "SaveDataButton"
@@ -1159,6 +1181,7 @@ func _rebuild_shop() -> void:
 		row.add_child(_shop_gap(SHOP_ROW_TAIL))
 		shop_box.add_child(row)
 		row.name = "Upgrade_%s" % str(id)
+		button.set_meta("shop_currency", str(upgrade.currency))
 		_fit_price_button(button)
 	_rebuilding_shop = false
 
@@ -1191,7 +1214,10 @@ func _fit_price_button(button: Button) -> void:
 	button.clip_contents = true
 	button.clip_text = false
 	button.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-	ShellTheme.paint(button, "price")
+	var currency := ""
+	if button.has_meta("shop_currency"):
+		currency = str(button.get_meta("shop_currency"))
+	ShellTheme.paint_shop_price(button, currency)
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var icon_gap := 6
 	if get_viewport() != null and get_viewport().get_visible_rect().size.x >= 2550.0:
@@ -1317,7 +1343,7 @@ func _style_nav() -> void:
 		var rebirth := find_child("RebirthButton", true, false) as Button
 		var rebirth_locked := catalog == null or state == null or Rebirth.nav_soft_lock(catalog, state)
 		_style_nav_button(collection, "collection", "Spuds you have unlocked.")
-		_style_nav_button(lab, "lab", "Breed a new crop.")
+		_style_nav_button(lab, "lab", "Research new spuds.")
 		var rebirth_tip := "Start over and keep a few bonuses."
 		if rebirth_locked:
 			var minimum := 15000
@@ -1394,7 +1420,7 @@ func _mute_nav(button: Button) -> void:
 		button.add_theme_stylebox_override(state_name, box.duplicate())
 		button.add_theme_color_override(
 			"font_color" if state_name == "normal" else "font_%s_color" % state_name,
-			Color("b3a18c")
+			Color("f0e2c8")
 		)
 
 
@@ -1506,6 +1532,22 @@ func _shop_scroll_view_height() -> float:
 	return maxf(160.0, size.y - 200.0)
 
 
+func shop_panel_local_rect() -> Rect2:
+	var panel := find_child("ShopPanel", true, false) as Control
+	if panel == null:
+		return Rect2()
+	var origin := global_position
+	return Rect2(panel.global_position - origin, panel.size)
+
+
+func show_nav_hint(text: String) -> void:
+	if _nav_tip == null:
+		return
+	_nav_tip.text = text
+	_nav_tip.visible = text != ""
+	_layout_nav()
+
+
 func tutorial_target_global_rect(target: Control) -> Rect2:
 	if target == null:
 		return Rect2()
@@ -1574,6 +1616,22 @@ func _present_upgrade_info(id: String) -> void:
 
 func _crew_covers_plots() -> bool:
 	return false
+
+
+func _on_nav_pressed(system: String, signal_ref: Signal) -> void:
+	if catalog == null or state == null:
+		signal_ref.emit()
+		return
+	if not Tutorial.nav_unlocked(state, system):
+		show_nav_hint(Tutorial.nav_lock_reason(catalog, state, system))
+		return
+	if system == "rebirth" and Rebirth.nav_soft_lock(catalog, state):
+		var minimum := 15000
+		if catalog.rules.has("rebirth"):
+			minimum = int(catalog.rules.rebirth.get("min_fertilizer", minimum))
+		show_nav_hint("Need %s run fertilizer this life." % BigNumber.format(minimum))
+		return
+	signal_ref.emit()
 
 
 func _style_nav_button(button: Button, system: String, tip_unlocked: String) -> void:

@@ -4,10 +4,10 @@ class_name ShellTheme
 const LOCK := Color("ffe14d")
 const INK := Color("f8efda")
 const OUTLINE := Color("150801")
-const NAV_FILL := Color("865a29")
-const NAV_FILL_HOVER := Color("8a6240")
-const NAV_FILL_PRESSED := Color("805e3f")
-const NAV_LOCKED := Color("7e562c")
+const NAV_FILL := Color("6b4424")
+const NAV_FILL_HOVER := Color("7d5130")
+const NAV_FILL_PRESSED := Color("5a3a1e")
+const NAV_LOCKED := Color("3d2818")
 const BODY_SM := 18
 const BODY_LG := 24
 const SCENE_BG := Color("1c1814")
@@ -198,6 +198,55 @@ static func keep_icon_colors(button: Button, disabled_alpha: float = 1.0) -> voi
 
 static func style_stepper(button: Button) -> void:
 	paint(button, "stepper")
+
+
+const REBIRTH_NOW_RIM := Color("e8b830")
+const COIN_RIM := Color("ffe14d")
+const FERTILIZER_RIM := Color("e8a0c8")
+
+
+static func paint_rebirth_now(button: Button, locked: bool) -> void:
+	if button == null or locked:
+		return
+	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var source := button.get_theme_stylebox(state_name) as StyleBoxFlat
+		if source == null:
+			continue
+		var box := source.duplicate() as StyleBoxFlat
+		box.border_color = REBIRTH_NOW_RIM
+		box.set_border_width_all(2)
+		button.add_theme_stylebox_override(state_name, box)
+
+
+static func paint_shop_price(button: Button, currency: String = "") -> void:
+	if button == null:
+		return
+	var affordable := not button.disabled and button.text != "Maxed"
+	paint(button, "price", "", not affordable)
+	if not affordable:
+		return
+	for state_name in ["normal", "hover", "pressed", "focus"]:
+		var source := button.get_theme_stylebox(state_name) as StyleBoxFlat
+		if source == null:
+			continue
+		var box := source.duplicate() as StyleBoxFlat
+		var fill: Color = Color("426e20")
+		if state_name == "hover" or state_name == "focus":
+			fill = Color("487826")
+		elif state_name == "pressed":
+			fill = Color("36591a")
+		box.bg_color = fill
+		box.border_color = OUTLINE
+		if currency == "coins":
+			box.border_color = COIN_RIM
+		elif currency == "fertilizer":
+			box.border_color = FERTILIZER_RIM
+		box.set_border_width_all(2)
+		button.add_theme_stylebox_override(state_name, box)
+		button.add_theme_color_override(
+			"font_color" if state_name == "normal" else "font_%s_color" % state_name,
+			INK
+		)
 
 
 static func paint(button: Button, tier: String, label: String = "", locked: bool = false) -> void:
@@ -578,6 +627,26 @@ static func _panels(theme: Theme) -> void:
 		theme.set_stylebox("panel", card_name, card)
 
 
+static func _hover_knob(source: Texture2D) -> Texture2D:
+	if source == null:
+		return null
+	var image := source.get_image()
+	if image == null:
+		return source
+	var copy := image.duplicate()
+	if copy.is_compressed():
+		copy.decompress()
+	for y in copy.get_height():
+		for x in copy.get_width():
+			var px: Color = copy.get_pixel(x, y)
+			if px.a < 0.05:
+				continue
+			var lit: Color = px.lightened(0.35)
+			lit.a = px.a
+			copy.set_pixel(x, y, lit)
+	return ImageTexture.create_from_image(copy)
+
+
 static func _slider(theme: Theme) -> void:
 	var track := _tex("%s/bars/bar_track.png" % UI, 24, 24, 24, 24)
 	theme.set_stylebox("slider", "HSlider", track)
@@ -587,7 +656,7 @@ static func _slider(theme: Theme) -> void:
 	var knob := _kit_toggle("%s/controls/slider_knob.png" % UI)
 	if knob != null:
 		theme.set_icon("grabber", "HSlider", knob)
-		theme.set_icon("grabber_highlight", "HSlider", knob)
+		theme.set_icon("grabber_highlight", "HSlider", _hover_knob(knob))
 
 
 static func _tinted_bar(path: String, ml: int, mt: int, mr: int, mb: int) -> StyleBoxTexture:

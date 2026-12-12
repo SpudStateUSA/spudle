@@ -10,13 +10,14 @@ const SaveGameTests = preload("res://scripts/tests/suites/save_game_tests.gd")
 const PlaythroughFixesTests = preload("res://scripts/tests/suites/playthrough_fixes_tests.gd")
 const TitleArtTests = preload("res://scripts/tests/suites/title_art_tests.gd")
 const FarmArtR4Tests = preload("res://scripts/tests/suites/farm_art_r4_tests.gd")
+const UiPolishTests = preload("res://scripts/tests/suites/ui_polish_tests.gd")
 const TooltipWrap = preload("res://scripts/ui/tooltip_wrap.gd")
 const CrewInfo = preload("res://scripts/ui/crew_info.gd")
 const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 const CropLadderProof = preload("res://scripts/tools/crop_ladder_proof.gd")
 const SuperFertilizerIconStack = preload("res://scripts/ui/super_fertilizer_icon_stack.gd")
 
-const MIN_TOTAL_PASSED := 7007
+const MIN_TOTAL_PASSED := 7884
 
 const SUITE_SCRIPT_PATHS := [
 	"res://scripts/tests/suites/economy_tests.gd",
@@ -29,6 +30,7 @@ const SUITE_SCRIPT_PATHS := [
 	"res://scripts/tests/suites/role_tests.gd",
 	"res://scripts/tests/suites/farm_art_r4_tests.gd",
 	"res://scripts/tests/suites/potato_sprite_r3_tests.gd",
+	"res://scripts/tests/suites/ui_polish_tests.gd",
 ]
 
 var passed := 0
@@ -524,6 +526,7 @@ func _run() -> void:
 	_run_suite(FarmArtR4Tests, "FarmArtR4Tests", 50)
 	_run_suite(RoleTests, "RoleTests", 750)
 	_run_suite(PotatoSpriteR3Tests, "PotatoSpriteR3Tests", 27)
+	_run_suite(UiPolishTests, "UiPolishTests", 20)
 	_assert_crew_tooltip_wrap()
 
 
@@ -1724,7 +1727,7 @@ func _assert_harvest_popup() -> void:
 		expect(buy.text.find("Buy") < 0, "shop price button does not say Buy")
 		expect(buy.custom_minimum_size.y <= 40.5 and buy.custom_minimum_size.x >= 104.0, "shop price button is the price tier")
 		var face := buy.get_theme_stylebox("normal") as StyleBoxFlat
-		expect(face != null and face.bg_color.is_equal_approx(ShellTheme.PRICE_FACE), "shop price face is one #8a7f6c fill")
+		expect(face != null and face.bg_color.is_equal_approx(Color("426e20")), "affordable shop price uses green fill")
 		expect(
 			face != null and not face.bg_color.is_equal_approx(ShellTheme.PRICE_FACE_LOCKED),
 			"affordable shop price is not the locked dimmer face"
@@ -2234,7 +2237,7 @@ func _assert_rebirth_confirm_cancel(main: Node) -> void:
 	if rebirth != null:
 		for label in rebirth.find_children("", "Label", true, false):
 			var text := str((label as Label).text)
-			if text.contains("shop levels") and text.contains("collection stay"):
+			if text.contains(RebirthCopy.RESETS) and text.contains(RebirthCopy.STAYS):
 				copy_ok = true
 				break
 	expect(copy_ok, "rebirth card copy matches confirm reset wording")
@@ -2258,8 +2261,8 @@ func _assert_rebirth_confirm_cancel(main: Node) -> void:
 		expect(copy.contains(BigNumber.format(LogMoney.parse(state.run_fertilizer).to_float(), fmt)), "rebirth confirm shows run fertilizer amount")
 		expect(copy.contains(BigNumber.format_shop(4200.0, fmt)), "rebirth confirm states coins lost")
 		expect(copy.contains(BigNumber.format(8800.0, fmt)), "rebirth confirm states in-hand fertilizer lost")
-		expect(copy.contains("Field and shop levels reset to Potato"), "rebirth confirm states field and shop reset")
-		expect(str(detail.text).contains("collection stay"), "rebirth confirm keeps collection")
+		expect(copy.contains(RebirthCopy.RESETS), "rebirth confirm states resets list")
+		expect(copy.contains(RebirthCopy.STAYS), "rebirth confirm states stays list")
 		expect(str(detail.text).find("collection reset") < 0, "rebirth confirm does not reset collection")
 	var title := main.find_child("ConfirmTitle", true, false) as Label
 	if detail != null and title != null and title.label_settings != null:
