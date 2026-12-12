@@ -41,12 +41,39 @@ export SPUD_VERIFY_SIZE="$SIZE"
 unset SPUD_CAPTURE || true
 mkdir -p "$OUT" "$XDG_DATA_HOME"
 
+if ! command -v Xvfb >/dev/null 2>&1; then
+	printf 'VERIFY FAIL Xvfb is not installed\n' >&2
+	exit 1
+fi
+
 # Always use a private 4K screen. An inherited DISPLAY can be smaller, and then
-# Video will not offer 3840x2160.
-Xvfb :77 -screen 0 3840x2160x24 -ac +extension GLX +render -noreset >"$OUT/xvfb.log" 2>&1 &
-XVFB_PID="$!"
-export DISPLAY=:77
-sleep 0.4
+# Video will not offer 3840x2160. Pick a display per run so stale :77 servers
+# cannot make the next drive attach to the wrong X screen.
+DISPLAY_NUM=$(( (RUN_ID + RANDOM) % 50 + 80 ))
+export DISPLAY=":${DISPLAY_NUM}"
+
+XVFB_PID=""
+for _try in 1 2 3 4 5; do
+	if [ -n "$XVFB_PID" ] && kill -0 "$XVFB_PID" 2>/dev/null; then
+		kill "$XVFB_PID" 2>/dev/null || true
+		wait "$XVFB_PID" 2>/dev/null || true
+		XVFB_PID=""
+	fi
+	if Xvfb "$DISPLAY" -screen 0 3840x2160x24 -ac +extension GLX +render -noreset >"$OUT/xvfb.log" 2>&1 &
+	then
+		XVFB_PID="$!"
+		sleep 0.35
+		if kill -0 "$XVFB_PID" 2>/dev/null; then
+			break
+		fi
+	fi
+	DISPLAY_NUM=$(( (DISPLAY_NUM + 1) % 50 + 80 ))
+	export DISPLAY=":${DISPLAY_NUM}"
+done
+if [ -z "$XVFB_PID" ] || ! kill -0 "$XVFB_PID" 2>/dev/null; then
+	printf 'VERIFY FAIL could not start Xvfb on %s\n' "$DISPLAY" >&2
+	exit 1
+fi
 export LIBGL_ALWAYS_SOFTWARE=1
 
 cleanup() {

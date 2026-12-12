@@ -6,6 +6,12 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 DRIVE_SH="$ROOT/.cursor/skills/verify-spudle/drive.sh"
 DRIVE_GD="$ROOT/.cursor/skills/verify-spudle/drive.gd"
 
+exec 8>/tmp/spud-verify-tooling.lock
+if ! flock -w 180 8; then
+	echo "verify_spudle_drive_tooling: timed out waiting for /tmp/spud-verify-tooling.lock" >&2
+	exit 1
+fi
+
 if ! grep -qE 'grep -q .*VERIFY FAIL' "$DRIVE_SH"; then
 	echo "verify_spudle_drive_tooling: drive.sh must treat VERIFY FAIL log lines as exit 1" >&2
 	exit 1
@@ -58,7 +64,7 @@ rm -f "$PROBE_LOG"
 
 DOCTOR_LOG="$(mktemp)"
 set +e
-bash "$DRIVE_SH" doctor >"$DOCTOR_LOG" 2>&1
+env -u SPUD_VERIFY_PROBE_FAIL bash "$DRIVE_SH" doctor >"$DOCTOR_LOG" 2>&1
 DOCTOR_EXIT=$?
 set -e
 if [ "$DOCTOR_EXIT" -ne 0 ]; then

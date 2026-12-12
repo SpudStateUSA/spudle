@@ -1257,8 +1257,17 @@ func _set_confirm_visible(on: bool) -> void:
 		confirm_card.visible = on
 
 
+func _shell_viewport_rect() -> Rect2:
+	if not is_inside_tree():
+		return Rect2(Vector2.ZERO, Vector2(1280, 720))
+	var viewport := get_viewport()
+	if viewport == null:
+		return Rect2(Vector2.ZERO, Vector2(1280, 720))
+	return viewport.get_visible_rect()
+
+
 func confirm_layout_area() -> Rect2:
-	var vp := get_viewport().get_visible_rect()
+	var vp := _shell_viewport_rect()
 	if view == null:
 		return vp
 	var shop := view.find_child("ShopScroll", true, false) as Control
@@ -2290,7 +2299,7 @@ func _present_dialog(card: Control) -> void:
 		_queue_confirm_reflow()
 	elif card == away_card or card == save_transfer_card:
 		_apply_dialog_card_height(card, width, pad)
-		var viewport_area := get_viewport().get_visible_rect()
+		var viewport_area := _shell_viewport_rect()
 		ShellLayout.center_in_area(card, width, viewport_area)
 		_queue_dialog_card_reflow(card as Panel, viewport_area)
 	else:
@@ -2317,7 +2326,8 @@ func _dialog_card_content_height(card: Panel, _pad: int) -> float:
 	if margin == null:
 		return 120.0
 	margin.queue_sort()
-	card.force_update_transform()
+	if card.is_inside_tree():
+		card.force_update_transform()
 	var pad := ShellLayout.dialog_margin(_font_px())
 	var wood := ShellLayout.PANEL_WOOD_INSET
 	return maxf(120.0, wood + pad + margin.get_combined_minimum_size().y + wood + pad)
