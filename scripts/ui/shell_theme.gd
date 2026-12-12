@@ -4,9 +4,9 @@ class_name ShellTheme
 const LOCK := Color("ffe14d")
 const INK := Color("f8efda")
 const OUTLINE := Color("150801")
-const NAV_FILL := Color("6b4424")
-const NAV_FILL_HOVER := Color("7d5130")
-const NAV_FILL_PRESSED := Color("5a3a1e")
+const NAV_FILL := Color("865a29")
+const NAV_FILL_HOVER := Color("96704a")
+const NAV_FILL_PRESSED := Color("754a22")
 const NAV_LOCKED := Color("3d2818")
 const BODY_SM := 18
 const BODY_LG := 24

@@ -1336,6 +1336,7 @@ func set_nav_selected(which: String) -> void:
 
 
 func _style_nav() -> void:
+	_tick_nav_hint()
 	var sig := _nav_signature(false)
 	if sig != _nav_sig or _nav_sig == "":
 		_nav_sig = sig
@@ -1347,21 +1348,29 @@ func _style_nav() -> void:
 		_style_nav_button(lab, "lab", "Research new spuds.")
 		var rebirth_tip := "Start over and keep a few bonuses."
 		if rebirth_locked:
-			var minimum := 15000
-			if catalog != null and catalog.rules.has("rebirth"):
-				minimum = int(catalog.rules.rebirth.get("min_fertilizer", minimum))
-			rebirth_tip = "Need %s fertilizer this life." % BigNumber.format(minimum)
+			rebirth_tip = Tutorial.rebirth_soft_lock_reason(catalog)
 		_style_nav_button(rebirth, "rebirth", rebirth_tip)
 		var save_data := find_child("SaveDataButton", true, false) as Button
 		if save_data != null:
 			ShellTheme.paint(save_data, "nav", "Save data", false)
 			save_data.custom_minimum_size = Vector2(TAB_W, 48)
-		if _nav_tip != null:
-			var fresh := "" if state == null else Tutorial.fresh_tip(state)
-			if Time.get_ticks_msec() >= _nav_hint_until_ms:
-				_nav_tip.text = fresh
-				_nav_tip.visible = fresh != ""
 	_layout_nav()
+
+
+func _tick_nav_hint() -> void:
+	if _nav_tip == null:
+		return
+	if _nav_hint_until_ms > 0:
+		if Time.get_ticks_msec() < _nav_hint_until_ms:
+			return
+		_nav_hint_until_ms = 0
+		_nav_tip.text = ""
+		_nav_tip.visible = false
+		return
+	if state != null:
+		var fresh := Tutorial.fresh_tip(state)
+		_nav_tip.text = fresh
+		_nav_tip.visible = fresh != ""
 
 
 func _any_ready() -> bool:
@@ -1629,10 +1638,7 @@ func _on_nav_pressed(system: String, signal_ref: Signal) -> void:
 		show_nav_hint(Tutorial.nav_lock_reason(catalog, state, system))
 		return
 	if system == "rebirth" and Rebirth.nav_soft_lock(catalog, state):
-		var minimum := 15000
-		if catalog.rules.has("rebirth"):
-			minimum = int(catalog.rules.rebirth.get("min_fertilizer", minimum))
-		show_nav_hint("Need %s run fertilizer this life." % BigNumber.format(minimum))
+		show_nav_hint(Tutorial.rebirth_soft_lock_reason(catalog))
 		return
 	signal_ref.emit()
 

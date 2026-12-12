@@ -1286,7 +1286,7 @@ static func _test_critic_visual_r1(host) -> void:
 		if enabled != null:
 			var fill := (enabled.get_theme_stylebox("normal") as StyleBoxFlat).bg_color
 			host.expect(
-				ShellTheme.contrast_ratio(fill, plate_box.bg_color) >= 1.5,
+				ShellTheme.contrast_ratio(fill, plate_box.bg_color) >= 3.0,
 				"J1 enabled nav fill clears the plate"
 			)
 	view.queue_free()
@@ -1461,7 +1461,7 @@ static func _test_critic_visual_r1(host) -> void:
 			host.expect(_body_face(wizzle_font), "J4 wizzle name uses the body face")
 		lab.queue_free()
 	host.expect(ShellScript.away_time_label(45.0) == "Away under 1 min.", "J8 a short away does not say 0 min")
-	host.expect(ShellScript.away_time_label(480.0) == "Away 8 min.", "J8 eight minutes stay eight minutes")
+	host.expect(ShellScript.away_time_label(480.0) == "Away 8 min", "J8 eight minutes stay eight minutes")
 	var away_text: String = ShellScript.away_body_text({"applied_seconds": 45.0, "capped": false, "fertilizer": 8.0, "coins": 4.0, "cycles": 4}, "short")
 	host.expect(not away_text.contains("Counted 0"), "J8 away copy does not claim zero minutes")
 	host.expect(away_text.contains("Harvests 4"), "J8 away copy keeps the harvest count")

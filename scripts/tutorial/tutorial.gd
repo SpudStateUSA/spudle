@@ -618,8 +618,15 @@ static func nav_lock_reason(_catalog: Catalog, state: FarmState, system: String)
 		"collection":
 			return "Unlocks after you buy your first upgrade."
 		"rebirth":
-			return "Unlocks after you've seen your collection."
+			return "Rebirth opens after you open Collection."
 		"lab":
 			return "Lab opens after your first rebirth."
 		_:
 			return ""
+
+
+static func rebirth_soft_lock_reason(catalog: Catalog) -> String:
+	var minimum := 15000
+	if catalog != null and catalog.rules.has("rebirth"):
+		minimum = int(catalog.rules.rebirth.get("min_fertilizer", minimum))
+	return "Rebirth opens after %s fertilizer this life." % BigNumber.format(minimum)

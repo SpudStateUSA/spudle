@@ -22,7 +22,7 @@ static func line(upgrade: Dictionary) -> String:
 				return "Away earnings cap +%s h." % _num(hours)
 			return "Away earnings cap +%s h." % _num(hours)
 		"fertilizer_flat":
-			return "+%s fert. per spud." % _num(per)
+			return "+%s fertilizer per spud." % _num(per)
 		"coin_flat":
 			return "+%s coins per spud." % _num(per)
 		_:

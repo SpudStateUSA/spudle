@@ -17,7 +17,7 @@ const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 const CropLadderProof = preload("res://scripts/tools/crop_ladder_proof.gd")
 const SuperFertilizerIconStack = preload("res://scripts/ui/super_fertilizer_icon_stack.gd")
 
-const MIN_TOTAL_PASSED := 7933
+const MIN_TOTAL_PASSED := 7944
 
 const SUITE_SCRIPT_PATHS := [
 	"res://scripts/tests/suites/economy_tests.gd",
@@ -42,6 +42,8 @@ var _play = null
 var _play_started := false
 var _boot_modal = null
 var _away_layout_play = null
+var _how_to_play = null
+var _rebirth_coach_play = null
 var _pending_shop: FarmView = null
 var _pending_crew: CrewCard = null
 var _pending_collection: Array = []
@@ -181,6 +183,16 @@ func _process(delta: float) -> bool:
 	if _away_layout_play != null:
 		if _away_layout_play.tick(delta):
 			_away_layout_play = null
+			_start_how_to_play_layout_play()
+		return false
+	if _how_to_play != null:
+		if _how_to_play.tick(delta):
+			_how_to_play = null
+			_start_rebirth_coach_play()
+		return false
+	if _rebirth_coach_play != null:
+		if _rebirth_coach_play.tick(delta):
+			_rebirth_coach_play = null
 			_start_tutorial_play()
 		return false
 	if _play != null:
@@ -300,6 +312,26 @@ func _start_away_save_modal_layout_play() -> void:
 		return
 	_away_layout_play = script.new()
 	_away_layout_play.setup(self)
+
+
+func _start_how_to_play_layout_play() -> void:
+	var script: GDScript = load("res://scripts/tests/how_to_play_layout_play.gd")
+	if script == null:
+		expect(false, "how to play layout play script loads")
+		_start_rebirth_coach_play()
+		return
+	_how_to_play = script.new()
+	_how_to_play.setup(self)
+
+
+func _start_rebirth_coach_play() -> void:
+	var script: GDScript = load("res://scripts/tests/rebirth_coach_play.gd")
+	if script == null:
+		expect(false, "rebirth coach play script loads")
+		_start_tutorial_play()
+		return
+	_rebirth_coach_play = script.new()
+	_rebirth_coach_play.setup(self)
 
 
 func _start_tutorial_play() -> void:
@@ -1954,8 +1986,17 @@ func _assert_shop_layout_viewport(view: FarmView) -> void:
 						expect(effect.get_theme_font_size("font_size") == 18, "shop effect is 18px for " + id)
 						expect(effect.text == UpgradeCopy.line(view.catalog.upgrades[id]), "shop effect comes from the upgrade numbers for " + id)
 						var effect_font := effect.get_theme_font("font")
-						var effect_need := effect_font.get_string_size(effect.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-						expect(effect_need <= text_col.size.x + 1.0, "shop effect fits one line for " + id)
+						var effect_block := effect_font.get_multiline_string_size(
+							effect.text,
+							HORIZONTAL_ALIGNMENT_LEFT,
+							text_col.size.x,
+							18,
+							2
+						)
+						expect(
+							effect_block.x <= text_col.size.x + 1.0 and effect_block.y <= 52.0,
+							"shop effect fits the text column for " + id
+						)
 
 
 func _assert_tutorial_next() -> void:

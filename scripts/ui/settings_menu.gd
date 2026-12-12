@@ -671,11 +671,23 @@ func _open_help() -> void:
 func _schedule_fit_how_to(panel: Control, column: Control) -> void:
 	if panel == null or column == null:
 		return
-	call_deferred("_fit_how_to", panel, column)
+	_fit_how_to_when_ready(panel, column)
 
 
-func _fit_how_to(panel: Control, column: Control) -> void:
-	if panel == null or column == null or not is_instance_valid(panel) or not is_instance_valid(column):
+func _fit_how_to_when_ready(panel: Control, column: Control) -> void:
+	if not is_inside_tree():
+		call_deferred("_fit_how_to_when_ready", panel, column)
+		return
+	_prep_how_to_wrap(column)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_instance_valid(panel) or not is_instance_valid(column):
+		return
+	_fit_how_to(panel, column)
+
+
+func _prep_how_to_wrap(column: Control) -> void:
+	if column == null or not is_instance_valid(column):
 		return
 	var view := get_viewport_rect().size
 	var inner_w := minf(520.0, maxf(280.0, view.x - 160.0))
@@ -692,6 +704,13 @@ func _fit_how_to(panel: Control, column: Control) -> void:
 		for child in row.get_children():
 			if child is Label:
 				(child as Label).custom_minimum_size.x = maxf(160.0, inner_w - 40.0)
+
+
+func _fit_how_to(panel: Control, column: Control) -> void:
+	if panel == null or column == null or not is_instance_valid(panel) or not is_instance_valid(column):
+		return
+	_prep_how_to_wrap(column)
+	var view := get_viewport_rect().size
 	var inner := column.get_combined_minimum_size()
 	var pad := Vector2(80, 80)
 	var style := panel.get_theme_stylebox("panel")

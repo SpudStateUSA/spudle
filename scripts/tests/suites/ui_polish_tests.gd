@@ -7,11 +7,9 @@ static func run_all(host) -> void:
 	_test_quit_confirm(host)
 	_test_quit_no_returns_to_settings(host)
 	_test_locked_nav_hint(host)
-	_test_how_to_first_open_height(host)
 	_test_shop_price_affordable(host)
 	_test_deep_nap_shop_line(host)
 	_test_lab_list_and_research(host)
-	_test_rebirth_coach_shell_flow(host)
 	_test_away_screen(host)
 	_test_lv_casing(host)
 	_test_dialog_card_height(host)
@@ -102,6 +100,8 @@ static func _test_locked_nav_hint(host) -> void:
 	var st := Farm.new_game(cat)
 	Tutorial.finish(st)
 	st.rebirths = 0
+	for sys in Tutorial.SYSTEMS:
+		st.tutorial_badges[sys] = true
 	var view := FarmView.new()
 	host.root.add_child(view)
 	view.theme = ShellTheme.build(28)
@@ -117,37 +117,10 @@ static func _test_locked_nav_hint(host) -> void:
 	var tip := view.find_child("NavTip", true, false) as Label
 	host.expect(not fired, "locked lab does not open the card")
 	host.expect(tip != null and tip.visible and tip.text == "Lab opens after your first rebirth.", "locked lab shows its unlock line")
+	view._nav_hint_until_ms = Time.get_ticks_msec() - 1
+	view.refresh()
+	host.expect(tip != null and not tip.visible, "locked nav hint hides after three seconds")
 	view.queue_free()
-
-
-static func _test_how_to_first_open_height(host) -> void:
-	var menu := SettingsMenu.new()
-	host.root.add_child(menu)
-	menu.setup(GameSettings.defaults(), Vector2i(1280, 720))
-	menu.size = Vector2(1280, 720)
-	menu.open_help()
-	var panel := menu.find_child("HowToPanel", true, false) as Control
-	var column := menu.find_child("HowToColumn", true, false) as Control
-	var back := menu.find_child("HowToClose", true, false) as Control
-	host.expect(panel != null and column != null and back != null, "how to play builds its card")
-	if panel != null and column != null:
-		menu.call("_fit_how_to", panel, column)
-	var h_first := panel.custom_minimum_size.y if panel != null else 0.0
-	(menu.get_node("HowToCard") as CanvasItem).visible = false
-	menu.open_help()
-	panel = menu.find_child("HowToPanel", true, false) as Control
-	column = menu.find_child("HowToColumn", true, false) as Control
-	back = menu.find_child("HowToClose", true, false) as Control
-	if panel != null and column != null:
-		menu.call("_fit_how_to", panel, column)
-	var h_reopen := panel.custom_minimum_size.y if panel != null else 0.0
-	host.expect(absf(h_first - h_reopen) <= 1.0, "how to play first open matches reopen height")
-	if panel != null and column != null and back != null:
-		var content_h := column.get_combined_minimum_size().y
-		var box_h := panel.custom_minimum_size.y
-		var pad_y := maxf(0.0, box_h - content_h)
-		host.expect(pad_y <= 40.0 + 0.5, "how to play keeps padding tight on first open")
-	menu.queue_free()
 
 
 static func _test_shop_price_affordable(host) -> void:
@@ -221,51 +194,6 @@ static func _test_lab_list_and_research(host) -> void:
 			break
 	host.expect(flask != null and flask.tooltip_text == LabCard.INFO_BADGE_TOOLTIP, "flask badge shows details")
 	card.queue_free()
-
-
-static func _test_rebirth_coach_shell_flow(host) -> void:
-	const ShellScript := preload("res://scripts/ui/shell.gd")
-	var cat = _catalog()
-	if cat.error != "":
-		return
-	var shell := ShellScript.new()
-	host.root.add_child(shell)
-	var st := Farm.new_game(cat)
-	st.tutorial_done = true
-	st.tutorial_mini = "rebirth"
-	st.tutorial_mini_step = 1
-	st.rebirths = 1
-	st.run_fertilizer = float(cat.rules.rebirth.get("min_fertilizer", 15000))
-	shell.catalog = cat
-	shell.state = st
-	shell.settings = GameSettings.defaults()
-	shell.view = FarmView.new()
-	shell.add_child(shell.view)
-	shell.view.setup(cat, st, shell.settings)
-	shell.set("_screen", "farm")
-	shell.rebirth_card = RebirthCard.new()
-	shell.add_child(shell.rebirth_card)
-	shell.guide = TutorialOverlay.new()
-	shell.add_child(shell.guide)
-	shell.guide._ready()
-	shell.rebirth_card.open(cat, st, shell.settings)
-	host.expect(shell.call("_rebirth_coach_keeps_card"), "rebirth stay keeps the card for coach")
-	shell.call("_sync_tutorial")
-	host.expect(shell.guide.visible, "rebirth stay coach shows with the card open")
-	var actions := shell.rebirth_card.find_child("RebirthActions", true, false) as CanvasItem
-	host.expect(actions != null and not actions.visible, "rebirth actions hide during stays coach")
-	host.expect(shell.guide.find_child("CoachSkip", true, false).visible, "rebirth mini shows skip")
-	shell.rebirth_card.set_coach_actions_visible(true)
-	host.expect(actions.visible, "rebirth actions can return after coach")
-	var lab_st := Farm.new_game(cat)
-	lab_st.tutorial_done = true
-	lab_st.tutorial_mini = "lab"
-	lab_st.tutorial_mini_step = 0
-	lab_st.rebirths = 1
-	shell.state = lab_st
-	shell.call("_sync_tutorial")
-	host.expect(shell.guide.find_child("CoachSkip", true, false).visible, "lab mini shows skip on the open beat")
-	shell.queue_free()
 
 
 static func _test_away_screen(host) -> void:
@@ -417,7 +345,7 @@ static func _test_player_spud_copy(host) -> void:
 
 static func _test_nav_fill_contrast(host) -> void:
 	var plate := ShellTheme.OUTLINE
-	host.expect(ShellTheme.contrast_ratio(ShellTheme.NAV_FILL, plate) >= 1.5, "enabled nav fill clears the plate")
+	host.expect(ShellTheme.contrast_ratio(ShellTheme.NAV_FILL, plate) >= 3.0, "enabled nav fill clears the plate")
 	host.expect(ShellTheme.contrast_ratio(Color("f0e2c8"), ShellTheme.NAV_LOCKED) >= 4.5, "locked nav ink clears its fill")
 
 

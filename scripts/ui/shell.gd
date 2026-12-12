@@ -1059,6 +1059,7 @@ func _sync_tutorial_impl(run_tutorial_automation: bool) -> void:
 	if not step_peek.is_empty():
 		var peek_target_name := Tutorial.target_for(state, _tutorial_ctx())
 		_uncover(_find_tutorial_target(peek_target_name))
+	_sync_rebirth_action_row()
 	if _farm_modal_open() and not _rebirth_coach_keeps_card():
 		guide.hide_mark()
 		_try_show_pending_away()
@@ -1093,12 +1094,7 @@ func _sync_tutorial_impl(run_tutorial_automation: bool) -> void:
 	if view != null:
 		guide.set_nav_dock_rect(view.get_nav_dock_global_rect())
 	guide.follow(step, where.x, where.y, Tutorial.skip_allowed(state), target)
-	if rebirth_card != null:
-		var hide_actions := (
-			state.tutorial_mini == "rebirth"
-			and str(step.get("id", "")) == "rebirth_stay"
-		)
-		rebirth_card.set_coach_actions_visible(not hide_actions)
+	_sync_rebirth_action_row()
 	_try_show_pending_away()
 
 
@@ -1361,7 +1357,11 @@ func _on_tutorial_skip() -> void:
 
 
 func _on_tutorial_ack() -> void:
-	_note_tutorial("acknowledge")
+	if state == null:
+		return
+	if Tutorial.on_event(state, "acknowledge"):
+		_stamp_and_save()
+	_sync_tutorial()
 
 
 func _on_tutorial_fallback() -> void:
@@ -1719,7 +1719,7 @@ static func away_time_label(applied_seconds: float) -> String:
 	var minutes := int(floor(applied_seconds / 60.0))
 	if minutes < 1:
 		return "Away under 1 min."
-	return "Away %d min." % minutes
+	return "Away %d min" % minutes
 
 
 static func away_body_text(report: Dictionary, number_format: String, offline_cap_label: String = "") -> String:
@@ -2111,6 +2111,17 @@ func _build_offer(overlay: CanvasLayer) -> void:
 	ShellTheme.paint(take, "primary", "Take tutorial")
 	take.pressed.connect(_accept_tutorial_offer)
 	row.add_child(take)
+
+
+func _sync_rebirth_action_row() -> void:
+	if rebirth_card == null or state == null:
+		return
+	var step := Tutorial.current(state)
+	var hide_actions := (
+		state.tutorial_mini == "rebirth"
+		and str(step.get("id", "")) == "rebirth_stay"
+	)
+	rebirth_card.set_coach_actions_visible(not hide_actions)
 
 
 func _rebirth_coach_keeps_card() -> bool:
