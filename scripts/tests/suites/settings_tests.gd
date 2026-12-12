@@ -39,6 +39,9 @@ static func _test_settings_round_trip(host) -> void:
 	host.expect(not loaded.vsync, "settings vsync")
 	host.expect(loaded.fps_cap == 144, "settings fps cap")
 	host.expect_near(loaded.ui_scale, 1.5, "settings ui scale")
+	var on_disk := ConfigFile.new()
+	host.expect(on_disk.load(path) == OK, "settings reload cfg")
+	host.expect(int(on_disk.get_value("meta", "version", -1)) == GameSettings.SETTINGS_VERSION, "settings save writes meta version")
 	host.expect(not loaded.screen_shake, "settings shake")
 	host.expect(loaded.reduced_flashing, "settings reduced flashing")
 	host.expect(loaded.number_format == "engineering", "settings number format")
@@ -128,15 +131,81 @@ static func _test_scale_and_palette(host) -> void:
 	host.expect(not host._has_size(hd, 3840, 2160), "1080p list stops at the monitor")
 	var wide := DisplayScale.resolutions_for(Vector2i(3440, 1440))
 	host.expect(host._has_size(wide, 3440, 1440), "ultrawide list includes native")
-	host.expect(DisplayScale.font_size(1.0, "medium", 1.0) == 28, "base font is sized for 1080p")
-	host.expect(DisplayScale.font_size(2.0, "medium", 1.0) == 56, "ui scale doubles the font")
-	host.expect(DisplayScale.font_size(1.0, "medium", 2.0) == 56, "screen scale doubles the font")
+	host.expect(DisplayScale.font_size("medium", 1.0) == 28, "base font is sized for 1080p")
+	host.expect(DisplayScale.font_size("medium", 2.0) == 56, "screen scale doubles the font")
+	host.expect(DisplayScale.font_size("large", 1.0) > 28, "large text size grows the font")
 	host.expect(RarityColors.color_for("rare", false) != RarityColors.color_for("rare", true), "colorblind rare color changes")
 	_test_rarity_ladder(host)
 	var theme := ShellTheme.build(28)
 	var tooltip_panel := theme.get_stylebox("panel", "TooltipPanel")
 	host.expect(tooltip_panel is StyleBoxFlat, "TooltipPanel uses StyleBoxFlat not a 9-slice texture")
 	host.expect(not (tooltip_panel is StyleBoxTexture), "TooltipPanel must not be StyleBoxTexture")
+
+
+static func _test_ui_scale_panels_only(host) -> void:
+	host.expect_near(DisplayScale.snap_ui_scale(2.0), 1.5, "ui scale clamps to 150%")
+	host.expect_near(DisplayScale.snap_ui_scale(0.5), 0.75, "ui scale clamps to 75%")
+	host.expect_near(DisplayScale.snap_ui_scale(1.03), 1.05, "ui scale snaps to 5% steps")
+	var cat := Catalog.load_dir("res://data")
+	if cat.error != "":
+		return
+	var state := Farm.new_game(cat)
+	Tutorial.finish(state)
+	var plain := _farm_rects(host, cat, state, 1.0)
+	var big := _farm_rects(host, cat, state, 1.5)
+	var screen := Rect2(Vector2.ZERO, Vector2(1920, 1080))
+	host.expect(is_equal_approx(big.shop.size.x, plain.shop.size.x * 1.5), "150%% UI widens the shop panel got %s" % str(big.shop.size))
+	host.expect(big.gear.size.is_equal_approx(plain.gear.size * 1.5), "150%% UI grows the settings gear got %s" % str(big.gear.size))
+	host.expect(big.soil.size.is_equal_approx(plain.soil.size), "150%% UI leaves plot art at 1x got %s" % str(big.soil.size))
+	host.expect(big.plate.is_equal_approx(plain.plate), "150% UI leaves the farm plate at 1x")
+	host.expect(big.field.is_equal_approx(big.slot), "IsoField tracks its slot at 150%% got %s want %s" % [str(big.field), str(big.slot)])
+	host.expect(big.field.end.x <= big.shop.position.x + 1.0, "IsoField ends where the scaled shop starts")
+	host.expect(screen.grow(1.0).encloses(big.shop), "scaled shop stays on screen got %s" % str(big.shop))
+	host.expect(screen.grow(1.0).encloses(big.bar), "scaled nav bar stays on screen got %s" % str(big.bar))
+
+
+static func _farm_rects(host, cat: Catalog, state: FarmState, ui_scale: float) -> Dictionary:
+	var settings := GameSettings.defaults()
+	settings.ui_scale = ui_scale
+	var view := FarmView.new()
+	host.root.add_child(view)
+	view.theme = ShellTheme.build(28)
+	view.size = Vector2(1920, 1080)
+	view.setup(cat, state, settings)
+	_sort_containers(view)
+	view.refresh()
+	var rects := {
+		"shop": (view.find_child("ShopPanel", true, false) as Control).get_global_rect(),
+		"gear": (view.find_child("SettingsButton", true, false) as Control).get_global_rect(),
+		"soil": ((view.plot_nodes[0] as Control).get_node("SoilPatch") as Control).get_global_rect(),
+		"plate": (view.find_child("FarmBackground", true, false) as Control).get_global_rect(),
+		"field": (view.find_child("IsoField", true, false) as Control).get_global_rect(),
+		"slot": (view.find_child("FieldSlot", true, false) as Control).get_global_rect(),
+		"bar": view.get_nav_dock_global_rect(),
+	}
+	view.free()
+	return rects
+
+
+static func _sort_containers(node: Node) -> void:
+	if node is Container:
+		(node as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
+	for child in node.get_children():
+		_sort_containers(child)
+
+
+static func _test_shell_ui_scale_hosts(host) -> void:
+	var screen := Vector2(1920, 1080)
+	var ui_host := DisplayScale.ui_scale_host("UiScaleHost")
+	for ui_scale in [0.75, 1.5]:
+		DisplayScale.configure_ui_scale_host(ui_host, ui_scale, screen)
+		host.expect(ui_host.get_global_rect().size.is_equal_approx(screen), "UI host spans the screen at %d%% got %s" % [roundi(ui_scale * 100.0), str(ui_host.get_global_rect().size)])
+	host.expect(ui_host.mouse_filter == Control.MOUSE_FILTER_IGNORE, "UI host lets clicks through to the farm")
+	ui_host.free()
+	var plain := TitleScreen.play_layout_rect(screen)
+	var big := TitleScreen.play_layout_rect(screen, 1.5)
+	host.expect(big.size.is_equal_approx(plain.size * 1.5), "title Play button grows at 150%% got %s" % str(big.size))
+	host.expect(Rect2(Vector2.ZERO, screen).encloses(big), "title Play button stays on screen at 150%")
 
 
 static func _test_fps_cap_apply(host) -> void:
@@ -614,6 +683,26 @@ static func _test_resolution_ui_keeps_borderless(host) -> void:
 	menu.queue_free()
 
 
+static func _test_settings_version_zero_migration(host) -> void:
+	var path := "/tmp/spudle-settings-v0.cfg"
+	DirAccess.remove_absolute(path)
+	var cfg := ConfigFile.new()
+	cfg.set_value("video", "ui_scale", 2.0)
+	cfg.set_value("gameplay", "number_format", "short")
+	host.expect(cfg.save(path) == OK, "legacy settings without meta writes")
+	var loaded := GameSettings.load_from(path)
+	host.expect_near(loaded.ui_scale, 1.5, "version 0 clamps ui_scale 2.0 to 1.5")
+	host.expect(loaded.number_format == "short", "version 0 keeps short format")
+	host.expect(GameSettings.save_to(loaded, path), "migrated settings save")
+	var again := ConfigFile.new()
+	again.load(path)
+	host.expect(int(again.get_value("meta", "version", 0)) == GameSettings.SETTINGS_VERSION, "migrated settings gain meta version")
+	host.expect_near(float(again.get_value("video", "ui_scale", 0.0)), 1.5, "migrated settings keep clamped ui_scale")
+	var round2 := GameSettings.load_from(path)
+	host.expect_near(round2.ui_scale, 1.5, "ui_scale persists across reload")
+	DirAccess.remove_absolute(path)
+
+
 static func _test_fps_legacy_unlimited_migration(host) -> void:
 	var path := "/tmp/spudle-settings-fps-legacy.cfg"
 	DirAccess.remove_absolute(path)
@@ -675,6 +764,9 @@ static func run_all(host) -> void:
 	_test_display_log_writes(host)
 	_test_display_log_dedupes_identical_apply(host)
 	_test_fps_legacy_unlimited_migration(host)
+	_test_settings_version_zero_migration(host)
+	_test_ui_scale_panels_only(host)
+	_test_shell_ui_scale_hosts(host)
 
 
 static func _luminance(c: Color) -> float:

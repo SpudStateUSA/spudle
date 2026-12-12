@@ -17,6 +17,8 @@ static func format(value, mode: String = "short") -> String:
 		return sign + _sci_mag(money, false)
 	if mode == "engineering":
 		return sign + _sci_mag(money, true)
+	if mode == "letters":
+		return sign + _letters_mag(money)
 	return sign + _short_mag(money)
 
 
@@ -28,6 +30,10 @@ static func format_shop(value, mode: String = "short") -> String:
 	var sign := ""
 	if money.sig < 0.0:
 		sign = "-"
+	if mode == "letters":
+		if money.exp >= 27:
+			return sign + _letters_shop_mag(money)
+		return _format_shop_number(money.to_float(), "short", sign)
 	if money.exp >= 27:
 		if mode == "engineering":
 			return sign + _sci_shop_mag(money, true)
@@ -35,7 +41,26 @@ static func format_shop(value, mode: String = "short") -> String:
 	return _format_shop_number(money.to_float(), mode, sign)
 
 
+static func _suffix_for_idx(idx: int, letters: bool) -> String:
+	if idx < SUFFIXES.size():
+		return SUFFIXES[idx]
+	if not letters:
+		return ""
+	var letter_idx := idx - SUFFIXES.size()
+	var first := letter_idx / 26
+	var second := letter_idx % 26
+	return char(ord("a") + first) + char(ord("a") + second)
+
+
 static func _short_mag(money: LogMoney) -> String:
+	return _scaled_mag(money, false)
+
+
+static func _letters_mag(money: LogMoney) -> String:
+	return _scaled_mag(money, true)
+
+
+static func _scaled_mag(money: LogMoney, letters: bool) -> String:
 	var exponent := money.exp
 	var significand := absf(money.sig)
 	if exponent < 3:
@@ -47,11 +72,25 @@ static func _short_mag(money: LogMoney) -> String:
 	if mant >= 1000.0:
 		mant /= 1000.0
 		idx += 1
-	if idx >= SUFFIXES.size():
+	var suffix := _suffix_for_idx(idx, letters)
+	if suffix == "" and idx >= SUFFIXES.size() and not letters:
 		return _sci_mag(money, false)
 	if idx < 0:
 		return _under_thousand(money.to_float())
-	return _sig_text(mant) + SUFFIXES[idx]
+	return _sig_text(mant) + suffix
+
+
+static func _letters_shop_mag(money: LogMoney) -> String:
+	var exponent := money.exp
+	var mant := absf(money.sig)
+	var idx := int(exponent / 3)
+	var rem := exponent % 3
+	mant *= pow(10.0, float(rem))
+	var whole := int(round(mant))
+	while whole >= 1000 and _suffix_for_idx(idx + 1, true) != "":
+		whole = int(round(float(whole) / 1000.0))
+		idx += 1
+	return str(whole) + _suffix_for_idx(idx, true)
 
 
 static func _under_thousand(n: float) -> String:

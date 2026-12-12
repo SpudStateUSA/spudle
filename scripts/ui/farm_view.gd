@@ -97,6 +97,10 @@ var _shop_host: Control
 var _shop_scroll: ScrollContainer
 var _shop_fade: TextureRect
 var field: Control
+var _field_slot: Control
+var _ui_host: Control
+var _ui_frame: MarginContainer
+var _plate_frame: MarginContainer
 var _plate_clip: Control
 var _farm_bg: TextureRect
 var _soil_bed: SoilBed
@@ -272,9 +276,6 @@ func refresh() -> void:
 
 
 func _build() -> void:
-	info_panel = InfoPanel.new()
-	info_panel.name = "UpgradeInfo"
-	add_child(info_panel)
 	var bg := ColorRect.new()
 	bg.name = "Background"
 	bg.color = ShellTheme.SCENE_BG
@@ -282,19 +283,18 @@ func _build() -> void:
 	bg.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(bg)
 
-	var margin := MarginContainer.new()
-	margin.name = "Frame"
-	margin.set_anchors_preset(PRESET_FULL_RECT)
-	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-		margin.add_theme_constant_override(side, FARM_FRAME_MARGIN)
-	add_child(margin)
+	_plate_frame = MarginContainer.new()
+	_plate_frame.name = "Frame"
+	_plate_frame.set_anchors_preset(PRESET_FULL_RECT)
+	_plate_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_plate_frame)
 
 	_plate_clip = Control.new()
 	_plate_clip.name = "PlateClip"
 	_plate_clip.clip_contents = true
 	_plate_clip.set_anchors_preset(PRESET_FULL_RECT)
 	_plate_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_child(_plate_clip)
+	_plate_frame.add_child(_plate_clip)
 	_farm_bg = TextureRect.new()
 	_farm_bg.name = "FarmBackground"
 	var plate := farm_plate_texture()
@@ -306,7 +306,31 @@ func _build() -> void:
 	_farm_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_farm_bg.z_index = 0
 	_plate_clip.add_child(_farm_bg)
-	resized.connect(_place_farm_plate)
+
+	field = Control.new()
+	field.name = "IsoField"
+	field.clip_contents = true
+	field.z_index = 1
+	field.resized.connect(_layout_iso)
+	field.resized.connect(_layout_nav)
+	add_child(field)
+	_soil_bed = SoilBed.new()
+	_soil_bed.name = "SoilBed"
+	_soil_bed.z_index = SoilBed.STACK_Z
+	_soil_bed.set_anchors_preset(PRESET_FULL_RECT)
+	field.add_child(_soil_bed)
+
+	_ui_host = DisplayScale.ui_scale_host("UiScaleHost")
+	add_child(_ui_host)
+	resized.connect(func() -> void: set_ui_scale(_ui_host.scale.x))
+	info_panel = InfoPanel.new()
+	info_panel.name = "UpgradeInfo"
+	_ui_host.add_child(info_panel)
+	_ui_frame = MarginContainer.new()
+	_ui_frame.name = "UiFrame"
+	_ui_frame.set_anchors_preset(PRESET_FULL_RECT)
+	_ui_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui_host.add_child(_ui_frame)
 
 	var column := VBoxContainer.new()
 	column.name = "FarmColumn"
@@ -314,7 +338,8 @@ func _build() -> void:
 	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 6)
 	column.z_index = 1
-	margin.add_child(column)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ui_frame.add_child(column)
 
 	var top := HBoxContainer.new()
 	top.name = "TopBar"
@@ -371,7 +396,7 @@ func _build() -> void:
 	money_label = Label.new()
 	money_label.name = "Wallet"
 	money_label.visible = false
-	add_child(money_label)
+	_ui_host.add_child(money_label)
 	status_label = Label.new()
 	status_label.name = "Status"
 	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -385,26 +410,24 @@ func _build() -> void:
 	shake_host.name = "ShakeHost"
 	shake_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shake_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	shake_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(shake_host)
 	shake_inner = HBoxContainer.new()
 	shake_inner.name = "ShakeInner"
 	shake_inner.set_anchors_preset(PRESET_FULL_RECT)
 	shake_inner.add_theme_constant_override("separation", 8)
+	shake_inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shake_inner.item_rect_changed.connect(_sync_field_rect)
 	shake_host.add_child(shake_inner)
 
-	field = Control.new()
-	field.name = "IsoField"
-	field.clip_contents = true
-	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	field.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	field.resized.connect(_layout_iso)
-	field.resized.connect(_layout_nav)
-	shake_inner.add_child(field)
-	_soil_bed = SoilBed.new()
-	_soil_bed.name = "SoilBed"
-	_soil_bed.z_index = SoilBed.STACK_Z
-	_soil_bed.set_anchors_preset(PRESET_FULL_RECT)
-	field.add_child(_soil_bed)
+	# IsoField lives outside the UI host so plots keep 1x; it mirrors this slot's screen rect.
+	_field_slot = Control.new()
+	_field_slot.name = "FieldSlot"
+	_field_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_field_slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_field_slot.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_field_slot.item_rect_changed.connect(_sync_field_rect)
+	shake_inner.add_child(_field_slot)
 
 	var shop_panel := Panel.new()
 	shop_panel.name = "ShopPanel"
@@ -481,14 +504,14 @@ func _build() -> void:
 	plate_box.bg_color = ShellTheme.OUTLINE
 	plate_box.set_corner_radius_all(12)
 	_nav_plate.add_theme_stylebox_override("panel", plate_box)
-	add_child(_nav_plate)
+	_ui_host.add_child(_nav_plate)
 	_bar = HBoxContainer.new()
 	_bar.name = "BottomBar"
 	_bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	_bar.z_index = 6
 	_bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	_bar.add_theme_constant_override("separation", 12)
-	add_child(_bar)
+	_ui_host.add_child(_bar)
 	var collection := Button.new()
 	collection.name = "CollectionButton"
 	collection.text = "Collection"
@@ -523,7 +546,7 @@ func _build() -> void:
 	hint_back.set_content_margin(SIDE_TOP, int(NAV_HINT_PAD_V))
 	hint_back.set_content_margin(SIDE_BOTTOM, int(NAV_HINT_PAD_V))
 	_nav_hint_plate.add_theme_stylebox_override("panel", hint_back)
-	add_child(_nav_hint_plate)
+	_ui_host.add_child(_nav_hint_plate)
 	_nav_tip = Label.new()
 	_nav_tip.name = "NavTip"
 	_nav_tip.visible = true
@@ -533,7 +556,6 @@ func _build() -> void:
 	_nav_tip.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ShellTheme.style_body(_nav_tip, ShellTheme.BODY_SM, false, Color("ffe14d"))
 	_nav_hint_plate.add_child(_nav_tip)
-	resized.connect(_layout_nav)
 	_style_nav()
 	var settings_button := Button.new()
 	settings_button.name = "SettingsButton"
@@ -552,7 +574,7 @@ func _build() -> void:
 	for state_name in ["normal", "hover", "pressed", "disabled", "focus"]:
 		settings_button.add_theme_stylebox_override(state_name, StyleBoxEmpty.new())
 	settings_button.pressed.connect(func() -> void: settings_requested.emit())
-	add_child(settings_button)
+	_ui_host.add_child(settings_button)
 	_hold = Timer.new()
 	_hold.one_shot = true
 	_hold.timeout.connect(_on_hold_done)
@@ -561,8 +583,27 @@ func _build() -> void:
 	_logo_mark.name = "LogoMark"
 	_logo_mark.z_index = 8
 	_logo_mark.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(_logo_mark)
-	resized.connect(_layout_logo)
+	_ui_host.add_child(_logo_mark)
+	set_ui_scale(settings.ui_scale)
+
+
+## Scales HUD, shop, nav, and popups by [param scale]; the farm plate and plots stay 1x.
+func set_ui_scale(scale: float) -> void:
+	if _ui_host == null:
+		return
+	DisplayScale.configure_ui_scale_host(_ui_host, scale, size)
+	_sync_frame_margin()
+	_sync_field_rect()
+	_layout_logo()
+	_layout_nav()
+
+
+func _sync_field_rect() -> void:
+	if field == null or _field_slot == null:
+		return
+	var rect := get_global_transform().affine_inverse() * _field_slot.get_global_rect()
+	field.position = rect.position
+	field.size = rect.size
 
 
 func _layout_iso() -> void:
@@ -809,12 +850,13 @@ func _frame_margin_px() -> int:
 
 
 func _sync_frame_margin() -> void:
-	var frame := find_child("Frame", true, false) as MarginContainer
-	if frame == null:
+	if _plate_frame == null or _ui_frame == null:
 		return
 	var margin := _frame_margin_px()
+	var ui_margin := roundi(float(margin) / _ui_host.scale.x)
 	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-		frame.add_theme_constant_override(side, margin)
+		_plate_frame.add_theme_constant_override(side, margin)
+		_ui_frame.add_theme_constant_override(side, ui_margin)
 	_place_farm_plate()
 
 
@@ -904,8 +946,8 @@ func _font_px() -> int:
 	return px
 
 
-func _to_local(point: Vector2) -> Vector2:
-	return get_global_transform().affine_inverse() * point
+func _to_ui_local(point: Vector2) -> Vector2:
+	return _ui_host.get_global_transform().affine_inverse() * point
 
 
 func _spawn_number(index: int, gain: Gain, mode: String, motion: bool) -> void:
@@ -935,7 +977,7 @@ func _spawn_number(index: int, gain: Gain, mode: String, motion: bool) -> void:
 		return
 	TierFrame.wrap_harvest_values(stack, bust_id, settings != null and settings.colorblind)
 	var plot := plot_nodes[index] as Control
-	add_child(stack)
+	_ui_host.add_child(stack)
 	var bounds := stack.get_combined_minimum_size()
 	stack.size = bounds
 	stack.position = _harvest_popup_position(plot, bounds)
@@ -959,10 +1001,8 @@ func _spawn_number(index: int, gain: Gain, mode: String, motion: bool) -> void:
 func _harvest_popup_position(plot: Control, bounds: Vector2) -> Vector2:
 	var soil := plot.get_node_or_null("SoilPatch") as Control
 	var tile := soil.get_global_rect() if soil != null else plot.get_global_rect()
-	var top_left := tile.position + Vector2(tile.size.x * 0.5 - bounds.x * 0.5, -48.0)
-	var bottom := top_left.y + bounds.y
-	top_left.y = bottom - bounds.y
-	return _to_local(top_left)
+	var tile_top := _to_ui_local(Vector2(tile.get_center().x, tile.position.y))
+	return tile_top + Vector2(-bounds.x * 0.5, -48.0)
 
 
 func _gain_label(text: String, color: Color) -> Label:
@@ -1039,9 +1079,9 @@ func _fly(index: int, texture: Texture2D, target: Control) -> void:
 	sprite.custom_minimum_size = Vector2(36, 36)
 	sprite.size = Vector2(36, 36)
 	sprite.z_index = 80
-	sprite.position = _to_local(plot.get_global_rect().get_center()) - sprite.size * 0.5
-	add_child(sprite)
-	var goal: Vector2 = _to_local(target.get_global_rect().get_center()) - sprite.size * 0.5
+	sprite.position = _to_ui_local(plot.get_global_rect().get_center()) - sprite.size * 0.5
+	_ui_host.add_child(sprite)
+	var goal: Vector2 = _to_ui_local(target.get_global_rect().get_center()) - sprite.size * 0.5
 	_flights += 1
 	var tween := create_tween()
 	tween.tween_property(sprite, "position", goal, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -1104,7 +1144,7 @@ func _rebuild_shop() -> void:
 		var badge := InfoPanel.badge(load(str(UPGRADE_ICONS.get(id, UPGRADE_ICONS["extra_plot"]))) as Texture2D, "ShopIcon")
 		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		InfoPanel.bind(badge, self, info_panel, func() -> String:
+		InfoPanel.bind(badge, _ui_host, info_panel, func() -> String:
 			return UpgradeInfo.shop(catalog, state, catalog.upgrades[upgrade_id])
 		)
 		var icon_w := SHOP_BADGE
@@ -1485,14 +1525,13 @@ func _layout_logo() -> void:
 func _layout_nav() -> void:
 	if _bar == null or field == null:
 		return
-	var field_rect := field.get_global_rect()
-	var local := get_global_transform().affine_inverse() * field_rect.position
+	var field_rect := _ui_host.get_global_transform().affine_inverse() * field.get_global_rect()
 	var width := _bar.get_combined_minimum_size().x
 	var bar_h := NAV_BAR_H
 	var tip_h := 0.0
 	if _nav_hint_plate != null and _nav_hint_plate.visible:
 		tip_h = _nav_hint_band_height(width)
-	_bar.position = Vector2(local.x + maxf(0.0, (field_rect.size.x - width) * 0.5), size.y - NAV_BOTTOM - bar_h)
+	_bar.position = Vector2(field_rect.position.x + maxf(0.0, (field_rect.size.x - width) * 0.5), _ui_host.size.y - NAV_BOTTOM - bar_h)
 	_bar.size = Vector2(width, bar_h)
 	if _nav_plate != null:
 		var pad := 8.0
@@ -1582,12 +1621,11 @@ func _shop_scroll_view_height() -> float:
 	return maxf(160.0, size.y - 200.0)
 
 
-func shop_panel_local_rect() -> Rect2:
+func shop_panel_global_rect() -> Rect2:
 	var panel := find_child("ShopPanel", true, false) as Control
 	if panel == null:
 		return Rect2()
-	var origin := global_position
-	return Rect2(panel.global_position - origin, panel.size)
+	return panel.get_global_rect()
 
 
 func show_nav_hint(text: String) -> void:
@@ -1622,11 +1660,12 @@ func tutorial_target_global_rect(target: Control) -> Rect2:
 	var anchor := get_global_rect()
 	if panel != null:
 		anchor = panel.get_global_rect()
-	var origin := anchor.position + Vector2(SHOP_PAD * 3.0, 112.0 + row_top)
+	var k := _ui_host.scale.x
+	var origin := anchor.position + Vector2(SHOP_PAD * 3.0, 112.0 + row_top) * k
 	var wh := target.size
 	if wh.y < 1.0:
 		wh = Vector2(SHOP_PRICE_W + SHOP_PRICE_W_EXTRA, SHOP_PRICE_H)
-	return Rect2(origin, wh)
+	return Rect2(origin, wh * k)
 
 
 func reveal_tutorial_target(target: Control) -> void:
@@ -1672,8 +1711,8 @@ func _present_upgrade_info(id: String) -> void:
 	var badge := row.find_child("ShopIcon", true, false) as Control
 	if badge == null:
 		return
-	info_panel.show_at(badge, UpgradeInfo.shop(catalog, state, catalog.upgrades[id]), self)
-	move_child(info_panel, get_child_count() - 1)
+	info_panel.show_at(badge, UpgradeInfo.shop(catalog, state, catalog.upgrades[id]), _ui_host)
+	_ui_host.move_child(info_panel, _ui_host.get_child_count() - 1)
 
 
 func _crew_covers_plots() -> bool:

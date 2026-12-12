@@ -137,7 +137,9 @@ static func _assert_logo_placement(host) -> void:
 			view.queue_free()
 			continue
 		var top := view.find_child("TopBar", true, false)
-		host.expect(logo.get_parent() == view, "LogoMark is window-rooted at %s" % str(window))
+		var ui_host := view.find_child("UiScaleHost", false, false)
+		host.expect(ui_host != null, "UiScaleHost exists at %s" % str(window))
+		host.expect(logo.get_parent() == ui_host, "LogoMark is window-rooted at %s" % str(window))
 		host.expect(top != null and logo.get_parent() != top, "LogoMark not in TopBar at %s" % str(window))
 		var expected := FarmView.logo_layout_rect(window)
 		var global_pos := logo.get_global_rect().position

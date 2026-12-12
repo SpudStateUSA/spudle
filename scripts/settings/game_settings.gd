@@ -2,10 +2,25 @@ extends RefCounted
 class_name GameSettings
 
 const PATH := "user://settings.cfg"
-const FORMATS: PackedStringArray = ["short", "scientific", "engineering"]
+const SETTINGS_VERSION := 1
+const FORMATS: PackedStringArray = ["short", "letters", "scientific", "engineering"]
 const TEXT_SIZES: PackedStringArray = ["small", "medium", "large"]
 const WINDOW_MODES: PackedStringArray = ["windowed", "borderless", "fullscreen"]
 const FPS_CAPS: Array[int] = [30, 60, 120, 144]
+
+
+static func number_format_label(fmt: String) -> String:
+	match fmt:
+		"short":
+			return "Short (K, M, B)"
+		"letters":
+			return "Letters (aa, ab)"
+		"scientific":
+			return "Scientific"
+		"engineering":
+			return "Engineering"
+		_:
+			return fmt
 
 
 static func window_mode_label(mode: String) -> String:
@@ -110,6 +125,7 @@ static func conflicts(binds_in: Dictionary) -> PackedStringArray:
 
 static func save_to(settings: GameSettings, path: String = PATH) -> bool:
 	var cfg := ConfigFile.new()
+	cfg.set_value("meta", "version", SETTINGS_VERSION)
 	cfg.set_value("audio", "master", settings.master)
 	cfg.set_value("audio", "music", settings.music)
 	cfg.set_value("audio", "sfx", settings.sfx)
@@ -145,6 +161,7 @@ static func load_from(path: String = PATH) -> GameSettings:
 	var err := cfg.load(path)
 	if err != OK:
 		return settings
+	var file_version := int(cfg.get_value("meta", "version", 0))
 	settings.master = _unit(cfg, "audio", "master", settings.master)
 	settings.music = _unit(cfg, "audio", "music", settings.music)
 	settings.sfx = _unit(cfg, "audio", "sfx", settings.sfx)
@@ -158,7 +175,7 @@ static func load_from(path: String = PATH) -> GameSettings:
 	settings.resolution = _parse_size(str(cfg.get_value("video", "resolution", _size_text(settings.resolution))))
 	settings.vsync = bool(cfg.get_value("video", "vsync", settings.vsync))
 	settings.fps_cap = _fps(int(cfg.get_value("video", "fps_cap", settings.fps_cap)))
-	settings.ui_scale = clampf(float(cfg.get_value("video", "ui_scale", settings.ui_scale)), 0.75, 2.0)
+	settings.ui_scale = _load_ui_scale(cfg, file_version, settings.ui_scale)
 	settings.screen_shake = bool(cfg.get_value("video", "screen_shake", settings.screen_shake))
 	settings.reduced_flashing = bool(cfg.get_value("video", "reduced_flashing", settings.reduced_flashing))
 	settings.binds = DEFAULT_BINDS.duplicate()
@@ -168,6 +185,8 @@ static func load_from(path: String = PATH) -> GameSettings:
 	var fmt := str(cfg.get_value("gameplay", "number_format", settings.number_format))
 	if FORMATS.has(fmt):
 		settings.number_format = fmt
+	else:
+		settings.number_format = "short"
 	settings.autosave_seconds = clampf(float(cfg.get_value("gameplay", "autosave_seconds", settings.autosave_seconds)), 5.0, 300.0)
 	settings.confirm_large_spend = bool(cfg.get_value("gameplay", "confirm_large_spend", settings.confirm_large_spend))
 	settings.large_spend_threshold = maxf(0.0, float(cfg.get_value("gameplay", "large_spend_threshold", settings.large_spend_threshold)))
@@ -255,6 +274,18 @@ static func duplicate_of(settings: GameSettings) -> GameSettings:
 	copy.colorblind = settings.colorblind
 	copy.hold_to_confirm = settings.hold_to_confirm
 	return copy
+
+
+static func snap_ui_scale(value: float) -> float:
+	var clamped := clampf(value, 0.75, 1.5)
+	return snappedf(clamped, 0.05)
+
+
+static func _load_ui_scale(cfg: ConfigFile, file_version: int, fallback: float) -> float:
+	var raw := float(cfg.get_value("video", "ui_scale", fallback))
+	if file_version < SETTINGS_VERSION:
+		raw = minf(raw, 1.5)
+	return snap_ui_scale(raw)
 
 
 static func _unit(cfg: ConfigFile, section: String, key: String, fallback: float) -> float:

@@ -62,6 +62,7 @@ var _tutorial_step_frames := 0
 var _tutorial_step_entered_ms := 0
 var _deferred_finds: PackedStringArray = PackedStringArray()
 var _deferred_notice_text := ""
+var ui_host: Control
 
 
 func _ready() -> void:
@@ -133,16 +134,18 @@ func _ready() -> void:
 	overlay.name = "Overlay"
 	overlay.layer = 20
 	add_child(overlay)
-	_build_away(overlay)
-	_build_confirm(overlay)
-	_build_notice(overlay)
-	_build_save_transfer(overlay)
+	ui_host = DisplayScale.ui_scale_host("UiScaleHost")
+	overlay.add_child(ui_host)
+	_build_away(ui_host)
+	_build_confirm(ui_host)
+	_build_notice(ui_host)
+	_build_save_transfer(ui_host)
 	menu = SettingsMenu.new()
 	menu.name = "SettingsMenu"
 	menu.visible = false
 	menu.z_index = 80
 	menu.set_anchors_preset(PRESET_FULL_RECT)
-	overlay.add_child(menu)
+	ui_host.add_child(menu)
 	menu.setup(settings, DisplayServer.screen_get_size())
 	menu.closed.connect(func() -> void:
 		menu.visible = false
@@ -156,7 +159,7 @@ func _ready() -> void:
 	crew_card.name = "CrewCard"
 	crew_card.visible = false
 	crew_card.set_anchors_preset(Control.PRESET_FULL_RECT)
-	overlay.add_child(crew_card)
+	ui_host.add_child(crew_card)
 	crew_card.closed.connect(func() -> void:
 		crew_card.visible = false
 		_set_nav("")
@@ -166,7 +169,7 @@ func _ready() -> void:
 	lab_card.name = "LabCard"
 	lab_card.visible = false
 	lab_card.set_anchors_preset(Control.PRESET_FULL_RECT)
-	overlay.add_child(lab_card)
+	ui_host.add_child(lab_card)
 	lab_card.closed.connect(func() -> void: lab_card.visible = false)
 	lab_card.changed.connect(_on_lab_changed)
 	rebirth_card = RebirthCard.new()
@@ -174,7 +177,7 @@ func _ready() -> void:
 	rebirth_card.visible = false
 	rebirth_card.z_index = 10
 	rebirth_card.set_anchors_preset(Control.PRESET_FULL_RECT)
-	overlay.add_child(rebirth_card)
+	ui_host.add_child(rebirth_card)
 	rebirth_card.closed.connect(func() -> void:
 		rebirth_card.visible = false
 		_set_nav("")
@@ -189,14 +192,16 @@ func _ready() -> void:
 	guide.visible = false
 	guide.z_index = 35
 	guide.set_anchors_preset(Control.PRESET_FULL_RECT)
-	overlay.add_child(guide)
+	ui_host.add_child(guide)
 	guide.went_back.connect(_on_tutorial_back)
 	guide.skipped.connect(_on_tutorial_skip)
 	guide.acknowledged.connect(_on_tutorial_ack)
 	guide.fallback_next.connect(_on_tutorial_fallback)
-	_build_offer(overlay)
+	_build_offer(ui_host)
 	# CanvasLayer sits between this Control and the cards, so the theme stops there.
 	_apply_theme()
+	_apply_ui_scale()
+	get_viewport().size_changed.connect(_apply_ui_scale)
 	if view != null:
 		view.refresh()
 	_autosave_timer = Timer.new()
@@ -319,12 +324,14 @@ func apply_window_size(size: Vector2i) -> void:
 		settings = GameSettings.load_from()
 	settings.resolution = size
 	settings.window_mode = "windowed"
+	self.size = size
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_size(size)
 	var win := get_window()
 	if win != null:
 		SettingsApply.apply_display(settings, win)
 	_apply_theme()
+	_apply_ui_scale()
 	if title != null and title.has_method("layout_for_viewport"):
 		title.call("layout_for_viewport", Vector2(size))
 
@@ -1262,6 +1269,8 @@ func _set_confirm_visible(on: bool) -> void:
 
 
 func _shell_viewport_rect() -> Rect2:
+	if size.x >= 1.0 and size.y >= 1.0:
+		return Rect2(Vector2.ZERO, size)
 	if not is_inside_tree():
 		return Rect2(Vector2.ZERO, Vector2(1280, 720))
 	var viewport := get_viewport()
@@ -1618,6 +1627,7 @@ func _on_settings_changed() -> void:
 	SettingsApply.apply_binds(settings)
 	SettingsApply.apply_display(settings, get_window())
 	_apply_theme()
+	_apply_ui_scale()
 	_sync_autosave_timer()
 	if not capture:
 		GameSettings.save_to(settings)
@@ -1690,8 +1700,19 @@ func _toggle_settings() -> void:
 		call_deferred("_sync_tutorial")
 
 
+func _apply_ui_scale() -> void:
+	if settings == null or not is_inside_tree():
+		return
+	var s := DisplayScale.snap_ui_scale(settings.ui_scale)
+	DisplayScale.configure_ui_scale_host(ui_host, s, _shell_viewport_rect().size)
+	if title != null:
+		title.set_ui_scale(s)
+	if view != null:
+		view.set_ui_scale(s)
+
+
 func _apply_theme() -> void:
-	var px := DisplayScale.font_size(settings.ui_scale, settings.text_size, DisplayServer.screen_get_scale())
+	var px := DisplayScale.font_size(settings.text_size, DisplayServer.screen_get_scale())
 	var next := ShellTheme.build(px)
 	self.theme = next
 	for node in [
@@ -1828,7 +1849,7 @@ func _present_away_report(report: Dictionary) -> void:
 	_present_dialog(away_card)
 
 
-func _build_away(overlay: CanvasLayer) -> void:
+func _build_away(overlay: Node) -> void:
 	away = _dimmer("AwayPopup")
 	away.z_index = 84
 	overlay.add_child(away)
@@ -1875,7 +1896,7 @@ func _build_away(overlay: CanvasLayer) -> void:
 	box.add_child(dismiss)
 
 
-func _build_save_transfer(overlay: CanvasLayer) -> void:
+func _build_save_transfer(overlay: Node) -> void:
 	save_transfer_popup = _dimmer("SaveTransferPanel")
 	save_transfer_popup.z_index = 82
 	overlay.add_child(save_transfer_popup)
@@ -1989,7 +2010,7 @@ func _suppress_farm_modals_for_confirm() -> void:
 		_offer_open = false
 
 
-func _build_confirm(overlay: CanvasLayer) -> void:
+func _build_confirm(overlay: Node) -> void:
 	confirm = _dimmer("ConfirmSpend")
 	confirm.z_index = 92
 	overlay.add_child(confirm)
@@ -2086,7 +2107,7 @@ func _on_confirm_yes() -> void:
 			get_tree().quit()
 
 
-func _build_offer(overlay: CanvasLayer) -> void:
+func _build_offer(overlay: Node) -> void:
 	offer = _dimmer("TutorialOffer")
 	offer.z_index = 90
 	overlay.add_child(offer)
@@ -2229,7 +2250,7 @@ func _decline_tutorial_offer() -> void:
 	_stamp_and_save()
 
 
-func _build_notice(overlay: CanvasLayer) -> void:
+func _build_notice(overlay: Node) -> void:
 	notice = _dimmer("LaterNotice")
 	notice.z_index = 40
 	overlay.add_child(notice)
@@ -2430,8 +2451,15 @@ func _present_dialog(card: Control) -> void:
 	card.custom_minimum_size.y = 0
 	_size_labels(card, inner)
 	if card == confirm_card:
+		var layout_area := confirm_layout_area()
+		var ui_s := 1.0
+		if settings != null:
+			ui_s = DisplayScale.snap_ui_scale(settings.ui_scale)
+		var farm_w := layout_area.size.x / ui_s
+		var inset := float(ShellLayout.dialog_margin(_font_px()) * 2)
+		width = mini(width, maxf(320.0, farm_w - inset))
 		_apply_dialog_card_height(confirm_card, width, pad)
-		ShellLayout.center_in_area(confirm_card, width, confirm_layout_area())
+		ShellLayout.center_in_area(confirm_card, width, layout_area)
 		_queue_confirm_reflow()
 	elif (
 		card == away_card

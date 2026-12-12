@@ -147,11 +147,11 @@ static func center_in_area(card: Control, width: float, area: Rect2) -> void:
 			, CONNECT_ONE_SHOT)
 		return
 	card.size = Vector2(width, h)
-	var pos := Vector2(
-		area.position.x + (area.size.x - width) * 0.5,
-		area.position.y + (area.size.y - h) * 0.5
-	)
-	card.global_position = pos
+	var local_area := area
+	var parent := card.get_parent() as CanvasItem
+	if parent != null:
+		local_area = parent.get_global_transform().affine_inverse() * area
+	card.position = local_area.position + (local_area.size - Vector2(width, h)) * 0.5
 
 
 static func center_on(card: Control, width: float) -> void:
