@@ -17,7 +17,7 @@ const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 const CropLadderProof = preload("res://scripts/tools/crop_ladder_proof.gd")
 const SuperFertilizerIconStack = preload("res://scripts/ui/super_fertilizer_icon_stack.gd")
 
-const MIN_TOTAL_PASSED := 7896
+const MIN_TOTAL_PASSED := 7904
 
 const SUITE_SCRIPT_PATHS := [
 	"res://scripts/tests/suites/economy_tests.gd",
@@ -1832,8 +1832,8 @@ func _assert_harvest_popup() -> void:
 				expect(inset != null, "Super Fertilizer row has glow inset spacer")
 				if inset != null:
 					expect(
-						is_equal_approx(inset.custom_minimum_size.x, FarmView.SUPER_FERTILIZER_GLOW_HALO),
-						"Super Fertilizer glow inset matches halo reach"
+						is_equal_approx(inset.custom_minimum_size.x, 0.0),
+						"Super Fertilizer glow inset yields column width to the effect line"
 					)
 		var name_label := row.find_child("ShopTitleLine", true, false)
 		if name_label == null:

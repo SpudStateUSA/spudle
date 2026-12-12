@@ -34,6 +34,7 @@ static var _coin_glyph: Texture2D
 const SHOP_BADGE := 48.0
 const SUPER_FERTILIZER_GLOW_HALO := 9.0
 const SHOP_GAP := 8.0
+const SHOP_SUPER_ROW_GAP := 6.0
 const TAB_W := 160.0
 const NAV_GAP := 16.0
 const NAV_BOTTOM := 48.0
@@ -1086,14 +1087,16 @@ func _rebuild_shop() -> void:
 			return UpgradeInfo.shop(catalog, state, catalog.upgrades[upgrade_id])
 		)
 		var icon_w := SHOP_BADGE
+		var icon_gap := SHOP_GAP
 		if upgrade_id == "super_fertilizer":
 			var halo := SUPER_FERTILIZER_GLOW_HALO
-			icon_w = halo + SHOP_BADGE + halo * 2.0
 			var extent := SHOP_BADGE + halo * 2.0
+			icon_w = extent
+			icon_gap = SHOP_SUPER_ROW_GAP
 			var inset := Control.new()
 			inset.name = "SuperFertilizerGlowInset"
 			inset.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			inset.custom_minimum_size = Vector2(halo, 0.0)
+			inset.custom_minimum_size = Vector2(0.0, 0.0)
 			row.add_child(inset)
 			var stack := SuperFertilizerIconStack.new()
 			stack.name = "SuperFertilizerIconStack"
@@ -1105,9 +1108,9 @@ func _rebuild_shop() -> void:
 			_attach_super_fertilizer_glow(stack, badge)
 		else:
 			row.add_child(badge)
-		row.add_child(_shop_gap(SHOP_GAP))
+		row.add_child(_shop_gap(icon_gap))
 		var price_w := shop_price_width(_font_px())
-		var text_w := list_w - icon_w - SHOP_GAP - price_w - SHOP_ROW_TAIL
+		var text_w := list_w - icon_w - icon_gap - price_w - SHOP_ROW_TAIL
 		var text_col := VBoxContainer.new()
 		text_col.name = "ShopTextColumn"
 		text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL

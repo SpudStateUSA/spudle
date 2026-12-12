@@ -76,6 +76,11 @@ func tick(delta: float) -> bool:
 			if _frames < 2:
 				return false
 			_assert_actions_back("skip")
+			phase = "cooldown"
+			_reset_frames()
+		"cooldown":
+			if _frames < 12:
+				return false
 			_teardown_shell()
 			return true
 		_:

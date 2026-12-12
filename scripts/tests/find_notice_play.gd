@@ -41,12 +41,16 @@ func tick(_delta: float) -> bool:
 				return false
 			_assert_find("done")
 			_shot("find-done")
-			_boot("skip")
-			phase = "boot_skip"
-		"boot_skip":
-			if _frames < 4:
+			_close_find()
+			phase = "prep_skip"
+			_frames = 0
+		"prep_skip":
+			if _frames < 6:
 				return false
 			var state = shell.get("state")
+			state.tutorial_done = false
+			state.tutorial_step = 0
+			state.tutorial_replay = false
 			state.pending_finds = PackedStringArray(["specs"])
 			shell.call("_present_finds")
 			expect.call(shell.get("_deferred_finds").size() > 0, "specs find defers until tutorial ends")
@@ -54,14 +58,15 @@ func tick(_delta: float) -> bool:
 			phase = "assert_skip"
 			_frames = 0
 		"assert_skip":
-			if _frames < 3:
+			if _frames < 6:
 				return false
 			_assert_find("skip")
 			_shot("find-skip")
-			_boot("hint")
-			phase = "boot_hint"
-		"boot_hint":
-			if _frames < 4:
+			_close_find()
+			phase = "prep_hint"
+			_frames = 0
+		"prep_hint":
+			if _frames < 6:
 				return false
 			var state = shell.get("state")
 			Tutorial.finish(state)
@@ -85,6 +90,12 @@ func tick(_delta: float) -> bool:
 	return false
 
 
+func _close_find() -> void:
+	var fine := shell.find_child("Fine", true, false) as BaseButton
+	if fine != null:
+		fine.pressed.emit()
+
+
 func _assert_find(path: String) -> void:
 	var notice := shell.find_child("LaterNotice", true, false) as Control
 	var card := shell.get("notice_card") as Control
@@ -99,14 +110,18 @@ func _assert_find(path: String) -> void:
 		expect.call(false, "specs find notice builds on the %s path" % path)
 		return
 	var card_rect := card.get_global_rect()
+	var inner := ShellLayout.panel_frame_inner_rect(card as Panel)
 	var title_lines := title.get_line_count()
 	expect.call(title_lines == 1, "%s find title stays on one line got %d" % [path, title_lines])
 	expect.call(card_rect.size.x <= 380.0, "%s find card width %.0f" % [path, card_rect.size.x])
 	expect.call(card_rect.size.y <= 200.0 and card_rect.size.y > 72.0, "%s find card hugs content got %.0f" % [path, card_rect.size.y])
 	var port := portrait.get_global_rect()
-	var corner := Rect2(card_rect.position, Vector2(36, 36))
+	var corner := Rect2(inner.position, Vector2(36, 36))
 	expect.call(port.intersects(corner), "%s portrait overlaps the card corner" % path)
-	expect.call(port.position.x - card_rect.position.x < 24.0 and port.position.y - card_rect.position.y < 24.0, "%s portrait sits on the top-left corner" % path)
+	expect.call(
+		port.position.x - inner.position.x < 24.0 and port.position.y - inner.position.y < 24.0,
+		"%s portrait sits on the top-left corner" % path
+	)
 	var fine_rect := fine.get_global_rect()
 	expect.call(
 		fine_rect.position.x >= card_rect.position.x - 1.0
@@ -178,6 +193,9 @@ func _boot(tag: String) -> void:
 	shell.name = "FindNoticeShell"
 	root.add_child(shell)
 	shell.call("apply_window_size", Vector2i(1280, 720))
+	var settings: GameSettings = shell.get("settings") as GameSettings
+	if settings != null:
+		settings.reduced_flashing = true
 	age = 0.0
 	_frames = 0
 
