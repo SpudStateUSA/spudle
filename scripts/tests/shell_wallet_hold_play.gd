@@ -50,10 +50,11 @@ func tick(_delta: float) -> bool:
 				return false
 			phase = "assert_ready"
 		"assert_ready":
-			var state: FarmState = shell.get("state")
 			catalog = shell.get("catalog") as Catalog
-			expect.call(state != null, "shell state is ready after main scene boots")
 			expect.call(catalog != null and catalog.error == "", "shell catalog loads for wallet hold test")
+			_rebind_hold_save()
+			var state: FarmState = shell.get("state")
+			expect.call(state != null, "shell state is ready after main scene boots")
 			if _host.failed > 0:
 				return true
 			if shell.has_method("_enter_farm"):
@@ -107,6 +108,22 @@ func tick(_delta: float) -> bool:
 
 func _fail(msg: String) -> void:
 	expect.call(false, msg)
+
+
+func _rebind_hold_save() -> void:
+	var path := "user://shell_wallet_hold_fresh.json"
+	OS.set_environment("SPUD_SAVE", path)
+	if catalog == null or catalog.error != "":
+		return
+	var parsed: Variant = SaveGame.read_dict(path)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return
+	var rebound := Farm.from_dict(catalog, parsed)
+	if rebound == null:
+		return
+	shell.set("state", rebound)
+	Tutorial.sync_sim_hold(rebound)
+	shell.set("_wallet_baseline", null)
 
 
 func _wipe_save_family(path: String) -> void:

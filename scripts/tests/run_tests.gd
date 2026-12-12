@@ -150,6 +150,8 @@ func _process(delta: float) -> bool:
 	if _ptfix_live != null:
 		if _ptfix_live_warmup > 0:
 			_ptfix_live_warmup -= 1
+			if _ptfix_live_warmup == 0:
+				_rebind_ptfix_live_tutorial_state()
 			return false
 		_ptfix_live_left -= 1
 		if _ptfix_live_left > 0:
@@ -641,6 +643,18 @@ func queue_ptfix_main_raid_badge() -> void:
 	_ptfix_main_badge = packed.instantiate()
 	root.add_child(_ptfix_main_badge)
 	_ptfix_main_wait = 4
+
+
+func _rebind_ptfix_live_tutorial_state() -> void:
+	if _ptfix_live == null:
+		return
+	var cat: Catalog = _ptfix_live.get("catalog") as Catalog
+	if cat == null or cat.error != "":
+		return
+	var fresh := Farm.new_game(cat)
+	Tutorial.sync_sim_hold(fresh)
+	_ptfix_live.set("state", fresh)
+	_ptfix_live.set("_wallet_baseline", null)
 
 
 func begin_ptfix_live_tutorial() -> void:
