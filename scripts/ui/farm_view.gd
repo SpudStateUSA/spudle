@@ -8,6 +8,7 @@ signal crew_requested
 signal rebirth_requested
 signal lab_requested
 signal settings_requested
+signal save_transfer_requested
 
 const PLOT_SCENE := preload("res://scenes/plot.tscn")
 const BRAIN_TEX := preload("res://assets/ui/icons/glyph_brain.png")
@@ -471,6 +472,12 @@ func _build() -> void:
 	rebirth.text = "Rebirth"
 	rebirth.pressed.connect(func() -> void: rebirth_requested.emit())
 	_bar.add_child(rebirth)
+	var save_data := Button.new()
+	save_data.name = "SaveDataButton"
+	save_data.text = "Save data"
+	save_data.custom_minimum_size = Vector2(TAB_W, 48)
+	save_data.pressed.connect(func() -> void: save_transfer_requested.emit())
+	_bar.add_child(save_data)
 	_nav_tip = Label.new()
 	_nav_tip.name = "NavTip"
 	_nav_tip.visible = false
@@ -1274,6 +1281,10 @@ func _style_nav() -> void:
 				minimum = int(catalog.rules.rebirth.get("min_brains", minimum))
 			rebirth_tip = "Need %s brains this life." % BigNumber.format(minimum)
 		_style_nav_button(rebirth, "rebirth", rebirth_tip)
+		var save_data := find_child("SaveDataButton", true, false) as Button
+		if save_data != null:
+			ShellTheme.paint(save_data, "nav", "Save data", false)
+			save_data.custom_minimum_size = Vector2(TAB_W, 48)
 		if _nav_tip != null:
 			var fresh := "" if state == null else Tutorial.fresh_tip(state)
 			_nav_tip.text = fresh
@@ -1416,6 +1427,73 @@ func get_nav_dock_global_rect() -> Rect2:
 	if _bar == null:
 		return Rect2()
 	return _bar.get_global_rect()
+
+
+func _shop_target_offset_y(target: Control) -> float:
+	if shop_box == null:
+		return 0.0
+	var row: Control = target
+	while row != null and row.get_parent() != shop_box:
+		row = row.get_parent() as Control
+	if row == null:
+		return 0.0
+	var sep := float(shop_box.get_theme_constant("separation"))
+	var y := 0.0
+	for child in shop_box.get_children():
+		if child == row:
+			return y + target.position.y + target.size.y * 0.5
+		if child is Control:
+			y += (child as Control).get_combined_minimum_size().y + sep
+	return y
+
+
+func prepare_tutorial_shop_layout() -> void:
+	if size.x < 8.0 or size.y < 8.0:
+		return
+	_place_farm_plate()
+	_layout_nav()
+	_place_shop_fade()
+
+
+func _shop_scroll_view_height() -> float:
+	var view_h := _shop_scroll.size.y if _shop_scroll != null else 0.0
+	if view_h >= 8.0:
+		return view_h
+	return maxf(160.0, size.y - 200.0)
+
+
+func tutorial_target_global_rect(target: Control) -> Rect2:
+	if target == null:
+		return Rect2()
+	if _shop_scroll == null or not _shop_scroll.is_ancestor_of(target):
+		return target.get_global_rect()
+	prepare_tutorial_shop_layout()
+	reveal_tutorial_target(target)
+	var row_top := _shop_target_offset_y(target) - float(_shop_scroll.scroll_vertical) - target.size.y * 0.5
+	var panel := find_child("ShopPanel", true, false) as Control
+	var anchor := get_global_rect()
+	if panel != null:
+		anchor = panel.get_global_rect()
+	var origin := anchor.position + Vector2(SHOP_PAD * 3.0, 112.0 + row_top)
+	var wh := target.size
+	if wh.y < 1.0:
+		wh = Vector2(SHOP_PRICE_W + SHOP_PRICE_W_EXTRA, SHOP_PRICE_H)
+	return Rect2(origin, wh)
+
+
+func reveal_tutorial_target(target: Control) -> void:
+	if target == null or _shop_scroll == null:
+		return
+	if not _shop_scroll.is_ancestor_of(target):
+		return
+	prepare_tutorial_shop_layout()
+	var view_h := _shop_scroll_view_height()
+	var center_y := _shop_target_offset_y(target)
+	var content_h := shop_box.get_combined_minimum_size().y if shop_box != null else 0.0
+	if content_h < 1.0 and shop_box != null:
+		content_h = shop_box.size.y
+	var max_scroll := int(maxi(0.0, content_h - view_h))
+	_shop_scroll.scroll_vertical = clampi(int(round(center_y - view_h * 0.5)), 0, max_scroll)
 
 
 func dismiss_upgrade_info() -> void:

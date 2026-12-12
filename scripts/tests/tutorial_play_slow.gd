@@ -19,6 +19,12 @@ func setup(host: SceneTree) -> void:
 		stall_after_idle = maxf(5.0, float(stall_env))
 	max_age = 9000.0
 	super.setup(host)
+	var settings: GameSettings = shell.get("settings") as GameSettings
+	if settings != null:
+		settings.hold_to_confirm = false
+	var farm: FarmView = shell.get("view") as FarmView
+	if farm != null:
+		farm.refresh()
 
 
 func _finish_phase(state: FarmState) -> bool:
@@ -53,6 +59,8 @@ func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 		act_age = 0.0
 		idle_snapshot = {}
 		seen[id] = true
+		if shell.has_method("_sync_tutorial"):
+			shell.call("_sync_tutorial")
 		if phase == "fresh" and id == "grow" and grow_at < 0:
 			grow_at = Time.get_ticks_msec()
 		return
@@ -74,6 +82,9 @@ func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 		step_phase = "act"
 		act_age = 0.0
 		idle_snapshot = {}
+		if shell.has_method("_sync_tutorial"):
+			shell.call("_sync_tutorial")
+		return
 	act_age += delta
 	if act_age > stall_after_idle:
 		var target := _click_target(state, event_name)
@@ -110,6 +121,11 @@ func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 		if event_name == "acknowledge":
 			target = shell.find_child("TutorialNext", true, false) as Control
 		if target == null or not target.is_visible_in_tree():
+			return
+	if shell.has_method("_confirm_dialog_open") and bool(shell.call("_confirm_dialog_open")):
+		var yes := shell.find_child("ConfirmYes", true, false) as BaseButton
+		if yes != null and yes.is_visible_in_tree():
+			yes.emit_signal("pressed")
 			return
 	if target is Button and (target as Button).disabled:
 		return

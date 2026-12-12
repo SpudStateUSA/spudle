@@ -39,6 +39,8 @@ jobs:
 
       - name: Import and test
         run: |
+          sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xvfb
           GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64
           $GODOT --headless --path . --import --quit
           chmod +x scripts/tests/run_tests_ci.sh
@@ -194,6 +196,8 @@ jobs:
 
       - name: Import and slow tutorial test
         run: |
+          sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq xvfb
           GODOT=/tmp/godot/Godot_v4.7-stable_linux.x86_64
           $GODOT --headless --path . --import --quit
           $GODOT --headless --path . --script res://scripts/tests/run_tutorial_slow.gd

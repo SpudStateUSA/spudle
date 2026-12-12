@@ -83,6 +83,21 @@ static func offline_cap(catalog: Catalog, state: FarmState) -> float:
 	return max(0.0, float(catalog.rules.base_offline_seconds) + effect_total(catalog, state, "offline_seconds"))
 
 
+static func offline_cap_label(catalog: Catalog, state: FarmState) -> String:
+	var seconds := offline_cap(catalog, state)
+	var hours := seconds / 3600.0
+	if is_equal_approx(fmod(hours, 1.0), 0.0):
+		return "Offline gains capped at %dh." % int(hours)
+	return "Offline gains capped at %s h." % _cap_hours_text(hours)
+
+
+static func _cap_hours_text(hours: float) -> String:
+	var rounded := snappedf(hours, 0.1)
+	if is_equal_approx(rounded, float(int(rounded))):
+		return str(int(rounded))
+	return "%0.1f" % rounded
+
+
 static func grow_duration(catalog: Catalog, state: FarmState, crop_id: String) -> float:
 	var crop: Dictionary = catalog.crops[crop_id]
 	return float(crop.grow_seconds) / grow_multiplier(catalog, state)

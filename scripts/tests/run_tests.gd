@@ -40,6 +40,7 @@ var _chrome_frames := -1
 var _play = null
 var _play_started := false
 var _boot_modal = null
+var _away_layout_play = null
 var _pending_shop: FarmView = null
 var _pending_crew: CrewCard = null
 var _pending_collection: Array = []
@@ -172,6 +173,11 @@ func _process(delta: float) -> bool:
 	if _boot_modal != null:
 		if _boot_modal.tick(delta):
 			_boot_modal = null
+			_start_away_save_modal_layout_play()
+		return false
+	if _away_layout_play != null:
+		if _away_layout_play.tick(delta):
+			_away_layout_play = null
 			_start_tutorial_play()
 		return false
 	if _play != null:
@@ -277,10 +283,20 @@ func _start_boot_modal_play() -> void:
 	var script: GDScript = load("res://scripts/tests/boot_modal_play.gd")
 	if script == null:
 		expect(false, "boot modal play script loads")
-		_start_tutorial_play()
+		_start_away_save_modal_layout_play()
 		return
 	_boot_modal = script.new()
 	_boot_modal.setup(self)
+
+
+func _start_away_save_modal_layout_play() -> void:
+	var script: GDScript = load("res://scripts/tests/away_save_modal_layout_play.gd")
+	if script == null:
+		expect(false, "away save modal layout play script loads")
+		_start_tutorial_play()
+		return
+	_away_layout_play = script.new()
+	_away_layout_play.setup(self)
 
 
 func _start_tutorial_play() -> void:
@@ -499,7 +515,7 @@ func _run() -> void:
 	_verify_suite_scripts()
 	_run_suite(EconomyTests, "EconomyTests", 100)
 	_run_suite(UserDataTests, "UserDataTests", 8)
-	_run_suite(SaveGameTests, "SaveGameTests", 8)
+	_run_suite(SaveGameTests, "SaveGameTests", 43)
 	_run_suite(SettingsTests, "SettingsTests", 40)
 	_run_suite(AnimationTests, "AnimationTests", 20)
 	_run_suite(MetaTests, "MetaTests", 400)
@@ -1504,9 +1520,9 @@ func _assert_idle_nav() -> void:
 	view.setup(shipped, farm, GameSettings.defaults())
 	expect(view.find_child("RaidButton", true, false) == null, "farm nav has no raid button")
 	expect(view.find_child("ScoopButton", true, false) == null, "farm nav has no scoop button")
-	var names := ["CollectionButton", "LabButton", "RebirthButton"]
+	var names := ["CollectionButton", "LabButton", "RebirthButton", "SaveDataButton"]
 	var bar := view.find_child("BottomBar", true, false) as HBoxContainer
-	expect(bar != null and bar.get_child_count() == names.size(), "farm nav is collection, lab, and rebirth")
+	expect(bar != null and bar.get_child_count() == names.size(), "farm nav is collection, lab, rebirth, and save data")
 	for node_name in names:
 		var button := view.find_child(node_name, true, false) as Button
 		expect(button != null and button.custom_minimum_size.x >= 120.0, node_name + " is a nav tab")

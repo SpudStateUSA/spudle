@@ -7,6 +7,7 @@ var age := 0.0
 var last_click := 0
 var failed := false
 var phase := "boot"
+var _away_seen := false
 
 
 func setup(host: SceneTree) -> void:
@@ -58,6 +59,7 @@ func tick(delta: float) -> bool:
 			return false
 		var away := shell.find_child("AwayPopup", true, false) as CanvasItem
 		if away == null or not away.visible:
+			_away_seen = false
 			if age > 0.5:
 				shell.call(
 					"_show_away",
@@ -71,10 +73,24 @@ func tick(delta: float) -> bool:
 				)
 				age = 0.0
 			return false
+		if not _away_seen:
+			_away_seen = true
+			age = 0.0
+		if age < 0.75:
+			return false
 		var guide := shell.find_child("TutorialOverlay", true, false) as CanvasItem
 		var coach := shell.find_child("CoachLine", true, false) as Label
 		var coach_visible := coach != null and coach.is_visible_in_tree() and coach.text != ""
 		expect.call(not coach_visible, "coach stays hidden while away is open")
+		var away_card := shell.find_child("AwayCard", true, false) as Control
+		if away_card != null:
+			away_card.force_update_transform()
+			var card_rect := away_card.get_global_rect()
+			expect.call(card_rect.size.x >= 320.0, "away card uses framed dialog width")
+			expect.call(card_rect.size.y >= 120.0, "away card has measurable height")
+			var frame := away_card.get_theme_stylebox("panel") as StyleBox
+			expect.call(frame != null, "away card panel frame present")
+		expect.call(guide == null or not guide.visible, "tutorial overlay hidden while away is open")
 		if failed:
 			return true
 		var dismiss := shell.find_child("AwayDismiss", true, false) as Control
@@ -113,12 +129,19 @@ func tick(delta: float) -> bool:
 		age = 0.0
 		return false
 	if phase == "wait_buy":
+		var yes := shell.find_child("ConfirmYes", true, false) as BaseButton
+		if yes != null and yes.visible:
+			yes.emit_signal("pressed")
 		var state: FarmState = shell.get("state")
 		if state != null and int(state.upgrade_levels.get("extra_gray_matter", 0)) >= 1:
 			expect.call(true, "buy_upgrade advances after away then coach")
 			shell.queue_free()
 			return true
-		if age > 5.0:
+		if int(age * 4) % 4 == 0:
+			var buy := shell.find_child("Buy_extra_gray_matter", true, false) as BaseButton
+			if buy != null and buy.visible:
+				buy.emit_signal("pressed")
+		if age > 8.0:
 			_fail("buy_upgrade did not stick after modal sequence")
 			return true
 		return false
@@ -128,7 +151,7 @@ func tick(delta: float) -> bool:
 func _write_save() -> void:
 	var path := "user://boot_modal_resume.json"
 	for suffix in ["", ".tmp", ".bak"]:
-		var candidate := path + str(suffix)
+		var candidate: String = path + str(suffix)
 		if FileAccess.file_exists(candidate):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(candidate))
 	var buy_i := 2

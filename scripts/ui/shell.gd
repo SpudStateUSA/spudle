@@ -26,7 +26,13 @@ var find_art: Control
 var find_title: Label
 var pending_buy_qty := 1
 var pending_confirm_action := ""
+var _pending_import_state: FarmState
 var _autosave_timer: Timer
+var _blur_save_timer: Timer
+var save_transfer_popup: Panel
+var save_transfer_card: Panel
+var save_export_field: LineEdit
+var save_transfer_status: Label
 var sim_scale := 1.0
 var paused := false
 var focused := true
@@ -83,6 +89,9 @@ func _ready() -> void:
 	SettingsApply.apply_display(settings, get_window())
 	_apply_theme()
 	state = SaveGame.load_or_new(catalog)
+	if SaveGame.pending_recovery_notice:
+		SaveGame.pending_recovery_notice = false
+		call_deferred("_show_save_recovery_notice")
 	# PT7-5 proof capture: `capture_pt7_farm_proofs.gd` needs a **starter** plot count (minimum) with no
 	# save bleed; normal runs keep the player save.
 	if OS.get_environment("SPUD_PT7_FARM_PROOF") == "1":
@@ -118,6 +127,7 @@ func _ready() -> void:
 	view.rebirth_requested.connect(_open_rebirth)
 	view.lab_requested.connect(_open_lab)
 	view.settings_requested.connect(_toggle_settings)
+	view.save_transfer_requested.connect(_toggle_save_transfer)
 	var overlay := CanvasLayer.new()
 	overlay.name = "Overlay"
 	overlay.layer = 20
@@ -125,6 +135,7 @@ func _ready() -> void:
 	_build_away(overlay)
 	_build_confirm(overlay)
 	_build_notice(overlay)
+	_build_save_transfer(overlay)
 	menu = SettingsMenu.new()
 	menu.name = "SettingsMenu"
 	menu.visible = false
@@ -132,7 +143,11 @@ func _ready() -> void:
 	menu.set_anchors_preset(PRESET_FULL_RECT)
 	overlay.add_child(menu)
 	menu.setup(settings, DisplayServer.screen_get_size())
-	menu.closed.connect(func() -> void: menu.visible = false)
+	menu.closed.connect(func() -> void:
+		menu.visible = false
+		call_deferred("_try_show_pending_away")
+		call_deferred("_sync_tutorial")
+	)
 	menu.quit_requested.connect(func() -> void:
 		_stamp_and_save()
 		get_tree().quit()
@@ -190,6 +205,12 @@ func _ready() -> void:
 	_autosave_timer.name = "AutosaveTimer"
 	_autosave_timer.timeout.connect(_stamp_and_save)
 	add_child(_autosave_timer)
+	_blur_save_timer = Timer.new()
+	_blur_save_timer.name = "BlurSaveTimer"
+	_blur_save_timer.one_shot = true
+	_blur_save_timer.wait_time = 0.35
+	_blur_save_timer.timeout.connect(_stamp_and_save)
+	add_child(_blur_save_timer)
 	_sync_autosave_timer()
 	_pending_away = report if settings.show_offline_popup and int(report.cycles) > 0 else {}
 	var pt7_ui_proof := OS.get_environment("SPUD_PT7_UI_PROOF") == "1"
@@ -321,9 +342,8 @@ func _enter_farm() -> void:
 	if view != null:
 		view.visible = true
 		view.refresh()
-	if not _pending_away.is_empty() and not capture:
-		_show_away(_pending_away)
-		_pending_away = {}
+	if not capture:
+		_try_show_pending_away()
 	Tutorial.sync_sim_hold(state)
 	if _autosave_timer != null:
 		_autosave_timer.start()
@@ -360,12 +380,16 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		if board != null:
 			board.silence()
+		if _blur_save_timer != null:
+			_blur_save_timer.stop()
 		_stamp_and_save()
 		get_tree().quit()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		focused = false
 		if settings != null:
 			SettingsApply.apply_audio(settings, false)
+		if _blur_save_timer != null and not capture:
+			_blur_save_timer.start()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		focused = true
 		if settings != null:
@@ -1015,13 +1039,34 @@ func _sync_tutorial() -> void:
 
 func _sync_tutorial_impl(run_tutorial_automation: bool) -> void:
 	if guide == null or state == null or catalog == null:
+		_try_show_pending_away()
+		return
+	if away != null and away.visible:
+		guide.hide_mark()
+		guide.visible = false
 		return
 	_sync_offer()
-	if _screen != "farm" or _farm_modal_open():
+	if _screen != "farm":
 		guide.hide_mark()
+		_try_show_pending_away()
+		return
+	if not _pending_away.is_empty():
+		_try_show_pending_away()
+		if away != null and away.visible:
+			guide.hide_mark()
+			return
+	var step_peek := Tutorial.current(state)
+	# tutorial_play rebirth_preview: collection leaves CrewCard open and blocks coach until nav target is uncovered.
+	if not step_peek.is_empty():
+		var peek_target_name := Tutorial.target_for(state, _tutorial_ctx())
+		_uncover(_find_tutorial_target(peek_target_name))
+	if _farm_modal_open():
+		guide.hide_mark()
+		_try_show_pending_away()
 		return
 	if state.tutorial_offer:
 		guide.hide_mark()
+		_try_show_pending_away()
 		return
 	Tutorial.sync_sim_hold(state)
 	if not Farm.sim_hold(state):
@@ -1036,14 +1081,18 @@ func _sync_tutorial_impl(run_tutorial_automation: bool) -> void:
 		Tutorial.consider_mini(catalog, state)
 	if step.is_empty():
 		guide.hide_mark()
+		_try_show_pending_away()
 		return
 	var target_name := Tutorial.target_for(state, _tutorial_ctx())
 	var target := _find_tutorial_target(target_name)
 	_uncover(target)
+	if view != null and target != null:
+		view.reveal_tutorial_target(target)
 	var where := Tutorial.progress(state)
 	if view != null:
 		guide.set_nav_dock_rect(view.get_nav_dock_global_rect())
 	guide.follow(step, where.x, where.y, Tutorial.skip_allowed(state), target)
+	_try_show_pending_away()
 
 
 func _uncover(target: Control) -> void:
@@ -1208,8 +1257,17 @@ func _set_confirm_visible(on: bool) -> void:
 		confirm_card.visible = on
 
 
+func _shell_viewport_rect() -> Rect2:
+	if not is_inside_tree():
+		return Rect2(Vector2.ZERO, Vector2(1280, 720))
+	var viewport := get_viewport()
+	if viewport == null:
+		return Rect2(Vector2.ZERO, Vector2(1280, 720))
+	return viewport.get_visible_rect()
+
+
 func confirm_layout_area() -> Rect2:
-	var vp := get_viewport().get_visible_rect()
+	var vp := _shell_viewport_rect()
 	if view == null:
 		return vp
 	var shop := view.find_child("ShopScroll", true, false) as Control
@@ -1550,12 +1608,52 @@ func _on_settings_changed() -> void:
 	view.refresh()
 
 
+func _toggle_save_transfer() -> void:
+	if save_transfer_popup == null:
+		return
+	if save_transfer_popup.visible:
+		save_transfer_popup.visible = false
+		if save_transfer_card != null:
+			save_transfer_card.visible = false
+		return
+	if _blocks_away_queue() and away != null and away.visible:
+		return
+	_refresh_save_transfer_export()
+	if save_transfer_status != null:
+		save_transfer_status.text = ""
+	save_transfer_popup.visible = true
+	save_transfer_card.visible = true
+	_present_dialog(save_transfer_card)
+	_raise_pause()
+
+
+func _show_save_recovery_notice() -> void:
+	_show_notice("Your save was restored from a backup.")
+
+
+func _apply_imported_save(imported: FarmState) -> void:
+	if imported == null or state == null:
+		return
+	SaveGame.write(state)
+	state = imported
+	state.saved_at = int(Time.get_unix_time_from_system())
+	SaveGame.write(state)
+	_refresh_save_transfer_export()
+	if view != null:
+		view.refresh()
+
+
 func _toggle_settings() -> void:
 	menu.visible = not menu.visible
+	if save_transfer_popup != null:
+		save_transfer_popup.visible = false
 	if menu.visible:
 		menu.show_tab(menu.tab)
 		_raise_pause()
 		_reveal_settings()
+	else:
+		call_deferred("_try_show_pending_away")
+		call_deferred("_sync_tutorial")
 
 
 func _apply_theme() -> void:
@@ -1576,6 +1674,8 @@ func _apply_theme() -> void:
 		notice_card,
 		away_card,
 		offer_card,
+		save_transfer_popup,
+		save_transfer_card,
 	]:
 		if node != null:
 			node.theme = next
@@ -1590,48 +1690,80 @@ static func away_time_label(applied_seconds: float) -> String:
 	return "Counted %d min." % minutes
 
 
-static func away_body_text(report: Dictionary, number_format: String) -> String:
+static func away_body_text(report: Dictionary, number_format: String, offline_cap_label: String = "") -> String:
+	var lines: PackedStringArray = []
+	if offline_cap_label != "":
+		lines.append(offline_cap_label)
 	var cap_note := ""
 	if bool(report.get("capped", false)):
 		cap_note = " The nap hit its cap."
-	return "%s%s\nBrains +%s\nCoins +%s\nHarvests %s" % [
-		away_time_label(float(report.get("applied_seconds", 0.0))),
-		cap_note,
-		BigNumber.format(float(report.get("brains", 0.0)), number_format),
-		BigNumber.format(float(report.get("coins", 0.0)), number_format),
-		str(report.get("cycles", 0)),
-	]
+	lines.append("%s%s" % [away_time_label(float(report.get("applied_seconds", 0.0))), cap_note])
+	lines.append("Brains +%s" % BigNumber.format(float(report.get("brains", 0.0)), number_format))
+	lines.append("Coins +%s" % BigNumber.format(float(report.get("coins", 0.0)), number_format))
+	lines.append("Harvests %s" % str(report.get("cycles", 0)))
+	return "\n".join(lines)
 
 
 func _show_away(report: Dictionary) -> void:
 	if capture or OS.get_environment("SPUD_PROOF") == "1":
 		return
+	if _screen != "farm":
+		_pending_away = report
+		return
+	if _blocks_away_queue():
+		_pending_away = report
+		return
+	_present_away_report(report)
+
+
+func _try_show_pending_away() -> void:
+	if _pending_away.is_empty() or capture or OS.get_environment("SPUD_PROOF") == "1":
+		return
+	if _screen != "farm" or _blocks_away_queue():
+		return
+	var report := _pending_away
+	_pending_away = {}
+	_present_away_report(report)
+
+
+func _present_away_report(report: Dictionary) -> void:
+	if away == null or away_body == null or away_card == null:
+		return
 	var format_name := "short" if settings == null else settings.number_format
-	away_body.text = away_body_text(report, format_name)
+	var cap_copy := ""
+	if catalog != null and state != null:
+		cap_copy = Farm.offline_cap_label(catalog, state)
+	away_body.text = away_body_text(report, format_name, cap_copy)
 	if guide != null:
 		guide.hide_mark()
+		guide.visible = false
 	away.visible = true
-	away.z_index = 85
+	away_card.visible = true
 	_present_dialog(away_card)
 
 
 func _build_away(overlay: CanvasLayer) -> void:
 	away = _dimmer("AwayPopup")
+	away.z_index = 84
 	overlay.add_child(away)
 	away_card = _dialog_card()
 	away_card.name = "AwayCard"
-	away.add_child(away_card)
+	away_card.z_index = 85
+	away_card.visible = false
+	overlay.add_child(away_card)
 	var box := _dialog_box(away_card)
 	var title := Label.new()
 	title.name = "AwayTitle"
 	title.text = "While you were away"
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.clip_text = false
+	ShellTheme.style_panel_header(title)
 	box.add_child(title)
 	away_body = Label.new()
 	away_body.name = "AwayBody"
 	away_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	away_body.clip_text = false
+	ShellTheme.style_body(away_body, 16, false)
 	box.add_child(away_body)
 	var dismiss := Button.new()
 	dismiss.name = "AwayDismiss"
@@ -1640,10 +1772,111 @@ func _build_away(overlay: CanvasLayer) -> void:
 	box.add_child(dismiss)
 
 
+func _build_save_transfer(overlay: CanvasLayer) -> void:
+	save_transfer_popup = _dimmer("SaveTransferPanel")
+	save_transfer_popup.z_index = 82
+	overlay.add_child(save_transfer_popup)
+	save_transfer_card = _dialog_card()
+	save_transfer_card.name = "SaveTransferCard"
+	save_transfer_card.z_index = 83
+	save_transfer_card.visible = false
+	overlay.add_child(save_transfer_card)
+	var box := _dialog_box(save_transfer_card)
+	var title := Label.new()
+	title.name = "SaveTransferTitle"
+	title.text = "Copy or restore save"
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ShellTheme.style_panel_header(title)
+	box.add_child(title)
+	var hint := Label.new()
+	hint.name = "SaveTransferHint"
+	hint.text = "Export copies a checksummed string. Import replaces this save after backing up the current file."
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(hint)
+	save_export_field = LineEdit.new()
+	save_export_field.name = "SaveExportField"
+	save_export_field.placeholder_text = "Paste save string to import"
+	save_export_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(save_export_field)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	box.add_child(row)
+	var copy_btn := Button.new()
+	copy_btn.name = "SaveCopyButton"
+	ShellTheme.paint(copy_btn, "primary", "Copy export")
+	copy_btn.pressed.connect(_on_save_transfer_copy)
+	row.add_child(copy_btn)
+	var import_btn := Button.new()
+	import_btn.name = "SaveImportButton"
+	ShellTheme.paint(import_btn, "secondary", "Import paste")
+	import_btn.pressed.connect(_on_save_transfer_import)
+	row.add_child(import_btn)
+	var close := Button.new()
+	close.name = "SaveTransferClose"
+	ShellTheme.paint(close, "secondary", "Close")
+	close.pressed.connect(_on_save_transfer_close)
+	box.add_child(close)
+	save_transfer_status = Label.new()
+	save_transfer_status.name = "SaveTransferStatus"
+	save_transfer_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(save_transfer_status)
+
+
+func _refresh_save_transfer_export() -> void:
+	if save_export_field == null or state == null:
+		return
+	save_export_field.text = SaveCodec.export_string(state)
+
+
+func _on_save_transfer_copy() -> void:
+	_refresh_save_transfer_export()
+	if save_export_field != null:
+		DisplayServer.clipboard_set(save_export_field.text)
+	if save_transfer_status != null:
+		save_transfer_status.text = "Export copied to clipboard."
+
+
+func _on_save_transfer_import() -> void:
+	if catalog == null or save_export_field == null:
+		return
+	var result := SaveCodec.import_string(catalog, save_export_field.text)
+	if not bool(result.ok):
+		if save_transfer_status != null:
+			save_transfer_status.text = str(result.error)
+		return
+	_pending_import_state = result.state
+	pending_confirm_action = "save_import"
+	confirm_body.text = "Replace your current farm? It will be kept as a backup."
+	confirm_icon.visible = false
+	if confirm_icon_row != null:
+		confirm_icon_row.visible = false
+	confirm_detail.visible = false
+	confirm_cost.visible = false
+	_set_confirm_actions("Cancel", "Replace farm", true)
+	_park_visible_notice_for_confirm()
+	_set_confirm_visible(true)
+	_present_dialog(confirm_card)
+	if save_transfer_status != null:
+		save_transfer_status.text = ""
+
+
+func _on_save_transfer_close() -> void:
+	if save_transfer_popup != null:
+		save_transfer_popup.visible = false
+	if save_transfer_card != null:
+		save_transfer_card.visible = false
+	_try_show_pending_away()
+
+
 func _on_away_dismiss() -> void:
 	if away != null:
 		away.visible = false
+	if away_card != null:
+		away_card.visible = false
+	if guide != null:
+		guide.visible = true
 	_sync_tutorial()
+	_try_show_pending_away()
 
 
 func _suppress_farm_modals_for_confirm() -> void:
@@ -1739,6 +1972,12 @@ func _on_confirm_yes() -> void:
 			if rebirth_card != null:
 				rebirth_card.visible = true
 				rebirth_card.perform_rebirth()
+		"save_import":
+			if _pending_import_state != null:
+				_apply_imported_save(_pending_import_state)
+				_pending_import_state = null
+				if save_transfer_status != null:
+					save_transfer_status.text = "Import applied."
 
 
 func _build_offer(overlay: CanvasLayer) -> void:
@@ -1771,6 +2010,10 @@ func _build_offer(overlay: CanvasLayer) -> void:
 
 
 func _farm_modal_open() -> bool:
+	return _overlay_modal_open()
+
+
+func _overlay_modal_open() -> bool:
 	if menu != null and menu.visible:
 		return true
 	if away != null and away.visible:
@@ -1780,6 +2023,43 @@ func _farm_modal_open() -> bool:
 	if notice != null and notice.visible:
 		return true
 	if offer != null and offer.visible:
+		return true
+	if save_transfer_popup != null and save_transfer_popup.visible:
+		return true
+	if crew_card != null and crew_card.visible:
+		return true
+	if lab_card != null and lab_card.visible:
+		return true
+	if rebirth_card != null and rebirth_card.visible:
+		return true
+	return false
+
+
+func _tutorial_modal_open() -> bool:
+	if guide == null:
+		return false
+	var tut_card := guide.find_child("TutorialCard", true, false) as CanvasItem
+	return tut_card != null and tut_card.is_visible_in_tree()
+
+
+func _blocks_away_queue() -> bool:
+	if menu != null and menu.visible:
+		return true
+	if confirm != null and confirm.visible:
+		return true
+	if notice != null and notice.visible:
+		return true
+	if offer != null and offer.visible:
+		return true
+	if save_transfer_popup != null and save_transfer_popup.visible:
+		return true
+	if crew_card != null and crew_card.visible:
+		return true
+	if lab_card != null and lab_card.visible:
+		return true
+	if rebirth_card != null and rebirth_card.visible:
+		return true
+	if away != null and away.visible:
 		return true
 	return false
 
@@ -2014,9 +2294,14 @@ func _present_dialog(card: Control) -> void:
 	card.custom_minimum_size.y = 0
 	_size_labels(card, inner)
 	if card == confirm_card:
-		_apply_confirm_card_height(confirm_card, width, pad)
+		_apply_dialog_card_height(confirm_card, width, pad)
 		ShellLayout.center_in_area(confirm_card, width, confirm_layout_area())
 		_queue_confirm_reflow()
+	elif card == away_card or card == save_transfer_card:
+		_apply_dialog_card_height(card, width, pad)
+		var viewport_area := _shell_viewport_rect()
+		ShellLayout.center_in_area(card, width, viewport_area)
+		_queue_dialog_card_reflow(card as Panel, viewport_area)
 	else:
 		ShellLayout.center_on(card, width)
 	var actions := card.find_child("ConfirmActions", true, false) as Control
@@ -2036,18 +2321,19 @@ func _confirm_content_box(card: Panel) -> Control:
 	return margin.get_child(0) as Control
 
 
-func _confirm_content_height(card: Panel, _pad: int) -> float:
+func _dialog_card_content_height(card: Panel, _pad: int) -> float:
 	var margin := card.find_child("DialogMargin", true, false) as MarginContainer
 	if margin == null:
 		return 120.0
 	margin.queue_sort()
-	card.force_update_transform()
+	if card.is_inside_tree():
+		card.force_update_transform()
 	var pad := ShellLayout.dialog_margin(_font_px())
 	var wood := ShellLayout.PANEL_WOOD_INSET
 	return maxf(120.0, wood + pad + margin.get_combined_minimum_size().y + wood + pad)
 
 
-func _apply_confirm_card_height(card: Panel, width: float, pad: int) -> void:
+func _apply_dialog_card_height(card: Panel, width: float, pad: int, max_h: float = 720.0) -> void:
 	if card == null:
 		return
 	card.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -2058,36 +2344,61 @@ func _apply_confirm_card_height(card: Panel, width: float, pad: int) -> void:
 	if margin != null:
 		margin.queue_sort()
 	card.force_update_transform()
-	var min_h := _confirm_content_height(card, pad)
-	card.custom_minimum_size.y = minf(min_h, 720.0)
+	var min_h := _dialog_card_content_height(card, pad)
+	card.custom_minimum_size.y = minf(min_h, max_h)
 
 
-func _queue_confirm_reflow() -> void:
-	if confirm_card == null or not confirm_card.visible:
+func _apply_confirm_card_height(card: Panel, width: float, pad: int) -> void:
+	_apply_dialog_card_height(card, width, pad)
+
+
+func _confirm_content_height(card: Panel, pad: int) -> float:
+	return _dialog_card_content_height(card, pad)
+
+
+func _queue_dialog_card_reflow(card: Panel, area: Rect2) -> void:
+	if card == null or not card.visible:
 		return
 	var tree := get_tree()
 	if tree == null:
 		return
-	if confirm_card.has_meta("confirm_reflow_queued"):
+	var meta_key := "dialog_reflow_queued_%d" % area.get_area()
+	if card.has_meta(meta_key):
 		return
-	confirm_card.set_meta("confirm_reflow_queued", true)
-	call_deferred("_reflow_confirm_card")
+	card.set_meta(meta_key, true)
+	var card_id := card.get_instance_id()
+	var area_copy := area
+	call_deferred("_reflow_dialog_card_by_id", card_id, area_copy)
 	tree.process_frame.connect(func() -> void:
-		if confirm_card != null and confirm_card.has_meta("confirm_reflow_queued"):
-			confirm_card.remove_meta("confirm_reflow_queued")
-		_reflow_confirm_card()
+		var waiting := instance_from_id(card_id) as Panel
+		if waiting != null and waiting.has_meta(meta_key):
+			waiting.remove_meta(meta_key)
+		_reflow_dialog_card_by_id(card_id, area_copy)
 	, CONNECT_ONE_SHOT)
 
 
-func _reflow_confirm_card() -> void:
-	if confirm_card == null or not confirm_card.visible:
+func _reflow_dialog_card_by_id(card_id: int, area: Rect2) -> void:
+	var card := instance_from_id(card_id) as Panel
+	_reflow_dialog_card(card, area)
+
+
+func _reflow_dialog_card(card: Panel, area: Rect2) -> void:
+	if card == null or not card.visible:
 		return
 	var pad := ShellLayout.dialog_margin(_font_px())
 	var width := ShellLayout.reading_width(_font_px())
-	var inner := _layout_dialog_content(confirm_card, width, _font_px())
-	_size_labels(confirm_card, inner)
-	_apply_confirm_card_height(confirm_card, width, pad)
-	ShellLayout.center_in_area(confirm_card, width, confirm_layout_area())
+	var inner := _layout_dialog_content(card, width, _font_px())
+	_size_labels(card, inner)
+	_apply_dialog_card_height(card, width, pad)
+	ShellLayout.center_in_area(card, width, area)
+
+
+func _queue_confirm_reflow() -> void:
+	_queue_dialog_card_reflow(confirm_card, confirm_layout_area())
+
+
+func _reflow_confirm_card() -> void:
+	_reflow_dialog_card(confirm_card, confirm_layout_area())
 
 
 func _size_labels(node: Node, width: float) -> void:

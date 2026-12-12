@@ -2306,7 +2306,8 @@ static func _test_verify_spudle_drive_tooling(host) -> void:
 	var exit_code := OS.execute("/bin/bash", [tooling_sh], output, true, false)
 	var tail := ""
 	if output.size() > 0:
-		tail = output[output.size() - 1]
+		var start := maxi(0, output.size() - 4)
+		tail = " | ".join(output.slice(start))
 	host.expect(
 		exit_code == 0,
 		"verify-spudle drive tooling self-test (exit=%s %s)" % [exit_code, tail]

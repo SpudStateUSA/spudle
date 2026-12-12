@@ -46,6 +46,8 @@ func tick(delta: float) -> bool:
 		return false
 	if _dismiss_find_notice():
 		return false
+	if _dismiss_away_popup():
+		return false
 	if _click_offer():
 		return false
 	var state: FarmState = shell.get("state")
@@ -240,6 +242,23 @@ func _click_title() -> bool:
 	return true
 
 
+func _dismiss_away_popup() -> bool:
+	var away := shell.find_child("AwayPopup", true, false) as Control
+	if away == null or not away.visible:
+		return false
+	var dismiss := shell.find_child("AwayDismiss", true, false) as Control
+	if dismiss == null or not dismiss.is_visible_in_tree():
+		return false
+	var now := Time.get_ticks_msec()
+	if now - last_click < 350:
+		return true
+	last_click = now
+	_click(dismiss)
+	if shell.has_method("_sync_tutorial"):
+		shell.call("_sync_tutorial")
+	return true
+
+
 func _dismiss_find_notice() -> bool:
 	var notice := shell.find_child("LaterNotice", true, false) as Control
 	if notice == null or not notice.visible:
@@ -340,8 +359,8 @@ func _fail(message: String) -> void:
 
 
 func _clear_save(path: String) -> void:
-	for suffix in ["", ".tmp", ".bak"]:
-		var candidate := path + str(suffix)
+	for suffix in ["", ".tmp", ".bak", ".bak.1", ".bak.2", ".unreadable"]:
+		var candidate: String = path + str(suffix)
 		if FileAccess.file_exists(candidate):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(candidate))
 

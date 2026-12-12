@@ -186,6 +186,30 @@ func _ack_key(event: InputEvent) -> bool:
 	return event.is_action_pressed("ui_accept")
 
 
+func _farm_view_ancestor() -> FarmView:
+	var node: Node = self
+	while node != null:
+		if node is FarmView:
+			return node as FarmView
+		node = node.get_parent()
+	return null
+
+
+static func focus_rect_global(target: Control) -> Rect2:
+	if target == null:
+		return Rect2()
+	var rect := target.get_global_rect()
+	if target is PlotView:
+		rect = (target as PlotView).spotlight_global_rect()
+	elif str(target.name).contains("Icon"):
+		var center := rect.get_center()
+		rect = Rect2(center - Vector2(24, 24), Vector2(48, 48))
+	elif str(target.name).begins_with("Buy_"):
+		var center := rect.get_center()
+		rect = Rect2(center - Vector2(96, 22), Vector2(192, 44))
+	return rect
+
+
 func _place(target: Control) -> void:
 	var bounds := Rect2(Vector2.ZERO, size)
 	if size.x < 2.0 or size.y < 2.0:
@@ -193,17 +217,23 @@ func _place(target: Control) -> void:
 	var hole := Rect2()
 	var has_hole := target != null
 	if target is Control and not target is PlotView:
-		has_hole = has_hole and target.is_visible_in_tree()
+		var shop_buy := str(target.name).begins_with("Buy_")
+		has_hole = has_hole and (shop_buy or target.is_visible_in_tree())
+	var avoid := Rect2()
 	if has_hole:
-		var rect := target.get_global_rect()
-		if target is PlotView:
-			rect = (target as PlotView).spotlight_global_rect()
-		if str(target.name).contains("Icon"):
-			var center := rect.get_center()
-			rect = Rect2(center - Vector2(24, 24), Vector2(48, 48))
+		var spot := focus_rect_global(target)
+		var avoid_global := spot
+		if str(target.name).begins_with("Buy_"):
+			var farm := _farm_view_ancestor()
+			if farm != null:
+				avoid_global = farm.tutorial_target_global_rect(target)
+			else:
+				avoid_global = target.get_global_rect()
 		var origin := get_global_rect().position
-		hole = Rect2(rect.position - origin, rect.size).grow(8.0)
+		hole = Rect2(spot.position - origin, spot.size).grow(8.0)
+		avoid = Rect2(avoid_global.position - origin, avoid_global.size).grow(8.0)
 		hole = hole.intersection(Rect2(Vector2.ZERO, bounds.size))
+		avoid = avoid.intersection(Rect2(Vector2.ZERO, bounds.size))
 		if hole.size.x < 4.0 or hole.size.y < 4.0:
 			has_hole = false
 	if not has_hole:
@@ -277,8 +307,8 @@ func _place(target: Control) -> void:
 	_show_next()
 	_size_card()
 	var card_size := _card.size
-	const CARD_PAD := 48.0
-	var card_pos := Vector2(bounds.size.x - card_size.x - CARD_PAD, bounds.size.y - card_size.y - CARD_PAD)
+	var avoid_rect := avoid if avoid.size.x > 1.0 else hole
+	var card_pos := _pick_card_position(bounds.size, card_size, avoid_rect)
 	_card.position = card_pos
 	_card.size = card_size
 	if card_pos.y > hole.end.y and hole.size.y < 140.0:
@@ -312,6 +342,55 @@ func _size_card() -> void:
 	if _column != null:
 		card_h = maxf(card_h, _column.get_combined_minimum_size().y + 24.0)
 	_card.size = Vector2(480, card_h)
+
+
+func _card_position_fits(pos: Vector2, card_size: Vector2, hole: Rect2, width: float, nav_top: float) -> bool:
+	const GAP := 12.0
+	var rect := Rect2(pos, card_size)
+	if rect.position.x < GAP - 0.5 or rect.position.y < GAP - 0.5:
+		return false
+	if rect.end.x > width - GAP + 0.5 or rect.end.y > nav_top - GAP + 0.5:
+		return false
+	if rect.intersects(hole, false):
+		return false
+	return true
+
+
+func _pick_card_position(bounds_size: Vector2, card_size: Vector2, hole: Rect2) -> Vector2:
+	const CARD_PAD := 48.0
+	const GAP := 12.0
+	var width := bounds_size.x
+	var height := bounds_size.y
+	var nav_top := height
+	if _uses_nav_dock_clear() and _nav_dock_local.size.y > 4.0:
+		nav_top = _nav_dock_local.position.y
+
+	var candidates: Array[Vector2] = []
+	candidates.append(Vector2(CARD_PAD, GAP))
+	candidates.append(Vector2(width - card_size.x - CARD_PAD, GAP))
+	candidates.append(
+		Vector2(width - card_size.x - CARD_PAD, nav_top - card_size.y - GAP)
+	)
+	candidates.append(Vector2(CARD_PAD, nav_top - card_size.y - GAP))
+	if hole.size.y > 1.0:
+		var above := hole.position.y - card_size.y - GAP
+		candidates.append(
+			Vector2(clampf(hole.get_center().x - card_size.x * 0.5, GAP, width - card_size.x - GAP), above)
+		)
+		var below := hole.end.y + GAP
+		candidates.append(
+			Vector2(clampf(hole.get_center().x - card_size.x * 0.5, GAP, width - card_size.x - GAP), below)
+		)
+	for pos in candidates:
+		if _card_position_fits(pos, card_size, hole, width, nav_top):
+			return pos
+	if hole.size.y > 1.0:
+		var above_y := hole.position.y - card_size.y - GAP
+		for x in [CARD_PAD, width - card_size.x - CARD_PAD, hole.get_center().x - card_size.x * 0.5]:
+			var pos := Vector2(clampf(x, GAP, width - card_size.x - GAP), above_y)
+			if _card_position_fits(pos, card_size, hole, width, nav_top):
+				return pos
+	return Vector2(GAP, GAP)
 
 
 func _note_missing() -> void:
