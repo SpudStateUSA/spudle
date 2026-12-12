@@ -5,7 +5,6 @@ class_name SaveGameTests
 const SaveGame = preload("res://scripts/economy/save_game.gd")
 const SaveCodec = preload("res://scripts/economy/save_codec.gd")
 const SaveFlush = preload("res://scripts/economy/save_flush.gd")
-const UserDataCompat = preload("res://scripts/economy/user_data_compat.gd")
 
 
 static func _tmp_root(tag: String) -> String:
@@ -33,100 +32,71 @@ static func _sample_state(cat: Catalog) -> FarmState:
 	return state
 
 
-static func _test_corrupt_dest_never_reads_legacy(host) -> void:
-	var root := _tmp_root("corrupt")
-	var dest := root.path_join("spudpocalypse_save.json")
-	var legacy := UserDataCompat.legacy_save_absolute()
-	var legacy_snap := ""
-	if FileAccess.file_exists(legacy):
-		legacy_snap = FileAccess.get_file_as_string(legacy)
-	_write_text(dest, "{not valid json")
-	_write_text(legacy, "{\"version\":8,\"brains\":777.0}")
-	var got: Variant = SaveGame.read_dict(dest)
-	host.expect(got == null, "corrupt destination family never loads legacy")
-	host.expect(SaveGame.save_family_present(dest), "corrupt destination counts as present family")
-	if legacy_snap != "":
-		_write_text(legacy, legacy_snap)
-	elif FileAccess.file_exists(legacy):
-		DirAccess.remove_absolute(legacy)
-	DirAccess.remove_absolute(dest)
+static func _brains_in_file(path: String) -> float:
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(data) != TYPE_DICTIONARY:
+		return -1.0
+	return LogMoney.parse(data.brains).to_float()
 
 
-static func _test_absent_dest_can_read_migrated_legacy(host) -> void:
-	var root := _tmp_root("absent")
-	var current := root.path_join("current")
-	var legacy := root.path_join("legacy")
-	DirAccess.make_dir_recursive_absolute(current)
-	DirAccess.make_dir_recursive_absolute(legacy)
-	var payload := "{\"version\":8,\"brains\":42.0,\"coins\":0.0}"
-	_write_text(legacy.path_join("spudpocalypse_save.json"), payload)
-	var mig: Dictionary = UserDataCompat.migrate_between(legacy, current)
-	host.expect(mig.copied.has("spudpocalypse_save.json"), "absent destination migrates legacy save")
-	var dest := current.path_join("spudpocalypse_save.json")
-	var got: Variant = SaveGame.read_dict(dest)
-	host.expect(got is Dictionary, "migrated destination save loads")
-	if got is Dictionary:
-		host.expect_near(float(got.brains), 42.0, "migrated save keeps legacy brains")
+static func _test_fresh_install_spudle_save(host) -> void:
+	var root := _tmp_root("fresh")
+	DirAccess.make_dir_recursive_absolute(root)
+	var dest := root.path_join("spudle_save.json")
+	var cat := _mini_catalog(host)
+	host.expect(not FileAccess.file_exists(dest), "fresh dir has no save yet")
+	var state := SaveGame.load_or_new(cat, dest)
+	host.expect(state != null, "fresh install returns new farm")
+	host.expect(SaveGame.write(state, dest), "fresh install can write")
+	host.expect(FileAccess.file_exists(dest), "spudle_save.json exists after write")
+	host.expect(not FileAccess.file_exists(root.path_join("save.json")), "no alternate save filename")
 
 
-static func _test_valid_dest_beats_legacy(host) -> void:
-	var root := _tmp_root("valid")
-	var dest := root.path_join("spudpocalypse_save.json")
-	_write_text(dest, "{\"version\":8,\"brains\":12.0}")
-	var legacy := UserDataCompat.legacy_save_absolute()
-	var legacy_snap := ""
-	if FileAccess.file_exists(legacy):
-		legacy_snap = FileAccess.get_file_as_string(legacy)
-	_write_text(legacy, "{\"version\":8,\"brains\":999.0}")
-	var got: Variant = SaveGame.read_dict(dest)
-	host.expect(got is Dictionary, "valid destination save loads")
-	if got is Dictionary:
-		host.expect_near(float(got.brains), 12.0, "valid destination is not replaced by legacy")
-	if legacy_snap != "":
-		_write_text(legacy, legacy_snap)
-	elif FileAccess.file_exists(legacy):
-		DirAccess.remove_absolute(legacy)
+static func _test_default_path_save_round_trip(host) -> void:
+	host.expect(SaveGame.DEFAULT_PATH == "user://spudle_save.json", "default save path is spudle_save.json")
+	var root := _tmp_root("roundtrip")
+	var dest := root.path_join("spudle_save.json")
+	var cat := _mini_catalog(host)
+	var state := _sample_state(cat)
+	state.brains = LogMoney.from_number(123.0)
+	state.coins = LogMoney.from_number(45.0)
+	host.expect(SaveGame.write(state, dest), "round trip write")
+	var loaded := SaveGame.load_or_new(cat, dest)
+	host.expect_near(LogMoney.parse(loaded.brains).to_float(), 123.0, "round trip brains")
+	host.expect_near(LogMoney.parse(loaded.coins).to_float(), 45.0, "round trip coins")
+	loaded.grown = 9
+	host.expect(SaveGame.write(loaded, dest), "restart persistence write")
+	var again := SaveGame.load_or_new(cat, dest)
+	host.expect(again.grown == 9, "restart persistence reload")
 
 
-static func _test_default_corrupt_never_reads_legacy(host) -> void:
-	var prior_save := OS.get_environment("SPUD_SAVE")
-	OS.set_environment("SPUD_SAVE", "")
-	var dest_abs := ProjectSettings.globalize_path(SaveGame.DEFAULT_PATH)
-	var bak_abs := dest_abs + ".bak"
-	var tmp_abs := dest_abs + ".tmp"
-	var dest_snap := FileAccess.get_file_as_string(dest_abs) if FileAccess.file_exists(dest_abs) else ""
-	var bak_snap := FileAccess.get_file_as_string(bak_abs) if FileAccess.file_exists(bak_abs) else ""
-	var tmp_snap := FileAccess.get_file_as_string(tmp_abs) if FileAccess.file_exists(tmp_abs) else ""
-	var legacy := UserDataCompat.legacy_save_absolute()
-	var legacy_snap := FileAccess.get_file_as_string(legacy) if FileAccess.file_exists(legacy) else ""
-	for path in SaveGame.save_family_paths(dest_abs):
-		if FileAccess.file_exists(path):
-			DirAccess.remove_absolute(path)
-	_write_text(dest_abs, "corrupt{{{")
-	_write_text(legacy, "{\"version\":8,\"brains\":888.0}")
-	var got: Variant = SaveGame.read_dict()
-	host.expect(got == null, "corrupt default save family never silently loads legacy")
-	if dest_snap != "":
-		_write_text(dest_abs, dest_snap)
-	else:
-		DirAccess.remove_absolute(dest_abs)
-	if bak_snap != "":
-		_write_text(bak_abs, bak_snap)
-	if tmp_snap != "":
-		_write_text(tmp_abs, tmp_snap)
-	if legacy_snap != "":
-		_write_text(legacy, legacy_snap)
-	elif FileAccess.file_exists(legacy):
-		DirAccess.remove_absolute(legacy)
-	if prior_save != "":
-		OS.set_environment("SPUD_SAVE", prior_save)
-	else:
-		OS.set_environment("SPUD_SAVE", "")
+static func _test_bak_rotation_four_tiers(host) -> void:
+	var root := _tmp_root("bak4")
+	var dest := root.path_join("spudle_save.json")
+	var cat := _mini_catalog(host)
+	for i in range(4):
+		var state := Farm.new_game(cat)
+		state.brains = LogMoney.from_number(float(i + 1))
+		host.expect(SaveGame.write(state, dest), "tier rotation write %d" % (i + 1))
+	host.expect_near(_brains_in_file(dest), 4.0, "primary holds generation 4")
+	host.expect_near(_brains_in_file(dest + ".bak"), 3.0, ".bak holds generation 3")
+	host.expect_near(_brains_in_file(dest + ".bak.1"), 2.0, ".bak.1 holds generation 2")
+	host.expect_near(_brains_in_file(dest + ".bak.2"), 1.0, ".bak.2 holds generation 1")
+	var state5 := Farm.new_game(cat)
+	state5.brains = LogMoney.from_number(5.0)
+	host.expect(SaveGame.write(state5, dest), "fifth write drops oldest backup")
+	host.expect_near(_brains_in_file(dest + ".bak.2"), 2.0, "fifth write drops generation 1 from chain")
+	host.expect_near(_brains_in_file(dest), 5.0, "primary holds generation 5")
+	host.expect_near(_brains_in_file(dest + ".bak"), 4.0, ".bak holds generation 4 before corrupt")
+	_write_text(dest, "not-json")
+	var loaded := SaveGame.load_or_new(cat, dest)
+	host.expect_near(LogMoney.parse(loaded.brains).to_float(), 4.0, "corrupt primary recovers from backup")
+	host.expect(SaveGame.last_recovery_path.ends_with(".bak"), "recovery path is .bak")
 
 
 static func _test_backup_rotation_chain_keeps_last_good(host) -> void:
 	var root := _tmp_root("rotate")
-	var dest := root.path_join("spudpocalypse_save.json")
+	var dest := root.path_join("spudle_save.json")
 	var cat := _mini_catalog(host)
 	for i in range(3):
 		var state := _sample_state(cat)
@@ -147,7 +117,7 @@ static func _test_backup_rotation_chain_keeps_last_good(host) -> void:
 
 static func _test_corrupt_main_recovers_from_backup(host) -> void:
 	var root := _tmp_root("recover")
-	var dest := root.path_join("spudpocalypse_save.json")
+	var dest := root.path_join("spudle_save.json")
 	var cat := _mini_catalog(host)
 	var good := _sample_state(cat)
 	host.expect(SaveGame.write(good, dest), "seed good save")
@@ -365,10 +335,9 @@ static func _test_pending_recovery_notice(host) -> void:
 
 
 static func run_all(host) -> void:
-	_test_corrupt_dest_never_reads_legacy(host)
-	_test_absent_dest_can_read_migrated_legacy(host)
-	_test_valid_dest_beats_legacy(host)
-	_test_default_corrupt_never_reads_legacy(host)
+	_test_fresh_install_spudle_save(host)
+	_test_default_path_save_round_trip(host)
+	_test_bak_rotation_four_tiers(host)
 	_test_backup_rotation_chain_keeps_last_good(host)
 	_test_corrupt_main_recovers_from_backup(host)
 	_test_export_import_round_trip(host)

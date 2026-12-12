@@ -906,7 +906,7 @@ func _shot(name: String) -> void:
 
 
 func _save_path() -> String:
-	return OS.get_user_data_dir().path_join("spudpocalypse_save.json")
+	return OS.get_user_data_dir().path_join("spudle_save.json")
 
 
 func _pile_crop() -> String:

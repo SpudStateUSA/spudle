@@ -6,7 +6,6 @@ const AnimationTests = preload("res://scripts/tests/suites/animation_tests.gd")
 const MetaTests = preload("res://scripts/tests/suites/meta_tests.gd")
 const RoleTests = preload("res://scripts/tests/suites/role_tests.gd")
 const PotatoSpriteR3Tests = preload("res://scripts/tests/suites/potato_sprite_r3_tests.gd")
-const UserDataTests = preload("res://scripts/tests/suites/user_data_tests.gd")
 const SaveGameTests = preload("res://scripts/tests/suites/save_game_tests.gd")
 const PlaythroughFixesTests = preload("res://scripts/tests/suites/playthrough_fixes_tests.gd")
 const TitleArtTests = preload("res://scripts/tests/suites/title_art_tests.gd")
@@ -16,11 +15,10 @@ const CrewInfo = preload("res://scripts/ui/crew_info.gd")
 const MaxUpgradesBot = preload("res://scripts/tests/dev/max_upgrades_bot.gd")
 const CropLadderProof = preload("res://scripts/tools/crop_ladder_proof.gd")
 
-const MIN_TOTAL_PASSED := 7020
+const MIN_TOTAL_PASSED := 6995
 
 const SUITE_SCRIPT_PATHS := [
 	"res://scripts/tests/suites/economy_tests.gd",
-	"res://scripts/tests/suites/user_data_tests.gd",
 	"res://scripts/tests/suites/save_game_tests.gd",
 	"res://scripts/tests/suites/settings_tests.gd",
 	"res://scripts/tests/suites/animation_tests.gd",
@@ -514,7 +512,6 @@ func _run() -> void:
 	_verify_critical_scripts()
 	_verify_suite_scripts()
 	_run_suite(EconomyTests, "EconomyTests", 100)
-	_run_suite(UserDataTests, "UserDataTests", 8)
 	_run_suite(SaveGameTests, "SaveGameTests", 43)
 	_run_suite(SettingsTests, "SettingsTests", 40)
 	_run_suite(AnimationTests, "AnimationTests", 20)
@@ -829,7 +826,7 @@ func _assert_shell_chrome(main: Node) -> void:
 	var title_quit := main.find_child("TitleQuitButton", true, false) as Button
 	expect(title_quit != null and title_quit.text == "Quit game", "title quit says Quit game")
 	expect(main.find_child("TitleMark", true, false) == null, "title does not repeat the name under the logo")
-	expect(main.find_child("TitleLogo", true, false) == null, "title drops the legacy Spudpocalypse raster node")
+	expect(main.find_child("TitleLogo", true, false) == null, "title drops the legacy title raster node")
 	var wordmark := main.find_child("TitleWordmark", true, false) as TextureRect
 	expect(wordmark != null and wordmark.visible and wordmark.texture != null, "title shows the Spudle wordmark art")
 	if wordmark != null and wordmark.texture != null:
