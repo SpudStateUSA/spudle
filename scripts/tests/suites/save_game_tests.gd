@@ -267,6 +267,103 @@ static func _test_offline_cap_label_matches_constant(host) -> void:
 	host.expect(label == "Offline gains capped at 2h.", "welcome copy uses offline_cap helper")
 
 
+static func _test_import_string_rejects_oversized(host) -> void:
+	var cat := _mini_catalog(host)
+	var huge := "x".repeat(SaveCodec.MAX_IMPORT_CHARS + 1)
+	var bad: Dictionary = SaveCodec.import_string(cat, huge)
+	host.expect(not bool(bad.ok), "oversized import string rejected")
+	host.expect(str(bad.error) == SaveCodec.ERR_TOO_LARGE, "oversized import names length error")
+
+
+static func _test_write_rename_fail_restores_primary(host) -> void:
+	var root := _tmp_root("rename-fail")
+	var dest := root.path_join("save.json")
+	var cat := _mini_catalog(host)
+	var first := _sample_state(cat)
+	first.brains = LogMoney.from_number(11.0)
+	host.expect(SaveGame.write(first, dest), "seed primary before rename fail test")
+	var prior := FileAccess.get_file_as_string(dest)
+	OS.set_environment("SPUD_SAVE_FORCE_RENAME_FAIL", "1")
+	var second := _sample_state(cat)
+	second.brains = LogMoney.from_number(22.0)
+	host.expect(not SaveGame.write(second, dest), "forced rename failure returns false")
+	OS.set_environment("SPUD_SAVE_FORCE_RENAME_FAIL", "")
+	host.expect(FileAccess.file_exists(dest), "primary restored after rename failure")
+	var after := SaveGame.load_or_new(cat, dest)
+	host.expect_near(LogMoney.parse(after.brains).to_float(), 11.0, "primary state unchanged after failed write")
+
+
+static func _spawn_shell_import_fixture(host) -> Node:
+	var shell_script: Script = load("res://scripts/ui/shell.gd") as Script
+	host.expect(shell_script != null, "shell script loads for import fixture")
+	if shell_script == null:
+		return null
+	var main := Control.new()
+	main.set_script(shell_script)
+	main.name = "ShellImportFixture"
+	host.root.add_child(main)
+	var cat := Catalog.load_dir("res://data")
+	host.expect(cat.error == "", "catalog loads for shell import fixture")
+	main.set("catalog", cat)
+	main.set("state", Farm.new_game(cat))
+	var overlay := CanvasLayer.new()
+	overlay.name = "Overlay"
+	main.add_child(overlay)
+	main.call("_build_confirm", overlay)
+	main.call("_build_save_transfer", overlay)
+	return main
+
+
+static func _test_save_import_waits_for_confirm(host) -> void:
+	var main := _spawn_shell_import_fixture(host)
+	if main == null:
+		return
+	var cat: Catalog = main.get("catalog")
+	var live: FarmState = main.get("state")
+	var brains_before := LogMoney.parse(live.brains).to_float()
+	var field := main.find_child("SaveExportField", true, false) as LineEdit
+	host.expect(field != null, "save export field built")
+	var incoming := Farm.new_game(cat)
+	incoming.brains = LogMoney.from_number(999.0)
+	field.text = SaveCodec.export_string(incoming)
+	main.call("_on_save_transfer_import")
+	host.expect(str(main.get("pending_confirm_action")) == "save_import", "import waits on confirm action")
+	host.expect(main.get("_pending_import_state") != null, "import holds pending farm state")
+	host.expect_near(LogMoney.parse(live.brains).to_float(), brains_before, "import does not replace live farm before confirm")
+	var body := main.find_child("ConfirmTitle", true, false) as Label
+	host.expect(body != null and body.text.find("backup") >= 0, "import confirm mentions backup")
+	host.expect(main.find_child("ConfirmCard", true, false) != null and main.get("confirm_card").visible, "import confirm card visible")
+	main.queue_free()
+
+
+static func _test_recovery_notice_toast(host) -> void:
+	var main := _spawn_shell_import_fixture(host)
+	if main == null:
+		return
+	main.call("_build_notice", main.find_child("Overlay", true, false))
+	SaveGame.last_recovery_path = "/tmp/spudle-save-recovery.bak"
+	main.call("_show_save_recovery_notice")
+	var body: Label = main.get("notice_body")
+	host.expect(body != null, "notice body exists")
+	host.expect(body.visible, "recovery notice body shown")
+	host.expect(body.text == "Your save was restored from a backup.", "recovery toast copy")
+	main.queue_free()
+
+
+static func _test_pending_recovery_notice(host) -> void:
+	SaveGame.pending_recovery_notice = false
+	var root := _tmp_root("recovery-notice")
+	var dest := root.path_join("save.json")
+	var cat := _mini_catalog(host)
+	var good := _sample_state(cat)
+	host.expect(SaveGame.write(good, dest), "seed backup candidate")
+	SaveGame.write(good, dest)
+	_write_text(dest, "not-json")
+	var _loaded := SaveGame.load_or_new(cat, dest)
+	host.expect(SaveGame.pending_recovery_notice, "backup recovery sets pending recovery notice")
+	host.expect(SaveGame.last_recovery_path.ends_with(".bak"), "backup recovery path set")
+
+
 static func run_all(host) -> void:
 	_test_corrupt_dest_never_reads_legacy(host)
 	_test_absent_dest_can_read_migrated_legacy(host)
@@ -281,3 +378,8 @@ static func run_all(host) -> void:
 	_test_save_data_clear_of_gear(host)
 	_test_away_body_cap_line(host)
 	_test_offline_cap_label_matches_constant(host)
+	_test_import_string_rejects_oversized(host)
+	_test_write_rename_fail_restores_primary(host)
+	_test_save_import_waits_for_confirm(host)
+	_test_recovery_notice_toast(host)
+	_test_pending_recovery_notice(host)

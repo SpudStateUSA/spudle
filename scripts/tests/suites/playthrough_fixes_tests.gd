@@ -421,36 +421,82 @@ static func _test_tutorial_coach_clear_of_bottom_bar(host) -> void:
 	var cat := Catalog.load_dir("res://data")
 	if cat.error != "":
 		return
-	for size in [Vector2(1024, 576), Vector2(1280, 720), Vector2(2560, 1440)]:
-		for step_index in [0, 1]:
+	for size in [Vector2(1024, 576), Vector2(1280, 720), Vector2(1920, 1080), Vector2(2560, 1440)]:
+		for step_index in range(Tutorial.STEPS.size()):
 			_assert_coach_clear_at_size(host, cat, size, step_index)
 
 
-static func _assert_coach_clear_at_size(host, cat: Catalog, size: Vector2, step_index: int = 1) -> void:
-	var state := Farm.new_game(cat)
+static func _prepare_tutorial_step(cat: Catalog, state: FarmState, step_index: int) -> void:
+	state.tutorial_done = false
 	state.tutorial_step = step_index
+	state.tutorial_setup = ""
+	if step_index == 0:
+		return
+	for i in range(step_index):
+		var prev := Tutorial.STEPS[i]
+		var setup := str(prev.get("setup", ""))
+		_apply_tutorial_setup_kind(cat, state, setup)
+		state.tutorial_setup = str(prev.get("id", ""))
+
+
+static func _apply_tutorial_setup_kind(cat: Catalog, state: FarmState, setup: String) -> void:
+	match setup:
+		"speed_crop":
+			if state.plots.is_empty():
+				return
+			var grow0 := Farm.grow_duration(cat, state, str(state.plots[0].crop_id))
+			state.plots[0]["elapsed"] = grow0
+		"speed_all":
+			for i in state.plots.size():
+				var plot: Dictionary = state.plots[i]
+				var grow := Farm.grow_duration(cat, state, str(plot.get("crop_id", "")))
+				plot["elapsed"] = grow
+				state.plots[i] = plot
+		"grant_upgrade":
+			var price := Farm.cost(cat, state, "extra_gray_matter")
+			if price >= 0.0:
+				state.brains = LogMoney.larger(state.brains, price)
+
+
+static func _assert_coach_clear_at_size(host, cat: Catalog, size: Vector2, step_index: int) -> void:
+	var state := Farm.new_game(cat)
+	_prepare_tutorial_step(cat, state, step_index)
+	var step := Tutorial.STEPS[step_index]
+	_apply_tutorial_setup_kind(cat, state, str(step.get("setup", "")))
+	state.tutorial_setup = str(step.get("id", ""))
+	host.root.size = Vector2i(int(size.x), int(size.y))
 	var view := FarmView.new()
 	host.root.add_child(view)
 	view.theme = ShellTheme.build(28)
 	view.size = size
+	view.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	view.position = Vector2.ZERO
 	view.setup(cat, state, GameSettings.defaults())
 	view.refresh()
+	view.prepare_tutorial_shop_layout()
 	var overlay := TutorialOverlay.new()
 	view.add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.size = view.size
 	overlay._ready()
 	overlay.set_nav_dock_rect(view.get_nav_dock_global_rect())
-	var target := view.find_child("ResourcePill", true, false) as Control
-	if step_index == 0:
-		target = view.find_child("Plot0", true, false) as Control
-	if target == null:
-		target = view
-	var step := Tutorial.STEPS[step_index]
-	overlay.follow(step, step_index + 1, 7, true, target)
+	var target_name := str(step.get("target", ""))
+	var target := view.find_child(target_name, true, false) as Control
+	host.expect(target != null, "tutorial target %s exists at %s step %d" % [target_name, str(size), step_index])
+	view.reveal_tutorial_target(target)
+	target.force_update_transform()
+	overlay.follow(step, step_index + 1, Tutorial.STEPS.size(), true, target)
+	overlay.force_update_transform()
 	var card := overlay.find_child("TutorialCard", true, false) as Control
+	if card != null:
+		card.force_update_transform()
 	var bar := view.bottom_bar_rect()
 	host.expect(card != null and not card.get_global_rect().intersects(bar, false), "coach card clears bottom bar at %s step %d" % [str(size), step_index])
+	var target_rect := view.tutorial_target_global_rect(target)
+	host.expect(
+		not card.get_global_rect().intersects(target_rect, false),
+		"coach card clears target %s at %s step %d" % [target_name, str(size), step_index]
+	)
 	var nav := view.find_child("CollectionButton", true, false) as Control
 	if nav != null:
 		var nav_rect := nav.get_global_rect()

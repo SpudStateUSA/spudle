@@ -7,6 +7,7 @@ const DEFAULT_PATH := "user://spudpocalypse_save.json"
 const BACKUP_SUFFIXES := [".bak", ".bak.1", ".bak.2"]
 
 static var last_recovery_path := ""
+static var pending_recovery_notice := false
 static var write_count := 0
 
 
@@ -28,10 +29,28 @@ static func write(state: FarmState, path: String = "") -> bool:
 		return false
 	file.store_string(payload)
 	file.close()
-	_rotate_backups(path)
+	var rotated := false
+	if FileAccess.file_exists(path):
+		_rotate_backups(path)
+		rotated = true
+	if OS.get_environment("SPUD_SAVE_FORCE_RENAME_FAIL") == "1":
+		push_error("save rename forced fail")
+		if rotated:
+			var bak := path + BACKUP_SUFFIXES[0]
+			if FileAccess.file_exists(bak) and not FileAccess.file_exists(path):
+				DirAccess.rename_absolute(bak, path)
+		if FileAccess.file_exists(tmp):
+			DirAccess.remove_absolute(tmp)
+		return false
 	var moved := DirAccess.rename_absolute(tmp, path)
 	if moved != OK:
 		push_error("save rename failed")
+		if rotated:
+			var bak := path + BACKUP_SUFFIXES[0]
+			if FileAccess.file_exists(bak) and not FileAccess.file_exists(path):
+				DirAccess.rename_absolute(bak, path)
+		if FileAccess.file_exists(tmp):
+			DirAccess.remove_absolute(tmp)
 		return false
 	return true
 
@@ -84,6 +103,7 @@ static func read_dict(path: String = "") -> Variant:
 		if parsed is Dictionary:
 			if candidate != path and candidate != path + ".tmp":
 				last_recovery_path = candidate
+				pending_recovery_notice = true
 				push_warning("SaveGame: recovered readable JSON from backup %s" % candidate)
 			elif candidate == path + ".tmp":
 				push_warning("SaveGame: primary unreadable; loaded in-progress tmp")
@@ -115,6 +135,7 @@ static func load_or_new(catalog: Catalog, path: String = "") -> FarmState:
 		if state != null:
 			if candidate != path:
 				last_recovery_path = candidate
+				pending_recovery_notice = true
 				push_warning("SaveGame: loaded validated save from backup %s" % candidate)
 			return state
 	if FileAccess.file_exists(path):

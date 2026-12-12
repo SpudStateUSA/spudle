@@ -116,41 +116,16 @@ func _drive(state: FarmState, step: Dictionary, delta: float) -> void:
 			shell.call("_on_collect", 0)
 		shell.call("_note_wallet_gain")
 		return
-	if id == "buy_upgrade" and event_name == "bought_upgrade":
-		if shell.has_method("_sync_tutorial"):
-			shell.call("_sync_tutorial")
-		if shell.has_method("_confirm_dialog_open") and bool(shell.call("_confirm_dialog_open")):
-			var yes := shell.find_child("ConfirmYes", true, false) as BaseButton
-			if yes != null and yes.is_visible_in_tree():
-				yes.emit_signal("pressed")
-				return
-		if int(state.upgrade_levels.get("extra_gray_matter", 0)) < 1:
-			var cat: Catalog = shell.get("catalog")
-			if cat != null and shell.has_method("_grant_cost"):
-				shell.call("_grant_cost", "extra_gray_matter")
-			if cat != null and Farm.can_buy(cat, state, "extra_gray_matter"):
-				var bought := Farm.buy(cat, state, "extra_gray_matter")
-				if not bool(bought.get("ok", false)) and shell.has_method("_on_buy"):
-					shell.call("_on_buy", "extra_gray_matter", 1, false)
-			elif shell.has_method("_on_buy"):
-				shell.call("_on_buy", "extra_gray_matter", 1, false)
-		var cur := Tutorial.current(state)
-		if str(cur.get("event", "")) == "bought_upgrade":
-			if shell.has_method("_note_tutorial"):
-				shell.call("_note_tutorial", "bought_upgrade")
-			elif Tutorial.on_event(state, "bought_upgrade") and shell.has_method("_stamp_and_save"):
-				shell.call("_stamp_and_save")
-		var farm_view: FarmView = shell.get("view") as FarmView
-		if farm_view != null:
-			farm_view.refresh()
-		if shell.has_method("_sync_tutorial"):
-			shell.call("_sync_tutorial")
-		return
 	var target := _click_target(state, event_name)
 	if target == null or not target.is_visible_in_tree():
 		if event_name == "acknowledge":
 			target = shell.find_child("TutorialNext", true, false) as Control
 		if target == null or not target.is_visible_in_tree():
+			return
+	if shell.has_method("_confirm_dialog_open") and bool(shell.call("_confirm_dialog_open")):
+		var yes := shell.find_child("ConfirmYes", true, false) as BaseButton
+		if yes != null and yes.is_visible_in_tree():
+			yes.emit_signal("pressed")
 			return
 	if target is Button and (target as Button).disabled:
 		return

@@ -26,6 +26,7 @@ var find_art: Control
 var find_title: Label
 var pending_buy_qty := 1
 var pending_confirm_action := ""
+var _pending_import_state: FarmState
 var _autosave_timer: Timer
 var _blur_save_timer: Timer
 var save_transfer_popup: Panel
@@ -88,6 +89,9 @@ func _ready() -> void:
 	SettingsApply.apply_display(settings, get_window())
 	_apply_theme()
 	state = SaveGame.load_or_new(catalog)
+	if SaveGame.pending_recovery_notice:
+		SaveGame.pending_recovery_notice = false
+		call_deferred("_show_save_recovery_notice")
 	# PT7-5 proof capture: `capture_pt7_farm_proofs.gd` needs a **starter** plot count (minimum) with no
 	# save bleed; normal runs keep the player save.
 	if OS.get_environment("SPUD_PT7_FARM_PROOF") == "1":
@@ -1082,6 +1086,8 @@ func _sync_tutorial_impl(run_tutorial_automation: bool) -> void:
 	var target_name := Tutorial.target_for(state, _tutorial_ctx())
 	var target := _find_tutorial_target(target_name)
 	_uncover(target)
+	if view != null and target != null:
+		view.reveal_tutorial_target(target)
 	var where := Tutorial.progress(state)
 	if view != null:
 		guide.set_nav_dock_rect(view.get_nav_dock_global_rect())
@@ -1612,6 +1618,10 @@ func _toggle_save_transfer() -> void:
 	_raise_pause()
 
 
+func _show_save_recovery_notice() -> void:
+	_show_notice("Your save was restored from a backup.")
+
+
 func _apply_imported_save(imported: FarmState) -> void:
 	if imported == null or state == null:
 		return
@@ -1825,9 +1835,20 @@ func _on_save_transfer_import() -> void:
 		if save_transfer_status != null:
 			save_transfer_status.text = str(result.error)
 		return
-	_apply_imported_save(result.state)
+	_pending_import_state = result.state
+	pending_confirm_action = "save_import"
+	confirm_body.text = "Replace your current farm? It will be kept as a backup."
+	confirm_icon.visible = false
+	if confirm_icon_row != null:
+		confirm_icon_row.visible = false
+	confirm_detail.visible = false
+	confirm_cost.visible = false
+	_set_confirm_actions("Cancel", "Replace farm", true)
+	_park_visible_notice_for_confirm()
+	_set_confirm_visible(true)
+	_present_dialog(confirm_card)
 	if save_transfer_status != null:
-		save_transfer_status.text = "Import applied."
+		save_transfer_status.text = ""
 
 
 func _on_save_transfer_close() -> void:
@@ -1942,6 +1963,12 @@ func _on_confirm_yes() -> void:
 			if rebirth_card != null:
 				rebirth_card.visible = true
 				rebirth_card.perform_rebirth()
+		"save_import":
+			if _pending_import_state != null:
+				_apply_imported_save(_pending_import_state)
+				_pending_import_state = null
+				if save_transfer_status != null:
+					save_transfer_status.text = "Import applied."
 
 
 func _build_offer(overlay: CanvasLayer) -> void:

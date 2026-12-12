@@ -11,6 +11,8 @@ const ERR_BAD_SHAPE := "Save string is malformed."
 const ERR_CHECKSUM := "Checksum failed. The string may be truncated or edited."
 const ERR_VERSION := "Save data version is not supported."
 const ERR_EMPTY := "Save string is empty."
+const ERR_TOO_LARGE := "Save string is too large."
+const MAX_IMPORT_CHARS := 1024 * 1024
 
 
 static func export_dict(data: Dictionary) -> String:
@@ -29,6 +31,8 @@ static func import_string(catalog: Catalog, text: String) -> Dictionary:
 	var trimmed := text.strip_edges()
 	if trimmed == "":
 		return {"ok": false, "error": ERR_EMPTY, "state": null}
+	if trimmed.length() > MAX_IMPORT_CHARS:
+		return {"ok": false, "error": ERR_TOO_LARGE, "state": null}
 	var head_end := trimmed.find(":")
 	if head_end < 0:
 		return {"ok": false, "error": ERR_BAD_SHAPE, "state": null}
